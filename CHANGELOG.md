@@ -65,6 +65,29 @@ version produced a given file.
   analytical path, so tool_flat's FE-only surface resin pockets are not
   switched on and then refused (found while adding issue #471).
 
+### Numerical results
+- Tension model — **the interlaminar shear term is dropped.** The
+  out-of-plane mechanism compared `τ13 = Xt·h·(2π/λ)³·A` with an
+  interlaminar shear strength, but that expression is in MPa/mm, not
+  MPa. The mechanism now uses the interlaminar tension `σ33` alone,
+  `KD_oop = [1 + min(σ33/Yt, 1)²]^(-1/2)`, and the onset estimate becomes
+  a mode I energy criterion on `σ33` (its mode II part was driven by the
+  same `τ13`).
+  - **No validated prediction moves.** `τ13` governed no case: all 24
+    tension cases of the ledger keep their knockdown, every pin matches
+    and the validation margins are unchanged.
+  - **The unvalidated onset estimate moves on eight Dataset M coupons**,
+    the ones with the shortest wavelengths: 0.303 → 0.324 and 0.335 →
+    0.354 (multidirectional), 0.0024 → 0.0043 and 0.0066 → 0.0087 (UD).
+    Against the measured onset it is now +8% to +244% on the
+    multidirectional coupons (was +1% to +244%) and 94–98% below on the
+    UD ones (was 95–99%); the caveat text, the theory page and the
+    validation record say so. Mukhopadhyay's three onset points are
+    unchanged.
+  - A case in which `τ13` governed and `σ33` did not (a short wavelength
+    with a small amplitude, below the interface strength in tension)
+    now gets a higher `KD_oop`; no ledger case is of that kind.
+
 ## [1.4.0] - 2026-10-15
 
 Version 1.3.0 was prepared on 2026-10-07 but never tagged or

@@ -2,7 +2,7 @@
 
 Against the measured damage onset of Elhajjar & Shams (2016), Dataset M,
 the estimate is above the measurement on all nine multidirectional
-coupons and 95-99% below it on the UD ones. The UD collapse comes from
+coupons and 94-98% below it on the UD ones. The UD collapse comes from
 the notional interface flaw, which spans the whole block of adjacent
 0-degree plies: on a ``[0]16`` laminate that is the full thickness.
 These tests pin the cause and that the caveat travels with the value

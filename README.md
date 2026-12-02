@@ -1422,12 +1422,11 @@ fibre load-rotation (`cos^2(theta)`), in-situ matrix cracking (a
 Hashin/LaRC `σ22`–`τ12` interaction with an in-situ shear strength that
 is never below the lamina `S12`, `KD_matrix`), and a curved-beam
 out-of-plane delamination check (`KD_oop`: the wrinkle curvature drives
-an interlaminar `σ33` at the crest and `τ13` at the flanks, each bounded
-by the interface strength, so `KD_oop >= 1/sqrt(2)`: past that strength
-the interface delaminates and sheds the traction, and the ply fails later
-by fibre or matrix). A Benzeggagh–Kenane mixed-mode delamination-*onset*
-knockdown is reported alongside; it is unvalidated, and the output flags
-it as such (issue #463). The tension knockdown is not floored by
+an interlaminar `σ33` at the crest, bounded by the interface strength,
+so `KD_oop >= 1/sqrt(2)`: past that strength the interface delaminates
+and sheds the traction, and the ply fails later by fibre or matrix). A
+mode I delamination-*onset* knockdown is reported alongside; it is
+unvalidated, and the output flags it as such (issue #463). The tension knockdown is not floored by
 the compression (kink-band) value (issue #454).
 
 ### Graded morphology

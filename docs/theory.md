@@ -289,23 +289,26 @@ raise it). Only very thick 0° blocks reach the bound: a $[0]_{16}$ block
 of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454).
 
 **3. Curved-beam out-of-plane delamination** — the wrinkle curvature
-generates interlaminar stresses: a mode-I $\sigma_{33}$ at the crest
-(peak curvature) and a mode-II $\tau_{13}$ at the inflection (peak
-curvature gradient):
+generates an interlaminar tension, a mode-I $\sigma_{33}$ at the crest
+(peak curvature):
 
 $$
 \sigma_{33} = X_t\, h_\text{eff}\, \kappa_{\max}, \quad
-\tau_{13} = X_t\, h_\text{eff}\, \kappa'_{\max}, \quad
 \kappa_{\max} = \left(\tfrac{2\pi}{\lambda}\right)^2 A
 $$
 
-with each traction bounded by the interface strength it is compared
-with:
+bounded by the interface strength it is compared with:
 
 $$
-\mathrm{KD}_\text{oop} = \left[1 + \max\!\Big(\min(\sigma_{33}/Y_t,\,1)^2,\;
-\min(\tau_{13}/S_{13},\,1)^2\Big)\right]^{-1/2} \;\ge\; 1/\sqrt{2}
+\mathrm{KD}_\text{oop} = \left[1 + \min(\sigma_{33}/Y_t,\,1)^2\right]^{-1/2}
+\;\ge\; 1/\sqrt{2}
 $$
+
+An interlaminar shear term at the inflection,
+$\tau_{13} = X_t\, h_\text{eff}\,(2\pi/\lambda)^3 A$, was part of this
+mechanism until it was dropped: it is not dimensionally consistent
+(MPa/mm against a strength in MPa), and it governed no prediction in the
+validation ledger.
 
 The quadratic interaction treats the interlaminar stress as a load the
 bonded interface keeps carrying, which holds only up to its strength.
@@ -317,12 +320,12 @@ of the pristine ultimate (the DIC limit point), fibre failure at
 40–78%. Read unbounded, the curved-beam stress made the delamination
 terminal and drove $\mathrm{KD}_\text{oop}$ to 0.01–0.24 on those
 coupons. Below the interface strength nothing changes. A separate
-Benzeggagh–Kenane mixed-mode delamination-*onset* knockdown, driven by
-the unbounded stresses, is reported alongside the ultimate value. It is
-unvalidated (issue #463): against Dataset M's measured onset it is above
-the measurement on every multidirectional coupon, by up to about 240%,
-and 95–99% below it on the UD ones, whose notional interface flaw spans
-the full thickness. The output flags it (`analytical_onset_caveat`).
+delamination-*onset* knockdown, a mode I energy criterion driven by the
+unbounded $\sigma_{33}$ at a notional interface flaw, is reported
+alongside the ultimate value. It is unvalidated (issue #463): against
+Dataset M's measured onset it is above the measurement on every
+multidirectional coupon, by up to about 240%, and 94–98% below it on the
+UD ones, whose notional interface flaw spans the full thickness. The output flags it (`analytical_onset_caveat`).
 
 For the `graded` morphology the 0° plies are averaged at their local
 angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude, and so

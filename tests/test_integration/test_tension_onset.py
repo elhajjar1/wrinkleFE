@@ -5,15 +5,16 @@ knockdown via :attr:`AnalysisResults.analytical_knockdown`.  Embedded
 wrinkles also exhibit an *onset* (first-load-drop) event corresponding
 to delamination initiation at the curved 0-block interface, reported
 via :attr:`AnalysisResults.analytical_onset_knockdown`.  The onset
-event is predicted from a Benzeggagh-Kenane mode-mixity criterion on
-the interlaminar stresses already computed by the OOP block, using
-``material.GIc`` and ``material.GIIc``.
+event is estimated from a mode I energy criterion on the interlaminar
+tension already computed by the OOP block, using ``material.GIc``.
+(An interlaminar shear term and its mode II contribution were dropped:
+the shear stress was not dimensionally consistent.)
 
 References
 ----------
-- Mukhopadhyay, S., Hallett, S. R., & Wisnom, M. R. (2015).
-  Compressive failure of multidirectional carbon-fibre composites with
-  off-axis fibre waviness.  *Composites Part A* 73, 132-142.
+- Mukhopadhyay, S., Jones, M. I., & Hallett, S. R. (2015).  Tensile
+  failure of laminates containing an embedded wrinkle; numerical and
+  experimental study.  *Composites Part A* 77, 219-228.
 """
 
 from __future__ import annotations
@@ -154,3 +155,67 @@ class TestOnsetGuards:
         result = WrinkleAnalysis(cfg).run()
 
         assert result.analytical_onset_knockdown is None
+
+
+# ----------------------------------------------------------------------
+# The out-of-plane mechanism and the onset estimate use sigma_33 only
+# ----------------------------------------------------------------------
+
+
+def _oop_inputs(cfg: AnalysisConfig) -> tuple[float, float]:
+    """``(sigma_33 at Xt, 0-block thickness)`` from the config alone."""
+    import numpy as np
+
+    from wrinklefe.analysis import _max_consecutive_zero_plies
+
+    t_b = _max_consecutive_zero_plies(cfg.angles) * cfg.ply_thickness
+    kappa = (2.0 * np.pi / cfg.wavelength) ** 2 * cfg.amplitude
+    return float(cfg.material.Xt * t_b * kappa), float(t_b)
+
+
+def test_oop_knockdown_is_the_sigma33_term_alone():
+    """``KD_oop = [1 + min(sigma_33 / Yt, 1)^2]^(-1/2)``: no interlaminar
+    shear term.  Checked on a short-wavelength wrinkle, where the dropped
+    term (which grew as ``1 / lambda^3``) used to reach its cap first."""
+    import numpy as np
+
+    lib = MaterialLibrary()
+    cfg = AnalysisConfig(
+        amplitude=0.01, wavelength=3.0, width=1.5, morphology="uniform",
+        loading="tension", material=lib.get("IM7_8552"),
+        angles=_mukhopadhyay_angles(), ply_thickness=0.125,
+        analytical_only=True,
+    )
+    r = WrinkleAnalysis(cfg).run()
+    sigma33, t_b = _oop_inputs(cfg)
+    assert sigma33 < cfg.material.Yt          # below the cap
+    # The dropped term would have been at its cap here.
+    tau13_old = cfg.material.Xt * t_b * (2.0 * np.pi / cfg.wavelength) ** 3 * cfg.amplitude
+    assert tau13_old > cfg.material.S12
+    expected = 1.0 / np.sqrt(1.0 + (sigma33 / cfg.material.Yt) ** 2)
+    assert r.tension_mechanisms["kd_oop"] == pytest.approx(expected, rel=1e-12)
+    assert expected > 1.0 / np.sqrt(2.0) + 1e-3
+
+
+def test_onset_estimate_is_the_mode_one_closed_form():
+    """The 0-ply onset factor is ``min(1, 1 / sqrt(R_I))`` with
+    ``R_I = sigma_33^2 * pi * a / (2 * E3 * GIc)`` and ``a`` the 0-block
+    thickness; the laminate value is its stiffness-weighted form, capped
+    just below the ultimate."""
+    import numpy as np
+
+    lib = MaterialLibrary()
+    mat = lib.get("IM7_8552")
+    cfg = AnalysisConfig(
+        amplitude=0.4, wavelength=10.0, width=5.0, morphology="uniform",
+        loading="tension", material=mat, angles=_mukhopadhyay_angles(),
+        ply_thickness=0.125, analytical_only=True,
+    )
+    r = WrinkleAnalysis(cfg).run()
+    sigma33, t_b = _oop_inputs(cfg)
+    r_one = sigma33 ** 2 * np.pi * t_b / (2.0 * mat.E3) / mat.GIc
+    lam = min(1.0, 1.0 / np.sqrt(r_one))
+    f0 = r.tension_mechanisms["f_0"]
+    expected = min(f0 * lam + (1.0 - f0), 0.999 * r.analytical_knockdown)
+    assert r.analytical_onset_knockdown == pytest.approx(expected, rel=1e-9)
+
