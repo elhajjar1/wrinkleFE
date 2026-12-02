@@ -647,8 +647,11 @@ Current sources:
       **Low** confidence above 20°.
     - The analytical onset estimate (`analytical_onset_knockdown`) is
       above the measured onset on all nine multidirectional coupons
-      (+1% to +244%) and 95–99% below it on the UD ones (0.0024–0.0066
-      against 0.13–0.24). The UD collapse comes from its notional
+      (+8% to +244%) and 94–98% below it on the UD ones (0.0043–0.0087
+      against 0.13–0.24). Until the interlaminar shear term was dropped
+      from the tension model these were +1% to +244% and 95–99%
+      (0.0024–0.0066); eight of the thirteen estimates moved, the ones
+      with the shortest wavelengths. The UD collapse comes from its notional
       interface flaw, which spans the whole block of adjacent 0° plies:
       2.43 mm, the full 16-ply thickness, against 0.30 mm on the
       multidirectional coupons. It is flagged as unvalidated in the

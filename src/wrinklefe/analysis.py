@@ -95,7 +95,7 @@ ONSET_ESTIMATE_CAVEAT = (
     "The analytical delamination-onset estimate is unvalidated. Against "
     "the measured damage onset of one study's tension coupons it was "
     "above the measurement on all nine multidirectional coupons, by up "
-    "to about 240%, and 95% to 99% below it on the unidirectional ones: "
+    "to about 240%, and 94% to 98% below it on the unidirectional ones: "
     "its notional interface flaw spans the whole block of adjacent 0-deg "
     "plies, which on a unidirectional laminate is the full thickness. Do "
     "not use it to set an acceptance limit (issue #463)."
@@ -2849,10 +2849,10 @@ class AnalysisResults:
         whole-thickness wave: see ``governing_bound``).
     analytical_onset_knockdown : float or None
         Delamination-onset (first-load-drop) knockdown for tension
-        loading, computed from a curved-beam mode-mixity criterion using
-        ``material.GIc`` and ``material.GIIc``.  ``None`` when the
-        material does not provide both fracture toughnesses or when the
-        loading is compression.  Always strictly below
+        loading, computed from a curved-beam mode I energy criterion
+        using ``material.GIc``.  ``None`` when the material does not
+        provide both fracture toughnesses or when the loading is
+        compression.  Always strictly below
         ``analytical_knockdown``.  **Unvalidated** (issue #463): see
         ``analytical_onset_caveat``.
     analytical_onset_caveat : str or None
@@ -5157,9 +5157,8 @@ class WrinkleAnalysis:
         2. **Matrix tension** (LaRC04 #1, Pinho Eq. 40): Hashin σ₂₂/τ₁₂
            interaction with in-situ strengths (Yt_is, S12_is)
         3. **Out-of-plane delamination** (Timoshenko curved-beam):
-           Combined σ₃₃ (mode I at crest) and τ₁₃ (mode II at inflection),
-           with each interlaminar traction bounded by the interface
-           strength it is compared with (issue #454, below)
+           the interlaminar tension σ₃₃ at the crest, bounded by the
+           interface strength it is compared with (issue #454, below)
 
         The 0-degree ply knockdown is min(KD_fiber, KD_matrix, KD_oop).
         Off-axis plies (±45, 90) are assumed unaffected by the waviness
@@ -5210,7 +5209,6 @@ class WrinkleAnalysis:
         Xt = mat.Xt
         Yt = mat.Yt if mat.Yt else 49.0
         S12 = mat.S12 if mat.S12 else 85.0
-        S13 = mat.S13 if hasattr(mat, "S13") and mat.S13 else S12
 
         # --- Mechanism 1: Fiber tension  cos²θ ---
         kd_fiber = float(np.cos(theta) ** 2)
@@ -5268,39 +5266,40 @@ class WrinkleAnalysis:
 
         # Effective thickness: max consecutive 0-degree plies. With no
         # continuous 0-degree block (n_adj == 0) the curved-beam model
-        # has no fibrous load path to develop interlaminar σ₃₃ / τ₁₃,
-        # so the OOP mechanism is inactive (kd_oop = 1.0).
+        # has no fibrous load path to develop the interlaminar σ₃₃, so
+        # the OOP mechanism is inactive (kd_oop = 1.0).
         n_adj_oop = _max_consecutive_zero_plies(angles)
 
-        # Interlaminar stresses at the 0-block interface (held for both
-        # the stress-based OOP mechanism above AND the new energy-based
+        # Interlaminar tension at the 0-block interface (held for both
+        # the stress-based OOP mechanism above AND the energy-based
         # onset criterion below).  At ``λ = 1`` (applied stress = Xt)
-        # these are the σ₃₃ at the crest and τ₁₃ at the inflection.
+        # this is the σ₃₃ at the crest.
+        #
+        # An interlaminar shear term, τ₁₃ = Xt·h·(2π/λ)³·A at the
+        # inflection, was dropped: it is not dimensionally consistent
+        # (MPa/mm against a strength in MPa), and it governed no
+        # prediction in the validation ledger.
         sigma33 = 0.0
-        tau13 = 0.0
         h_eff_oop = 0.0
         if n_adj_oop == 0 or amplitude <= 1e-12 or wavelength <= 1e-12:
             kd_oop = 1.0
         else:
             # Peak curvature at crest: κ = (2π/λ)² A
             kappa_max = (2.0 * np.pi / wavelength) ** 2 * amplitude
-            # Max curvature gradient at inflection: |dκ/dx| = (2π/λ)³ A
-            dkappa_dx_max = (2.0 * np.pi / wavelength) ** 3 * amplitude
 
             h_eff_oop = n_adj_oop * cfg.ply_thickness
 
-            # σ₃₃ at crest (mode I) and τ₁₃ at inflection (mode II)
+            # σ₃₃ at crest (mode I)
             sigma33 = Xt * h_eff_oop * kappa_max
-            tau13 = Xt * h_eff_oop * dkappa_dx_max
 
-            # Failure indices (peak at different spatial locations).
+            # Failure index.
             #
-            # Each interlaminar traction is bounded by the interface
+            # The interlaminar traction is bounded by the interface
             # strength it is compared with (issue #454). The quadratic
             # interaction 1/sqrt(1 + FI) reads the interlaminar stress as
             # a load the bonded interface keeps carrying, which holds only
             # up to its strength: past it the interface delaminates and
-            # softens (the cohesive-zone picture), shedding σ₃₃ / τ₁₃
+            # softens (the cohesive-zone picture), shedding σ₃₃
             # rather than transmitting more. Read unbounded, the curved-
             # beam stress drove KD_oop to 0.01-0.24 on the steep wrinkles
             # of Dataset M, as if the delamination ended the ply's load
@@ -5310,13 +5309,11 @@ class WrinkleAnalysis:
             # interface has failed the misaligned ply's own fibre / matrix
             # mechanisms set its ultimate. Below the interface strength
             # (FI <= 1, e.g. every OOP-governed Dataset B case) nothing
-            # changes. The unbounded σ₃₃ / τ₁₃ still drive the onset
+            # changes. The unbounded σ₃₃ still drives the onset
             # criterion below.
             FI_s33 = min(sigma33 / Yt, 1.0) ** 2
-            FI_t13 = min(tau13 / S13, 1.0) ** 2
-            FI_max = max(FI_s33, FI_t13)
 
-            kd_oop = 1.0 / np.sqrt(1.0 + FI_max)
+            kd_oop = 1.0 / np.sqrt(1.0 + FI_s33)
 
         # 0-degree ply knockdown: minimum of all three mechanisms
         kd_0 = min(kd_fiber, kd_matrix, kd_oop)
@@ -5327,22 +5324,20 @@ class WrinkleAnalysis:
         # The three-mechanism kd_0 above is the *ultimate* fibre-failure
         # KD.  Embedded-wrinkle tests (Mukhopadhyay 2015) also exhibit an
         # earlier *first-load-drop* corresponding to delamination
-        # initiation at the curved 0-block interface.  We predict that
-        # initiation knockdown with a Benzeggagh-Kenane mode-mixity
-        # criterion driven by the same σ₃₃ / τ₁₃ already computed for
-        # the OOP mechanism, but compared to GIc / GIIc rather than to
-        # the strength allowables Yt / S13.
+        # initiation at the curved 0-block interface.  We estimate that
+        # initiation knockdown with a mode I energy criterion driven by
+        # the σ₃₃ already computed for the OOP mechanism, compared with
+        # GIc rather than with the strength allowable Yt.
         #
         # Derivation (notation: λ = applied stress / Xt):
         #   σ₃₃(λ) = λ · σ₃₃   (above, evaluated at λ = 1)
-        #   τ₁₃(λ) = λ · τ₁₃
         # Energy release rate at a notional interfacial flaw of size a:
-        #   G_I  = σ₃₃² · π · a / (2 · E_3)
-        #   G_II = τ₁₃² · π · a / (2 · G_13)
-        # Both scale as λ².  B-K-like mode-mixity initiation:
-        #   λ²·(G_I/GIc) + (λ²·G_II/GIIc)^η = 1,   η = 1.45
-        # Solved for λ_onset ∈ (0, 1].  If the criterion is satisfied
-        # already at λ < 1, the onset KD is below the ultimate KD.
+        #   G_I  = σ₃₃² · π · a / (2 · E_3),  which scales as λ².
+        # Initiation at G_I = GIc:
+        #   λ²·(G_I/GIc) = 1   →   λ_onset = 1 / sqrt(G_I/GIc), capped at 1.
+        # If the criterion is met at λ < 1, the onset KD is below the
+        # ultimate KD.  (A mode II term driven by the interlaminar shear
+        # τ₁₃ was dropped together with that stress; see above.)
         #
         # Flaw size: a = t_eff (the 0-block thickness ``n_adj * t_ply``).
         # The spec proposed a = t_ply but with that single-ply scale the
@@ -5350,6 +5345,9 @@ class WrinkleAnalysis:
         # i.e. no onset before fibre fracture, which is unphysical.  An
         # embedded delamination at the 0-block interface naturally spans
         # the block thickness, so a = t_eff is the correct local scale.
+        #
+        # The gate still asks for both GIc and GIIc, so an onset is
+        # reported for exactly the materials it was reported for before.
         kd_onset = None
         if (
             mat.GIc is not None
@@ -5358,53 +5356,18 @@ class WrinkleAnalysis:
             and amplitude > 1e-12
             and wavelength > 1e-12
         ):
-            E3 = mat.E3
-            G13 = mat.G13
-            GIc = mat.GIc
-            GIIc = mat.GIIc
             a_flaw = h_eff_oop  # = t_eff = n_adj_oop * ply_thickness
+            R_I = (sigma33 ** 2) * np.pi * a_flaw / (2.0 * mat.E3) / mat.GIc
 
-            G_I_unit = (sigma33 ** 2) * np.pi * a_flaw / (2.0 * E3)
-            G_II_unit = (tau13 ** 2) * np.pi * a_flaw / (2.0 * G13)
-
-            R_I = G_I_unit / GIc
-            R_II = G_II_unit / GIIc
-            eta = 1.45
-
-            # f(λ) = λ²·R_I + (λ²·R_II)^η  -  1.  Monotonically
-            # increasing in λ ∈ (0, ∞).
-            def _bk_criterion(lam: float) -> float:
-                lam2 = lam * lam
-                term_I = lam2 * R_I
-                arg_II = lam2 * R_II
-                term_II = arg_II ** eta if arg_II > 0.0 else 0.0
-                return term_I + term_II - 1.0
-
-            f_at_1 = _bk_criterion(1.0)
-            if f_at_1 <= 0.0:
+            if R_I <= 1.0:
                 # Energy criterion not met even at λ = 1.  No separate
                 # initiation event before fibre fracture; report onset
                 # equal to the ultimate.
                 lam_onset = 1.0
             else:
-                # Bisect in (1e-4, 1] for the unique root.
-                lo, hi = 1.0e-4, 1.0
-                f_lo = _bk_criterion(lo)
-                if f_lo > 0.0:
-                    # Even at vanishing load the criterion is satisfied,
-                    # which would imply zero strength — guard against it.
-                    lam_onset = lo
-                else:
-                    for _ in range(80):
-                        mid = 0.5 * (lo + hi)
-                        f_mid = _bk_criterion(mid)
-                        if f_mid > 0.0:
-                            hi = mid
-                        else:
-                            lo = mid
-                        if hi - lo < 1.0e-6:
-                            break
-                    lam_onset = 0.5 * (lo + hi)
+                # Floor at 1e-4, as the bisection this replaces did, so a
+                # vanishing onset load never reads as exactly zero.
+                lam_onset = max(1.0 / float(np.sqrt(R_I)), 1.0e-4)
 
             kd_onset = float(lam_onset)
 
