@@ -224,7 +224,9 @@ def _build_parser() -> argparse.ArgumentParser:
             "(``tool-flat`` is accepted as an alias for ``tool_flat``). "
             "For ``tool_flat`` the surface resin pockets auto-enable on the "
             "FE path and the amplitude is bounded by "
-            "0.8 * surface_transition_plies * ply_thickness / nz_per_ply. "
+            "0.8 * surface_transition_plies * ply_thickness / nz_per_ply "
+            "(divided by the profile's trough depth fraction when only the "
+            "bottom face is pinned). "
             + ONE_SIDED_TROUGH_ADVICE
         ),
     )
@@ -567,7 +569,21 @@ def _build_parser() -> argparse.ArgumentParser:
             "flat pinned surface (default: 2, must be >= 1). Fewer plies "
             "deepen the pockets but tighten the amplitude bound "
             "0.8 * surface_transition_plies * ply_thickness / nz_per_ply "
-            "(the crest-side transition elements must not invert)."
+            "(the transition elements must not invert; with only the "
+            "bottom face pinned the bound is divided by the profile's "
+            "trough depth fraction)."
+        ),
+    )
+    p_analyze.add_argument(
+        "--tool-flat-free-face-fraction", type=float, default=1.0,
+        dest="tool_flat_free_face_fraction",
+        help=(
+            "tool_flat morphology with one pinned face only: the fraction "
+            "of the amplitude left at the free face (default: 1.0, the "
+            "full-amplitude core; in [0, 1]). Below 1 the core decays "
+            "toward the free face, as for a wrinkle formed over a rod "
+            "against the tool: sharpest next to the flat face, a gentle "
+            "bump on the other. FE geometry only."
         ),
     )
     p_analyze.add_argument(
@@ -1485,6 +1501,10 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         overrides["surface_pocket_side"] = args.surface_pocket_side
     if given("surface_transition_plies"):
         overrides["surface_transition_plies"] = args.surface_transition_plies
+    if given("tool_flat_free_face_fraction"):
+        overrides["tool_flat_free_face_fraction"] = (
+            args.tool_flat_free_face_fraction
+        )
     if given("vf_gradient"):
         overrides["enable_vf_gradient"] = True
     for name in ("vf_nominal", "vf_fiber", "vf_matrix"):

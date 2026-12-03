@@ -14,7 +14,7 @@ issue #N").
 - Headline parity figure (the analytical prediction against the ultimate
   strength): 61 of 74 cases within ±20%, none more than 20% unsafe, and
   all 13 outside the band conservative. Second figure (first-ply FE and
-  onset estimates): 16 of 31 inside. With Mukhopadhyay's three
+  onset estimates): 18 of 31 inside. With Mukhopadhyay's three
   analytical onset estimates added to the headline cases, 62 of 77
   analytical cases are inside. The quarantined Dataset L is in none of
   these counts. See "Consolidated parity chart".
@@ -344,7 +344,7 @@ Current sources:
     first-ply in tension is off-axis matrix cracking, while the measured
     ultimate is fibre-governed after those plies crack. Against a
     measured damage *onset* it is not conservative: on Dataset M it was
-    unsafe on 9 of 12 coupons (−22% to +154%, issue #436). Sensitive to the unmeasured
+    unsafe on 10 of 12 coupons (−10% to +156%, issues #436 and #469). Sensitive to the unmeasured
     decay floor (0.45–0.62 over floors 0.25–0.75 at the literal
     geometry).
   - **Caveats:** effectively one strength point (a batch mean of
@@ -551,13 +551,33 @@ Current sources:
       puts every ply at the peak angle (it equals `uniform` there),
       which these coupons do not have, and it is 32% to 78% conservative
       on them, against −23% to +18% for `graded`.
-    - FE: `tool_flat` with the bottom face pinned flat and a ramp over 15
-      of the 16 plies. This puts the waviness at zero next to the flat
-      face and at full height at the other face, the reverse of the
-      coupons, whose waviness is sharpest next to the flat, rod-side face
-      and leaves only a gentle bump on the other. The FE onset and
-      retention figures below are on this recipe; a geometry-faithful FE
-      recipe is open as issue #469.
+    - FE (issue #469; each case's `fe_recipe` in the ledger):
+      `tool_flat` with the bottom face, the rod side, pinned flat and its
+      surface resin pocket; the shortest ramp that keeps the squeezed
+      elements within the package's inversion bound (4 plies for
+      A = 0.8 mm, 2 for 0.3–0.6 mm and 0.35 mm, 1 for 0.28 mm); and a
+      core that decays from full height at the end of the ramp to a
+      quarter of it at the far face (`tool_flat_free_face_fraction =
+      0.25`). The waviness is then sharpest next to the flat, rod-side
+      face and leaves a gentle bump on the other, as on the coupons.
+      - The far-face bump was not measured. The 0.25 was chosen from the
+        geometry before any case was scored: it gives a far-face slope of
+        5–9° against 20–33° next to the rod. 0 and 0.5 bracket it
+        (sensitivity below).
+      - With only the bottom pinned, the ramp squeezes the elements over
+        the trough lobe (0.29–0.47 of the wrinkle height for these
+        profiles), not the crest, so the bound is set by the trough depth.
+        Before #469 the package applied the crest bound to every side,
+        which would have forced ramps of 3–7 plies.
+      - Until #469 the FE recipe was `tool_flat` with a ramp over 15 of the
+        16 plies from the bottom. That put the waviness at zero next to
+        the flat face and at full height at the other: the reverse of the
+        coupons. It gave first-ply onset errors of −21.7% to +154.0%
+        (median +28.6%, unsafe on 9 of 12) and retention errors of −27%
+        to −58%. Eleven candidate recipes were scored, including ones built
+        from the existing options only; the recipe above was chosen by a
+        rule written down before scoring (the most faithful geometry
+        whose 13 meshes are all valid), not by its score.
   - **Baselines.** Control ultimates 765 MPa (multidirectional) and
     1785 MPa (UD): the values the 2016 paper normalised by. Its ratio
     column (limit point / control ultimate, two decimals) bounds them to
@@ -621,19 +641,39 @@ Current sources:
       only on the non-graded UD path, so it never moved Dataset M's
       floor. Tension no longer reads the kink-band value at all, so no
       compression recalibration can move a tension result.
-  - **First-ply FE against the onset:** unsafe on 9 of 12 scored
-    coupons, from −21.7% to +154.0%, median +28.6%.
-    - Within −22% to +46% on the smaller wrinkles (multidirectional
+  - **First-ply FE against the onset:** unsafe on 10 of 12 scored
+    coupons, from −10.2% to +155.7%, median +26.4% (mean +47.2%).
+    - Within −10% to +43% on the smaller wrinkles (multidirectional
       A ≤ 0.6 mm, UD A = 0.28 mm).
-    - +74% and +134% on the 30° multidirectional pair (A = 0.8 mm), and
-      +154% on the larger UD wrinkle.
+    - +89% and +156% on the 30° multidirectional pair (A = 0.8 mm), and
+      +152% on the larger UD wrinkle.
+    - First ply failure is on the wrinkle flank next to the rod: in the
+      90° ply third from the rod face on the multidirectional coupons, in
+      the second or third ply on the UD ones. On the old, inverted recipe
+      it was the 90° ply near the far face.
     - The limit point marks interlaminar damage, which an intralaminar
       first-ply criterion does not represent; the misses are largest
-      where the dip is deepest.
+      where the dip is deepest. The geometry-faithful recipe made the
+      onset slightly less safe, not safer (mean +41.0% → +47.2%).
   - **First-ply FE retention against the ultimate:** conservative on all
-    13 (−27% to −58%), as on Dataset I.
-  - **Sensitivity.** A ramp over 8 plies instead of 15 lowers every FE
-    onset by 14–21%; nx = 64 instead of 48 moves it by about 1%.
+    13 (−28% to −58%), as on Dataset I.
+  - **Sensitivity.**
+    - The unmeasured far-face bump: with none (`f = 0`) every coupon is
+      unsafe (mean +71.9%, worst +202%); with half the wrinkle height
+      (`f = 0.5`) 10 of 12 are (mean +27.6%, −21.9% to +121%). Every
+      recipe tried, including those built from the existing options
+      only, had a worst case of at least +98%, so the conclusion does not
+      depend on the bump: first-ply FE does not predict this interlaminar
+      onset.
+    - Mesh (M-MD-1, M-MD-6, M-UD-13): nx = 96 instead of 48 lowers the
+      onset by 2.4–3.1% (M-MD-1 becomes +149%); ny = 8 instead of 4 by
+      0–3.9%. Refining through the thickness is not a convergence check
+      for this geometry: the decay is set per ply, so two elements per
+      ply squeeze each ply's step into one thinner element, and the
+      inversion bound then rejects M-MD-1's recipe.
+    - M-UD-13 is +108% to +202% under every recipe tried, which points to
+      its estimated 22° angle, the weakest input, rather than to the
+      geometry.
   - **Caveats:**
     - Peak angles are estimated for 8 of the 13 coupons, including both
       UD groups. The larger UD wrinkles knock down more (0.40 against
@@ -658,8 +698,9 @@ Current sources:
       results JSON and the critical-value search (issue #463,
       `tests/test_onset_caveat.py`).
     - The cohesive-zone onset of issue #453 is the closest comparison:
-      conservative on average (−23%) but up to +52% unsafe on the
-      deepest wrinkle. Developing it into an onset model needs an
+      conservative on average (−22%) but up to +62% unsafe on the
+      deepest wrinkle (−23% and +52% on the inverted pre-#469
+      geometry). Developing it into an onset model needs an
       independent onset dataset (issue #465).
 
 ### Stiffness / modulus validation
@@ -1052,7 +1093,7 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 | D | 4 | +46.4%, +92.3%, 4 | +57.9%, +109.3%, 4 | +70.3%, +138.7%, 4 |
 | E | 9 | +30.4%, +61.2%, 9 | −12.9%, +6.3%, 2 | +4.9%, +25.3%, 6 |
 | L-WM [Q] | 6 | +61.1%, +99.7%, 6 | +42.0%, +64.2%, 6 | +53.6%, +74.1%, 6 |
-| M onset | 12 | +41.0%, +154.0%, 9 | +79.1%, +201.6%, 12 | −23.3%, +52.2%, 2 |
+| M onset | 12 | +47.2%, +155.7%, 10 | +84.0%, +226.8%, 12 | −21.8%, +62.2%, 2 |
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
@@ -1062,7 +1103,7 @@ Findings:
 - Size tracking: none. Spearman rank correlation of each prediction
   with size (D/T on E, amplitude elsewhere) against the measurement's:
   (a) E −0.03 (measured −0.98), C +0.50 (−1.00), D −0.89 (−0.45),
-  L-WM −0.94 (−0.71), M −0.58 (−0.77); (b) undefined on C and D (all
+  L-WM −0.94 (−0.71), M −0.44 (−0.77); (b) undefined on C and D (all
   1.0), E −0.19, L-WM −0.93, M +0.20. On E's six fixed-angle cases
   (15.8–16.7°, D/T 0.026–0.083; measured 0.758 → 0.523) first-ply
   spreads 0.014, (a) and (b) 0.038, and (a) rises with depth (rho
@@ -1075,12 +1116,27 @@ Findings:
   the wrinkled coupons initiate at 410–454 (C) and 755–1452 MPa (D),
   so every knockdown caps at 1. On the UD sets the flat coupon never
   initiates (236 GPa on E, 88 GPa on L-WM); on M (one-sided `tool_flat`
-  dip) it initiates at 312 MPa, above every wrinkled value (103–208),
+  dip) it initiates at 313 MPa, above every wrinkled value (122–182),
   so the wrinkle governs: (b) is the first measure conservative on
-  average against the DIC limit point (−23%), but +52% on the deepest
-  30° dip (M-MD-1, 125 vs 82 MPa).
+  average against the DIC limit point (−22%), but +62% on the deepest
+  30° dip (M-MD-1, 133 vs 82 MPa).
+- Dataset M's row is on the rod-wrinkle FE geometry of issue #469 (a
+  flat rod face, waviness decaying to a gentle far-face bump). On the
+  earlier recipe, which had the waviness the wrong way round, it was
+  first-ply +41.0% (worst +154.0%, 9 unsafe), (a) +79.1% (+201.6%, 12)
+  and (b) −23.3% (+52.2%, 2): the faithful geometry moved every measure
+  slightly toward unsafe and changed no conclusion.
 - Mesh: (b) moves by at most 4% when `nx` or `nz_per_ply` is doubled
-  on D, L-WM and M; on C it drops −11% at 2× `nx` and to 323 MPa at
+  on D and L-WM, and by 2–4% when `nx` or `ny` is doubled on M-MD-1
+  and M-UD-13. It is not mesh-objective on M's shortest wrinkle,
+  M-MD-6 (λ = 2.6 mm): 127, 98, 82, 66 and 58 MPa at `nx` = 48, 72,
+  96, 144 and 192, still falling, as at a stress singularity; the
+  pre-#469 recipe did the same (103 → 69 MPa at `nx` 48 → 96), which
+  the one-case-per-dataset check of issue #453 (on M-MD-1) missed.
+  Refinement there makes (b) more conservative, so the unsafe worst
+  case (M-MD-1, within 2% at 2× `nx`) stands, but a delamination-onset
+  model built on (b) would need a mesh-objective threshold first
+  (issue #465). On C it drops −11% at 2× `nx` and to 323 MPa at
   `nx = 144` (knockdown 0.93, still +38%); E's head-to-head `nx = 16`
   is not converged for it (E-7: 656/549/526/521/517 MPa at `nx`
   16/32/48/64/96; E-3: 591/484/478/475 at 16/48/64/96), so E is scored
@@ -1125,7 +1181,8 @@ Running the script prints both scorecards; headline entries are **E:
 3/3**, **J (FE): 6.2 % / 3.6 % MAE, 4/4** and **K (FE): 4.7 % MAE,
 5/5**. Overall, **61 of the 74** headline cases sit inside the corridor
 and none is more than 20 % unsafe; the 13 outside are all conservative.
-The second figure has **16 of 31** inside; its 8 points more than 20 %
+The second figure has **18 of 31** inside (16 before issue #469 gave
+Dataset M's FE its rod-wrinkle geometry); its 7 points more than 20 %
 unsafe are all Dataset M's first-ply FE onset estimates. On the combined
 chart the count was 77 of 105 (70 before the UD strain budget of issue
 #451, the bending bound of issue #452 and the tension corrections of

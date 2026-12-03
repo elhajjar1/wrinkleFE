@@ -59,6 +59,7 @@ from wrinklefe.analysis import (
     _replace_swept,
 )
 from wrinklefe.core.mesh import mesh_shear_diagnostics
+from wrinklefe.core.morphology import tool_flat_amplitude_bounds
 
 logger = logging.getLogger(__name__)
 
@@ -634,12 +635,19 @@ def _resolve_bounds(
 
     if parameter == "amplitude":
         if cfg.morphology == "tool_flat":
-            bound = (
-                0.999
-                * 0.8
-                * cfg.surface_transition_plies
-                * cfg.ply_thickness
-                / cfg.nz_per_ply
+            # Side-aware ramp bound and, for a decaying core, the core
+            # bound (issue #469); the tighter one caps the search.
+            bound = 0.999 * min(
+                tool_flat_amplitude_bounds(
+                    tool_side=cfg.surface_pocket_side,
+                    surface_transition_plies=cfg.surface_transition_plies,
+                    ply_thickness=cfg.ply_thickness,
+                    nz_per_ply=cfg.nz_per_ply,
+                    wavelength=cfg.wavelength,
+                    width=cfg.width,
+                    n_plies=len(cfg.angles) if cfg.angles else None,
+                    free_face_fraction=cfg.tool_flat_free_face_fraction,
+                )
             )
             if bound < cap:
                 if bracket is not None:
@@ -697,8 +705,9 @@ def _bound_clause(
     if source == "tool_flat_bound":
         return (
             f"The upper bound came from 'tool_flat_bound' ({cap:.6g} "
-            f"mm); above it the crest-side transition elements invert. "
-            f"Increase surface_transition_plies or reduce nz_per_ply."
+            f"mm); above it the tool_flat transition (or decaying core) "
+            f"elements invert. Increase surface_transition_plies or "
+            f"reduce nz_per_ply."
         )
     if source == "user_bracket":
         return "The upper bound came from the explicit bracket."

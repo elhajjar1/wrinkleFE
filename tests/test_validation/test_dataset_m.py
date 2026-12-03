@@ -121,15 +121,16 @@ def fe_onset():
 
 @pytest.mark.slow
 def test_fe_first_ply_onset_errs_both_ways(fe_onset):
-    """Thirteen FE solves. First-ply FE against the measured onset: unsafe
-    on 9 of the 12 scored coupons, from about -22% to about +154%, worst
-    on the largest wrinkles; the docs and the FE caveat quote this."""
+    """Thirteen FE solves on the rod-wrinkle geometry (issue #469).
+    First-ply FE against the measured onset: unsafe on 10 of the 12 scored
+    coupons, from about -10% to about +156%, worst on the largest
+    wrinkles; the docs and the FE caveat quote this."""
     rows, scored = fe_onset
     errs = {k: _err(fe, meas) for k, (fe, meas, _kd) in rows.items()
             if k in scored}
     assert len(errs) == 12
-    assert sum(e > 0.5 for e in errs.values()) == 9
-    assert -25.0 < min(errs.values()) < -18.0
+    assert sum(e > 0.5 for e in errs.values()) == 10
+    assert -15.0 < min(errs.values()) < -5.0
     assert 140.0 < max(errs.values()) < 170.0
     assert 20.0 < statistics.median(errs.values()) < 35.0
     # Within -25 .. +50% except the two largest-amplitude groups.
@@ -138,7 +139,7 @@ def test_fe_first_ply_onset_errs_both_ways(fe_onset):
     assert all(-25.0 < e < 50.0 for e in small)
     from wrinklefe.io.export import FE_STRENGTH_CAVEAT
 
-    assert "unsafe on 9 of 12, by up to about 150%" in FE_STRENGTH_CAVEAT
+    assert "unsafe on 10 of 12, by up to about 150%" in FE_STRENGTH_CAVEAT
 
 
 @pytest.mark.slow

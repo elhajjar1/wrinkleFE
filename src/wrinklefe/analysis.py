@@ -59,6 +59,7 @@ from wrinklefe.core.morphology import (
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,
     WrinklePlacement,
+    tool_flat_amplitude_bounds,
 )
 from wrinklefe.core.penetration_gate import (
     GATE_PRESETS,
@@ -1573,8 +1574,19 @@ class AnalysisConfig:
     # crest-side transition elements compress by ``amplitude /
     # surface_transition_plies`` — so the amplitude is bounded (see
     # ``_validate``): ``A <= 0.8 * surface_transition_plies * ply_thickness /
-    # nz_per_ply``.  Must be >= 1.  Default 2.
+    # nz_per_ply``.  With only the bottom face pinned the ramp squeezes the
+    # trough lobe instead of the crest, so ``A`` there becomes the trough
+    # depth ``tau * A`` (issue #469).  Must be >= 1.  Default 2.
     surface_transition_plies: int = 2
+    # ``tool_flat`` morphology with one pinned face only: the fraction of the
+    # amplitude left at the free (unpinned) face.  ``1.0`` (default) keeps
+    # the full-amplitude core.  Below 1 the core decays linearly from full
+    # amplitude at the end of the transition to this fraction at the free
+    # face: waviness sharpest next to the flat face and a gentler bump on
+    # the other, as in a wrinkle formed over a rod against the tool (issue
+    # #469).  FE geometry only: the analytical path reads the peak angle.
+    # In [0, 1].
+    tool_flat_free_face_fraction: float = 1.0
 
     # ------------------------------------------------------------------
     # Compaction-driven fibre-volume-fraction gradient (issue #379).
@@ -2280,36 +2292,89 @@ class AnalysisConfig:
                 f"AnalysisConfig.surface_transition_plies must be an int "
                 f">= 1, got {self.surface_transition_plies!r}"
             )
+        f_free = self.tool_flat_free_face_fraction
+        if not (
+            isinstance(f_free, (int, float))
+            and not isinstance(f_free, bool)
+            and math.isfinite(f_free)
+            and 0.0 <= f_free <= 1.0
+        ):
+            raise ValueError(
+                "AnalysisConfig.tool_flat_free_face_fraction must be a "
+                f"float in [0, 1], got {f_free!r}"
+            )
         morph = (
             self.morphology.lower().strip()
             if isinstance(self.morphology, str)
             else self.morphology
         )
         if morph == "tool_flat":
-            # Element-inversion bound (verified in the #371 spike): on the
-            # crest side each of the ``surface_transition_plies`` transition
-            # elements compresses by ``amplitude / surface_transition_plies``
-            # over an element height ``ply_thickness / nz_per_ply``, so it
-            # inverts once ``amplitude >= surface_transition_plies *
-            # ply_thickness / nz_per_ply``.  Reject above a safe 0.8 fraction,
-            # naming BOTH remedies.
-            a_safe = (
-                0.8
-                * self.surface_transition_plies
-                * self.ply_thickness
-                / self.nz_per_ply
+            # Element-inversion bound (verified in the #371 spike): each of
+            # the ``surface_transition_plies`` transition elements is
+            # squeezed by ``amplitude / surface_transition_plies`` over an
+            # element height ``ply_thickness / nz_per_ply`` — over the crest
+            # when the top face is pinned, over the shallower trough lobe
+            # (``tau * amplitude``) when only the bottom is (issue #469).
+            # Reject above a safe 0.8 fraction, naming BOTH remedies.
+            n_plies_tf = len(self.angles)
+            if f_free < 1.0:
+                if self.surface_pocket_side == "both":
+                    raise ValueError(
+                        "AnalysisConfig: tool_flat_free_face_fraction < 1 "
+                        "needs one free face, but surface_pocket_side='both' "
+                        "pins both. Pin one face ('top' or 'bottom') or "
+                        "set tool_flat_free_face_fraction=1.0."
+                    )
+                if self.surface_transition_plies >= n_plies_tf - 1:
+                    raise ValueError(
+                        "AnalysisConfig: tool_flat_free_face_fraction < 1 "
+                        "decays the core, but surface_transition_plies="
+                        f"{self.surface_transition_plies} leaves no core in "
+                        f"{n_plies_tf} plies. Use surface_transition_plies "
+                        f"<= {n_plies_tf - 2}."
+                    )
+            a_safe, a_core = tool_flat_amplitude_bounds(
+                tool_side=self.surface_pocket_side,
+                surface_transition_plies=self.surface_transition_plies,
+                ply_thickness=self.ply_thickness,
+                nz_per_ply=self.nz_per_ply,
+                wavelength=self.wavelength,
+                width=self.width,
+                n_plies=n_plies_tf,
+                free_face_fraction=f_free,
             )
             if self.amplitude > a_safe:
+                need = math.ceil(
+                    self.amplitude * self.surface_transition_plies / a_safe
+                    - 1e-9
+                )
+                squeezed = (
+                    "trough-side" if self.surface_pocket_side == "bottom"
+                    else "crest-side"
+                )
                 raise ValueError(
                     "AnalysisConfig: tool_flat amplitude "
                     f"{self.amplitude:.4g} mm exceeds the safe bound "
-                    f"{a_safe:.4g} mm — the crest-side transition elements "
+                    f"{a_safe:.4g} mm — the {squeezed} transition elements "
                     "would invert (negative Jacobian). Either increase "
-                    "surface_transition_plies to >= "
-                    f"{math.ceil(self.amplitude * self.nz_per_ply / (0.8 * self.ply_thickness))} "
+                    f"surface_transition_plies to >= {need} "
                     f"or reduce amplitude below {a_safe:.4g} mm "
                     "(the bound is 0.8 * surface_transition_plies * "
-                    "ply_thickness / nz_per_ply)."
+                    "ply_thickness / nz_per_ply, divided by the trough "
+                    "depth fraction when only the bottom face is pinned)."
+                )
+            if self.amplitude > a_core:
+                raise ValueError(
+                    "AnalysisConfig: tool_flat amplitude "
+                    f"{self.amplitude:.4g} mm exceeds the safe bound "
+                    f"{a_core:.4g} mm for the core's decay toward the free "
+                    "face — its elements would invert (negative Jacobian). "
+                    "Raise tool_flat_free_face_fraction, reduce "
+                    "surface_transition_plies or nz_per_ply, or reduce the "
+                    "amplitude (the bound is 0.8 * (n_plies - 1 - "
+                    "surface_transition_plies) * ply_thickness / nz_per_ply "
+                    "/ (1 - tool_flat_free_face_fraction), divided again by "
+                    "the trough depth fraction when the top face is pinned)."
                 )
             # tool_flat is a single-wrinkle FE morphology whose pockets and
             # decay are not verified in combination with the multi-wrinkle
@@ -3846,6 +3911,7 @@ class WrinkleAnalysis:
                         Literal["top", "bottom", "both"], cfg.surface_pocket_side
                     ),
                     surface_transition_plies=cfg.surface_transition_plies,
+                    free_face_fraction=cfg.tool_flat_free_face_fraction,
                 )
             results.wrinkle_config = wrinkle_config
 

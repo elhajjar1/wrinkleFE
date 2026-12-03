@@ -502,6 +502,23 @@ def test_analyze_surface_transition_plies_maps_into_config():
     assert cfg.surface_transition_plies == 4
 
 
+def test_analyze_free_face_fraction_maps_into_config():
+    """--tool-flat-free-face-fraction threads into AnalysisConfig (#469)."""
+    captured, patcher = _stub_analysis_run()
+    with patcher:
+        cli_main([
+            "analyze", "--morphology", "tool-flat",
+            "--amplitude", "0.3", "--surface-pocket-side", "bottom",
+            "--surface-transition-plies", "3",
+            "--tool-flat-free-face-fraction", "0.25",
+            "--analytical-only",
+        ])
+
+    cfg = captured["config"]
+    assert cfg.tool_flat_free_face_fraction == 0.25
+    assert cfg.surface_pocket_side == "bottom"
+
+
 def test_analyze_tool_flat_amplitude_bound_rejected():
     """An amplitude above the tool_flat inversion bound exits with code 2
     (the actionable ValueError from AnalysisConfig validation)."""

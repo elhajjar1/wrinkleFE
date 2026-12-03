@@ -123,12 +123,12 @@ def test_the_worst_cases_sit_where_the_exclusion_says():
     assert 55.0 <= _worst("L-WM", "progressive_peak") <= 75.0
     assert 65.0 <= _worst("L-WM", "czm_initiation") <= 85.0
     assert all(_unsafe("L-WM", m) == 6 for m in _MEASURES)
-    # Tension damage onset (M): a peak load is not an onset (every coupon
-    # unsafe); the CZM onset is conservative on average but still unsafe
-    # on the deepest dip.
-    assert 190.0 <= _worst("M", "progressive_peak") <= 215.0
+    # Tension damage onset (M, on the rod-wrinkle geometry of issue #469):
+    # a peak load is not an onset (every coupon unsafe); the CZM onset is
+    # conservative on average but still unsafe on the deepest dip.
+    assert 215.0 <= _worst("M", "progressive_peak") <= 240.0
     assert _unsafe("M", "progressive_peak") == 12
-    assert 45.0 <= _worst("M", "czm_initiation") <= 60.0
+    assert 55.0 <= _worst("M", "czm_initiation") <= 70.0
     assert _unsafe("M", "czm_initiation") == 2
     assert sum(_errors("M", "czm_initiation")) / 12 < -15.0
     # UD glass (E): the one set where the peak load stays within the bar.

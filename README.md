@@ -238,7 +238,8 @@ the docs and the dataclass cannot drift.
 | `transverse_mode` | name | `"uniform"` | Through-width (transverse, y-direction) wrinkle-surface envelope `f(y)`. `"uniform"` (default) builds the bare x-only wrinkle. The non-uniform modes wrap the profile in a `WrinkleSurface3D` so the crest amplitude varies across the specimen width: `"gaussian_decay"` decays it toward the edges (localized mid-width defect), `"sinusoidal_y"` ripples it across the width, and `"elliptical"` confines it to a mid-width patch. **FE-only** — a non-uniform mode requires `analytical_only=False` and is not yet combinable with multi-wrinkle (`wrinkles`) or `enable_czm` (both rejected at construction). | one of `uniform`, `gaussian_decay`, `sinusoidal_y`, `elliptical` |
 | `transverse_span` | mm | `None` | Specimen width `span_y` seen by the transverse envelope. `None` tracks `domain_width` so the envelope always spans the meshed y-extent. Ignored when `transverse_mode == "uniform"`. | finite and > 0 when set |
 | `transverse_width` | mm | `None` | Transverse localization half-width `width_y`: the Gaussian 1/e length for `"gaussian_decay"` and the ellipse half-width for `"elliptical"` (ignored by `"uniform"`/`"sinusoidal_y"`). `None` resolves to `span_y / 4` — a localized mid-width patch whose amplitude has fallen to `exp(−4) ≈ 0.018` of the crest at the edges (`gaussian_decay`) or that occupies the central half of the width (`elliptical`). | finite and > 0 when set |
-| `surface_transition_plies` | count | `2` | `tool_flat` morphology only: number of plies over which the amplitude ramps linearly from the full-amplitude core to zero at the pinned (tool-flat) surface. A short transition concentrates the full-amplitude trough mismatch into a thin surface band (significant resin pockets), but the crest-side transition elements compress by `amplitude / surface_transition_plies`, so the amplitude is bounded: `amplitude ≤ 0.8 · surface_transition_plies · ply_thickness / nz_per_ply` (enforced at construction; exceed it and the message names both remedies). | integer ≥ 1 |
+| `surface_transition_plies` | count | `2` | `tool_flat` morphology only: number of plies over which the amplitude ramps linearly from the full-amplitude core to zero at the pinned (tool-flat) surface. A short transition concentrates the full-amplitude trough mismatch into a thin surface band (significant resin pockets), but the transition elements compress by `amplitude / surface_transition_plies`, so the amplitude is bounded: `amplitude ≤ 0.8 · surface_transition_plies · ply_thickness / nz_per_ply` (enforced at construction; exceed it and the message names both remedies). With only the bottom face pinned the ramp squeezes the trough lobe rather than the crest, so the bound is divided by the profile's trough depth fraction τ (0.29–0.47 for Dataset M's wrinkles). | integer ≥ 1 |
+| `tool_flat_free_face_fraction` | dimensionless | `1.0` | `tool_flat` morphology with one pinned face only: the fraction of the amplitude left at the free face. `1.0` keeps the full-amplitude core; below 1 the core decays linearly toward the free face, so the waviness is sharpest next to the flat face and a gentler bump remains on the other (a wrinkle formed over a rod against the tool, issue #469). FE geometry only. The decaying core is bounded like the ramp: `amplitude · (1 − f) ≤ 0.8 · (n_plies − 1 − surface_transition_plies) · ply_thickness / nz_per_ply`. | in `[0, 1]`; `< 1` needs one free face |
 
 Peak fibre misalignment: `θ_max ≈ arctan(2πA/λ)` (exact for a pure
 cosine; dimensionless because A and λ share the mm length unit). See the
@@ -488,7 +489,22 @@ On the crest side the `surface_transition_plies` transition elements
 bounded — `amplitude ≤ 0.8 · surface_transition_plies · ply_thickness /
 nz_per_ply`; beyond it the elements would invert and construction fails
 with a message naming both remedies (more transition plies, or a smaller
-amplitude).
+amplitude). With only the bottom face pinned the ramp rises going up, so
+the crest elements stretch and only those over the trough lobe compress;
+the bound is then divided by the profile's trough depth fraction τ (the
+deepest trough as a fraction of `amplitude`, 0.29–0.47 for Dataset M's
+wrinkles), which allows a shorter ramp.
+
+With one face pinned, `tool_flat_free_face_fraction=f < 1` replaces the
+full-amplitude core with one that decays linearly from full amplitude at
+the end of the ramp to `f · amplitude` at the free face. That is the
+geometry of a wrinkle formed over a rod against the tool: a flat,
+resin-filled face over the sharpest waviness and a gentle bump on the
+other face. Dataset M's FE recipe uses it, pinned at the bottom with
+`f = 0.25` (issue #469). The decaying core has its own inversion bound,
+`amplitude · (1 − f) ≤ 0.8 · (n_plies − 1 − surface_transition_plies) ·
+ply_thickness / nz_per_ply`; it is FE geometry only, and the analytical
+path still reads the peak angle.
 
 Those compressed crest-side elements are exactly what the **compaction
 Vf gradient** models (issue #379): set `enable_vf_gradient=True` and the
@@ -780,6 +796,7 @@ wrinklefe analyze --morphology tool-flat --amplitude 0.25 \
 | `--resin-pocket` | `enable_resin_pocket` | Crest resin lens (FE-only) |
 | `--surface-resin-pockets` / `--surface-pocket-side {top,bottom,both}` | `enable_surface_resin_pockets` / `surface_pocket_side` | Tool-flat surface pockets (FE-only). Auto-enabled for `--morphology tool-flat` |
 | `--surface-transition-plies N` | `surface_transition_plies` | `tool_flat` only: amplitude-ramp width (≥ 1, default 2); bounds the amplitude |
+| `--tool-flat-free-face-fraction F` | `tool_flat_free_face_fraction` | `tool_flat` with one pinned face only: amplitude fraction left at the free face (default 1.0); below 1 the core decays toward it |
 | `--vf-gradient` | `enable_vf_gradient` | Compaction Vf / ply-thickness gradient (FE-only, `tool_flat` only); supersedes the binary surface pockets |
 | `--vf-nominal V` / `--vf-fiber F` / `--vf-matrix M` | `vf_nominal` / `vf_fiber` / `vf_matrix` | Ratio anchor and constituents; omit to use the material card's documented values |
 | `--progressive` / `--increments N` | `enable_progressive_damage` / `progressive_n_increments` | Load-stepping ultimate strength (FE-only) |
@@ -1218,9 +1235,9 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 16 of its 31 points fall
-inside the band. The 8 more than 20% unsafe are all first-ply FE onset
-estimates on Dataset M, +23% to +154% against the measured damage
+Mukhopadhyay's analytical onset estimate. 18 of its 31 points fall
+inside the band. The 7 more than 20% unsafe are all first-ply FE onset
+estimates on Dataset M, +26% to +156% against the measured damage
 onset, as the FE warning and the guidance state.
 
 No analytical point falls outside the band on the unsafe side. On
@@ -1256,7 +1273,7 @@ embedded (mid-plane) wrinkles by up to +100%.
 > +92% (the head-to-head in
 > `validation/strength_error_summary.py`, section 4). In tension the
 > first-ply FE is an onset estimate: against Dataset M's measured damage
-> onset it was unsafe on 9 of 12 coupons, by up to +154%. For an
+> onset it was unsafe on 10 of 12 coupons, by up to +156%. For an
 > embedded wrinkle under flat surfaces no FE strength path is offered at
 > all: the two size-aware candidates (progressive peak load,
 > cohesive-zone delamination onset) stayed unsafe on every such dataset,

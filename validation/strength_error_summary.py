@@ -296,14 +296,19 @@ def fe_larc05_calvo_section() -> None:
           "(conservative by construction)\n")
 
 
-#: Dataset M's FE recipe (issue #436): ``tool_flat`` pinned flat at the
-#: bottom with a ramp over 15 of the 16 plies. It puts the waviness at zero
-#: next to the flat face and at full height at the other, the reverse of the
-#: coupons (sharpest next to the flat, rod-side face; a gentle bump on the
-#: other face); a geometry-faithful recipe is issue #469.
-_M_FE_RECIPE = dict(nx=48, ny=4, nz_per_ply=1, morphology="tool_flat",
-                    surface_pocket_side="bottom", surface_transition_plies=15,
-                    enable_surface_resin_pockets=True)
+#: Dataset M's FE mesh (issue #436). The geometry is each case's own
+#: ``fe_recipe`` in the ledger (issue #469): ``tool_flat`` pinned flat at
+#: the bottom (the rod face, resin-filled), the shortest ramp that keeps the
+#: squeezed trough-side elements within the package's inversion bound, and
+#: a core decaying to a quarter of the wrinkle height at the far face, so
+#: the waviness is sharpest next to the rod and a gentle bump remains on the
+#: other face, as on the coupons.
+_M_FE_MESH = dict(nx=48, ny=4, nz_per_ply=1, enable_surface_resin_pockets=True)
+
+
+def m_fe_recipe(case: dict) -> dict:
+    """Dataset M's FE overrides for one ledger case: mesh and geometry."""
+    return {**_M_FE_MESH, **case["fe_recipe"]}
 
 
 @functools.cache
@@ -326,7 +331,8 @@ def fe_onset_elhajjar_shams() -> dict[str, tuple[float, float, float]]:
         if not ds["name"].startswith("elhajjar_shams_2016"):
             continue
         for case in ds["cases"]:
-            kd, onset = _fe_first_ply(case_config(ds, case), **_M_FE_RECIPE)
+            kd, onset = _fe_first_ply(case_config(ds, case),
+                                      **m_fe_recipe(case))
             out[case["case"]] = (onset, float(case["measured_onset_MPa"]), kd)
     return out
 

@@ -62,6 +62,93 @@ Table 3 and the analytical model in Elhajjar (2025) Eq. 8.
 """
 
 
+# ======================================================================
+# tool_flat element-inversion bounds
+# ======================================================================
+
+#: Fraction of the element height a ``tool_flat`` decay step may consume
+#: before the amplitude is rejected (the margin the #371 spike verified).
+TOOL_FLAT_SAFE_FRACTION = 0.8
+
+
+def gaussian_sinusoid_trough_fraction(wavelength: float, width: float) -> float:
+    """Depth of the Gaussian-sinusoid's deepest trough, as a fraction of *A*.
+
+    The profile ``A exp(-x^2/w^2) cos(2 pi x / lambda)`` peaks at ``A`` on
+    its centreline and dips to ``-tau A`` in the two trough lobes beside
+    it. The first lobe is the deepest (every later lobe sits under a
+    smaller envelope), so ``tau`` is its minimum, found by sampling
+    ``lambda/4 <= x <= 3 lambda/4``. It is between 0 and 1: about 0.29 to
+    0.47 for the rod-made wrinkles of Dataset M, and close to 1 when the
+    envelope is much wider than the wavelength.
+    """
+    lam = float(wavelength)
+    w = float(width)
+    if not (lam > 0.0 and w > 0.0):
+        return 1.0
+    x = np.linspace(0.25 * lam, 0.75 * lam, 4097)
+    z = np.exp(-((x / w) ** 2)) * np.cos(2.0 * np.pi * x / lam)
+    return float(min(1.0, max(0.0, -float(z.min()))))
+
+
+def tool_flat_amplitude_bounds(
+    *,
+    tool_side: str,
+    surface_transition_plies: int,
+    ply_thickness: float,
+    nz_per_ply: int,
+    wavelength: float,
+    width: float,
+    n_plies: int | None = None,
+    free_face_fraction: float = 1.0,
+) -> tuple[float, float]:
+    """Largest ``tool_flat`` amplitudes that keep every element positive.
+
+    The decay changes by a step between neighbouring plies, and that step
+    falls across one element of height ``ply_thickness / nz_per_ply``. Where
+    the decay falls going up the laminate, the element over the wrinkle
+    crest is squeezed by ``A * step``; where it rises, the crest element is
+    stretched and the one over the deepest trough is squeezed by
+    ``tau * A * step``, with ``tau`` from
+    :func:`gaussian_sinusoid_trough_fraction`. Each bound keeps that
+    squeeze to :data:`TOOL_FLAT_SAFE_FRACTION` of the element height.
+
+    Returns ``(ramp_bound, core_bound)`` in mm.
+
+    - ``ramp_bound``: the transition next to a pinned face. A top pinned
+      face (``"top"`` or ``"both"``) ramps down going up, so its crest is
+      squeezed: ``A <= 0.8 s t / nz``. A bottom-only pin ramps up, so only
+      the trough lobe is squeezed: ``tau A <= 0.8 s t / nz`` (issue #469).
+    - ``core_bound``: the core's decay toward the free face when
+      ``free_face_fraction`` ``f < 1``, a step of ``(1 - f) / (n - 1 - s)``
+      per ply. Infinite when ``f == 1`` (a flat core). It needs
+      ``n_plies``.
+    """
+    s = int(surface_transition_plies)
+    h_el = float(ply_thickness) / max(int(nz_per_ply), 1)
+    tau = gaussian_sinusoid_trough_fraction(wavelength, width)
+    ramp_factor = tau if tool_side == "bottom" else 1.0
+    ramp = (
+        TOOL_FLAT_SAFE_FRACTION * s * h_el / ramp_factor
+        if ramp_factor > 0 else float("inf")
+    )
+    core = float("inf")
+    f = float(free_face_fraction)
+    if f < 1.0 and n_plies is not None and tool_side in ("top", "bottom"):
+        n_core = int(n_plies) - 1 - s
+        if n_core <= 0:
+            core = 0.0
+        else:
+            # Bottom pin: the core decays going up, squeezing the crest.
+            # Top pin: it rises going up, squeezing the trough lobe.
+            core_factor = (1.0 if tool_side == "bottom" else tau) * (1.0 - f)
+            core = (
+                TOOL_FLAT_SAFE_FRACTION * n_core * h_el / core_factor
+                if core_factor > 0 else float("inf")
+            )
+    return float(ramp), float(core)
+
+
 def _profile_at_half_amplitude(
     profile: WrinkleProfile | WrinkleSurface3D,
 ) -> WrinkleProfile | WrinkleSurface3D:
@@ -189,7 +276,9 @@ class WrinkleConfiguration:
       full amplitude like ``"uniform"`` — so it shares uniform's
       M_f = 1.0 and analytical knockdown — but the pinned flat surface
       makes the trough gap ≈ the full amplitude, producing *significant*
-      surface resin pockets (issue #371).
+      surface resin pockets (issue #371). With one face pinned,
+      ``free_face_fraction < 1`` lets the core decay toward the free face
+      instead (issue #469).
 
     The aggregate morphology factor for N wrinkles uses the geometric-mean
     normalisation from the N-wrinkle extension (Eq. 12)::
@@ -219,6 +308,14 @@ class WrinkleConfiguration:
         ``"tool_flat"`` mode only: number of plies over which the
         amplitude ramps linearly from the full-amplitude core to zero at
         the pinned surface. Must be >= 1. Default 2.
+    free_face_fraction : float, optional
+        ``"tool_flat"`` mode with one pinned face only: the fraction of
+        the amplitude left at the free (unpinned) face. ``1.0`` (default)
+        keeps the full-amplitude core. Below 1 the core decays linearly
+        from full amplitude at the end of the transition to this fraction
+        at the free face: waviness sharpest next to the flat, pinned face
+        and a gentler bump on the other, as in a wrinkle formed over a
+        rod against the tool (issue #469). Must be in ``[0, 1]``.
     decay_floor : float, optional
         Dimensionless fraction in ``[0, 1]`` used only by the ``"graded"``
         decay mode: the minimum fraction of the wrinkle amplitude retained
@@ -298,6 +395,7 @@ class WrinkleConfiguration:
         amplitude_profile_axis: Literal["x", "y"] = "x",
         tool_side: Literal["top", "bottom", "both"] = "top",
         surface_transition_plies: int = 2,
+        free_face_fraction: float = 1.0,
     ) -> None:
         if not wrinkles:
             raise ValueError("At least one WrinklePlacement is required.")
@@ -333,6 +431,23 @@ class WrinkleConfiguration:
             )
         self.tool_side: str = tool_side
         self.surface_transition_plies: int = int(surface_transition_plies)
+        # ``free_face_fraction`` (tool_flat, one pinned face): amplitude
+        # fraction left at the free face; 1.0 keeps the flat-top core.
+        if not (0.0 <= float(free_face_fraction) <= 1.0):
+            raise ValueError(
+                "free_face_fraction must be in [0, 1], got "
+                f"{free_face_fraction}"
+            )
+        if (
+            decay_mode == "tool_flat"
+            and float(free_face_fraction) < 1.0
+            and tool_side == "both"
+        ):
+            raise ValueError(
+                "free_face_fraction < 1 needs one free face; "
+                "tool_side='both' pins both"
+            )
+        self.free_face_fraction: float = float(free_face_fraction)
         # Decay floor for graded mode: minimum fraction of amplitude at
         # surface plies (0.0 = full decay to zero, 1.0 = uniform).
         # Physically: surface plies retain some waviness even far from
@@ -869,7 +984,20 @@ class WrinkleConfiguration:
                 bot = np.ones_like(pf)
             # "both" pins each surface; the min keeps the core at 1 while
             # each face ramps to 0 independently.
-            return np.asarray(np.minimum(top, bot))
+            decay = np.minimum(top, bot)
+            f = self.free_face_fraction
+            n_core = top_ply - s_trans
+            if f < 1.0 and self.tool_side != "both" and n_core > 0:
+                # One pinned face and a free one (issue #469): the core
+                # decays linearly from 1 at the end of the transition to
+                # ``f`` at the free face, so the waviness is sharpest next
+                # to the flat face and a gentler bump remains on the other.
+                depth = pf - s_trans if self.tool_side == "bottom" else (
+                    top_ply - s_trans - pf
+                )
+                core = 1.0 - (1.0 - f) * np.clip(depth / n_core, 0.0, 1.0)
+                decay = np.minimum(decay, core)
+            return np.asarray(decay)
 
         if self.decay_mode == "graded":
             if n_plies <= 1:
@@ -1197,6 +1325,7 @@ class WrinkleConfiguration:
         amplitude_profile_axis: Literal["x", "y"] = "x",
         tool_side: Literal["top", "bottom", "both"] = "top",
         surface_transition_plies: int = 2,
+        free_face_fraction: float = 1.0,
     ) -> WrinkleConfiguration:
         """Create a dual-wrinkle configuration from a morphology name.
 
@@ -1211,8 +1340,8 @@ class WrinkleConfiguration:
             ``'uniform'``, ``'graded'``, or ``'tool_flat'``.
             Case-insensitive.  The single-wrinkle modes (``'uniform'``,
             ``'graded'``, ``'tool_flat'``) place one wrinkle at the mid
-            interface; ``'tool_flat'`` additionally consults ``tool_side``
-            and ``surface_transition_plies``.
+            interface; ``'tool_flat'`` additionally consults ``tool_side``,
+            ``surface_transition_plies`` and ``free_face_fraction``.
         profile : WrinkleProfile or WrinkleSurface3D
             Wrinkle geometry (shared by both wrinkles).
         interface1 : int
@@ -1261,6 +1390,9 @@ class WrinkleConfiguration:
                 amplitude_profile_axis=amplitude_profile_axis,
                 tool_side=tool_side,
                 surface_transition_plies=surface_transition_plies,
+                free_face_fraction=(
+                    free_face_fraction if key == "tool_flat" else 1.0
+                ),
             )
 
         # Dual-wrinkle morphologies: phase-offset pair
