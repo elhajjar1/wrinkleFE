@@ -90,6 +90,32 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- Validation — **Dataset M's FE geometry follows the coupons** (issue
+  #469). The rod-made wrinkles are sharpest next to the flat,
+  resin-filled rod face and leave a gentle bump on the other face; the
+  old FE recipe (`tool_flat` pinned at the bottom with a 15-ply ramp)
+  had the waviness the wrong way round. Each Dataset M case now carries
+  an `fe_recipe` in the ledger: the bottom (rod) face pinned, the
+  shortest ramp the side-aware bound allows (1–4 plies) and
+  `tool_flat_free_face_fraction = 0.25`, a far-face bump chosen from the
+  geometry before scoring (the bump was not measured). Only Dataset M's
+  FE numbers move; the analytical recipe (`graded`) and every analytical
+  pin, margin and headline count are unchanged.
+  - First-ply FE against the measured damage onset: unsafe on 10 of 12
+    (was 9), −10.2% to +155.7%, median +26.4% (was −21.7% to +154.0%,
+    median +28.6%). Retention against the ultimate stays conservative
+    on all 13 (−28% to −58%). With no far-face bump the worst case is
+    +202%, with half the wrinkle height +121%.
+  - Size-aware study (ledger `size_aware_fe`, Dataset M block
+    re-pinned): progressive peak +84.0% mean, worst +226.8% (was
+    +79.1%, +201.6%); cohesive-zone onset −21.8% mean, worst +62.2%,
+    2 unsafe (was −23.3%, +52.2%, 2).
+  - `FE_STRENGTH_CAVEAT` now says "unsafe on 10 of 12" and "about 225%
+    and 60%" for the tension onset; the second parity figure has 18 of
+    31 points inside ±20% (was 16).
+  - The faithful geometry is slightly less safe, not safer: first-ply
+    FE does not predict this interlaminar onset whatever the
+    through-thickness shape.
 - Tension model — **the interlaminar shear term is dropped.** The
   out-of-plane mechanism compared `τ13 = Xt·h·(2π/λ)³·A` with an
   interlaminar shear strength, but that expression is in MPa/mm, not

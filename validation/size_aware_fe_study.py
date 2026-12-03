@@ -87,7 +87,10 @@ _INIT_STRAIN = 1.0e-4
 
 #: Mesh overrides for (b) where the head-to-head mesh does not converge the
 #: initiation load. Mesh check (one case per dataset, doubling nx, and
-#: doubling nz_per_ply): C, D, L-WM and M move by at most 4 %; Dataset E's
+#: doubling nz_per_ply): C, D, L-WM and M move by at most 4 % -- except
+#: M's shortest wrinkle, M-MD-6, which keeps falling with nx (127 -> 58
+#: MPa at nx = 48 -> 192, issue #469: not mesh-objective; refinement only
+#: makes it more conservative, so no override); Dataset E's
 #: nx = 16 (3 mm columns on E-7) does not -- E-7 656 -> 549 -> 526 -> 521
 #: -> 517 MPa at nx = 16/32/48/64/96, E-3 591 -> 484 -> 478 -> 475 at
 #: nx = 16/48/64/96 -- so E is scored at nx = 48 (within 2 % of nx = 96).

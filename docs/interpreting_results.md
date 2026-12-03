@@ -678,7 +678,7 @@ interpolation of the scan curve."*
   search's `onset_knockdown` objective) to set it: it is unvalidated,
   and unsafe or wildly low on Dataset M (issue #463). The closest
   estimate is the FE cohesive-zone onset of issue #453, conservative
-  on average on Dataset M (−23%) but up to +52% unsafe on the
+  on average on Dataset M (−22%) but up to +62% unsafe on the
   deepest wrinkle; a real onset model is issue #465.
 - **Stiffness-critical checks** — `modulus_retention_global`, not
   `modulus_retention`.
@@ -825,7 +825,7 @@ conservative on all 13 (−28% to −58%), as on Dataset I: that is the
 onset. Angles marked ~ are estimated, not measured. The far-face bump
 was not measured: leaving none (`f = 0`) makes every coupon unsafe, worst
 +202%, and half the height (`f = 0.5`) gives 10 of 12, worst +121%.
-Doubling nx or ny lowers the onset by at most 4%. Before issue #469 the FE recipe had
+Doubling nx or ny lowers the first-ply onset by at most 4%. Before issue #469 the FE recipe had
 the waviness the wrong way round (zero next to the flat face, full
 height at the other) and was unsafe on 9 of 12, −22% to +154%; the
 faithful geometry is slightly less safe, not safer.
@@ -880,7 +880,7 @@ Signed error against the measurement; "unsafe" = above +0.5%:
 | D Wang, MD compression (4) | +46.4%, worst +92.3%, 4 unsafe | +57.9%, worst **+109.3%**, 4 unsafe | +70.3%, worst **+138.7%**, 4 unsafe |
 | E Li 2024, UD glass (9) | +30.4%, worst +61.2%, 9 unsafe | −12.9%, worst **+6.3%**, 2 unsafe | +4.9%, worst **+25.3%**, 6 unsafe |
 | *L-WM Krishnappa, wet lay-up UD, embedded (6), quarantined* | +61.1%, worst +99.7%, 6 unsafe | +42.0%, worst **+64.2%**, 6 unsafe | +53.6%, worst **+74.1%**, 6 unsafe |
-| M Elhajjar & Shams, tension damage onset, MPa (12) | +41.0%, worst +154%, 9 unsafe | +79.1%, worst **+201.6%**, 12 unsafe | −23.3%, worst **+52.2%**, 2 unsafe |
+| M Elhajjar & Shams, tension damage onset, MPa (12) | +47.2%, worst +156%, 10 unsafe | +84.0%, worst **+226.8%**, 12 unsafe | −21.8%, worst **+62.2%**, 2 unsafe |
 
 Neither measure reaches a worst case of +15% on these sets, and
 neither tracks wrinkle size: on Dataset E's six fixed-angle cases
@@ -892,12 +892,18 @@ response. On the multidirectional coupons (C, D) the CZM onset sees the
 coupon, not the wrinkle: the interface reaches its strength at the free
 edges of a near-flat coupon at 459 MPa (C) and 1486 MPa (D), above the
 pristine coupon's own peak, so every knockdown caps at 1. On Dataset M
-the wrinkle does govern (a near-flat coupon initiates at 312 MPa, above
+the wrinkle does govern (a near-flat coupon initiates at 313 MPa, above
 every wrinkled value) and the onset is conservative on average, but
-still +52% on the deepest 30° dip, and a peak load is not an onset at
-all (+202%). Mesh: the CZM onset moves by at most 4% when `nx` or
-`nz_per_ply` is doubled on C, D, L-WM and M; E was scored at `nx = 48`
-(E-7: 656/549/526/521/517 MPa at `nx` 16/32/48/64/96). The
+still +62% on the deepest 30° dip, and a peak load is not an onset at
+all (+227%). Dataset M's rows are on the rod-wrinkle FE geometry of
+issue #469; on the earlier, inverted geometry they were −23% (worst
++52%) and +79% (worst +202%). Mesh: the CZM onset moves by at most 4% when `nx` or
+`nz_per_ply` is doubled on D and L-WM and on two of the three M cases
+checked, and by −11% on C; E was scored at `nx = 48` (E-7:
+656/549/526/521/517 MPa at `nx` 16/32/48/64/96). On M's shortest
+wrinkle (M-MD-6, λ = 2.6 mm) it keeps falling with refinement (127 MPa
+at `nx = 48`, 58 MPa at 192), as at a stress singularity: more
+conservative, but not mesh-objective. The
 multidirectional progressive runs (C, D, M and their pristine coupons)
 report `converged = False`: the equilibrium loop hit its iteration cap
 on post-peak increments.

@@ -622,7 +622,7 @@ FE_STRENGTH_CAVEAT = (
     "the load at cohesive-zone delamination onset, were scored on the same "
     "cases and stayed unsafe, by up to about 110% and 140% on two "
     "multidirectional compression studies, about 65% and 75% on the wet "
-    "lay-up laminate, and about 200% and 50% against the measured tension "
+    "lay-up laminate, and about 225% and 60% against the measured tension "
     "damage onset; only on the UD glass series did the peak load stay "
     "within 15% (worst +6%), by a conservative offset rather than by "
     "responding to the wrinkle's depth. Use the analytical knockdown there."

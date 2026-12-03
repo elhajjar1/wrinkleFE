@@ -698,8 +698,9 @@ Current sources:
       results JSON and the critical-value search (issue #463,
       `tests/test_onset_caveat.py`).
     - The cohesive-zone onset of issue #453 is the closest comparison:
-      conservative on average (−23%) but up to +52% unsafe on the
-      deepest wrinkle. Developing it into an onset model needs an
+      conservative on average (−22%) but up to +62% unsafe on the
+      deepest wrinkle (−23% and +52% on the inverted pre-#469
+      geometry). Developing it into an onset model needs an
       independent onset dataset (issue #465).
 
 ### Stiffness / modulus validation
@@ -1092,7 +1093,7 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 | D | 4 | +46.4%, +92.3%, 4 | +57.9%, +109.3%, 4 | +70.3%, +138.7%, 4 |
 | E | 9 | +30.4%, +61.2%, 9 | −12.9%, +6.3%, 2 | +4.9%, +25.3%, 6 |
 | L-WM [Q] | 6 | +61.1%, +99.7%, 6 | +42.0%, +64.2%, 6 | +53.6%, +74.1%, 6 |
-| M onset | 12 | +41.0%, +154.0%, 9 | +79.1%, +201.6%, 12 | −23.3%, +52.2%, 2 |
+| M onset | 12 | +47.2%, +155.7%, 10 | +84.0%, +226.8%, 12 | −21.8%, +62.2%, 2 |
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
@@ -1102,7 +1103,7 @@ Findings:
 - Size tracking: none. Spearman rank correlation of each prediction
   with size (D/T on E, amplitude elsewhere) against the measurement's:
   (a) E −0.03 (measured −0.98), C +0.50 (−1.00), D −0.89 (−0.45),
-  L-WM −0.94 (−0.71), M −0.58 (−0.77); (b) undefined on C and D (all
+  L-WM −0.94 (−0.71), M −0.44 (−0.77); (b) undefined on C and D (all
   1.0), E −0.19, L-WM −0.93, M +0.20. On E's six fixed-angle cases
   (15.8–16.7°, D/T 0.026–0.083; measured 0.758 → 0.523) first-ply
   spreads 0.014, (a) and (b) 0.038, and (a) rises with depth (rho
@@ -1115,12 +1116,27 @@ Findings:
   the wrinkled coupons initiate at 410–454 (C) and 755–1452 MPa (D),
   so every knockdown caps at 1. On the UD sets the flat coupon never
   initiates (236 GPa on E, 88 GPa on L-WM); on M (one-sided `tool_flat`
-  dip) it initiates at 312 MPa, above every wrinkled value (103–208),
+  dip) it initiates at 313 MPa, above every wrinkled value (122–182),
   so the wrinkle governs: (b) is the first measure conservative on
-  average against the DIC limit point (−23%), but +52% on the deepest
-  30° dip (M-MD-1, 125 vs 82 MPa).
+  average against the DIC limit point (−22%), but +62% on the deepest
+  30° dip (M-MD-1, 133 vs 82 MPa).
+- Dataset M's row is on the rod-wrinkle FE geometry of issue #469 (a
+  flat rod face, waviness decaying to a gentle far-face bump). On the
+  earlier recipe, which had the waviness the wrong way round, it was
+  first-ply +41.0% (worst +154.0%, 9 unsafe), (a) +79.1% (+201.6%, 12)
+  and (b) −23.3% (+52.2%, 2): the faithful geometry moved every measure
+  slightly toward unsafe and changed no conclusion.
 - Mesh: (b) moves by at most 4% when `nx` or `nz_per_ply` is doubled
-  on D, L-WM and M; on C it drops −11% at 2× `nx` and to 323 MPa at
+  on D and L-WM, and by 2–4% when `nx` or `ny` is doubled on M-MD-1
+  and M-UD-13. It is not mesh-objective on M's shortest wrinkle,
+  M-MD-6 (λ = 2.6 mm): 127, 98, 82, 66 and 58 MPa at `nx` = 48, 72,
+  96, 144 and 192, still falling, as at a stress singularity; the
+  pre-#469 recipe did the same (103 → 69 MPa at `nx` 48 → 96), which
+  the one-case-per-dataset check of issue #453 (on M-MD-1) missed.
+  Refinement there makes (b) more conservative, so the unsafe worst
+  case (M-MD-1, within 2% at 2× `nx`) stands, but a delamination-onset
+  model built on (b) would need a mesh-objective threshold first
+  (issue #465). On C it drops −11% at 2× `nx` and to 323 MPa at
   `nx = 144` (knockdown 0.93, still +38%); E's head-to-head `nx = 16`
   is not converged for it (E-7: 656/549/526/521/517 MPa at `nx`
   16/32/48/64/96; E-3: 591/484/478/475 at 16/48/64/96), so E is scored
