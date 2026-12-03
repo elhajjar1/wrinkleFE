@@ -14,7 +14,7 @@ issue #N").
 - Headline parity figure (the analytical prediction against the ultimate
   strength): 61 of 74 cases within ±20%, none more than 20% unsafe, and
   all 13 outside the band conservative. Second figure (first-ply FE and
-  onset estimates): 16 of 31 inside. With Mukhopadhyay's three
+  onset estimates): 18 of 31 inside. With Mukhopadhyay's three
   analytical onset estimates added to the headline cases, 62 of 77
   analytical cases are inside. The quarantined Dataset L is in none of
   these counts. See "Consolidated parity chart".
@@ -1165,7 +1165,8 @@ Running the script prints both scorecards; headline entries are **E:
 3/3**, **J (FE): 6.2 % / 3.6 % MAE, 4/4** and **K (FE): 4.7 % MAE,
 5/5**. Overall, **61 of the 74** headline cases sit inside the corridor
 and none is more than 20 % unsafe; the 13 outside are all conservative.
-The second figure has **16 of 31** inside; its 8 points more than 20 %
+The second figure has **18 of 31** inside (16 before issue #469 gave
+Dataset M's FE its rod-wrinkle geometry); its 7 points more than 20 %
 unsafe are all Dataset M's first-ply FE onset estimates. On the combined
 chart the count was 77 of 105 (70 before the UD strain budget of issue
 #451, the bending bound of issue #452 and the tension corrections of

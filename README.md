@@ -1235,9 +1235,9 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 16 of its 31 points fall
-inside the band. The 8 more than 20% unsafe are all first-ply FE onset
-estimates on Dataset M, +23% to +154% against the measured damage
+Mukhopadhyay's analytical onset estimate. 18 of its 31 points fall
+inside the band. The 7 more than 20% unsafe are all first-ply FE onset
+estimates on Dataset M, +26% to +156% against the measured damage
 onset, as the FE warning and the guidance state.
 
 No analytical point falls outside the band on the unsafe side. On
