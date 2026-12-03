@@ -15,6 +15,18 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- `tool_flat` — **a core that decays toward the free face** (issue
+  #469): `AnalysisConfig.tool_flat_free_face_fraction` (CLI
+  `--tool-flat-free-face-fraction`), default 1.0, the unchanged
+  full-amplitude core. With one face pinned and a value `f < 1`, the core
+  decays linearly from full amplitude at the end of the transition to
+  `f · amplitude` at the free face: waviness sharpest next to the flat,
+  pinned face and a gentle bump on the other, the geometry of a wrinkle
+  formed over a rod against the tool. FE geometry only (the analytical
+  path reads the peak angle). It is rejected with both faces pinned or
+  with no core left, and the decaying core has its own element-inversion
+  bound, `amplitude · (1 − f) ≤ 0.8 · (n_plies − 1 −
+  surface_transition_plies) · ply_thickness / nz_per_ply`.
 - CLI — **`wrinklefe compare --morphologies`** (issue #471): a
   comma-separated list of any of the six morphologies (stack, convex,
   concave, uniform, graded, tool_flat; case-insensitive, duplicates
@@ -27,6 +39,18 @@ version produced a given file.
   artifact).
 
 ### Changed
+- `tool_flat` — **the amplitude bound is side-aware** (issue #469). The
+  transition elements next to a pinned top face are squeezed over the
+  wrinkle crest, so `amplitude ≤ 0.8 · surface_transition_plies ·
+  ply_thickness / nz_per_ply` stays as it was for `top` and `both`. With
+  only the bottom face pinned the ramp rises going up: the crest elements
+  stretch and only those over the trough lobe are squeezed, so the bound
+  is now divided by the profile's trough depth fraction τ (the deepest
+  trough as a fraction of the amplitude; 0.29–0.47 on Dataset M). Such
+  configurations admit a 2–5 times shorter ramp; nothing that was
+  accepted before changes. `AnalysisConfig`, the goal-seek search cap,
+  the app's bound hint and the CLI help use the same bound
+  (`wrinklefe.core.morphology.tool_flat_amplitude_bounds`).
 - `CITATION.cff`'s `message` now names the concept DOI. Zenodo copies the
   message into each archived version's Notes, where the old wording,
   "please cite it as below", had nothing below it.
@@ -52,8 +76,8 @@ version produced a given file.
   (`tool_flat` pinned at the bottom with a 15-ply ramp) has the waviness
   the wrong way round, zero next to the flat face, and that analytical
   `tool_flat` is no alternative to `graded` (it equals `uniform` on that
-  path). Text only: no prediction, pin or margin changes; a
-  geometry-faithful FE recipe stays open in #469.
+  path). Text only: no prediction, pin or margin changes; the
+  geometry-faithful FE recipe followed (see Numerical results).
 - CZM — **the Newton iteration-cap hint names settings users can change**
   (issue #470). It told users to raise `max_newton_iter`, an internal
   solver argument that is not an `AnalysisConfig` field, CLI flag or app

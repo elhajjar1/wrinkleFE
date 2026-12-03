@@ -173,12 +173,12 @@ def cases(dataset: str) -> list[Case]:
                             c["case"], _key(cfg, fe)))
     elif dataset == "M":
         scored = ses._m_onset_scored()
-        fe = dict(ses._M_FE_RECIPE)
         for ds in _ledger_ds("elhajjar_shams_2016"):
             for c in ds["cases"]:
                 if c["case"] not in scored:
                     continue
                 cfg = case_config(ds, c)
+                fe = ses.m_fe_recipe(c)
                 geom = (f"{ds['layup']}|{c['amplitude_p2p_mm']}|"
                         f"{c['wavelength_mm']}|{c.get('width_mm')}")
                 out.append(Case(dataset, c["case"], cfg, fe,

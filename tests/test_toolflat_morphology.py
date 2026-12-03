@@ -306,3 +306,157 @@ def test_toolflat_tags_multiple_transition_layers():
     tagged = np.flatnonzero(weight > 0)
     k_layers = np.unique(tagged // (res.mesh.nx * res.mesh.ny))
     assert len(k_layers) == 3  # one per transition ply
+
+
+# ---------------------------------------------------------------------------
+# Issue #469: core decaying toward the free face, side-aware ramp bound
+# ---------------------------------------------------------------------------
+
+
+def test_trough_fraction_of_the_gaussian_sinusoid():
+    """tau is the first trough lobe's depth; it tends to 1 for a wide envelope."""
+    from wrinklefe.core.morphology import gaussian_sinusoid_trough_fraction
+
+    # Dataset M-MD-1's profile (lambda 8.7062 mm, w 4.6 mm).
+    assert gaussian_sinusoid_trough_fraction(8.7062, 4.6) == pytest.approx(
+        0.4666, abs=1e-4
+    )
+    # Brute force over a long line agrees.
+    x = np.linspace(-60.0, 60.0, 400_001)
+    z = np.exp(-((x / 4.6) ** 2)) * np.cos(2.0 * np.pi * x / 8.7062)
+    assert gaussian_sinusoid_trough_fraction(8.7062, 4.6) == pytest.approx(
+        -z.min(), rel=1e-6
+    )
+    assert gaussian_sinusoid_trough_fraction(16.0, 1.0e4) == pytest.approx(
+        1.0, abs=1e-6
+    )
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+def test_free_face_fraction_decays_the_core_toward_the_free_face(side):
+    """Pinned face 0, peak 1 at the end of the ramp, f at the free face."""
+    prof = GaussianSinusoidal(0.25, 16.0, 12.0, center=24.0)
+    s, f = 3, 0.25
+    wc = WrinkleConfiguration.from_morphology_name(
+        "tool_flat", prof, interface1=11, interface2=12,
+        tool_side=side, surface_transition_plies=s, free_face_fraction=f,
+    )
+    plies = np.arange(N_PLIES)
+    d = wc._through_thickness_decay(plies, 11, N_PLIES)
+    if side == "top":
+        d = d[::-1]  # measure from the pinned face either way
+    assert d[0] == 0.0
+    assert d[1] == pytest.approx(1.0 / s)
+    assert d[s] == pytest.approx(1.0)
+    assert d[-1] == pytest.approx(f)
+    # Linear and monotone through the core.
+    assert np.allclose(np.diff(d[s:]), -(1.0 - f) / (N_PLIES - 1 - s))
+
+
+def test_free_face_fraction_one_is_the_flat_core():
+    """The default f = 1 leaves the tool_flat decay unchanged."""
+    prof = GaussianSinusoidal(0.25, 16.0, 12.0, center=24.0)
+    kw = dict(interface1=11, interface2=12, tool_side="bottom",
+              surface_transition_plies=4)
+    base = WrinkleConfiguration.from_morphology_name("tool_flat", prof, **kw)
+    one = WrinkleConfiguration.from_morphology_name(
+        "tool_flat", prof, free_face_fraction=1.0, **kw
+    )
+    plies = np.arange(N_PLIES)
+    d0 = base._through_thickness_decay(plies, 11, N_PLIES)
+    assert np.array_equal(d0, one._through_thickness_decay(plies, 11, N_PLIES))
+    assert np.array_equal(d0, np.clip(plies / 4.0, 0.0, 1.0))
+
+
+def test_free_face_carries_a_bump_of_f_times_the_amplitude():
+    """Bottom pinned flat; the free top face moves by f * A, not A."""
+    A, f = 0.3, 0.25
+    mat = MaterialLibrary().get("IM7_8552")
+    lam = Laminate.from_angles([0.0] * N_PLIES, mat, PLY_T)
+    prof = GaussianSinusoidal(A, 16.0, 12.0, center=24.0)
+    wc = WrinkleConfiguration.from_morphology_name(
+        "tool_flat", prof, interface1=11, interface2=12,
+        tool_side="bottom", surface_transition_plies=3, free_face_fraction=f,
+    )
+    mesh = WrinkleMesh(lam, wc, Lx=48.0, Ly=20.0, nx=48, ny=3,
+                       nz_per_ply=1).generate()
+    flat = WrinkleMesh(lam, None, Lx=48.0, Ly=20.0, nx=48, ny=3,
+                       nz_per_ply=1).generate()
+    per_layer = (mesh.nx + 1) * (mesh.ny + 1)
+    k_idx = np.arange(mesh.n_nodes) // per_layer
+    dz = mesh.nodes[:, 2] - flat.nodes[:, 2]
+    assert float(np.abs(dz[k_idx == 0]).max()) < 1e-12        # rod face flat
+    assert float(dz[k_idx == mesh.nz].max()) == pytest.approx(f * A, rel=0.02)
+    assert float(np.abs(dz).max()) == pytest.approx(A, rel=0.02)  # peak inside
+
+
+def test_bottom_pin_bound_uses_the_trough_depth():
+    """A bottom-only pin squeezes the trough lobe, so it admits a larger A."""
+    from wrinklefe.core.morphology import gaussian_sinusoid_trough_fraction
+
+    tau = gaussian_sinusoid_trough_fraction(16.0, 12.0)
+    old_bound = 0.8 * 2 * PLY_T
+    A = 0.5 * (old_bound + old_bound / tau)  # between the two bounds
+    assert tau < 1.0 and A > old_bound
+    cfg = AnalysisConfig(**_common(morphology="tool_flat", amplitude=A,
+                                   surface_pocket_side="bottom",
+                                   surface_transition_plies=2))
+    assert cfg.amplitude == A
+    # The mesh it builds has no inverted element.
+    mesh, _ = _toolflat_mesh(A, side="bottom", s_trans=2)
+    assert mesh.n_elements > 0
+    # The crest-squeezing sides still reject it.
+    for side in ("top", "both"):
+        with pytest.raises(ValueError, match="crest-side"):
+            AnalysisConfig(**_common(morphology="tool_flat", amplitude=A,
+                                     surface_pocket_side=side,
+                                     surface_transition_plies=2))
+    # Above the trough bound the bottom pin rejects too, naming both remedies.
+    with pytest.raises(ValueError, match="trough-side") as exc:
+        AnalysisConfig(**_common(morphology="tool_flat",
+                                 amplitude=1.1 * old_bound / tau,
+                                 surface_pocket_side="bottom",
+                                 surface_transition_plies=2))
+    assert "surface_transition_plies to >= 3" in str(exc.value)
+
+
+def test_free_face_fraction_validation():
+    ok = dict(morphology="tool_flat", amplitude=0.25,
+              surface_pocket_side="bottom", surface_transition_plies=3)
+    cfg = AnalysisConfig(**_common(**ok, tool_flat_free_face_fraction=0.25))
+    assert cfg.tool_flat_free_face_fraction == 0.25
+    for bad in (-0.1, 1.5, float("nan"), True, "0.5"):
+        with pytest.raises(ValueError, match="tool_flat_free_face_fraction"):
+            AnalysisConfig(**_common(**ok, tool_flat_free_face_fraction=bad))
+    with pytest.raises(ValueError, match="one free face"):
+        AnalysisConfig(**_common(**{**ok, "surface_pocket_side": "both"},
+                                 tool_flat_free_face_fraction=0.5))
+    with pytest.raises(ValueError, match="leaves no core"):
+        AnalysisConfig(**_common(**ok, angles=[0.0] * 4,
+                                 tool_flat_free_face_fraction=0.5))
+    # The core's decay is bounded too: four plies, a two-ply ramp and a
+    # core falling to zero over one ply step.
+    with pytest.raises(ValueError, match="core's decay"):
+        AnalysisConfig(**_common(
+            morphology="tool_flat", amplitude=0.25, angles=[0.0] * 4,
+            surface_pocket_side="bottom", surface_transition_plies=2,
+            tool_flat_free_face_fraction=0.0,
+        ))
+    # Other morphologies ignore it, like surface_transition_plies, so a
+    # tool_flat config can still be compared against them.
+    cfg = AnalysisConfig(**_common(morphology="uniform", amplitude=0.25,
+                                   tool_flat_free_face_fraction=0.25))
+    assert cfg.tool_flat_free_face_fraction == 0.25
+
+
+def test_free_face_fraction_roundtrips_and_leaves_analytical_unchanged():
+    kw = _common(morphology="tool_flat", amplitude=0.25,
+                 surface_pocket_side="bottom", surface_transition_plies=3,
+                 analytical_only=True)
+    cfg = AnalysisConfig(**kw, tool_flat_free_face_fraction=0.25)
+    restored = AnalysisConfig.from_dict(cfg.to_dict())
+    assert restored.tool_flat_free_face_fraction == 0.25
+    # FE geometry only: the analytical path reads the peak angle.
+    a = WrinkleAnalysis(cfg).run()
+    b = WrinkleAnalysis(AnalysisConfig(**kw)).run()
+    assert a.analytical_knockdown == b.analytical_knockdown

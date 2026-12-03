@@ -51,7 +51,10 @@ from wrinklefe.core.layup import parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
 from wrinklefe.core.mesh import mesh_shear_diagnostics  # noqa: E402
-from wrinklefe.core.morphology import WrinkleConfiguration  # noqa: E402
+from wrinklefe.core.morphology import (  # noqa: E402
+    WrinkleConfiguration,
+    tool_flat_amplitude_bounds,
+)
 from wrinklefe.core.process import ManufacturingProcess  # noqa: E402
 from wrinklefe.core.wrinkle import GaussianSinusoidal  # noqa: E402
 from wrinklefe.goalseek import (  # noqa: E402
@@ -1451,7 +1454,9 @@ with st.sidebar:
                         "the full-amplitude core to the flat pinned surface. "
                         "Fewer plies concentrate the mismatch into deeper "
                         "pockets but tighten the amplitude bound (the "
-                        "crest-side transition elements must not invert)."
+                        "transition elements must not invert: over the "
+                        "crest when the top is pinned, over the shallower "
+                        "trough lobe when only the bottom is)."
                     ),
                 )
             )
@@ -1459,27 +1464,42 @@ with st.sidebar:
             _nz_hint = int(
                 st.session_state.get("sb_nz_per_ply", DEFAULT_NZ_PER_PLY)
             )
-            _a_safe = (
-                0.8 * surface_transition_plies * ply_thickness
-                / max(_nz_hint, 1)
+            # Side-aware (issue #469): a bottom-only pin squeezes the
+            # shallower trough lobe, not the crest.
+            _a_safe, _ = tool_flat_amplitude_bounds(
+                tool_side=surface_pocket_side,
+                surface_transition_plies=surface_transition_plies,
+                ply_thickness=ply_thickness,
+                nz_per_ply=max(_nz_hint, 1),
+                wavelength=wavelength,
+                width=width,
+            )
+            _squeezed = (
+                "trough-side" if surface_pocket_side == "bottom"
+                else "crest-side"
             )
             st.caption(
                 "Surface resin pockets are **auto-enabled** for tool_flat — "
                 "they are its defining physics. Max safe amplitude for the "
                 f"current settings ≈ **{_a_safe:.3g} mm** "
                 f"(0.8 · {surface_transition_plies} plies · "
-                f"{ply_thickness:g} mm / {max(_nz_hint, 1)} nz)."
+                f"{ply_thickness:g} mm / {max(_nz_hint, 1)} nz"
+                + (
+                    ", over the trough depth fraction"
+                    if surface_pocket_side == "bottom" else ""
+                )
+                + ")."
             )
             if amplitude > _a_safe:
                 _need_plies = int(
                     np.ceil(
-                        amplitude * max(_nz_hint, 1)
-                        / (0.8 * ply_thickness)
+                        amplitude * surface_transition_plies / _a_safe
+                        - 1e-9
                     )
                 )
                 st.warning(
                     f"Amplitude {amplitude:g} mm exceeds the tool_flat "
-                    f"inversion bound ≈ {_a_safe:.3g} mm — the crest-side "
+                    f"inversion bound ≈ {_a_safe:.3g} mm — the {_squeezed} "
                     "transition elements would invert. Increase **Surface "
                     f"transition plies** to ≥ {_need_plies} or reduce the "
                     f"amplitude below {_a_safe:.3g} mm before running."

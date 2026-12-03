@@ -616,7 +616,7 @@ FE_STRENGTH_CAVEAT = (
     "laminate with embedded wrinkles it over-predicted retained strength by "
     "up to about 100%. In tension it is a first-ply (damage-onset) "
     "estimate: against the measured damage onset of one study's coupons "
-    "it was unsafe on 9 of 12, by up to about 150%. For an embedded "
+    "it was unsafe on 10 of 12, by up to about 150%. For an embedded "
     "wrinkle under flat surfaces no FE strength path is offered at all: "
     "the two size-aware candidates, the progressive-damage peak load and "
     "the load at cohesive-zone delamination onset, were scored on the same "
