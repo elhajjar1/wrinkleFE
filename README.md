@@ -1245,7 +1245,10 @@ Dataset H's one-sided troughs, scored on the specimens' `tool_flat`
 geometry (issue #461), the analytical path is conservative except +5%
 on the deepest multidirectional trough, which it flags as
 bending-dominated (run FE: on that half the FE retention, on the
-specimen's own geometry, is within −8% to −1%). The most severe
+specimen's own geometry, is within −8% to −1%). A one-sided trough is
+nonetheless outside the closed-form scope: one laboratory's six cases
+support no model or bound for it yet, so the guidance is FE on the
+measured profile (issue #461). The most severe
 whole-thickness waves (in Datasets A and J) carry an eccentric-column
 bending bound and sit at +10% and +15% (issue #452). The earlier unsafe
 points and the changes that removed them (issues #452, #454 and #461)

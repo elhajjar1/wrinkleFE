@@ -311,6 +311,17 @@ Current sources:
     (2025), *Composites Part B* 307:112818 — a CC BY review compiling
     wrinkle knockdown ranges (compressive 30–75%); no case-level data,
     cited for context only.
+  - **Scope (issue #461).** No closed-form knockdown is offered for a
+    one-sided surface trough in compression. The kink-band on the
+    `tool_flat` geometry is a screen only: −22% to −71% on five
+    troughs, +5% on the deepest multidirectional one. The bending bound
+    covers whole-thickness waves only. A model or bound needs a second
+    laboratory's one-sided-trough strengths, and none is known: Pilato
+    et al. (2022), Dataset K, are whole-thickness waves, and
+    Krishnappa & Gururaja's one-sided humps (L-WL) are quarantined
+    (wet lay-up, issue #445). The guidance table in
+    `docs/interpreting_results.md` lists the regime as outside the
+    closed-form scope and recommends FE on the measured profile.
 - **Dataset I — Calvo, Quiñonero-Moya, Feito, Miguélez et al. (2023)**,
   *Composite Structures* 323:117498 (© Elsevier; values transcribed
   with citation). The first **tension** strength set since B/C, the

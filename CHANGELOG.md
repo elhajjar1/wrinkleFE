@@ -39,6 +39,19 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Documentation — **one-sided surface troughs are stated as outside the
+  closed-form scope** (issue #461). The guidance table in Interpreting
+  results gains a row for them, and the one-sided-trough section, the
+  validation record (Dataset H) and the README say so. No closed-form
+  knockdown is offered for a one-sided trough in compression. The
+  kink-band on the `tool_flat` geometry is a screen only: 22% to 71%
+  conservative on five of Shi's six troughs and 5% unsafe on the
+  deepest multidirectional one. The bending bound covers
+  whole-thickness waves only. The guidance is FE on the measured
+  profile. A model or bound needs a second laboratory's
+  one-sided-trough strengths, and none is known: Pilato et al. (2022)
+  are whole-thickness waves, and Krishnappa & Gururaja's one-sided humps
+  are quarantined. Text only.
 - `tool_flat` — **the amplitude bound is side-aware** (issue #469). The
   transition elements next to a pinned top face are squeezed over the
   wrinkle crest, so `amplitude ≤ 0.8 · surface_transition_plies ·
