@@ -823,7 +823,9 @@ before its DIC test). Against the *ultimate* the same retention is
 conservative on all 13 (−28% to −58%), as on Dataset I: that is the
 "conservative by construction" reading, and it does not carry over to
 onset. Angles marked ~ are estimated, not measured. The far-face bump
-was not measured: SENS_PLACEHOLDER. Before issue #469 the FE recipe had
+was not measured: leaving none (`f = 0`) makes every coupon unsafe, worst
++202%, and half the height (`f = 0.5`) gives 10 of 12, worst +121%.
+Doubling nx or ny lowers the onset by at most 4%. Before issue #469 the FE recipe had
 the waviness the wrong way round (zero next to the flat face, full
 height at the other) and was unsafe on 9 of 12, −22% to +154%; the
 faithful geometry is slightly less safe, not safer.

@@ -657,8 +657,23 @@ Current sources:
       onset slightly less safe, not safer (mean +41.0% → +47.2%).
   - **First-ply FE retention against the ultimate:** conservative on all
     13 (−28% to −58%), as on Dataset I.
-  - **Sensitivity.** A ramp over 8 plies instead of 15 lowers every FE
-    onset by 14–21%; nx = 64 instead of 48 moves it by about 1%.
+  - **Sensitivity.**
+    - The unmeasured far-face bump: with none (`f = 0`) every coupon is
+      unsafe (mean +71.9%, worst +202%); with half the wrinkle height
+      (`f = 0.5`) 10 of 12 are (mean +27.6%, −21.9% to +121%). Every
+      recipe tried, including those built from the existing options
+      only, had a worst case of at least +98%, so the conclusion does not
+      depend on the bump: first-ply FE does not predict this interlaminar
+      onset.
+    - Mesh (M-MD-1, M-MD-6, M-UD-13): nx = 96 instead of 48 lowers the
+      onset by 2.4–3.1% (M-MD-1 becomes +149%); ny = 8 instead of 4 by
+      0–3.9%. Refining through the thickness is not a convergence check
+      for this geometry: the decay is set per ply, so two elements per
+      ply squeeze each ply's step into one thinner element, and the
+      inversion bound then rejects M-MD-1's recipe.
+    - M-UD-13 is +108% to +202% under every recipe tried, which points to
+      its estimated 22° angle, the weakest input, rather than to the
+      geometry.
   - **Caveats:**
     - Peak angles are estimated for 8 of the 13 coupons, including both
       UD groups. The larger UD wrinkles knock down more (0.40 against
