@@ -247,6 +247,23 @@ half. The kink-band is not always conservative here: the deepest
 multidirectional trough is 5% unsafe. The warning a flagged trough
 gets says all of this, and still advises FE on the measured profile.
 
+**Scope: no closed-form strength prediction for one-sided troughs**
+(issue #461). WrinkleFE offers no validated closed-form knockdown for a
+one-sided surface trough in compression:
+- The kink-band reads only the peak angle. On Shi's six troughs,
+  modelled as `tool_flat`, it is 22% to 71% conservative on five and 5%
+  unsafe on the deepest multidirectional one.
+- The eccentric-column bending bound covers waves through the whole
+  thickness only, not troughs.
+- The evidence is one laboratory's six cases (Dataset H). A model or
+  bound for the trough needs a second laboratory's one-sided-trough
+  strengths, and none is known yet.
+
+Until then, model the trough as `tool_flat` with the tool face pinned,
+read the bending flag, and use FE on the measured profile. Treat the
+analytical knockdown as a screen only: usually far too conservative,
+and not always conservative.
+
 Other choices for the same troughs:
 - `uniform` flags all six (e/t 0.10 to 0.30), but as whole-thickness
   waves, so it applies the eccentric-column bound, which was not
@@ -966,6 +983,7 @@ Every row rests on prepreg laminates. No row covers wet lay-up, infusion or RTM:
 | Case | Use | Evidence | Process route (as stated) | Confidence |
 |---|---|---|---|---|
 | Multidirectional compression, peak angle < 10° | Analytical kink-band. FE is unsafe here (9 of 12). | 12 cases, 4 labs | Prepreg: autoclave or hot press (A, D, J); C not stated | **Moderate**  |
+| One-sided surface trough over a flat tool face, compression | **Outside the closed-form scope** (issue #461): no validated analytical knockdown. Model the trough as `tool_flat` with the tool face pinned, so the bending flag can see it, and use FE on the measured profile (Shi: −8% to −1% multidirectional, −26% to −40% UD). The kink-band is a screen only: 22% to 71% conservative on five of Shi's six troughs, 5% unsafe on the deepest multidirectional one. | 6 cases, 1 lab (H) | H not stated | **Low**: one lab; outside scope  |
 | Multidirectional compression, peak angle ≥ 10° | The analytical model is unsafe at high amplitude-to-thickness: on whole-thickness waves the bending bound (issue #452) holds Thor to +15% and Elhajjar to +13% (+52% and +30% without it). On Shi's one-sided troughs, modelled as `tool_flat` (issue #461), it is −42% to +5% and flags the 20% and 30% troughs as bending-dominated; modelled as `graded` (an embedded wrinkle, the wrong shape) it was up to +115% unsafe with no warning. FE is accurate when its mesh reproduces the specimen's wrinkle geometry (Shi −8% to −1%, Thor −9% to −4%) and unsafe when it does not (Wang, Mukhopadhyay, up to +92%). Use FE on the measured profile; otherwise take the lower of the two and add margin. | 13 cases, 5 labs | Prepreg: autoclave or hot press (A, D, J); C, H not stated | **Low**: issues #434, #439  |
 | Any compression wrinkle that moves the load path (eccentricity e/t ≥ 0.15: whole-thickness waves, one-sided surface troughs) | FE on the measured profile: never unsafe there (−40% to −1%), while the deployed analytical model is unsafe on 6 of 8. With the eccentric-column bending bound on the whole-thickness waves (issue #452), 1 of the 8 stays more than 15% unsafe (3 without it): Thor's wave 1 at +15.1%. Shi's two one-sided troughs here, which the bound does not cover, are −71% and +5% on their `tool_flat` geometry. Below e/t = 0.10 the analytical model is the better choice. e/t is measured on the modelled geometry: enter a one-sided trough as `tool_flat`, with the tool face pinned. As `graded` it reads e/t ≈ 0 and gets no warning (see "One-sided surface troughs" above). See [the bending-mode investigation](bending_mode_investigation.md). | 8 cases, 3 studies above 0.15; 39 below 0.10 | Prepreg: autoclave or hot press (A, J); H not stated | **Low–moderate**: issues #439, #452, #461  |
 | Multidirectional tension, ultimate | Analytical three-mechanism. On steep wrinkles (23–36°, Dataset M) it is −22% to +14% (mean −4.9%, unsafe on 3 of 9); before issue #454 the compression floor set those predictions and was unsafe on 8 of 9, by up to +30%. The #454 corrections carry no fitted constant but were diagnosed on these coupons, so above 20° the agreement is in-sample: keep a margin there. | 20 cases, 3 labs; 9 above 20°, from one lab | Prepreg: autoclave or hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
