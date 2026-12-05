@@ -929,22 +929,23 @@ lies above the pristine coupon's own peak, so every knockdown caps at 1.
 A near-flat coupon first initiates at a loaded end of the model, where
 the uniform end displacement meets the free edge (459 MPa on C, 1486 MPa
 on D): a boundary-condition artefact. Away from the ends it holds out to
-2572 and 3541 MPa. Since issue #465 the analysis records where the onset
+2572 and 3501 MPa. Since issue #465 the analysis records where the onset
 is, warns when it sits within one laminate thickness of a loaded end,
-and reports the gauge-section onset (`CzmDamageHistory.gauge_initiation`).
-On Dataset M the wrinkle does govern (a near-flat coupon initiates at
-313 MPa at a loaded end, 1009 MPa in the gauge section, above every
+and reports the gauge-section onset (`CzmDamageHistory.gauge_initiation`),
+which is what this study scores. On Dataset M the wrinkle does govern (a
+near-flat coupon initiates at 1009 MPa in the gauge section, above every
 wrinkled value) and the onset is conservative on average, but
 still +62% on the deepest 30° dip, and a peak load is not an onset at
 all (+227%). Dataset M's rows are on the rod-wrinkle FE geometry of
 issue #469; on the earlier, inverted geometry they were −23% (worst
-+52%) and +79% (worst +202%). Mesh: the CZM onset moves by at most 4% when `nx` or
-`nz_per_ply` is doubled on D and L-WM and on two of the three M cases
-checked, and by −11% on C; E was scored at `nx = 48` (E-7:
-656/549/526/521/517 MPa at `nx` 16/32/48/64/96). On M's shortest
-wrinkle (M-MD-6, λ = 2.6 mm) it keeps falling with refinement (127 MPa
-at `nx = 48`, 58 MPa at 192), as at a stress singularity: more
-conservative, but not mesh-objective. The
++52%) and +79% (worst +202%). Mesh: the CZM onset is taken over the
+gauge section, away from the loaded ends, and there it converges
+(M-MD-6: 127, 124 and 123 MPa at `nx` = 48, 96 and 192; C: 411, 402
+and 400 MPa at `nx` = 48, 96 and 144; D and L-WM within 4%); E was
+scored at `nx = 48` (E-7: 656/549/526/521/517 MPa at `nx`
+16/32/48/64/96). Counting the end zones too, the first point fell with
+refinement, to 58 MPa on M-MD-6 and 323 MPa on C: the loaded-end
+artefact, not the wrinkle. The
 multidirectional progressive runs (C, D, M and their pristine coupons)
 report `converged = False`: the equilibrium loop hit its iteration cap
 on post-peak increments.
