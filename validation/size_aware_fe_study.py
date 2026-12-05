@@ -14,9 +14,11 @@ head-to-head matrix of ``strength_error_summary.py``:
   (ramp to 1.8 x the 0-deg ply's ``Xc / E1``, its increment count and
   residual stiffness), over the same solver's pristine flat coupon.
 * **(b) CZM initiation** -- the carried stress at which the first point of
-  any ply interface reaches its mixed-mode interlaminar strength, from the
-  CZM path with a cohesive layer at *every* interface (``czm_interfaces=
-  "all"``), read from :class:`~wrinklefe.solver.czm_history.CzmDamageHistory`.
+  any ply interface in the gauge section (more than one laminate thickness
+  from both loaded ends, issue #465) reaches its mixed-mode interlaminar
+  strength, from the CZM path with a cohesive layer at *every* interface
+  (``czm_interfaces="all"``), read from
+  :meth:`~wrinklefe.solver.czm_history.CzmDamageHistory.gauge_initiation`.
   Threshold: ``d > 0``, the bilinear law's own Benzeggagh-Kenane initiation
   condition. It adds no free parameter, ``d`` is exactly zero below it (no
   noise floor to tune), and the pre-initiation response is linear, so the
@@ -87,10 +89,10 @@ _INIT_STRAIN = 1.0e-4
 
 #: Mesh overrides for (b) where the head-to-head mesh does not converge the
 #: initiation load. Mesh check (one case per dataset, doubling nx, and
-#: doubling nz_per_ply): C, D, L-WM and M move by at most 4 % -- except
-#: M's shortest wrinkle, M-MD-6, which keeps falling with nx (127 -> 58
-#: MPa at nx = 48 -> 192, issue #469: not mesh-objective; refinement only
-#: makes it more conservative, so no override); Dataset E's
+#: doubling nz_per_ply): C, D, L-WM and M move by at most 4 % on the
+#: gauge-section onset (M-MD-6: 127, 124, 123 MPa at nx = 48, 96, 192;
+#: counting the end zones it fell to 58 MPa, the loaded-end artefact of
+#: issue #465); Dataset E's
 #: nx = 16 (3 mm columns on E-7) does not -- E-7 656 -> 549 -> 526 -> 521
 #: -> 517 MPa at nx = 16/32/48/64/96, E-3 591 -> 484 -> 478 -> 475 at
 #: nx = 16/48/64/96 -- so E is scored at nx = 48 (within 2 % of nx = 96).
@@ -294,11 +296,23 @@ def _czm_run(c: Case, **czm):
 def _init_key(c: Case) -> str:
     over = INIT_MESH_OVERRIDE.get(c.dataset, {})
     tag = "".join(f"|{k}{v}" for k, v in sorted(over.items()))
-    return f"init|{c.dataset}|{c.geometry}{tag}"
+    # "ginit": the gauge-section onset (issue #465); a cache written with
+    # the first point anywhere ("init") is not reused.
+    return f"ginit|{c.dataset}|{c.geometry}{tag}"
 
 
 def solve_init(c: Case, cache: Cache) -> None:
-    """(b): exact initiation load from one elastic CZM increment."""
+    """(b): exact initiation load from one elastic CZM increment.
+
+    The gauge-section onset (:meth:`CzmDamageHistory.gauge_initiation`):
+    the first interface point more than one laminate thickness from both
+    loaded ends. Points nearer an end are excluded because the uniform end
+    displacement concentrates interlaminar stress where an end meets the
+    free edge; with them, a near-flat or mildly wrinkled multidirectional
+    coupon initiated at the end, at a load that fell as the mesh was
+    refined (issue #465). Away from the ends the onset converges (M-MD-6:
+    127, 124, 123 MPa at nx = 48, 96, 192).
+    """
     key = _init_key(c)
     if cache.get(key) is not None:
         return
@@ -307,7 +321,7 @@ def solve_init(c: Case, cache: Cache) -> None:
                  czm_n_load_increments=1,
                  fe=INIT_MESH_OVERRIDE.get(c.dataset, {}))
     h = r.czm_damage_history
-    on = h.initiation()
+    on = h.gauge_initiation()
     cache.put(key, {
         "sigma_MPa": None if on is None else on.nominal_stress,
         "strain": None if on is None else on.applied_strain,
@@ -321,15 +335,13 @@ def solve_init(c: Case, cache: Cache) -> None:
 def solve_flat_init(c: Case, cache: Cache) -> None:
     """Diagnostic: (b) on a near-flat coupon (A = 1 um) of the dataset.
 
-    Where a loaded end (uniform end displacement) meets the free edge,
-    dissimilar plies concentrate interlaminar stress, so a multidirectional
-    coupon reaches interface "initiation" there with no wrinkle at all
-    (C, D, M: at the loaded end, issue #465). When that load is below the
-    wrinkled one, (b) measures the coupon, not the wrinkle;
-    ``CzmDamageHistory.gauge_initiation`` gives the onset away from the
-    ends.
+    Gauge section, as (b). When a near-flat coupon initiates below the
+    wrinkled one, (b) measures the coupon, not the wrinkle. (Counting the
+    end zones too, the near-flat C, D and M coupons initiated at a loaded
+    end: 459, 1486 and 313 MPa, against 2572, 3501 and 1009 MPa in the
+    gauge section; issue #465.)
     """
-    key = f"flatinit|{c.dataset}"
+    key = f"gflatinit|{c.dataset}"
     if cache.get(key) is not None:
         return
     flat = dataclasses.replace(c, cfg=dataclasses.replace(c.cfg,
@@ -337,7 +349,7 @@ def solve_flat_init(c: Case, cache: Cache) -> None:
     r = _czm_run(flat, strain=_INIT_STRAIN, czm_interfaces="all",
                  czm_n_load_increments=1,
                  fe=INIT_MESH_OVERRIDE.get(c.dataset, {}))
-    on = r.czm_damage_history.initiation()
+    on = r.czm_damage_history.gauge_initiation()
     cache.put(key, {"sigma_MPa": None if on is None else on.nominal_stress,
                     "case": c.case})
 
@@ -532,7 +544,7 @@ def ledger_section(all_cases: list[Case], cache: Cache) -> dict:
     for ds in dict.fromkeys(c.dataset for c in all_cases):
         dcases = [c for c in all_cases if c.dataset == ds]
         prist = cache.get(f"pristine|{dcases[0].pristine}")
-        flat = cache.get(f"flatinit|{ds}") or {}
+        flat = cache.get(f"gflatinit|{ds}") or {}
         rows = []
         for c in dcases:
             p = predictions(c, cache)

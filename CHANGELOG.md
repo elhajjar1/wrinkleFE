@@ -96,11 +96,29 @@ version produced a given file.
   archives still load; their onset has no location).
   - The size-aware study's explanation is corrected. A near-flat coupon
     of Datasets C, D and M initiates at a loaded end, not "at the free
-    edges": 459, 1486 and 313 MPa, against 2572, 3541 and 1009 MPa in
+    edges": 459, 1486 and 313 MPa, against 2572, 3501 and 1009 MPa in
     the gauge section. C's two shallower wrinkles also initiate at the
     end. Every other wrinkled case initiates at the wrinkle, and on C and
     D every onset still lies above the pristine peak, so no conclusion
     changes.
+- Validation — **the size-aware study scores the gauge-section CZM onset,
+  and the CZM onset is mesh-objective after all** (issue #465).
+  - The study's measure (b), and its near-flat diagnostic, now use
+    `CzmDamageHistory.gauge_initiation()`, which excludes the loaded-end
+    zones. Five ledger values are re-pinned: C's two shallow wrinkles
+    (454 → 931 and 446 → 484 MPa) and the near-flat C, D and M coupons
+    (459 → 2572, 1486 → 3501 and 313 → 1009 MPa). No knockdown, score or
+    conclusion moves.
+  - The validation record had said the CZM onset was not mesh-objective
+    on Dataset M's shortest wrinkle (127 → 58 MPa as `nx` went
+    48 → 192), and that on C it fell 11% at twice the mesh. Both were the
+    loaded-end artefact taking over as the mesh was refined. In the
+    gauge section the onset converges: M-MD-6 127, 124 and 123 MPa;
+    C 411, 402 and 400 MPa at `nx` = 48, 96 and 144.
+  - A cohesive-zone-length average of the initiation index was tried as
+    a mesh-objective, size-sensitive alternative and rejected. It raises
+    every onset by 35–60%, which makes Dataset M unsafe on most coupons,
+    and it still does not separate Mukhopadhyay's two 15.9° onsets.
 - Validation record — **Dataset M's coupon geometry is described
   correctly** (issue #469). It said both faces of the rod-made wrinkles
   were flat. Per the dataset's author, only the rod-side face is flat

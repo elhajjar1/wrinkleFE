@@ -1126,20 +1126,23 @@ Findings:
   - A near-flat coupon (A = 1 µm) first initiates at a loaded end of the
     model, where the uniform end displacement meets the free edge: 459 MPa
     (C) and 1486 MPa (D). Away from the ends it holds out to 2572 and
-    3541 MPa (issue #465). This record said "a free edge or the clamped
+    3501 MPa (issue #465). This record said "a free edge or the clamped
     ends" until the initiation point was located.
-  - The wrinkled coupons initiate at 410–454 (C) and 755–1452 MPa (D).
-    C's two shallower wrinkles (A = 0.168 and 0.372 mm) also initiate at
-    a loaded end; in the gauge section they hold to 931 and 484 MPa,
-    still above the pristine peak. Every other wrinkled case in C, D, E,
-    L-WM and M initiates at the wrinkle.
-  - The analysis now records the onset location, warns when it lies
-    within one laminate thickness of a loaded end, and reports the
-    gauge-section onset. The pinned values are unchanged: they are the
-    first point anywhere, as before.
+  - The wrinkled coupons initiate at 410–931 (C) and 755–1452 MPa (D) in
+    the gauge section. C's two shallower wrinkles (A = 0.168 and
+    0.372 mm) initiated at a loaded end, at 454 and 446 MPa, until (b)
+    was confined to the gauge section; every other wrinkled case in C,
+    D, E, L-WM and M initiates at the wrinkle.
+  - Since issue #465, (b) and the near-flat diagnostic are the
+    gauge-section onset (`CzmDamageHistory.gauge_initiation`). That
+    re-pinned five values in the ledger: C's two shallow wrinkles (454 →
+    931 and 446 → 484 MPa) and the near-flat C, D and M coupons (459 →
+    2572, 1486 → 3501 and 313 → 1009 MPa). No knockdown, score or
+    conclusion moved: on C and D every value was and is above the
+    pristine peak, and every M value was already at the wrinkle.
   - On the UD sets the flat coupon never initiates (236 GPa on E, 88 GPa
-    on L-WM). On M (one-sided `tool_flat` dip) it initiates at 313 MPa,
-    at a loaded end (1009 MPa in the gauge section), above every wrinkled
+    on L-WM). On M (one-sided `tool_flat` dip) it initiates at 1009 MPa
+    in the gauge section (313 MPa at a loaded end), above every wrinkled
     value (122–182, all at the wrinkle), so the wrinkle governs: (b) is
     the first measure conservative on average against the DIC limit
     point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
@@ -1150,21 +1153,31 @@ Findings:
   first-ply +41.0% (worst +154.0%, 9 unsafe), (a) +79.1% (+201.6%, 12)
   and (b) −23.3% (+52.2%, 2): the faithful geometry moved every measure
   slightly toward unsafe and changed no conclusion.
-- Mesh: (b) moves by at most 4% when `nx` or `nz_per_ply` is doubled
-  on D and L-WM, and by 2–4% when `nx` or `ny` is doubled on M-MD-1
-  and M-UD-13. It is not mesh-objective on M's shortest wrinkle,
-  M-MD-6 (λ = 2.6 mm): 127, 98, 82, 66 and 58 MPa at `nx` = 48, 72,
-  96, 144 and 192, still falling, as at a stress singularity; the
-  pre-#469 recipe did the same (103 → 69 MPa at `nx` 48 → 96), which
-  the one-case-per-dataset check of issue #453 (on M-MD-1) missed.
-  Refinement there makes (b) more conservative, so the unsafe worst
-  case (M-MD-1, within 2% at 2× `nx`) stands, but a delamination-onset
-  model built on (b) would need a mesh-objective threshold first
-  (issue #465). On C it drops −11% at 2× `nx` and to 323 MPa at
-  `nx = 144` (knockdown 0.93, still +38%); E's head-to-head `nx = 16`
-  is not converged for it (E-7: 656/549/526/521/517 MPa at `nx`
-  16/32/48/64/96; E-3: 591/484/478/475 at 16/48/64/96), so E is scored
-  at `nx = 48` (`INIT_MESH_OVERRIDE`).
+- Mesh: (b) is the gauge-section onset (more than one laminate
+  thickness from both loaded ends; issue #465), and it converges:
+  - M-MD-6, the shortest wrinkle (λ = 2.6 mm): 127, 124 and 123 MPa at
+    `nx` = 48, 96 and 192; M-MD-1 133 and 130 MPa at 48 and 96.
+  - C (A = 0.492 mm): 411, 402 and 400 MPa at `nx` = 48, 96 and 144.
+  - D and L-WM move by at most 4% when `nx` or `nz_per_ply` is doubled.
+  - Counting the end zones as well, the first point fell with
+    refinement (M-MD-6 to 58 MPa, C to 323 MPa at `nx = 144`): the
+    loaded-end artefact taking over. An earlier version of this record,
+    and of issue #465, read that as (b) not being mesh-objective.
+  - A length-averaged criterion was tried and rejected (issue #465):
+    - The method: average the initiation index along each interface over
+      the cohesive-zone length `E3·GIc/σmax²` (0.76 mm on M, 0.40 mm on
+      C; no fitted constant), then take the maximum.
+    - It is mesh-objective too (M-MD-6: 186, 186 and 183 MPa at `nx` =
+      48, 96 and 192), but it raises every onset by 35–60%.
+    - On M that makes it unsafe on most coupons (M-MD-1 192 MPa against
+      the measured 82, +135%).
+    - On Mukhopadhyay's two 15.9° tension onsets it still gives the same
+      load for both (635 and 636 MPa) where the measured knockdown falls
+      from 0.67 to 0.51.
+  - E's head-to-head `nx = 16` is not converged for it (E-7:
+    656/549/526/521/517 MPa at `nx` 16/32/48/64/96; E-3:
+    591/484/478/475 at 16/48/64/96), so E is scored at `nx = 48`
+    (`INIT_MESH_OVERRIDE`).
 - Runtime (one core): (b) 2–25 s per case; (a) 20–40 s on the
   768-element UD coupons, 2.5–3.5 min on E (1,792 elements), 8–15 min
   on the 1,920–2,880-element multidirectional coupons. The progressive
