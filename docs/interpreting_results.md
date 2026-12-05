@@ -619,6 +619,24 @@ factor. It produces a delamination picture:
   traction-free point, a crack, resolved to one increment and dependent
   on how finely the mesh resolves the cohesive zone.
 
+**Check where the onset is.** The initiation reading carries the
+position of the first point (`location`, printed in the summary as
+`x/L`), and `at_loaded_end` is `True` when that point lies within one
+laminate thickness of a loaded end of the model coupon (issue #465). The
+ends carry a uniform end displacement. Where an end meets the free edge,
+a multidirectional laminate concentrates interlaminar stress there, so
+with cohesive layers near the outer plies (for example
+`czm_interfaces="all"`) a mild wrinkle can first initiate at the end, at
+a load the boundary condition sets rather than the wrinkle. The analysis
+then logs a warning and the summary adds a note, both with
+`czm_damage_history.gauge_initiation()`: the onset over the gauge
+section between the two end zones, which is the wrinkle's own. Example:
+- **Near-flat coupon.** On Mukhopadhyay's blocked quasi-isotropic coupon
+  a near-flat interface initiates at 459 MPa at a loaded end, but not
+  until 2572 MPa in the gauge section.
+- **Default setup.** With the default single interface near the crest,
+  none of the cases checked initiated at an end.
+
 The CZM path rebuilds the mesh with duplicated interface nodes. It
 carries over the resin-zone tags the linear path computed (the crest
 resin lens, a `tool_flat` laminate's surface pockets), so those zones
@@ -905,12 +923,18 @@ neither tracks wrinkle size: on Dataset E's six fixed-angle cases
 0.76 to 0.52 while every FE measure moves by less than 0.04 — the peak
 load slightly *rises* with depth. Its one within-bar score (E) comes from
 a conservative offset (−39% on the mildest 16° case), not from a size
-response. On the multidirectional coupons (C, D) the CZM onset sees the
-coupon, not the wrinkle: the interface reaches its strength at the free
-edges of a near-flat coupon at 459 MPa (C) and 1486 MPa (D), above the
-pristine coupon's own peak, so every knockdown caps at 1. On Dataset M
-the wrinkle does govern (a near-flat coupon initiates at 313 MPa, above
-every wrinkled value) and the onset is conservative on average, but
+response. On the multidirectional coupons (C, D) the CZM onset predicts
+no knockdown at all: every interface onset, at the wrinkle or elsewhere,
+lies above the pristine coupon's own peak, so every knockdown caps at 1.
+A near-flat coupon first initiates at a loaded end of the model, where
+the uniform end displacement meets the free edge (459 MPa on C, 1486 MPa
+on D): a boundary-condition artefact. Away from the ends it holds out to
+2572 and 3541 MPa. Since issue #465 the analysis records where the onset
+is, warns when it sits within one laminate thickness of a loaded end,
+and reports the gauge-section onset (`CzmDamageHistory.gauge_initiation`).
+On Dataset M the wrinkle does govern (a near-flat coupon initiates at
+313 MPa at a loaded end, 1009 MPa in the gauge section, above every
+wrinkled value) and the onset is conservative on average, but
 still +62% on the deepest 30° dip, and a peak load is not an onset at
 all (+227%). Dataset M's rows are on the rod-wrinkle FE geometry of
 issue #469; on the earlier, inverted geometry they were −23% (worst

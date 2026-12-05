@@ -3383,12 +3383,37 @@ class AnalysisResults:
             ])
             hist = self.czm_damage_history
             onset = hist.initiation() if hist is not None else None
-            if onset is not None:
+            if hist is not None and onset is not None:
                 tag = " (extrapolated past the ramp)" if onset.extrapolated else ""
                 lines.append(
                     f"    Damage onset:      {onset.nominal_stress:.1f} MPa "
                     f"at strain {onset.applied_strain:+.5f}{tag}"
                 )
+                if onset.location is not None:
+                    x_rel = (
+                        (onset.location[0] - hist.x_min)
+                        / (hist.x_max - hist.x_min)
+                        if hist.x_max > hist.x_min else float("nan")
+                    )
+                    lines.append(
+                        f"    Onset location:    x/L = {x_rel:.2f}, "
+                        f"z = {onset.location[2]:+.3f} mm"
+                    )
+                if onset.at_loaded_end:
+                    # The first point to initiate sits at a loaded end of
+                    # the model coupon: the uniform end displacement, not
+                    # the wrinkle, set this load (issue #465).
+                    gauge = hist.gauge_initiation()
+                    gauge_txt = (
+                        f"{gauge.nominal_stress:.1f} MPa"
+                        if gauge is not None else "not available"
+                    )
+                    lines.append(
+                        "    Note:              the onset is at a loaded end "
+                        "of the model (within one laminate thickness), set by "
+                        "the end boundary condition, not the wrinkle. "
+                        f"Gauge-section onset: {gauge_txt}."
+                    )
             # When the solve did not converge, surface the actionable
             # tuning hint right below the convergence flag so a CLI /
             # summary reader learns which knob to turn.
@@ -4590,6 +4615,21 @@ class WrinkleAnalysis:
             completed=bool(outcome.get("converged", False))
             and not outcome.get("stopped_early", False)
         )
+        _onset = results.czm_damage_history.initiation()
+        if _onset is not None and _onset.at_loaded_end:
+            # With cohesive layers near the outer plies (e.g.
+            # czm_interfaces="all") a mild wrinkle can initiate first where
+            # a loaded end meets the free edge: a boundary-condition
+            # artefact (issue #465). Say so, with the gauge-section onset.
+            _gauge = results.czm_damage_history.gauge_initiation()
+            logger.warning(
+                "CZM damage onset (%.1f MPa) is at a loaded end of the model, "
+                "set by the end boundary condition rather than the wrinkle; "
+                "the gauge-section onset is %s.",
+                _onset.nominal_stress,
+                f"{_gauge.nominal_stress:.1f} MPa" if _gauge is not None
+                else "not available",
+            )
 
         results.czm_converged = bool(outcome.get("converged", False))
         results.czm_failure_diagnostics = outcome.get("failure_diagnostics")

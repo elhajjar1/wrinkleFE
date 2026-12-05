@@ -1120,17 +1120,30 @@ Findings:
   spreads 0.014, (a) and (b) 0.038, and (a) rises with depth (rho
   +0.94). (a)'s within-bar E score is a conservative offset (E-3, the
   mildest 16° case: 0.465 against 0.758).
-- Why (b) fails on multidirectional coupons: interlaminar stress is
-  singular where dissimilar plies meet a free edge or the clamped ends,
-  so a near-flat coupon (A = 1 µm) initiates at 459 MPa (C) and
-  1486 MPa (D), above the pristine progressive peak (348 / 688 MPa);
-  the wrinkled coupons initiate at 410–454 (C) and 755–1452 MPa (D),
-  so every knockdown caps at 1. On the UD sets the flat coupon never
-  initiates (236 GPa on E, 88 GPa on L-WM); on M (one-sided `tool_flat`
-  dip) it initiates at 313 MPa, above every wrinkled value (122–182),
-  so the wrinkle governs: (b) is the first measure conservative on
-  average against the DIC limit point (−22%), but +62% on the deepest
-  30° dip (M-MD-1, 133 vs 82 MPa).
+- Why (b) fails on multidirectional coupons: every onset lies above the
+  pristine progressive peak (348 / 688 MPa), so every knockdown caps at
+  1 and the measure predicts no knockdown at all.
+  - A near-flat coupon (A = 1 µm) first initiates at a loaded end of the
+    model, where the uniform end displacement meets the free edge: 459 MPa
+    (C) and 1486 MPa (D). Away from the ends it holds out to 2572 and
+    3541 MPa (issue #465). This record said "a free edge or the clamped
+    ends" until the initiation point was located.
+  - The wrinkled coupons initiate at 410–454 (C) and 755–1452 MPa (D).
+    C's two shallower wrinkles (A = 0.168 and 0.372 mm) also initiate at
+    a loaded end; in the gauge section they hold to 931 and 484 MPa,
+    still above the pristine peak. Every other wrinkled case in C, D, E,
+    L-WM and M initiates at the wrinkle.
+  - The analysis now records the onset location, warns when it lies
+    within one laminate thickness of a loaded end, and reports the
+    gauge-section onset. The pinned values are unchanged: they are the
+    first point anywhere, as before.
+  - On the UD sets the flat coupon never initiates (236 GPa on E, 88 GPa
+    on L-WM). On M (one-sided `tool_flat` dip) it initiates at 313 MPa,
+    at a loaded end (1009 MPa in the gauge section), above every wrinkled
+    value (122–182, all at the wrinkle), so the wrinkle governs: (b) is
+    the first measure conservative on average against the DIC limit
+    point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
+    82 MPa).
 - Dataset M's row is on the rod-wrinkle FE geometry of issue #469 (a
   flat rod face, waviness decaying to a gentle far-face bump). On the
   earlier recipe, which had the waviness the wrong way round, it was

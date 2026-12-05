@@ -321,10 +321,13 @@ def solve_init(c: Case, cache: Cache) -> None:
 def solve_flat_init(c: Case, cache: Cache) -> None:
     """Diagnostic: (b) on a near-flat coupon (A = 1 um) of the dataset.
 
-    Interlaminar stresses are singular where dissimilar plies meet a free
-    edge or the clamped loaded ends, so a multidirectional coupon reaches
-    interface "initiation" with no wrinkle at all. When that load is below
-    the wrinkled one, (b) measures the coupon, not the wrinkle.
+    Where a loaded end (uniform end displacement) meets the free edge,
+    dissimilar plies concentrate interlaminar stress, so a multidirectional
+    coupon reaches interface "initiation" there with no wrinkle at all
+    (C, D, M: at the loaded end, issue #465). When that load is below the
+    wrinkled one, (b) measures the coupon, not the wrinkle;
+    ``CzmDamageHistory.gauge_initiation`` gives the onset away from the
+    ends.
     """
     key = f"flatinit|{c.dataset}"
     if cache.get(key) is not None:
