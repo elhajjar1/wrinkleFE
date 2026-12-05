@@ -115,9 +115,86 @@ def test_the_record_survives_the_archive(ramp, tmp_path):
     h = ramp.czm_damage_history
     assert back is not None and back is not h
     for name in ("load_fraction", "nominal_stress", "max_damage",
-                 "damaged_area", "separated_area", "initiation_index"):
+                 "damaged_area", "separated_area", "initiation_index",
+                 "initiation_x", "initiation_y", "initiation_z",
+                 "gauge_initiation_index"):
         np.testing.assert_array_equal(getattr(back, name), getattr(h, name))
+    assert (back.end_zone, back.x_min, back.x_max) == (
+        h.end_zone, h.x_min, h.x_max)
     assert back.initiation() == h.initiation()
+    assert back.gauge_initiation() == h.gauge_initiation()
+
+
+# ----------------------------------------------------------------------
+# Where the onset is: the loaded-end artefact (issue #465)
+# ----------------------------------------------------------------------
+
+def _qi(amplitude: float) -> AnalysisConfig:
+    """An 8-ply quasi-isotropic tension coupon, cohesive at every interface.
+
+    Where a loaded end (uniform end displacement) meets the free edge the
+    +/-45 plies concentrate interlaminar stress, so a near-flat coupon
+    initiates there; a 0.2 mm wrinkle initiates at the wrinkle first.
+    """
+    return AnalysisConfig(
+        amplitude=amplitude, wavelength=10.0, width=7.5, morphology="graded",
+        loading="tension", material=MaterialLibrary().get("IM7_8552"),
+        angles=[45, 90, -45, 0, 0, -45, 90, 45], ply_thickness=0.125,
+        nx=24, ny=2, nz_per_ply=1, applied_strain=1.0e-4, enable_czm=True,
+        czm_interfaces="all", czm_n_load_increments=1, verbose=False,
+    )
+
+
+def test_a_near_flat_coupon_initiates_at_a_loaded_end_and_says_so(caplog):
+    with caplog.at_level("WARNING", logger="wrinklefe.analysis"):
+        res = WrinkleAnalysis(_qi(1.0e-3)).run()
+    h = res.czm_damage_history
+    on = h.initiation()
+    assert on is not None and on.location is not None
+    assert on.at_loaded_end
+    x = on.location[0]
+    assert min(x - h.x_min, h.x_max - x) < h.end_zone
+    # The end zone is one laminate thickness (8 x 0.125 mm).
+    assert h.end_zone == pytest.approx(1.0)
+    # Away from the ends the coupon holds out far longer.
+    gauge = h.gauge_initiation()
+    assert gauge is not None
+    assert gauge.nominal_stress > 2.0 * on.nominal_stress
+    assert any("at a loaded end" in r.getMessage() for r in caplog.records)
+    summary = res.summary()
+    assert "at a loaded end of the model" in summary
+    assert f"{gauge.nominal_stress:.1f} MPa" in summary
+
+
+def test_a_wrinkle_initiates_in_the_gauge_section():
+    h = WrinkleAnalysis(_qi(0.2)).run().czm_damage_history
+    on = h.initiation()
+    assert on is not None and not on.at_loaded_end
+    x_rel = (on.location[0] - h.x_min) / (h.x_max - h.x_min)
+    assert 0.3 < x_rel < 0.7  # at the wrinkle, mid-coupon
+    gauge = h.gauge_initiation()
+    assert gauge is not None
+    assert gauge.nominal_stress == pytest.approx(on.nominal_stress)
+
+
+def test_a_history_without_locations_reads_as_before():
+    """A history recorded before the location was (an older archive)."""
+    from wrinklefe.solver.czm_history import CzmDamageHistory
+
+    h = CzmDamageHistory(
+        load_fraction=np.array([1.0]), applied_strain=np.array([1e-4]),
+        nominal_stress=np.array([10.0]), max_damage=np.array([0.0]),
+        mean_damage=np.array([0.0]), damaged_area=np.array([0.0]),
+        separated_area=np.array([0.0]), initiation_index=np.array([0.5]),
+        total_area=1.0, n_increments=1, completed=True,
+    )
+    on = h.initiation()
+    assert on is not None and on.nominal_stress == pytest.approx(20.0)
+    assert on.location is None and not on.at_loaded_end
+    assert h.gauge_initiation() is None
+    # nan (no gauge point) is written as null, not NaN, in to_dict.
+    h.gauge_initiation_index = np.array([np.nan])
+    assert h.to_dict()["gauge_initiation_index"] == [None]
 
 
 # ----------------------------------------------------------------------

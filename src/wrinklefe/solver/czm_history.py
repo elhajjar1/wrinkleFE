@@ -26,6 +26,16 @@ Two onset definitions are offered:
   separated (``d = 1``, traction-free): a delamination crack exists. Its load
   is resolved only to one increment and depends on how well the mesh
   resolves the cohesive zone.
+
+Where the first point initiates is recorded too. The loaded ends of the
+model coupon carry a uniform end displacement, and where an end meets the
+free edge the interlaminar stresses concentrate: with cohesive layers at
+every interface (``czm_interfaces="all"``) a near-flat multidirectional
+coupon initiates there, at a load set by the boundary condition, not the
+wrinkle. An onset point within one laminate thickness of a loaded end is
+flagged (:attr:`CzmOnset.at_loaded_end`), and
+:meth:`CzmDamageHistory.gauge_initiation` gives the onset over the gauge
+section between the two end zones.
 """
 
 from __future__ import annotations
@@ -36,6 +46,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy import sparse
+
+from wrinklefe.elements.cohesive8 import _quad_shape_functions
 
 if TYPE_CHECKING:
     from wrinklefe.solver.assembler import GlobalAssembler
@@ -73,6 +85,15 @@ class CzmOnset:
     extrapolated : bool
         ``True`` when no recorded increment reached the threshold and the
         value was extrapolated from the (linear, undamaged) last increment.
+    location : tuple of float or None
+        ``(x, y, z)`` (mm) of the governing interface Gauss point, when it
+        was recorded (initiation only).
+    at_loaded_end : bool
+        ``True`` when that point lies within the end zone of a loaded end
+        (one laminate thickness): the onset is then set by the end boundary
+        condition rather than the wrinkle, and
+        :meth:`CzmDamageHistory.gauge_initiation` is the wrinkle's own
+        onset.
     """
 
     kind: str
@@ -82,6 +103,8 @@ class CzmOnset:
     nominal_stress: float
     exact: bool
     extrapolated: bool = False
+    location: tuple[float, float, float] | None = None
+    at_loaded_end: bool = False
 
 
 @dataclass
@@ -125,6 +148,18 @@ class CzmDamageHistory:
     thermal : bool
         Whether a thermal load was present (then the response is affine,
         not linear, and :meth:`initiation` is no longer exact).
+    initiation_x, initiation_y, initiation_z : np.ndarray
+        Position (mm) of the Gauss point with the largest initiation index
+        at each increment (empty for a history recorded before they were).
+    gauge_initiation_index : np.ndarray
+        Largest initiation index over the gauge section: the Gauss points
+        farther than :attr:`end_zone` from both loaded ends (``nan`` when
+        the gauge section holds none).
+    end_zone : float
+        Length (mm) of each loaded-end zone: the laminate thickness at the
+        ``x_min`` face, capped at a quarter of the coupon length.
+    x_min, x_max : float
+        Positions (mm) of the two loaded ends.
     """
 
     load_fraction: np.ndarray = field(default_factory=lambda: np.empty(0))
@@ -139,6 +174,14 @@ class CzmDamageHistory:
     n_increments: int = 0
     completed: bool = False
     thermal: bool = False
+    initiation_x: np.ndarray = field(default_factory=lambda: np.empty(0))
+    initiation_y: np.ndarray = field(default_factory=lambda: np.empty(0))
+    initiation_z: np.ndarray = field(default_factory=lambda: np.empty(0))
+    gauge_initiation_index: np.ndarray = field(
+        default_factory=lambda: np.empty(0))
+    end_zone: float = 0.0
+    x_min: float = 0.0
+    x_max: float = 0.0
 
     # ------------------------------------------------------------------
     @property
@@ -177,10 +220,30 @@ class CzmDamageHistory:
         Returns ``None`` when nothing was recorded or the interface never
         opened (``initiation_index`` zero throughout).
         """
+        return self._scaled_initiation(self.initiation_index, located=True)
+
+    def gauge_initiation(self) -> CzmOnset | None:
+        """Initiation over the gauge section, away from the loaded ends.
+
+        The same exact scaling as :meth:`initiation`, applied to
+        :attr:`gauge_initiation_index`: the load at which the first point
+        *outside* the two end zones reaches its strength, as an elastic
+        estimate from the last increment with no damage anywhere. When the
+        ends initiated first, the actual ramp then carried end damage, so
+        the value is exact only for the linear response it scales.
+        Returns ``None`` when the gauge section was not recorded (an older
+        history) or holds no interface point.
+        """
+        g = self.gauge_initiation_index
+        if g.size != self.n_recorded or not np.all(np.isfinite(g)):
+            return None
+        return self._scaled_initiation(g, located=False)
+
+    def _scaled_initiation(self, idx: np.ndarray, *,
+                           located: bool) -> CzmOnset | None:
         n = self.n_recorded
         if n == 0:
             return None
-        idx = self.initiation_index
         reached = np.flatnonzero(self.max_damage > 0.0)
         first = int(reached[0]) if reached.size else None
         if first is None:
@@ -197,6 +260,16 @@ class CzmDamageHistory:
             # Already past initiation at the first increment: scaling down
             # from a damaged state only ever moves the estimate lower.
             s = min(s, 1.0)
+        location: tuple[float, float, float] | None = None
+        at_end = False
+        if located and self.initiation_x.size == n:
+            x = float(self.initiation_x[base])
+            location = (x, float(self.initiation_y[base]),
+                        float(self.initiation_z[base]))
+            at_end = self.end_zone > 0.0 and (
+                x - self.x_min < self.end_zone
+                or self.x_max - x < self.end_zone
+            )
         return CzmOnset(
             kind="initiation",
             increment=None if first is None else first + 1,
@@ -205,6 +278,8 @@ class CzmDamageHistory:
             nominal_stress=float(self.nominal_stress[base] * s),
             exact=exact,
             extrapolated=extrapolated,
+            location=location,
+            at_loaded_end=bool(at_end),
         )
 
     def separation(self) -> CzmOnset | None:
@@ -233,12 +308,19 @@ class CzmDamageHistory:
         out: dict = {}
         for name in ("load_fraction", "applied_strain", "nominal_stress",
                      "max_damage", "mean_damage", "damaged_area",
-                     "separated_area", "initiation_index"):
-            out[name] = [float(v) for v in getattr(self, name)]
+                     "separated_area", "initiation_index", "initiation_x",
+                     "initiation_y", "initiation_z",
+                     "gauge_initiation_index"):
+            # ``nan`` (no point recorded) becomes ``None``: valid JSON.
+            out[name] = [float(v) if np.isfinite(v) else None
+                         for v in getattr(self, name)]
         out.update(total_area=float(self.total_area),
                    n_increments=int(self.n_increments),
                    completed=bool(self.completed),
-                   thermal=bool(self.thermal))
+                   thermal=bool(self.thermal),
+                   end_zone=float(self.end_zone),
+                   x_min=float(self.x_min),
+                   x_max=float(self.x_max))
         return out
 
 
@@ -301,12 +383,18 @@ class CzmDamageRecorder:
         cols: list[np.ndarray] = []
         vals: list[np.ndarray] = []
         gp_area: list[float] = []
+        gp_xyz: list[np.ndarray] = []
         props: list[tuple[float, float, float, float, float]] = []
         r = 0
         for _gid, c_elem in coh:
             edofs = assembler._cohesive_dof_indices(c_elem)
             p = c_elem.properties
+            # Gauss-point positions on the interface mid-surface (bottom
+            # and top faces coincide before loading; averaging is robust).
+            mid = 0.5 * (c_elem.node_coords[:4] + c_elem.node_coords[4:])
             for g in range(c_elem.n_gp):
+                xi, eta = c_elem._gp_points[g]
+                gp_xyz.append(_quad_shape_functions(xi, eta) @ mid)
                 op = c_elem._R_gp[g] @ c_elem._B_jump(g)  # (3, 24)
                 ii, jj = np.nonzero(op)
                 rows.append(r + ii)
@@ -327,6 +415,19 @@ class CzmDamageRecorder:
         else:
             self._J = sparse.csr_matrix((0, n_dof))
         self._gp_area = np.asarray(gp_area, dtype=float)
+        self._gp_xyz = (np.asarray(gp_xyz, dtype=float).reshape(-1, 3)
+                        if gp_xyz else np.empty((0, 3)))
+        # Loaded-end zones: one laminate thickness (the z-extent of the
+        # x_min face, which the wrinkle envelope leaves flat) from each
+        # loaded end, capped so the gauge section keeps the middle half.
+        nodes = assembler.mesh.nodes
+        x_lo, x_hi = float(nodes[:, 0].min()), float(nodes[:, 0].max())
+        tol = 1.0e-9 * max(1.0, x_hi - x_lo)
+        face = nodes[np.abs(nodes[:, 0] - x_lo) <= tol]
+        thickness = float(face[:, 2].max() - face[:, 2].min()) if face.size else 0.0
+        end_zone = min(thickness, 0.25 * (x_hi - x_lo))
+        gx = self._gp_xyz[:, 0]
+        self._gauge = (gx - x_lo >= end_zone) & (x_hi - gx >= end_zone)
         prop_arr = np.asarray(props, dtype=float).reshape(-1, 5)
         self._K, self._sig, self._tau, self._eta, self._beta = prop_arr.T
 
@@ -335,6 +436,9 @@ class CzmDamageRecorder:
             total_area=float(self._gp_area.sum()),
             n_increments=int(n_increments),
             thermal=self._thermal,
+            end_zone=float(end_zone),
+            x_min=x_lo,
+            x_max=x_hi,
         )
 
     # ------------------------------------------------------------------
@@ -383,6 +487,9 @@ class CzmDamageRecorder:
         if d.size:
             index = self.initiation_index(u, d, mri)
             total = float(self._gp_area.sum())
+            k = int(np.argmax(index))
+            gauge = (float(index[self._gauge].max()) if self._gauge.any()
+                     else float("nan"))
             row = (
                 float(load_fraction),
                 float(load_fraction) * self._applied_strain,
@@ -391,12 +498,15 @@ class CzmDamageRecorder:
                 float(np.dot(d, self._gp_area) / total) if total > 0 else 0.0,
                 float(self._gp_area[d > 0.0].sum()),
                 float(self._gp_area[d >= SEPARATED_DAMAGE].sum()),
-                float(index.max()),
+                float(index[k]),
+                *(float(v) for v in self._gp_xyz[k]),
+                gauge,
             )
         else:
+            nan = float("nan")
             row = (float(load_fraction),
                    float(load_fraction) * self._applied_strain,
-                   sigma, 0.0, 0.0, 0.0, 0.0, 0.0)
+                   sigma, 0.0, 0.0, 0.0, 0.0, 0.0, nan, nan, nan, nan)
         self._rows.append(row)
         logger.debug(
             "CZM inc %d: lambda=%.4f sigma=%.2f MPa max_d=%.4f index=%.4f",
@@ -406,11 +516,13 @@ class CzmDamageRecorder:
 
     def finish(self, *, completed: bool) -> CzmDamageHistory:
         """Freeze the recorded rows into :attr:`history` and return it."""
-        cols = (np.asarray(self._rows, dtype=float).reshape(-1, 8).T
-                if self._rows else np.empty((8, 0)))
+        cols = (np.asarray(self._rows, dtype=float).reshape(-1, 12).T
+                if self._rows else np.empty((12, 0)))
         h = self.history
         (h.load_fraction, h.applied_strain, h.nominal_stress, h.max_damage,
          h.mean_damage, h.damaged_area, h.separated_area,
-         h.initiation_index) = (np.ascontiguousarray(c) for c in cols)
+         h.initiation_index, h.initiation_x, h.initiation_y,
+         h.initiation_z, h.gauge_initiation_index) = (
+            np.ascontiguousarray(c) for c in cols)
         h.completed = bool(completed)
         return h

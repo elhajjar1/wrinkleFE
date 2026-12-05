@@ -77,6 +77,30 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- CZM — **the delamination onset says where it is, and flags a loaded-end
+  artefact** (issue #465). The model coupon's ends carry a uniform end
+  displacement. Where an end meets the free edge a multidirectional
+  laminate concentrates interlaminar stress. With cohesive layers near
+  the outer plies (`czm_interfaces="all"`), a near-flat or mildly wrinkled
+  coupon could initiate there, at a load set by the boundary condition
+  rather than the wrinkle, and nothing said so. `CzmOnset` now carries
+  the initiation point's `location` and `at_loaded_end` (within one
+  laminate thickness of a loaded end). `CzmDamageHistory` records the
+  location and a gauge-section index per increment, and
+  `CzmDamageHistory.gauge_initiation()` gives the onset between the two
+  end zones. The summary prints the location. When the onset is at a
+  loaded end, the analysis logs a warning and the summary adds a note
+  with the gauge-section onset. `initiation()` is unchanged, so no pinned
+  value moves. On the default single interface near the crest, no case
+  checked initiated at an end. The result archive format is 1.2 (older
+  archives still load; their onset has no location).
+  - The size-aware study's explanation is corrected. A near-flat coupon
+    of Datasets C, D and M initiates at a loaded end, not "at the free
+    edges": 459, 1486 and 313 MPa, against 2572, 3541 and 1009 MPa in
+    the gauge section. C's two shallower wrinkles also initiate at the
+    end. Every other wrinkled case initiates at the wrinkle, and on C and
+    D every onset still lies above the pristine peak, so no conclusion
+    changes.
 - Validation record — **Dataset M's coupon geometry is described
   correctly** (issue #469). It said both faces of the rod-made wrinkles
   were flat. Per the dataset's author, only the rod-side face is flat

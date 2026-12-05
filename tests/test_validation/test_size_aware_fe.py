@@ -153,9 +153,10 @@ def test_the_peak_load_does_not_respond_to_depth_on_dataset_e():
 
 
 def test_czm_initiation_cannot_see_the_wrinkle_on_multidirectional_coupons():
-    """On C and D the interface reaches its strength at the free edges of
-    the flat coupon, at a load the pristine coupon would not survive, so
-    the capped knockdown is 1.0 on every case."""
+    """On C and D every interface onset lies above the pristine peak, so
+    the capped knockdown is 1.0 on every case. The flat coupon first
+    initiates at a loaded end of the model (where the end displacement
+    meets the free edge; issue #465), still above the pristine peak."""
     for ds in "CD":
         block = _DATASETS[ds]
         assert all(r["czm_initiation"] == 1.0 for r in block["cases"])
