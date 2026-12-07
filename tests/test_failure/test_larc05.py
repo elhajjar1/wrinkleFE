@@ -17,6 +17,8 @@ convention used by the other ``tests/test_failure/`` modules; this is
 the same data as ``MaterialLibrary().get("IM7_8552")``).
 """
 
+from itertools import pairwise
+
 import numpy as np
 import pytest
 from scipy.optimize import brentq
@@ -201,7 +203,7 @@ class TestLaRC05FibreKinking:
             for th in np.radians([0.0, 2.0, 5.0, 10.0])
         ]
         assert strengths[0] == pytest.approx(m.Xc, rel=1e-9)
-        assert all(a > b for a, b in zip(strengths, strengths[1:]))
+        assert all(a > b for a, b in pairwise(strengths))
 
     def test_higher_misalignment_increases_kinking_fi(
         self, criterion, material

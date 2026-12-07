@@ -64,7 +64,7 @@ def test_parse_uploaded_config_roundtrips_json(app_module):
 def test_parse_uploaded_config_bad_json_raises(app_module):
     """A malformed / unknown-key file raises ``ValueError`` (surfaced as
     ``st.error`` by the sidebar, never a crash)."""
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):
         app_module._parse_uploaded_config("case.json", b"{not valid json")
     # Valid JSON but an unknown key -> AnalysisConfig.from_dict rejects it.
     payload = json.dumps(

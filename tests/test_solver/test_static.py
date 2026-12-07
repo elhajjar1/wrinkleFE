@@ -278,7 +278,7 @@ class TestBoundaryHandler:
         assert isinstance(constrained, dict)
         assert len(constrained) > 0
         # All values should be 0 for fixed BCs
-        for dof, val in constrained.items():
+        for _dof, val in constrained.items():
             assert val == 0.0
 
     def test_get_constrained_dofs_displacement(self, small_mesh):
@@ -291,7 +291,7 @@ class TestBoundaryHandler:
         ]
         constrained = handler.get_constrained_dofs(bcs)
         assert len(constrained) > 0
-        for dof, val in constrained.items():
+        for _dof, val in constrained.items():
             assert val == -0.01
 
     def test_get_force_dofs(self, small_mesh):

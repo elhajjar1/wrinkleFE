@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -72,10 +73,10 @@ class TestConvergenceLogic:
         assert all(d is not None for d in rest)
         # Successive relative change decreases monotonically for the
         # smooth 2nd-order synthetic QoI.
-        assert all(a > b for a, b in zip(rest, rest[1:]))
+        assert all(a > b for a, b in pairwise(rest))
         # DOFs strictly increase level over level.
         dofs = [lv.n_dof for lv in study.levels]
-        assert all(a < b for a, b in zip(dofs, dofs[1:]))
+        assert all(a < b for a, b in pairwise(dofs))
 
     def test_recommendation_respects_tolerance(self, stubbed_analysis):
         # With base nx=8 and factors (1, 1.5, 2, 3), the synthetic QoI's

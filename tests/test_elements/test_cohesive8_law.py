@@ -67,7 +67,7 @@ def _integrate_work(
     u = np.zeros(24)
     work = 0.0
     F_prev = np.zeros(24)
-    for k, d in enumerate(deltas):
+    for _k, d in enumerate(deltas):
         top_disp = d * direction
         u_new = u.copy()
         u_new[12:] = np.tile(top_disp, 4)

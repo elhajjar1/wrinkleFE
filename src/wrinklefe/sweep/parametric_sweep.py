@@ -132,7 +132,7 @@ def _evaluate_point(swept_params, param_vals, fine_mesh, is_phase_sweep):
     dict out.
     """
     params = dict(DEFAULTS)
-    for p, v in zip(swept_params, param_vals):
+    for p, v in zip(swept_params, param_vals, strict=True):
         params[p] = v
 
     if is_phase_sweep:
@@ -235,7 +235,7 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
 
     def _param_str(param_vals):
         return ', '.join(
-            f'{p}={v:.4f}' for p, v in zip(swept_params, param_vals)
+            f'{p}={v:.4f}' for p, v in zip(swept_params, param_vals, strict=True)
         )
 
     t_start = time.time()
@@ -464,7 +464,7 @@ Examples:
 
     # Build sweep config
     sweep_config = {}
-    for param, r in zip(args.sweep, args.ranges):
+    for param, r in zip(args.sweep, args.ranges, strict=True):
         rmin, rmax, npts = r[0], r[1], int(r[2])
         sweep_config[param] = np.linspace(rmin, rmax, npts)
 

@@ -63,7 +63,7 @@ def _build_mesh(
             ply_interface=k,
             phase_offset=ph,
         )
-        for k, ph in zip(interfaces, phases)
+        for k, ph in zip(interfaces, phases, strict=True)
     ]
     wc = WrinkleConfiguration(
         placements, decay_mode=decay_mode, decay_floor=decay_floor

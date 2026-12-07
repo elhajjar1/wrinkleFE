@@ -703,8 +703,8 @@ def test_sweep_parallel_flag_passthrough():
         captured: dict = {}
 
         def fake_sweep(base_config, parameter, values, analytical_only,
-                       n_workers=1):
-            captured["n_workers"] = n_workers
+                       n_workers=1, *, _captured=captured):
+            _captured["n_workers"] = n_workers
             return [_make_fake_result() for _ in values]
 
         with patch(

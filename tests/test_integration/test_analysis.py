@@ -218,7 +218,7 @@ class TestFullPipeline:
 
         assert result.failure_indices is not None
         assert len(result.failure_indices) > 0
-        for name, fi_field in result.failure_indices.items():
+        for _name, fi_field in result.failure_indices.items():
             assert fi_field.shape[0] == result.mesh.n_elements
             # FI should have finite values (some criteria like Tsai-Wu can
             # produce negative FI values, so we only check for finiteness)
@@ -262,7 +262,7 @@ class TestCompare:
     def test_all_have_analytical_results(self, small_config):
         """All morphology results have non-zero analytical strength."""
         results = WrinkleAnalysis.compare_morphologies(small_config)
-        for morph, res in results.items():
+        for _morph, res in results.items():
             assert res.analytical_strength_MPa > 0
             assert 0 < res.analytical_knockdown < 1
 

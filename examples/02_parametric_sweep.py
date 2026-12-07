@@ -29,7 +29,7 @@ results = WrinkleAnalysis.parametric_sweep(
 )
 
 print(f"{'A (mm)':>8} {'knockdown':>10} {'strength (MPa)':>15}")
-for A, r in zip(amplitudes, results):
+for A, r in zip(amplitudes, results, strict=True):
     print(
         f"{A:8.3f} {r.analytical_knockdown:10.4f} "
         f"{r.analytical_strength_MPa:15.1f}"

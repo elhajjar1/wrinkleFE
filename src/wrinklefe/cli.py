@@ -1991,7 +1991,7 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
     print(f"  {args.parameter:>14} {'Knockdown':>12} {'Strength (MPa)':>16} {'Damage':>10}")
     print("-" * 60)
 
-    for val, r in zip(values, results):
+    for val, r in zip(values, results, strict=True):
         print(
             f"  {val:>14.4f} {r.analytical_knockdown:>12.4f} "
             f"{r.analytical_strength_MPa:>16.1f} {r.damage_index:>10.4f}"
@@ -2002,7 +2002,7 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
     _write_batch_outputs(
         [
             (args.parameter, float(val), config.morphology, r)
-            for val, r in zip(values, results)
+            for val, r in zip(values, results, strict=True)
         ],
         args.output_json,
         args.output_csv,
@@ -2420,7 +2420,7 @@ def _print_critical_banner(result, config) -> None:
         f"{'Strength (MPa)':>16}   phase"
     )
     print("-" * 60)
-    for value, ev in zip(result.scan_values, result.scan_evaluations()):
+    for value, ev in zip(result.scan_values, result.scan_evaluations(), strict=True):
         print(
             f"  {value:>14.4f} {ev.knockdown:>12.4f} "
             f"{ev.strength_MPa:>16.1f}   {ev.phase}"
@@ -2559,7 +2559,7 @@ def _write_critical_outputs(
         _write_batch_outputs(
             [
                 (result.parameter, float(ev.value), config.morphology, run)
-                for ev, run in zip(result.evaluations, result.results)
+                for ev, run in zip(result.evaluations, result.results, strict=True)
             ],
             None,
             output_csv,

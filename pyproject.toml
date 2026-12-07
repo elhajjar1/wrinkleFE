@@ -110,7 +110,12 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP"]
+select = ["E", "F", "W", "I", "N", "UP", "B"]
+# B (flake8-bugbear) catches real bug classes: mutable defaults, late-bound
+# loop closures, swallowed exception causes, and zip() that silently
+# truncates when two sequences differ in length (B905: every zip states
+# strict=; strict=True wherever the sequences must match, and
+# itertools.pairwise for adjacent pairs). Enabled with no new ignores.
 # WrinkleFE follows established composite-mechanics / FE notation
 # throughout (E1, G12, Q11, Ke, B, J, T, sigma_x, gamma_Y, GIc, eta_BK,
 # Voigt indices, ...). The pep8-naming codes that clash with that

@@ -1026,7 +1026,7 @@ def _through_thickness_cross_section(
             gap_areas[side] = float(np.trapezoid(np.maximum(0.0, gap), x))
     # Expose the per-side gap area (mm² per unit width) for the caller's
     # caption without changing the return type (backward compatible).
-    setattr(fig, "surface_pocket_gap_area", gap_areas)
+    setattr(fig, "surface_pocket_gap_area", gap_areas)  # noqa: B010 - not a Figure attribute to mypy
 
     ax.set_xlim(-x_half, x_half)
     ax.set_xlabel("x [mm]")

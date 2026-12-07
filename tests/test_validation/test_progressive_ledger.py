@@ -104,7 +104,7 @@ def test_the_calibrated_mesh_reproduces_the_measured_amplitude_ordering():
     assert measured == sorted(measured), "measured ordering assumption"
     assert predicted == sorted(predicted), (
         f"the calibrated mesh no longer reproduces the measured amplitude "
-        f"ordering: {dict(zip(order, predicted))}"
+        f"ordering: {dict(zip(order, predicted, strict=True))}"
     )
 
 

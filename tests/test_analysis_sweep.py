@@ -69,7 +69,7 @@ class TestDecayFloorPreservedInSweep:
         assert len(results) == 3
         assert len(captured_configs) == 3
         # All swept configs preserve the user-set decay_floor.
-        for cfg, expected_amp in zip(captured_configs, amps):
+        for cfg, expected_amp in zip(captured_configs, amps, strict=True):
             assert cfg.decay_floor == pytest.approx(0.3), (
                 f"decay_floor was silently dropped during sweep "
                 f"(got {cfg.decay_floor}, expected 0.3)"
@@ -181,7 +181,7 @@ class TestSweepDomainLengthDerivation:
             WrinkleAnalysis.parametric_sweep(base, "wavelength", wavelengths)
 
         assert len(captured) == 3
-        for cfg, wl in zip(captured, wavelengths):
+        for cfg, wl in zip(captured, wavelengths, strict=True):
             assert cfg.wavelength == pytest.approx(wl)
             assert cfg.domain_length == pytest.approx(3.0 * wl), (
                 f"domain_length stale after sweep: got {cfg.domain_length}, "
@@ -273,7 +273,7 @@ class TestPhaseSweep:
             )
 
         assert len(results) == len(phases)
-        for cfg, expected in zip(captured, phases):
+        for cfg, expected in zip(captured, phases, strict=True):
             assert cfg.phase == pytest.approx(expected)
         # All swept phase values are distinct (no silent collapse).
         assert len({round(c.phase, 9) for c in captured}) == len(phases)

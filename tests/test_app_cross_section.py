@@ -97,7 +97,7 @@ def test_dual_morphologies_outline_interface_plies(app_module):
             1 for ln in ax.get_lines()
             if all(
                 abs(a - b) < 1e-3
-                for a, b in zip(mcolors.to_rgba(ln.get_color()), red)
+                for a, b in zip(mcolors.to_rgba(ln.get_color()), red, strict=True)
             )
         )
 

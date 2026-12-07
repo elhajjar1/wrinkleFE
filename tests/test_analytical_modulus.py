@@ -8,6 +8,8 @@ knockdown).
 """
 from __future__ import annotations
 
+from itertools import pairwise
+
 import pytest
 
 from wrinklefe.analysis import (
@@ -143,7 +145,7 @@ def test_loading_independent():
 
 def test_decreases_with_amplitude():
     kds = [_kd(_ud_config(amplitude=a)) for a in (0.25, 0.5, 0.75, 1.0)]
-    assert all(b < a for a, b in zip(kds, kds[1:])), kds
+    assert all(b < a for a, b in pairwise(kds)), kds
     assert kds[0] < 1.0
 
 
