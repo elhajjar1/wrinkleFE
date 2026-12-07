@@ -53,8 +53,8 @@ from mpl_toolkits.mplot3d.axes3d import Axes3D  # type: ignore[import-untyped]
 from wrinklefe.viz.style import (
     FIGSIZE_DOUBLE_COLUMN,
     ensure_axes,
+    publication_styled,
     set_axes_equal_aspect,
-    set_publication_style,
 )
 
 if TYPE_CHECKING:
@@ -299,6 +299,7 @@ def _gather_boundary_faces(
 # 3D Mesh Visualization
 # ======================================================================
 
+@publication_styled
 def plot_mesh_3d(
     mesh: MeshData,
     ax: Axes | None = None,
@@ -329,7 +330,6 @@ def plot_mesh_3d(
     Axes
         The 3D axes with the mesh plot.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN, projection="3d")
     # ``ax`` is a 3-D axes (projection="3d"); the cast exposes the
     # 3-D-only API that the base-Axes stubs do not cover.
@@ -373,6 +373,7 @@ def plot_mesh_3d(
 # Displacement Visualization
 # ======================================================================
 
+@publication_styled
 def plot_displacement_3d(
     field_results: FieldResults,
     component: int = 2,
@@ -404,7 +405,6 @@ def plot_displacement_3d(
     Axes
         The 3D axes with the displacement contour.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN, projection="3d")
     # See plot_mesh_3d: cast exposes the 3-D-only Axes3D API.
     ax3d = cast(Axes3D, ax)
@@ -493,6 +493,7 @@ def plot_displacement_3d(
 # Stress Contour Visualization
 # ======================================================================
 
+@publication_styled
 def plot_stress_contour_3d(
     field_results: FieldResults,
     component: int = 0,
@@ -528,7 +529,6 @@ def plot_stress_contour_3d(
     Axes
         The 3D axes with the stress contour.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN, projection="3d")
     # See plot_mesh_3d: cast exposes the 3-D-only Axes3D API.
     ax3d = cast(Axes3D, ax)
@@ -616,6 +616,7 @@ def plot_stress_contour_3d(
 # Buckling Mode Shape Visualization
 # ======================================================================
 
+@publication_styled
 def plot_buckling_mode(
     buckling_result: BucklingModeResult,
     mode: int = 0,
@@ -652,7 +653,6 @@ def plot_buckling_mode(
     Axes
         The 3D axes with the buckling mode shape.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN, projection="3d")
     # See plot_mesh_3d: cast exposes the 3-D-only Axes3D API.
     ax3d = cast(Axes3D, ax)

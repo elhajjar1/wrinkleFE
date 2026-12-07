@@ -85,6 +85,7 @@ from wrinklefe.viz.style import (
     ensure_axes,
     figure_context,
     get_morphology_style,
+    publication_style,
     save_figure,
     set_axes_equal_aspect,
     set_publication_style,
@@ -145,6 +146,7 @@ def __dir__() -> list[str]:
 __all__ = [
     # Style
     "set_publication_style",
+    "publication_style",
     "ACCENT_GRAY",
     "MORPHOLOGY_COLORS",
     "MORPHOLOGY_MARKERS",

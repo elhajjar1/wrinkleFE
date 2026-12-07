@@ -2,7 +2,10 @@
 
 Provides a consistent visual style for journal-quality figures across all
 visualization functions. Configures matplotlib for high-resolution output
-with appropriate font sizes, tick parameters, and frame styling.
+with appropriate font sizes, tick parameters, and frame styling. The
+plotting functions apply the style only while they draw
+(:func:`publication_style`), so a user's own matplotlib settings are left
+alone; :func:`set_publication_style` makes it the global default.
 
 The color scheme uses perceptually distinct colors for the three canonical
 dual-wrinkle morphologies (stack, convex, concave) and is designed to be
@@ -16,10 +19,11 @@ Elhajjar, R. (2025). Scientific Reports, 15, 25977.
 
 from __future__ import annotations
 
+import functools
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, cast
+from typing import Any, ParamSpec, TypeVar, cast
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -142,12 +146,25 @@ FIGSIZE_DOUBLE_WIDE: tuple[float, float] = (7.0, 2.8)
 # Publication style configuration
 # ======================================================================
 
+#: The publication rc settings, applied per figure by
+#: :func:`publication_style` and globally by :func:`set_publication_style`.
+_PUBLICATION_RC: dict[str, Any] = {}
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
 def set_publication_style() -> None:
-    """Configure matplotlib for publication-quality figures.
+    """Configure matplotlib globally for publication-quality figures.
 
     Sets font family, sizes, tick parameters, frame styles, and line widths
-    consistent with typical journal requirements. Call this once before
-    creating any figures.
+    consistent with typical journal requirements, in the *global*
+    ``matplotlib.rcParams``, so they apply to every figure made afterwards
+    in the session. The ``wrinklefe.viz`` plotting functions do not need
+    it: they apply the same style only while they draw
+    (:func:`publication_style`) and leave the global settings alone. Call
+    this to make it the global default, for example for the 300-dpi,
+    tight-bounding-box ``savefig`` defaults.
 
     The style uses:
 
@@ -157,6 +174,37 @@ def set_publication_style() -> None:
     - Thicker axis frames for visibility
     - High-resolution savefig defaults (300 DPI, tight bounding box)
     """
+    # matplotlib>=3.11 stubs type rcParams with Literal rc-key keys, which a
+    # plain dict[str, Any] can't satisfy; the mapping is valid at runtime.
+    mpl.rcParams.update(_PUBLICATION_RC)  # type: ignore[arg-type]
+
+
+@contextmanager
+def publication_style() -> Iterator[None]:
+    """Apply the publication style only inside a ``with`` block.
+
+    Figures created inside the block get the fonts, sizes, ticks and
+    constrained layout of :func:`set_publication_style`; the global
+    ``matplotlib.rcParams`` are restored on exit, so a user's own figures
+    and settings are untouched. Every ``wrinklefe.viz`` plotting function
+    draws inside it.
+    """
+    with mpl.rc_context(_PUBLICATION_RC):  # type: ignore[arg-type]
+        yield
+
+
+def publication_styled(func: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Decorator: run a plotting function inside :func:`publication_style`."""
+
+    @functools.wraps(func)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        with publication_style():
+            return func(*args, **kwargs)
+
+    return wrapper
+
+
+def _publication_rc() -> dict[str, Any]:
     params = {
         # Font
         "font.family": "serif",
@@ -202,10 +250,10 @@ def set_publication_style() -> None:
         "savefig.bbox": "tight",
         "savefig.pad_inches": 0.05,
     }
-    # matplotlib>=3.11 stubs type rcParams.update() with Literal rc-key keys,
-    # which a plain dict[str, object] literal can't satisfy. The mapping is
-    # valid at runtime; suppress the stub-only key mismatch.
-    mpl.rcParams.update(params)  # type: ignore[arg-type]
+    return params
+
+
+_PUBLICATION_RC.update(_publication_rc())
 
 
 # ======================================================================
