@@ -2785,6 +2785,41 @@ def _render_czm_results(czm: dict) -> None:
             f"**{', '.join(str(i) for i in czm.get('interfaces_used', [])) or '(none)'}**"
         )
 
+        # Damage onset: the load at which the first interface point reaches
+        # its mixed-mode strength (issue #453), where it is, and whether
+        # the model's loaded end rather than the wrinkle set it (#465).
+        hist = getattr(result_obj, "czm_damage_history", None)
+        onset = hist.initiation() if hist is not None else None
+        if hist is not None and onset is not None:
+            where = ""
+            if onset.location is not None and hist.x_max > hist.x_min:
+                x_rel = (onset.location[0] - hist.x_min) / (
+                    hist.x_max - hist.x_min)
+                where = f" at x/L = {x_rel:.2f}"
+            st.markdown(
+                f"**Damage onset:** {onset.nominal_stress:.1f} MPa{where}"
+                + (" (extrapolated past the ramp)" if onset.extrapolated
+                   else ""),
+                help=(
+                    "Carried stress at which the first cohesive interface "
+                    "point reaches its mixed-mode interlaminar strength. "
+                    "A delamination-onset load, not a strength prediction: "
+                    "see Interpreting results, 'CZM outcomes'."
+                ),
+            )
+            if onset.at_loaded_end:
+                gauge = hist.gauge_initiation()
+                gauge_txt = (
+                    f"{gauge.nominal_stress:.1f} MPa"
+                    if gauge is not None else "not available"
+                )
+                st.warning(
+                    "The damage onset is at a loaded end of the model "
+                    "(within one laminate thickness), set by the end "
+                    "boundary condition rather than the wrinkle. "
+                    f"Onset away from the ends: **{gauge_txt}**."
+                )
+
         # Non-converged solve: surface the actionable tuning hint so the
         # user learns which knob to turn rather than a bare "converged:
         # False". Partial damage results above are still shown.
