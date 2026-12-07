@@ -325,3 +325,85 @@ def test_render_czm_results_shows_failure_hint_on_non_convergence():
                for t in error_texts), (
         f"failure hint not surfaced as an error; saw errors: {error_texts!r}"
     )
+
+
+# ----------------------------------------------------------------------
+# 5. The damage onset, and a loaded-end onset flagged (#465)
+# ----------------------------------------------------------------------
+
+
+def _czm_payload(result) -> dict:
+    return {
+        "enabled": True,
+        "converged": bool(result.czm_converged),
+        "interfaces_used": list(result.czm_interfaces_used or []),
+        "max_damage": float(np.max(result.czm_damage)),
+        "n_elements_above_half": 0,
+        "energy_dissipated": float(result.czm_energy_dissipated or 0.0),
+        "crack_length_per_interface": {},
+        "energy_per_interface": {},
+        "_result": result,
+    }
+
+
+def _run_page_with(result):
+    from streamlit.testing.v1 import AppTest
+
+    fake_results = {
+        "summary": "stub summary", "loading": "tension",
+        "applied_strain_abs": 1.0e-4, "max_angle_deg": 0.0,
+        "effective_angle_deg": 0.0, "morphology_factor": 1.0,
+        "gamma_Y_eff": 0.05, "analytical_knockdown": 1.0,
+        "analytical_strength_MPa": 1000.0, "damage_index": 0.0,
+        "tension_mechanisms": None, "fe": None,
+        "czm": _czm_payload(result),
+    }
+    at = AppTest.from_file(_app_path(), default_timeout=60)
+    at.session_state["results"] = fake_results
+    at.session_state["cfg_payload"] = (
+        ("amplitude", 0.3), ("angles_tuple", (0, 45, -45, 90)),
+        ("material_tuple", tuple()), ("wavelength", 16.0),
+    )
+    at.run()
+    assert not at.exception, [str(e.value) for e in at.exception]
+    return at
+
+
+def _qi_czm(amplitude: float):
+    """8-ply quasi-isotropic tension coupon, cohesive at every interface:
+    near-flat it initiates at a loaded end, with a 0.2 mm wrinkle at the
+    wrinkle (as in tests/test_czm_damage_history_analysis.py)."""
+    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+    from wrinklefe.core.material import MaterialLibrary
+
+    return WrinkleAnalysis(AnalysisConfig(
+        amplitude=amplitude, wavelength=10.0, width=7.5, morphology="graded",
+        loading="tension", material=MaterialLibrary().get("IM7_8552"),
+        angles=[45, 90, -45, 0, 0, -45, 90, 45], ply_thickness=0.125,
+        nx=24, ny=2, nz_per_ply=1, applied_strain=1.0e-4, enable_czm=True,
+        czm_interfaces="all", czm_n_load_increments=1, verbose=False,
+    )).run()
+
+
+def test_render_czm_results_shows_the_onset_and_flags_a_loaded_end():
+    result = _qi_czm(1.0e-3)
+    onset = result.czm_damage_history.initiation()
+    gauge = result.czm_damage_history.gauge_initiation()
+    assert onset.at_loaded_end
+    at = _run_page_with(result)
+    md = " ".join(m.value for m in at.markdown)
+    assert f"**Damage onset:** {onset.nominal_stress:.1f} MPa at x/L" in md
+    warnings = [w.value for w in at.warning]
+    assert any("loaded end of the model" in w
+               and f"{gauge.nominal_stress:.1f} MPa" in w
+               for w in warnings), warnings
+
+
+def test_render_czm_results_shows_an_onset_at_the_wrinkle_unflagged():
+    result = _qi_czm(0.2)
+    onset = result.czm_damage_history.initiation()
+    assert not onset.at_loaded_end
+    at = _run_page_with(result)
+    md = " ".join(m.value for m in at.markdown)
+    assert f"**Damage onset:** {onset.nominal_stress:.1f} MPa" in md
+    assert not any("loaded end" in w.value for w in at.warning)

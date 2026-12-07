@@ -39,6 +39,13 @@ version produced a given file.
   artifact).
 
 ### Changed
+- App — **the Cohesive Zone Modeling results show the damage onset.**
+  The panel listed damage, energy and crack length but not the load at
+  which delamination starts, so the loaded-end check of issue #465 never
+  reached the app. It now shows the onset stress and where along the
+  coupon it is (`x/L`). When the onset is at a loaded end of the model
+  (a boundary-condition artefact rather than the wrinkle), a warning
+  says so and gives the onset away from the ends.
 - Documentation — **one-sided surface troughs are stated as outside the
   closed-form scope** (issue #461). The guidance table in Interpreting
   results gains a row for them, and the one-sided-trough section, the
