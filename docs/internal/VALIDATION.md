@@ -1167,13 +1167,17 @@ Findings:
     - The method: average the initiation index along each interface over
       the cohesive-zone length `E3·GIc/σmax²` (0.76 mm on M, 0.40 mm on
       C; no fitted constant), then take the maximum.
-    - It is mesh-objective too (M-MD-6: 186, 186 and 183 MPa at `nx` =
-      48, 96 and 192), but it raises every onset by 35–60%.
-    - On M that makes it unsafe on most coupons (M-MD-1 192 MPa against
-      the measured 82, +135%).
-    - On Mukhopadhyay's two 15.9° tension onsets it still gives the same
-      load for both (635 and 636 MPa) where the measured knockdown falls
-      from 0.67 to 0.51.
+    - It is mesh-objective (M-MD-6: 153, 154 and 151 MPa at `nx` = 48,
+      96 and 192), but it changes little: on M it raises the onset by 2%
+      to 21% (mean −16% against the DIC limit point, against −22% for the
+      point onset), and M-MD-1 goes from +62% to +66% unsafe.
+    - On Mukhopadhyay's tension onsets it moves the load by under 1% and
+      still gives the two 15.9° coupons the same load (388 and 384 MPa)
+      where the measured knockdown falls from 0.67 to 0.51.
+    - An earlier version of this bullet reported +35% to +60% (M-MD-1
+      +135%): that spike grouped interface points by a cohesive-element
+      id that the CZM path renumbers across interfaces, so its
+      "average" mixed interfaces.
   - E's head-to-head `nx = 16` is not converged for it (E-7:
     656/549/526/521/517 MPa at `nx` 16/32/48/64/96; E-3:
     591/484/478/475 at 16/48/64/96), so E is scored at `nx = 48`

@@ -139,9 +139,12 @@ version produced a given file.
     gauge section the onset converges: M-MD-6 127, 124 and 123 MPa;
     C 411, 402 and 400 MPa at `nx` = 48, 96 and 144.
   - A cohesive-zone-length average of the initiation index was tried as
-    a mesh-objective, size-sensitive alternative and rejected. It raises
-    every onset by 35–60%, which makes Dataset M unsafe on most coupons,
-    and it still does not separate Mukhopadhyay's two 15.9° onsets.
+    a mesh-objective, size-sensitive alternative and rejected. It changes
+    the onset little (+2% to +21% on Dataset M, under 1% on
+    Mukhopadhyay's coupons), leaves M-MD-1 as unsafe (+66% against +62%),
+    and still does not separate Mukhopadhyay's two 15.9° onsets. (A first
+    version of this entry said +35% to +60%; that spike mixed points from
+    different interfaces.)
 - Validation record — **Dataset M's coupon geometry is described
   correctly** (issue #469). It said both faces of the rod-made wrinkles
   were flat. Per the dataset's author, only the rod-side face is flat
