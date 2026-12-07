@@ -84,6 +84,16 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- `AnalysisConfig` — **non-finite wrinkle geometry is rejected.** The
+  amplitude, wavelength, width, domain length, domain width and ply
+  thickness were checked only for sign, and `A < 0` is False for NaN. So
+  a NaN amplitude passed validation and returned a NaN knockdown, an
+  infinite amplitude returned a meaningless one (0.41), an infinite domain
+  length crashed the mesher with an `OverflowError`, and an infinite
+  wavelength failed with an unrelated "cannot convert float NaN to
+  integer". Each now raises a `ValueError` naming the field, as the
+  multi-wrinkle `WrinkleSpec` already did. Found by a randomised probe of
+  the analytical path (2,000 configurations, no other failures).
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
