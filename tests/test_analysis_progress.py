@@ -11,6 +11,8 @@ identically.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import pytest
 
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
@@ -72,7 +74,7 @@ def _assert_progress_trace_valid(trace: list[tuple[str, float]]) -> None:
         )
 
     # Monotonically non-decreasing.
-    for prev, nxt in zip(fractions, fractions[1:]):
+    for prev, nxt in pairwise(fractions):
         assert nxt >= prev, (
             f"progress fraction decreased: {prev} -> {nxt} in {trace}"
         )

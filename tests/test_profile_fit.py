@@ -573,7 +573,7 @@ class TestLoadTrace:
         z_mm = np.asarray(gen.displacement(x_mm), dtype=float)
         path = tmp_path / "trace.csv"
         path.write_text(
-            "\n".join(f"{xi / 0.01},{zi / 0.01}" for xi, zi in zip(x_mm, z_mm))
+            "\n".join(f"{xi / 0.01},{zi / 0.01}" for xi, zi in zip(x_mm, z_mm, strict=True))
         )
         x, z = load_trace(path, scale=0.01)
         fit = fit_profile(x, z, "gaussian_sinusoidal")

@@ -343,7 +343,7 @@ def _build_assembler(
         laminate=laminate,
         cohesive_elements=[(c.elem_id, c) for c in cohesive_elements],
     )
-    for c, bonded in zip(cohesive_elements, is_bonded):
+    for c, bonded in zip(cohesive_elements, is_bonded, strict=True):
         if not bonded:
             n_gp = c.n_gp
             broken = [
@@ -557,7 +557,7 @@ def _drive_enf_adaptive(
     # Track ONLY bonded cohesives for crack-tip detection (pre-crack
     # ones are pre-damaged and would otherwise saturate the front).
     bonded_coh = [
-        c for c, b in zip(cohesive_elements, is_bonded) if b
+        c for c, b in zip(cohesive_elements, is_bonded, strict=True) if b
     ]
     coh_x = np.array(
         [float(c.node_coords[:4, 0].mean()) for c in bonded_coh]

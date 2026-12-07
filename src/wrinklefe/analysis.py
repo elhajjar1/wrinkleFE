@@ -1851,7 +1851,7 @@ class AnalysisConfig:
             raise ValueError(
                 f"AnalysisConfig.wrinkle_z_position must be a finite float "
                 f"in [0, 1], got {self.wrinkle_z_position!r}"
-            )
+            ) from None
         if not math.isfinite(wz_value) or not (0.0 <= wz_value <= 1.0):
             raise ValueError(
                 f"AnalysisConfig.wrinkle_z_position must be a finite float "
@@ -4435,7 +4435,7 @@ class WrinkleAnalysis:
                 mesh, z_iface, cohesive_props,
             )
             start = next_global_id
-            for k, c_elem in enumerate(coh_elems):
+            for c_elem in coh_elems:
                 # Reassign elem_id to be unique across interfaces.
                 c_elem.elem_id = next_global_id
                 cohesive_elements.append((next_global_id, c_elem))

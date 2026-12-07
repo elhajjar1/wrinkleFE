@@ -440,7 +440,7 @@ def score(all_cases: list[Case], cache: Cache) -> list[dict]:
             if not pts:
                 continue
             errs = [ses._err(p, c.measured) for c, p in pts]
-            worst_c, worst_e = max(zip([c.case for c, _ in pts], errs),
+            worst_c, worst_e = max(zip([c.case for c, _ in pts], errs, strict=True),
                                    key=lambda t: t[1])
             rho_p = _spearman([c.size for c, _ in pts], [p for _, p in pts])
             rho_m = _spearman([c.size for c, _ in pts],

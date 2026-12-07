@@ -575,7 +575,7 @@ def _build_assembler(
         laminate=laminate,
         cohesive_elements=[(c.elem_id, c) for c in cohesive_elements],
     )
-    for c, bonded in zip(cohesive_elements, is_bonded):
+    for c, bonded in zip(cohesive_elements, is_bonded, strict=True):
         if not bonded:
             n_gp = c.n_gp
             asm.cohesive_state[c.elem_id] = [
@@ -735,7 +735,7 @@ def _drive_mmb_fixed(
 
     # Bonded cohesive ids -- used for damage / mode-mixity tracking.
     bonded_ids = [
-        c.elem_id for c, b in zip(cohesive_elements, is_bonded) if b
+        c.elem_id for c, b in zip(cohesive_elements, is_bonded, strict=True) if b
     ]
 
     u = np.zeros(mesh.n_dof)

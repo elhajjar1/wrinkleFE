@@ -322,7 +322,7 @@ def _save_synthesis_plot(out_path: Path, eta_opt: float) -> None:
         x + bar_w / 2.0, P_FE, bar_w,
         color="#d62728", label="FE prediction",
     )
-    for xi, p_exp, p_fe in zip(x, P_exp, P_FE):
+    for xi, p_exp, p_fe in zip(x, P_exp, P_FE, strict=True):
         ax_b.text(
             xi - bar_w / 2.0, p_exp + max(P_exp) * 0.01,
             f"{p_exp:.0f}",
@@ -355,7 +355,7 @@ def _save_synthesis_plot(out_path: Path, eta_opt: float) -> None:
         B_arr, rel_err_pct, c=colors_c, s=80.0,
         edgecolors="black", zorder=5,
     )
-    for pt, e in zip(SYNTHESIS, rel_err_pct):
+    for pt, e in zip(SYNTHESIS, rel_err_pct, strict=True):
         ax_c.annotate(
             pt.label, xy=(pt.B, e),
             xytext=(6, 6), textcoords="offset points",
@@ -404,7 +404,7 @@ def _save_synthesis_plot(out_path: Path, eta_opt: float) -> None:
         s=90.0, edgecolors="black", zorder=5,
         label="FE captured $mr_{init}$",
     )
-    for lab, tx, ty in zip(mmb_labels, targets_arr, observed_arr):
+    for lab, tx, ty in zip(mmb_labels, targets_arr, observed_arr, strict=True):
         ax_d.annotate(
             lab, xy=(tx, ty), xytext=(8, -4),
             textcoords="offset points", fontsize=8.5,
@@ -619,7 +619,7 @@ def test_mmb_mixity_synthesis_nasa_tm():
         f"Relative errors (per coupon): "
         + ", ".join(
             f"{pt.label}={e:+.1f} %"
-            for pt, e in zip(SYNTHESIS, peak_rel_err_pct)
+            for pt, e in zip(SYNTHESIS, peak_rel_err_pct, strict=True)
         )
     )
 

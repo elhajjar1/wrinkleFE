@@ -98,7 +98,7 @@ def test_analytical_tension_is_not_held_up_by_the_compression_floor():
 
     from wrinklefe.analysis import WrinkleAnalysis
 
-    for name, ds in _HALVES.items():
+    for _name, ds in _HALVES.items():
         for case in ds["cases"]:
             cfg = case_config(ds, case)
             tension = WrinkleAnalysis(cfg).run(analytical_only=True)

@@ -92,7 +92,7 @@ class TestCalibration:
 
     def test_calibrate_recovers_good_fit(self):
         pytest.importorskip("scipy")
-        th, dt, kd = zip(*F_GRID)
+        th, dt, kd = zip(*F_GRID, strict=True)
         params = calibrate_gate(th, dt, kd, name="F_refit")
         mae, npass = _mae_pass(F_GRID, params)
         assert mae < 0.10 and npass == len(F_GRID)

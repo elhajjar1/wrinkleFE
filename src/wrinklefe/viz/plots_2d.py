@@ -588,7 +588,7 @@ def plot_jensen_gap(
     bars = ax.bar(x_pos, values, color=colors, edgecolor="white", linewidth=0.5)
 
     # Add value labels on bars
-    for bar_obj, val in zip(bars, values):
+    for bar_obj, val in zip(bars, values, strict=True):
         ax.text(
             bar_obj.get_x() + bar_obj.get_width() / 2.0,
             bar_obj.get_height() + max(values) * 0.02,
@@ -1160,7 +1160,7 @@ def plot_energy_per_interface(
     # stays uncluttered for the single-interface case).
     if len(items) > 1:
         vmax = max(values) if max(values) > 0 else 1.0
-        for bar_obj, val in zip(bars, values):
+        for bar_obj, val in zip(bars, values, strict=True):
             ax.text(
                 bar_obj.get_x() + bar_obj.get_width() / 2.0,
                 bar_obj.get_height() + 0.02 * vmax,

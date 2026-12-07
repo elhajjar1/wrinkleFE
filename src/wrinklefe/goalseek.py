@@ -47,6 +47,7 @@ import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields
+from itertools import pairwise
 
 import numpy as np
 from scipy.optimize import brentq
@@ -313,7 +314,7 @@ class CriticalValueResult:
             f"{'strength (MPa)':>16}",
         ]
         for value, obj, ev in zip(
-            self.scan_values, self.scan_objectives, self.scan_evaluations()
+            self.scan_values, self.scan_objectives, self.scan_evaluations(), strict=True
         ):
             lines.append(
                 f"{value:>16.6g} {obj:>14.6g} {ev.knockdown:>12.4f} "
@@ -520,7 +521,7 @@ def _count_reversals(f: list[float], tol: float) -> int:
     """
     reversals = 0
     previous = 0
-    for a, b in zip(f, f[1:]):
+    for a, b in pairwise(f):
         delta = b - a
         if abs(delta) <= tol:
             continue
@@ -553,7 +554,7 @@ def _classify_scan(
         return "flat", 0, None
 
     # (b) A bit-exact plateau sitting on the target value.
-    for a, b in zip(f, f[1:]):
+    for a, b in pairwise(f):
         if a == b and abs(a - target) <= tol:
             return "flat", 0, None
 
@@ -562,7 +563,7 @@ def _classify_scan(
     nonzero = [(i, _sign(gi)) for i, gi in enumerate(g) if _sign(gi) != 0]
     sign_changes = 0
     bracket: tuple[int, int] | None = None
-    for (i0, s0), (i1, s1) in zip(nonzero, nonzero[1:]):
+    for (i0, s0), (i1, s1) in pairwise(nonzero):
         if s0 != s1:
             sign_changes += 1
             if bracket is None:

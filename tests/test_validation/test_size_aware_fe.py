@@ -69,7 +69,7 @@ def test_every_scored_case_is_pinned_for_every_measure():
 def test_knockdowns_are_the_pinned_stresses_over_the_pristine_peak():
     """A knockdown row must be its own MPa values over the dataset's
     pristine progressive peak (CZM initiation capped at 1)."""
-    for ds, block in _DATASETS.items():
+    for _ds, block in _DATASETS.items():
         if block["absolute_MPa"]:
             continue
         sp = block["pristine_progressive_MPa"]

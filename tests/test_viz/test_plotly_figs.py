@@ -95,7 +95,7 @@ def test_unknown_attribute_still_raises_attribute_error():
     import wrinklefe.viz as viz
 
     with pytest.raises(AttributeError, match="no attribute 'not_a_figure'"):
-        viz.not_a_figure
+        _ = viz.not_a_figure
 
 
 # ---------------------------------------------------------------------------

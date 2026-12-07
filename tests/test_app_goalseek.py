@@ -89,7 +89,7 @@ def _make_result(**overrides):
     scan_objectives = [1.0, 0.88, 0.80, 0.60]
     evaluations = [
         _evaluation(i, v, o, "scan")
-        for i, (v, o) in enumerate(zip(scan_values, scan_objectives))
+        for i, (v, o) in enumerate(zip(scan_values, scan_objectives, strict=True))
     ]
     evaluations.append(_evaluation(len(evaluations), 0.0665, 0.8501, "verify"))
     fields = {

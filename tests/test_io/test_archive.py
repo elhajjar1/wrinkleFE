@@ -169,7 +169,7 @@ class TestRoundTripFE:
     ):
         _, back = _roundtrip(fe_result, tmp_path)
         assert len(back.laminate.plies) == len(fe_result.laminate.plies)
-        for a, b in zip(fe_result.laminate.plies, back.laminate.plies):
+        for a, b in zip(fe_result.laminate.plies, back.laminate.plies, strict=True):
             assert b.angle == a.angle
             assert b.thickness == a.thickness
             assert b.material.to_dict() == a.material.to_dict()
@@ -261,13 +261,13 @@ class TestObjectGraph:
         _, back = _roundtrip(fe_result, tmp_path)
         before, after = fe_result.wrinkle_config, back.wrinkle_config
         assert len(after.wrinkles) == len(before.wrinkles)
-        for a, b in zip(before.wrinkles, after.wrinkles):
+        for a, b in zip(before.wrinkles, after.wrinkles, strict=True):
             assert type(b.profile) is type(a.profile)
             assert b.ply_interface == a.ply_interface
             assert b.phase_offset == a.phase_offset
         # The profile must reproduce its own geometry, not just its class.
         x = np.linspace(-20.0, 20.0, 97)
-        for a, b in zip(before.wrinkles, after.wrinkles):
+        for a, b in zip(before.wrinkles, after.wrinkles, strict=True):
             assert np.array_equal(
                 np.asarray(a.profile.displacement(x)),
                 np.asarray(b.profile.displacement(x)),

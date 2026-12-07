@@ -71,7 +71,7 @@ csv_path.write_text(
     "x_px,z_px\n"
     + "".join(
         f"{xi * PX_PER_MM:.1f},{zi * PX_PER_MM:.1f}\n"
-        for xi, zi in zip(x_mm, z_mm)
+        for xi, zi in zip(x_mm, z_mm, strict=True)
     )
 )
 print(f"digitized trace: {csv_path}  ({x_mm.size} points, pixels)")
