@@ -47,7 +47,7 @@ from wrinklefe.viz.style import (
     colorbar_setup,
     ensure_axes,
     get_morphology_style,
-    set_publication_style,
+    publication_styled,
 )
 
 if TYPE_CHECKING:
@@ -111,6 +111,7 @@ def _base_profile(profile: WrinkleProfile | WrinkleSurface3D) -> WrinkleProfile:
     return profile
 
 
+@publication_styled
 def plot_wrinkle_profile(
     profile: WrinkleProfile,
     ax: Axes | None = None,
@@ -132,7 +133,6 @@ def plot_wrinkle_profile(
     Axes
         The axes with the wrinkle profile plotted.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     xlo, xhi = profile.domain()
@@ -148,6 +148,7 @@ def plot_wrinkle_profile(
     return ax
 
 
+@publication_styled
 def plot_dual_wrinkle_profiles(
     config: WrinkleConfiguration,
     ax: Axes | None = None,
@@ -176,7 +177,6 @@ def plot_dual_wrinkle_profiles(
     Axes
         The axes with dual wrinkle profiles plotted.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
     if config.n_wrinkles() < 2:
@@ -230,6 +230,7 @@ def plot_dual_wrinkle_profiles(
 # Morphology and mechanics plots
 # ======================================================================
 
+@publication_styled
 def plot_morphology_factor(
     loading: str = "compression",
     ax: Axes | None = None,
@@ -257,7 +258,6 @@ def plot_morphology_factor(
     """
     from wrinklefe.core.morphology import MORPHOLOGY_PHASES, WrinkleConfiguration
 
-    set_publication_style()
     ax = ensure_axes(ax)
 
     phi = np.linspace(-np.pi, np.pi, n_points)
@@ -290,6 +290,7 @@ def plot_morphology_factor(
     return ax
 
 
+@publication_styled
 def plot_kinkband_concavity(
     gamma_Y: float = 0.02,
     ax: Axes | None = None,
@@ -328,7 +329,6 @@ def plot_kinkband_concavity(
     Axes
         The axes with the convexity / Jensen-gap diagram.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     theta_deg = np.linspace(0, theta_max_deg, n_points)
@@ -378,6 +378,7 @@ def plot_kinkband_concavity(
 # Parametric and distribution plots
 # ======================================================================
 
+@publication_styled
 def plot_strength_vs_amplitude(
     results_list: Sequence[dict],
     ax: Axes | None = None,
@@ -402,7 +403,6 @@ def plot_strength_vs_amplitude(
     Axes
         The axes with the amplitude-strength curves.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     if not results_list:
@@ -444,6 +444,7 @@ def plot_strength_vs_amplitude(
     return ax
 
 
+@publication_styled
 def plot_strength_distribution(
     mc_results: _StrengthSampleLike,
     ax: Axes | None = None,
@@ -473,7 +474,6 @@ def plot_strength_distribution(
     Axes
         The axes with the strength distribution plot.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
     strengths = mc_results.strengths
@@ -534,6 +534,7 @@ def plot_strength_distribution(
     return ax
 
 
+@publication_styled
 def plot_jensen_gap(
     jensen_result: _JensenGapLike,
     ax: Axes | None = None,
@@ -565,7 +566,6 @@ def plot_jensen_gap(
     Axes
         The axes with the Jensen gap bar chart.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     labels = ["Overall"]
@@ -608,6 +608,7 @@ def plot_jensen_gap(
     return ax
 
 
+@publication_styled
 def plot_failure_envelope(
     envelope_data: Sequence[dict],
     ax: Axes | None = None,
@@ -637,7 +638,6 @@ def plot_failure_envelope(
     Axes
         The axes with the failure envelope plot.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     if not envelope_data:
@@ -689,6 +689,7 @@ def plot_failure_envelope(
 # FE post-processing plots
 # ======================================================================
 
+@publication_styled
 def plot_stress_through_thickness(
     field_results: FieldResults,
     x: float,
@@ -719,7 +720,6 @@ def plot_stress_through_thickness(
     Axes
         The axes with the through-thickness stress profile.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_SINGLE_TALL)
 
     voigt_labels = [
@@ -747,6 +747,7 @@ def plot_stress_through_thickness(
     return ax
 
 
+@publication_styled
 def plot_damage_contour(
     mesh: MeshData,
     damage_field: np.ndarray,
@@ -772,7 +773,6 @@ def plot_damage_contour(
     Axes
         The axes with the damage contour plot.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
     if damage_field.size == 0:
@@ -845,6 +845,7 @@ def plot_damage_contour(
 # wrapper below assembles them into a single 2x2 dashboard.
 
 
+@publication_styled
 def plot_traction_separation(
     separation_history: np.ndarray,
     traction_history: np.ndarray,
@@ -885,7 +886,6 @@ def plot_traction_separation(
     Axes
         The axes with the traction-separation trajectory.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     sep = np.asarray(separation_history, dtype=float)
@@ -927,6 +927,7 @@ def plot_traction_separation(
     return ax
 
 
+@publication_styled
 def plot_load_displacement(
     load_displacement: np.ndarray,
     ax: Axes | None = None,
@@ -956,7 +957,6 @@ def plot_load_displacement(
     Axes
         The axes with the load-displacement curve.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     ld = np.asarray(load_displacement, dtype=float)
@@ -990,6 +990,7 @@ def plot_load_displacement(
     return ax
 
 
+@publication_styled
 def plot_damage_histogram(
     damage: np.ndarray,
     ax: Axes | None = None,
@@ -1018,7 +1019,6 @@ def plot_damage_histogram(
     Axes
         The axes with the damage histogram.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     d = np.asarray(damage, dtype=float).ravel()
@@ -1049,6 +1049,7 @@ def plot_damage_histogram(
     return ax
 
 
+@publication_styled
 def plot_interface_damage_field(
     damage_per_elem: np.ndarray,
     xy_centroids: np.ndarray,
@@ -1081,7 +1082,6 @@ def plot_interface_damage_field(
     Axes
         The axes with the interface damage scatter.
     """
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
     d = np.asarray(damage_per_elem, dtype=float).ravel()
@@ -1117,6 +1117,7 @@ def plot_interface_damage_field(
     return ax
 
 
+@publication_styled
 def plot_energy_per_interface(
     energy_per_interface: Mapping[int, float],
     ax: Axes | None = None,
@@ -1136,7 +1137,6 @@ def plot_energy_per_interface(
     Axes
         The axes with the energy bar chart.
     """
-    set_publication_style()
     ax = ensure_axes(ax)
 
     if not energy_per_interface:
@@ -1178,6 +1178,7 @@ def plot_energy_per_interface(
     return ax
 
 
+@publication_styled
 def czm_overview_figure(results: AnalysisResults) -> Figure:
     """Build a 2x2 dashboard of CZM outputs from an ``AnalysisResults``.
 
@@ -1206,7 +1207,6 @@ def czm_overview_figure(results: AnalysisResults) -> Figure:
         If CZM was not enabled (``results.czm_damage is None``) or
         the centroid bookkeeping was not populated.
     """
-    set_publication_style()
 
     if results.czm_damage is None:
         raise ValueError(
@@ -1323,6 +1323,7 @@ def _governing_mode_shares(
     return shares, top_mode, max_fi
 
 
+@publication_styled
 def plot_failure_mode_breakdown(
     results: Any, *, weight: str = "count", ax: Axes | None = None
 ) -> Axes:
@@ -1355,7 +1356,6 @@ def plot_failure_mode_breakdown(
         raise ValueError(f"weight must be 'count' or 'fi', got {weight!r}")
     shares, top_mode, max_fi = _governing_mode_shares(results, weight)
 
-    set_publication_style()
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
     order = sorted(shares, key=lambda m: shares[m], reverse=True)

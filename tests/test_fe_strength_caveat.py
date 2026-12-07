@@ -202,7 +202,8 @@ class TestProgressiveClaimsMatchTheLedger:
     """Fast: the progressive caveat quotes pinned ledger values."""
 
     @pytest.fixture(scope="class")
-    def recipes(self):
+    @classmethod
+    def recipes(cls):
         ledger = json.loads(
             (_ROOT / "tests" / "test_validation" / "ledger.json").read_text()
         )

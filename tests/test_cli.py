@@ -321,7 +321,7 @@ def test_sweep_output_csv_and_json(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "WrinkleFE Parametric Sweep" in out
 
-    rows = list(csv.DictReader(csv_path.open()))
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
     assert [r["parameter_name"] for r in rows] == ["amplitude"] * 3
     assert [float(r["parameter_value"]) for r in rows] == [0.1, 0.2, 0.3]
     assert all(0.0 < float(r["knockdown"]) <= 1.0 for r in rows)
@@ -351,7 +351,7 @@ def test_compare_output_csv_and_json(tmp_path):
         "--output-json", str(json_path),
     ])
 
-    rows = list(csv.DictReader(csv_path.open()))
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
     assert [r["morphology"] for r in rows] == ["stack", "convex", "concave"]
     assert all(r["parameter_name"] == "morphology" for r in rows)
 
@@ -1024,7 +1024,7 @@ def test_analyze_output_csv(tmp_path):
         "--amplitude", "0.3", "--wavelength", "16",
         "--output-csv", str(csv_path),
     ])
-    rows = list(csv.DictReader(csv_path.open()))
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
     assert len(rows) == 1
     assert {"parameter_name", "parameter_value", "morphology",
             "knockdown", "predicted_strength_MPa"} <= set(rows[0])
@@ -1075,7 +1075,7 @@ def test_stochastic_json_and_csv_outputs(tmp_path):
     assert "5.0" in payload["knockdown"]["percentiles"]
     assert len(payload["samples"]["knockdown"]) == 64
 
-    rows = list(csv.DictReader(csv_path.open()))
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
     assert len(rows) == 64
     assert {"input_amplitude", "input_wavelength", "knockdown",
             "strength_MPa", "modulus_knockdown"} <= set(rows[0])
@@ -1569,7 +1569,7 @@ def test_critical_json_and_csv_outputs(tmp_path, capsys):
         payload["critical_value"]
     )
 
-    rows = list(csv.DictReader(csv_path.open()))
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
     assert len(rows) == payload["n_evaluations"]
     assert {"parameter_name", "parameter_value", "morphology",
             "knockdown", "predicted_strength_MPa"} <= set(rows[0])

@@ -93,7 +93,8 @@ def test_the_study_scores_the_same_cases_as_the_head_to_head():
     import csv
 
     rows = list(csv.DictReader(
-        (_REPO / "validation" / "head_to_head_cases.csv").open()))
+        (_REPO / "validation" / "head_to_head_cases.csv")
+        .read_text().splitlines()))
     h2h = {(r["dataset"], r["case"]): float(r["measured"]) for r in rows}
     for ds, label in (("C", "C Mukhopadhyay comp"), ("D", "D Wang conc/conv"),
                       ("E", "E Li2024 UD comp")):

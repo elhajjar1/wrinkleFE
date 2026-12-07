@@ -77,6 +77,22 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Plotting — **the `wrinklefe.viz` plotting functions no longer change the
+  user's global matplotlib settings.** Every plotting function in
+  `plots_2d` and `plots_3d` called `set_publication_style()`, which
+  rewrote the global `matplotlib.rcParams` for the rest of the session:
+  serif fonts, 9-pt text, constrained layout, and 300-dpi tight-bbox
+  saves. A user's own figures, and the web app's, changed style once any
+  WrinkleFE plot had been drawn, and their `tight_layout()` calls then
+  warned that the layout engine had changed. The plotting functions now
+  apply the style only while they draw, through the new
+  `wrinklefe.viz.publication_style()` context manager, and restore the
+  settings afterwards. The figures they return look the same.
+  `set_publication_style()` is unchanged, and remains the way to make
+  the style, including its `savefig` defaults, the global default. Six
+  test warnings went with it. Two smaller test-suite fixes came along:
+  a class-scoped fixture that pytest 10 will reject, and six CSV files
+  left open.
 - CZM — **the delamination onset says where it is, and flags a loaded-end
   artefact** (issue #465). The model coupon's ends carry a uniform end
   displacement. Where an end meets the free edge a multidirectional
