@@ -133,6 +133,19 @@ version produced a given file.
   library; the module's script entry point turns that logging on, and
   reports a bad `--sweep`/`--range` argument as a usage error (exit
   status 2) instead of printing it and exiting with status 1.
+- Tsai-Wu — **an interaction coefficient that opens the 3D failure
+  surface is rejected.** `TsaiWuCriterion(f12_star)` checked
+  `f12_star**2 < 1`, which is the plane-stress condition. In 3D the
+  coefficient is shared by F12, F13 and F23, and the surface is bounded
+  only for `-0.5 <= f12_star < 1`. Below -0.5 it opens into a hyperboloid.
+  With `f12_star=-0.7`, a triaxial stress whose normal components are the
+  same multiple of `sqrt(Xt*Xc)`, `sqrt(Yt*Yc)` and `sqrt(Zt*Zc)` never
+  failed: its failure index was negative and its reserve factor infinite
+  at any magnitude. A NaN coefficient was also accepted and made every failure index NaN.
+  Both now raise a `ValueError`. The default (-0.5, the Tsai-Hahn value)
+  is unchanged, and the docstring now says the surface it gives is open
+  along one direction, as von Mises is open along the hydrostatic axis.
+  The coefficient is not exposed in the app, CLI or `AnalysisConfig`.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
