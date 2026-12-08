@@ -39,6 +39,13 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Meshing — **`WrinkleMesh.to_vtk` and `to_abaqus_inp` call
+  `wrinklefe.io.export`.** They were an untested copy of
+  `export_vtk` and `export_abaqus_inp` whose header and comment text had
+  drifted from the originals. Their files now match those functions'
+  output, header and comment lines included, and a missing parent
+  directory is created. The nodes, cells, sets and data are unchanged.
+  New tests parse both formats back and check them against the mesh.
 - App — **the Cohesive Zone Modeling results show the damage onset.**
   The panel listed damage, energy and crack length but not the load at
   which delamination starts, so the loaded-end check of issue #465 never
