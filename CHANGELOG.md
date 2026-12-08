@@ -113,6 +113,26 @@ version produced a given file.
   `material` and `resin_pocket_material` fields now raise a `TypeError`
   at construction, which for a string names the fix
   (`MaterialLibrary().get('IM7_8552')`).
+- `wrinklefe.sweep` — **a two-parameter sweep that includes `phase` can
+  be plotted.** A phase sweep stores each point under `custom`, and
+  `plot_sweep_results` read the three named morphologies for a 2D sweep,
+  so it raised `KeyError: 'stack'`. It now plots the entries present.
+- `wrinklefe.sweep` — **`run_sweep` rejects a parameter it cannot sweep.**
+  A name it does not pass to the analysis was ignored, so a typo such as
+  `amplitde` (or `applied_stress`, listed in its defaults but never used)
+  ran the default geometry at every point and returned identical results.
+  An unknown name, an empty config, or an empty or non-1-D value list now
+  raises a `ValueError`. The sweepable parameters are `amplitude`,
+  `wavelength`, `width` and `phase`; `width` always worked and is now
+  documented, and the script accepts `--sweep width`. The unused
+  `applied_stress` entry is gone from the results' `defaults` block.
+- `wrinklefe.sweep` — **progress is logged, not printed.** `run_sweep`,
+  `save_sweep_results` and `plot_sweep_results` printed a configuration
+  banner and a line per grid point to stdout. They now log at `INFO`
+  through `wrinklefe.sweep.parametric_sweep`, like the rest of the
+  library; the module's script entry point turns that logging on, and
+  reports a bad `--sweep`/`--range` argument as a usage error (exit
+  status 2) instead of printing it and exiting with status 1.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which

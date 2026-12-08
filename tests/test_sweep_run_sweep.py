@@ -127,3 +127,135 @@ class TestSaveSweepResults:
         assert data["results"]["0.2"]["stack"]["knockdown_factor"] == pytest.approx(
             0.8
         )
+
+
+_PATCH = "wrinklefe.sweep.parametric_sweep.WrinkleAnalysis.run"
+
+
+class TestRunSweepRejectsWhatItCannotSweep:
+    """A name the sweep does not pass to the analysis used to be ignored:
+    every point ran the default geometry and the sweep returned identical
+    results. An empty config ran one default point; an empty value list
+    raised ``IndexError``."""
+
+    @pytest.mark.parametrize("bad", ["amplitde", "applied_stress", "loading"])
+    def test_unknown_parameter_raises(self, bad):
+        with patch(_PATCH, _stub_run), pytest.raises(
+            ValueError, match=rf"cannot sweep \['{bad}'\]"
+        ):
+            run_sweep({bad: np.array([0.2, 0.4])})
+
+    def test_empty_config_raises(self):
+        with patch(_PATCH, _stub_run), pytest.raises(
+            ValueError, match="sweep_config is empty"
+        ):
+            run_sweep({})
+
+    @pytest.mark.parametrize("values", [np.array([]), [], 0.3,
+                                        np.zeros((2, 2))])
+    def test_empty_or_non_1d_values_raise(self, values):
+        with patch(_PATCH, _stub_run), pytest.raises(
+            ValueError, match=r"sweep_config\['amplitude'\] must be a "
+                              r"non-empty 1-D sequence"
+        ):
+            run_sweep({"amplitude": values})
+
+    def test_width_is_sweepable_and_reaches_the_config(self):
+        seen = []
+
+        def stub(self, analytical_only=None):
+            seen.append(self.config.width)
+            return _stub_run(self, analytical_only)
+
+        with patch(_PATCH, stub):
+            out = run_sweep({"width": [8.0, 16.0]})
+        assert out["swept_params"] == ["width"]
+        assert sorted(set(seen)) == [8.0, 16.0]
+
+    def test_defaults_report_only_what_the_analysis_uses(self):
+        with patch(_PATCH, _stub_run):
+            out = run_sweep({"amplitude": [0.2, 0.4]})
+        # applied_stress was listed here but never reached AnalysisConfig.
+        assert set(out["defaults"]) == {"wavelength", "width"}
+
+
+class TestRunSweepLogsInsteadOfPrinting:
+    def test_progress_goes_to_the_logger_not_stdout(self, capsys, caplog):
+        with patch(_PATCH, _stub_run), caplog.at_level(
+            "INFO", logger="wrinklefe.sweep.parametric_sweep"
+        ):
+            run_sweep({"amplitude": [0.2, 0.4]})
+        assert capsys.readouterr().out == ""
+        text = caplog.text
+        assert "Parametric sweep configuration" in text
+        assert "[2/2] amplitude=0.4000 done" in text
+        assert "Sweep complete: 2 points" in text
+
+    def test_save_logs_the_path(self, tmp_path, capsys, caplog):
+        with patch(_PATCH, _stub_run):
+            out = run_sweep({"amplitude": [0.2, 0.4]})
+        capsys.readouterr()
+        with caplog.at_level("INFO", logger="wrinklefe.sweep.parametric_sweep"):
+            path = save_sweep_results(out, str(tmp_path))
+        assert capsys.readouterr().out == ""
+        assert f"Saved: {path}" in caplog.text
+
+
+class TestPlotSweepResults:
+    @pytest.fixture(autouse=True)
+    def _agg(self):
+        import matplotlib
+
+        matplotlib.use("Agg")
+        yield
+        import matplotlib.pyplot as plt
+
+        plt.close("all")
+
+    def test_two_parameter_sweep_with_phase_plots(self, tmp_path):
+        """A phase sweep stores each point under 'custom', and the 2D plot
+        used to read the three named morphologies: KeyError 'stack'."""
+        from wrinklefe.sweep import plot_sweep_results
+
+        with patch(_PATCH, _stub_run):
+            out = run_sweep({"amplitude": [0.2, 0.4], "phase": [0.0, 1.0]})
+        plot_sweep_results(out, str(tmp_path))
+        assert [p.name for p in tmp_path.glob("*.png")] == [
+            "sweep_amplitude_phase_knockdown_custom.png"
+        ]
+
+    def test_two_parameter_morphology_sweep_still_plots_all_three(
+        self, tmp_path
+    ):
+        from wrinklefe.sweep import plot_sweep_results
+
+        with patch(_PATCH, _stub_run):
+            out = run_sweep({"amplitude": [0.2, 0.4], "wavelength": [12.0, 20.0]})
+        plot_sweep_results(out, str(tmp_path))
+        assert sorted(p.name for p in tmp_path.glob("*.png")) == sorted(
+            f"sweep_amplitude_wavelength_knockdown_{m}.png"
+            for m in ("stack", "convex", "concave")
+        )
+
+
+class TestScriptArguments:
+    def test_validate_args_raises_instead_of_exiting(self):
+        from wrinklefe.sweep.parametric_sweep import validate_args
+
+        with pytest.raises(ValueError, match="'height' is not a valid"):
+            validate_args(["height"], [[0.1, 0.2, 3]])
+        with pytest.raises(ValueError, match="min .* >= max"):
+            validate_args(["amplitude"], [[0.5, 0.2, 3]])
+        validate_args(["width"], [[8.0, 16.0, 3]])  # width is sweepable
+
+    def test_main_reports_a_bad_argument_as_a_usage_error(self, capsys):
+        from wrinklefe.sweep.parametric_sweep import main
+
+        with patch("sys.argv", ["parametric_sweep", "--sweep", "height",
+                                "--range", "0.1", "0.2", "3"]), \
+                pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        assert "'height' is not a valid sweep parameter" in (
+            capsys.readouterr().err
+        )

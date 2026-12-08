@@ -143,7 +143,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `viz/plots_3d.py` | 3D plots: matplotlib mesh/contour/mode-shape renders, plus optional PyVista cohesive-interface damage and crack-front plots (the `vtk` extra) |
 | `viz/style.py` | Publication styling constants and helpers |
 | `viz/plotly_figs.py` | Interactive Plotly mesh, contour and failure-index figures for the app (optional `plotly` extra, loaded lazily) |
-| `sweep/parametric_sweep.py` | Parametric sweep over amplitude/wavelength/morphology; CSV output |
+| `sweep/parametric_sweep.py` | Cross-product sweep over amplitude/wavelength/width/phase (each point run for the three named morphologies); JSON output and PNG plots |
 | `convergence.py` | `mesh_convergence_study` -- refines `nx`/`ny`/`nz_per_ply` until the FE numbers settle |
 | `goalseek.py` | `find_critical_value`, `CriticalValueResult` -- inverse goal-seek for the largest defect meeting a target, backed off to the safe side and forward-verified |
 | `stochastic.py` | `probabilistic_analysis`, `ProbabilisticResults` -- LHS / Monte-Carlo propagation of input distributions to percentile knockdowns (explicitly *not* A-/B-basis values) |
