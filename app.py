@@ -2482,8 +2482,13 @@ def _run_analysis(
                 k: [float(v) for v in np.asarray(arr).ravel().tolist()]
                 for k, arr in rep.ply_failure_indices.items()
             }
-        ply_rf: dict[str, list[float]] = {
-            k: [float(v) for v in np.asarray(arr).ravel().tolist()]
+        # An unloaded ply has an infinite reserve factor. Stored as None:
+        # this dict goes into the JSON download, and JSON has no infinity.
+        ply_rf: dict[str, list[float | None]] = {
+            k: [
+                float(v) if np.isfinite(v) else None
+                for v in np.asarray(arr, dtype=float).ravel().tolist()
+            ]
             for k, arr in (
                 getattr(rep, "ply_reserve_factors", None) or {}
             ).items()

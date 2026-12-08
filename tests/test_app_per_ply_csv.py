@@ -66,10 +66,13 @@ def test_falls_back_to_one_over_fi_without_reserve_factors(app_module):
     assert [float(r["min_RF"]) for r in rows] == [2.0, 4.0]
 
 
-def test_unloaded_ply_has_an_empty_reserve_factor(app_module):
+@pytest.mark.parametrize("unloaded", [float("inf"), None])
+def test_unloaded_ply_has_an_empty_reserve_factor(app_module, unloaded):
+    """The cached payload stores an infinite reserve factor as None, so
+    that the JSON download stays valid JSON."""
     fe = {
         "ply_failure_indices": {"larc05": [0.0, 0.4]},
-        "ply_reserve_factors": {"larc05": [float("inf"), 2.1]},
+        "ply_reserve_factors": {"larc05": [unloaded, 2.1]},
     }
     rows = _rows(app_module._per_ply_csv([0.0, 90.0], fe))
     assert rows[0]["max_FI"] == "0" and rows[0]["min_RF"] == ""

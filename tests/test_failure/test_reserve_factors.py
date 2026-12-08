@@ -165,6 +165,7 @@ class TestExport:
             ({"a": [0.0]}, None),
             ({"a": [0.0]}, {"a": [np.inf]}),
             ({"a": [0.3]}, {"a": [np.nan]}),
+            ({"a": [0.3]}, {"a": [None]}),
             ({}, {}),
             ({"a": [0.3]}, None),  # ply index out of range below
         ],

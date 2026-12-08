@@ -198,7 +198,9 @@ def _config_to_dict(cfg: AnalysisConfig) -> dict:
 def ply_min_reserve_factor(
     ply: int,
     failure_indices: Mapping[str, Sequence[float] | np.ndarray],
-    reserve_factors: Mapping[str, Sequence[float] | np.ndarray] | None = None,
+    reserve_factors: (
+        Mapping[str, Sequence[float | None] | np.ndarray] | None
+    ) = None,
 ) -> float | None:
     """Smallest reserve factor of one ply across the criteria.
 
@@ -214,7 +216,8 @@ def ply_min_reserve_factor(
     ply : int
         Ply index.
     failure_indices, reserve_factors : mapping of str to sequence
-        Per-ply values for each criterion name.
+        Per-ply values for each criterion name.  A reserve factor may be
+        ``None`` (an infinite one stored JSON-safely); it is skipped.
 
     Returns
     -------
@@ -228,7 +231,10 @@ def ply_min_reserve_factor(
     for name, fi_values in failure_indices.items():
         rf_values = reserve_factors.get(name)
         if rf_values is not None and ply < len(rf_values):
-            rf = float(rf_values[ply])
+            value = rf_values[ply]
+            if value is None:
+                continue
+            rf = float(value)
         elif ply < len(fi_values) and fi_values[ply] > 0:
             rf = 1.0 / float(fi_values[ply])
         else:
