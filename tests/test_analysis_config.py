@@ -377,3 +377,30 @@ def test_resolved_strain_survives_json_round_trip(tmp_path):
     path = tmp_path / "cfg.json"
     AnalysisConfig(loading="tension").save_json(path)
     assert AnalysisConfig.load(path).applied_strain == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("field", ["material", "resin_pocket_material"])
+def test_material_field_must_hold_a_card(field):
+    """A preset name where a card belongs used to fail inside run()."""
+    with pytest.raises(TypeError, match=(
+        rf"AnalysisConfig\.{field} must be an OrthotropicMaterial.*got str; "
+        r"for a library preset use MaterialLibrary\(\)\.get\('IM7_8552'\)"
+    )):
+        AnalysisConfig(**{field: "IM7_8552"})
+    with pytest.raises(TypeError, match="got float$"):
+        AnalysisConfig(**{field: 3.0})
+
+
+def test_material_fields_accept_cards_and_none():
+    card = MaterialLibrary().get("IM7_8552")
+    cfg = AnalysisConfig(material=card, resin_pocket_material=None)
+    assert cfg.material is card
+    assert AnalysisConfig(material=None).material.name == "IM7_8552"
+
+
+def test_non_finite_custom_material_rejected_from_dict():
+    """A config file / permalink with a custom card is checked on load."""
+    data = AnalysisConfig().to_dict()
+    data["material"] = {"custom": {"Xc": float("nan")}}
+    with pytest.raises(ValueError, match="Xc must be finite"):
+        AnalysisConfig.from_dict(data)

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -136,6 +137,7 @@ class OrthotropicMaterial:
 
         Checks
         ------
+        0. Every numeric property is finite (no NaN or infinity).
         1. All moduli and strengths are strictly positive.
         2. Optional LaRC04/05 properties are within their physical ranges.
         3. The 6x6 compliance matrix is positive-definite (all eigenvalues > 0).
@@ -157,6 +159,18 @@ class OrthotropicMaterial:
         ValueError
             If any check fails.
         """
+        # 0. Finiteness. The range checks below are comparisons, and
+        # ``val <= 0`` is False for NaN, so a NaN strength used to pass and
+        # come back as a NaN knockdown with no error; an infinite Poisson
+        # ratio passed as well (its compliance eigenvalues are NaN) and
+        # failed later in the solve as a singular stiffness matrix.
+        for f in fields(self):
+            val = getattr(self, f.name)
+            if f.name == "name" or val is None:
+                continue
+            if not math.isfinite(val):
+                raise ValueError(f"{f.name} must be finite, got {val}")
+
         # 1. Positivity
         for attr in ("E1", "E2", "E3", "G12", "G13", "G23",
                       "Xt", "Xc", "Yt", "Yc", "Zt", "Zc",

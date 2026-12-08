@@ -93,6 +93,7 @@ Drop the fibre volume fraction and the ply softens:
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 
 from wrinklefe.core.material import OrthotropicMaterial
@@ -152,8 +153,9 @@ class FiberProperties:
     Raises
     ------
     ValueError
-        If a modulus is non-positive or ``nu12f`` violates the
-        transversely isotropic stability bound ``nu12f**2 < E1f / E2f``.
+        If a value is not finite, a modulus is non-positive, or ``nu12f``
+        violates the transversely isotropic stability bound
+        ``nu12f**2 < E1f / E2f``.
     """
 
     E1f: float
@@ -166,6 +168,14 @@ class FiberProperties:
     name: str = "fiber"
 
     def __post_init__(self) -> None:
+        # Finite first: ``val <= 0`` is False for NaN, so a NaN modulus or
+        # expansion coefficient used to pass straight through to the ply
+        # card (an infinite E1f passed the Poisson bound as well).
+        for attr in ("E1f", "E2f", "G12f", "nu12f", "alpha1f", "alpha2f",
+                     "G23f"):
+            val = getattr(self, attr)
+            if val is not None and not math.isfinite(val):
+                raise ValueError(f"{attr} must be finite, got {val}")
         for attr in ("E1f", "E2f", "G12f"):
             val = float(getattr(self, attr))
             if val <= 0:
@@ -220,8 +230,8 @@ class MatrixProperties:
     Raises
     ------
     ValueError
-        If ``Em <= 0`` or ``num`` is outside the isotropic stability range
-        ``-1 < num < 0.5``.
+        If a value is not finite, ``Em <= 0``, or ``num`` is outside the
+        isotropic stability range ``-1 < num < 0.5``.
     """
 
     Em: float
@@ -230,6 +240,10 @@ class MatrixProperties:
     name: str = "matrix"
 
     def __post_init__(self) -> None:
+        for attr in ("Em", "num", "alpham"):
+            val = getattr(self, attr)
+            if not math.isfinite(val):
+                raise ValueError(f"{attr} must be finite, got {val}")
         if self.Em <= 0:
             raise ValueError(f"Em must be positive, got {self.Em}")
         if not (-1.0 < self.num < 0.5):
