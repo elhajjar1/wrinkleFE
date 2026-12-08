@@ -66,7 +66,12 @@ from __future__ import annotations
 import numpy as np
 
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import FailureCriterion, FailureResult
+from wrinklefe.failure.base import (
+    FailureCriterion,
+    FailureResult,
+    _require_count,
+    _require_finite,
+)
 
 
 class PuckCriterion(FailureCriterion):
@@ -87,7 +92,18 @@ class PuckCriterion(FailureCriterion):
         Inclination parameter p_perp_psi for compression (default 0.25).
     n_theta : int
         Number of fracture-plane angles to search over [-90, 90] degrees
-        (default 181, i.e. 1-degree increments).
+        (default 181, i.e. 1-degree increments).  At least 2.
+
+    The four inclination parameters must be finite and non-negative; they
+    enter as ``1 + p``, ``sqrt(1 + 2p)`` and ``S + p * sigma_n``.
+
+    Raises
+    ------
+    ValueError
+        If an inclination parameter is negative or not finite, or
+        *n_theta* is below 2.
+    TypeError
+        If *n_theta* is not an integer.
 
     Attributes
     ----------
@@ -108,6 +124,14 @@ class PuckCriterion(FailureCriterion):
         p_perp_psi_c: float = 0.25,
         n_theta: int = 181,
     ) -> None:
+        for name, p in (
+            ("p_perp_par_t", p_perp_par_t),
+            ("p_perp_par_c", p_perp_par_c),
+            ("p_perp_psi_t", p_perp_psi_t),
+            ("p_perp_psi_c", p_perp_psi_c),
+        ):
+            _require_finite(name, p, 0.0)
+        _require_count("n_theta", n_theta, 2)
         self.p_perp_par_t = p_perp_par_t
         self.p_perp_par_c = p_perp_par_c
         self.p_perp_psi_t = p_perp_psi_t

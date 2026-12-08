@@ -29,6 +29,8 @@ load can be scaled before failure occurs.
 from __future__ import annotations
 
 import logging
+import math
+import numbers
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -38,6 +40,34 @@ import numpy as np
 from wrinklefe.core.material import OrthotropicMaterial
 
 logger = logging.getLogger(__name__)
+
+
+def _require_finite(
+    name: str, value: float, minimum: float, *, strict: bool = False
+) -> None:
+    """Raise ``ValueError`` unless *value* is finite and at least *minimum*.
+
+    With *strict*, *value* must exceed *minimum*.  Criterion constructors
+    use this so that NaN, which fails no ``<`` comparison, cannot slip
+    past a sign check.
+    """
+    if not math.isfinite(value) or value < minimum or (strict and value == minimum):
+        bound = f"> {minimum:g}" if strict else f">= {minimum:g}"
+        raise ValueError(f"{name} must be finite and {bound}, got {value}")
+
+
+def _require_count(name: str, value: int, minimum: int) -> None:
+    """Raise unless *value* is an integer no smaller than *minimum*.
+
+    ``TypeError`` for a non-integer (``bool`` included), ``ValueError``
+    for one below *minimum*.
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise TypeError(
+            f"{name} must be an integer, got {type(value).__name__} {value!r}"
+        )
+    if value < minimum:
+        raise ValueError(f"{name} must be at least {minimum}, got {value}")
 
 
 @dataclass
