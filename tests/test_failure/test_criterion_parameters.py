@@ -29,7 +29,7 @@ NON_FINITE = [np.nan, np.inf, -np.inf]
 class TestKinkBand:
     @pytest.mark.parametrize("theta", [*NON_FINITE, -0.01])
     def test_bad_angle_is_rejected(self, theta):
-        with pytest.raises(ValueError, match="theta_eff must be finite and >= 0"):
+        with pytest.raises(ValueError, match="theta_eff must be finite and non-negative"):
             BudianskyFleckKinkBand(theta_eff=theta)
 
     @pytest.mark.parametrize("damage", [*NON_FINITE, -0.1, 1.0])
@@ -40,7 +40,7 @@ class TestKinkBand:
     @pytest.mark.parametrize("name", ["D0", "beta_angle", "theta_crit"])
     @pytest.mark.parametrize("value", [*NON_FINITE, -0.1])
     def test_bad_damage_model_parameter_is_rejected(self, name, value):
-        with pytest.raises(ValueError, match=f"{name} must be finite and >= 0"):
+        with pytest.raises(ValueError, match=f"{name} must be finite and non-negative"):
             InterlaminarDamage(**{name: value})
 
     def test_boundary_values_are_accepted(self):
@@ -56,7 +56,7 @@ class TestPuck:
     @pytest.mark.parametrize("name", PUCK_P)
     @pytest.mark.parametrize("value", [*NON_FINITE, -0.3])
     def test_bad_inclination_parameter_is_rejected(self, name, value):
-        with pytest.raises(ValueError, match=f"{name} must be finite and >= 0"):
+        with pytest.raises(ValueError, match=f"{name} must be finite and non-negative"):
             PuckCriterion(**{name: value})
 
     @pytest.mark.parametrize("name", PUCK_P)
@@ -65,7 +65,7 @@ class TestPuck:
 
     @pytest.mark.parametrize("n", [1, 0, -5])
     def test_too_few_fracture_planes_is_rejected(self, n):
-        with pytest.raises(ValueError, match="n_theta must be at least 2"):
+        with pytest.raises(ValueError, match="n_theta must be >= 2"):
             PuckCriterion(n_theta=n)
 
     @pytest.mark.parametrize("n", [2.5, 181.0, True, "181"])
@@ -81,15 +81,15 @@ class TestLaRC05:
     @pytest.mark.parametrize("name", ["ply_thickness", "t_ref"])
     @pytest.mark.parametrize("value", [*NON_FINITE, 0.0, -0.1])
     def test_bad_thickness_is_rejected(self, name, value):
-        with pytest.raises(ValueError, match=f"{name} must be finite and > 0"):
+        with pytest.raises(ValueError, match=f"{name} must be finite and positive"):
             LaRC05Criterion(**{name: value})
 
     @pytest.mark.parametrize(
         "kwargs, message",
         [
-            ({"n_theta": 1}, "n_theta must be at least 2"),
-            ({"n_theta": 0}, "n_theta must be at least 2"),
-            ({"n_psi": 0}, "n_psi must be at least 1"),
+            ({"n_theta": 1}, "n_theta must be >= 2"),
+            ({"n_theta": 0}, "n_theta must be >= 2"),
+            ({"n_psi": 0}, "n_psi must be >= 1"),
         ],
     )
     def test_too_few_search_angles_is_rejected(self, kwargs, message):

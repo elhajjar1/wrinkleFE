@@ -32,6 +32,7 @@ References
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -501,9 +502,9 @@ class WrinkleConfiguration:
         Parameters
         ----------
         delta_x : float
-            Longitudinal offset between wrinkle centres [mm].
+            Longitudinal offset between wrinkle centres [mm]. Must be finite.
         wavelength : float
-            Wrinkle wavelength lambda [mm]. Must be positive.
+            Wrinkle wavelength lambda [mm]. Must be positive and finite.
 
         Returns
         -------
@@ -513,7 +514,8 @@ class WrinkleConfiguration:
         Raises
         ------
         ValueError
-            If wavelength is not positive.
+            If wavelength is not positive and finite, or delta_x is not
+            finite.
 
         Notes
         -----
@@ -522,8 +524,12 @@ class WrinkleConfiguration:
         the argument of the cosine produces a phase shift of 2*pi*delta_x/lambda.
         See Jin et al. (2026), Eq. 4.
         """
-        if wavelength <= 0.0:
-            raise ValueError(f"Wavelength must be positive, got {wavelength}")
+        if not (math.isfinite(wavelength) and wavelength > 0.0):
+            raise ValueError(
+                f"Wavelength must be positive and finite, got {wavelength}"
+            )
+        if not math.isfinite(delta_x):
+            raise ValueError(f"delta_x must be finite, got {delta_x}")
         return 2.0 * np.pi * delta_x / wavelength
 
     @staticmethod

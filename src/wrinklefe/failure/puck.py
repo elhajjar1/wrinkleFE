@@ -65,13 +65,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import (
-    FailureCriterion,
-    FailureResult,
-    _require_count,
-    _require_finite,
-)
+from wrinklefe.failure.base import FailureCriterion, FailureResult
 
 
 class PuckCriterion(FailureCriterion):
@@ -130,8 +126,8 @@ class PuckCriterion(FailureCriterion):
             ("p_perp_psi_t", p_perp_psi_t),
             ("p_perp_psi_c", p_perp_psi_c),
         ):
-            _require_finite(name, p, 0.0)
-        _require_count("n_theta", n_theta, 2)
+            require_finite(name, p, 0.0)
+        require_count("n_theta", n_theta, 2)
         self.p_perp_par_t = p_perp_par_t
         self.p_perp_par_c = p_perp_par_c
         self.p_perp_psi_t = p_perp_psi_t

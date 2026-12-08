@@ -176,6 +176,24 @@ version produced a given file.
   A bad value raises a `ValueError` (a `TypeError` for a non-integer
   count). The analysis builds only LaRC05, with its defaults and the
   already-validated ply thickness, so its results are unchanged.
+- Geometry — **wrinkle profiles, `WrinkleSurface3D` and `WrinkleMesh` reject
+  NaN and infinite dimensions.** Their constructors checked only signs,
+  which NaN passes. Before this fix:
+  - A NaN amplitude, wavelength, width or centre built a profile whose
+    every displacement and angle was NaN.
+  - An infinite amplitude gave a 90° maximum angle.
+  - A NaN or infinite mesh length built a mesh of non-finite nodes, with
+    only a logged warning.
+  - A non-integer element count failed later, inside `generate()`.
+  - `WrinkleConfiguration.phase_from_offset` and
+    `penetration_gate.predict_from_geometry` returned NaN.
+
+  Each now raises a `ValueError` naming the argument (a `TypeError` for a
+  non-integer element count). `AnalysisConfig` already rejected these
+  values, so analysis results are unchanged. The shared checks moved to
+  `wrinklefe.core._checks`, and the failure criteria use them too. Their
+  messages now read "must be finite and positive" or "must be finite and
+  non-negative", and "must be >= N" for counts.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which

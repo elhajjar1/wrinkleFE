@@ -41,8 +41,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from wrinklefe.core._checks import require_finite
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import FailureCriterion, FailureResult, _require_finite
+from wrinklefe.failure.base import FailureCriterion, FailureResult
 
 
 class BudianskyFleckKinkBand(FailureCriterion):
@@ -119,7 +120,7 @@ class BudianskyFleckKinkBand(FailureCriterion):
             raise ValueError(
                 f"damage_index must be in [0, 1), got {damage_index}"
             )
-        _require_finite("theta_eff", theta_eff, 0.0)
+        require_finite("theta_eff", theta_eff, 0.0)
         self.theta_eff = theta_eff
         self.damage_index = damage_index
 
@@ -371,9 +372,9 @@ class InterlaminarDamage:
         beta_angle: float = 3.0,
         theta_crit: float = 0.1,
     ) -> None:
-        _require_finite("D0", D0, 0.0)
-        _require_finite("beta_angle", beta_angle, 0.0)
-        _require_finite("theta_crit", theta_crit, 0.0)
+        require_finite("D0", D0, 0.0)
+        require_finite("beta_angle", beta_angle, 0.0)
+        require_finite("theta_crit", theta_crit, 0.0)
         self.D0 = D0
         self.beta_angle = beta_angle
         self.theta_crit = theta_crit
