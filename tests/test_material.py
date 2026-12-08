@@ -158,6 +158,57 @@ class TestMaterialValidation:
             "symmetry check — see issue #82."
         )
 
+    # Every numeric field. ``val <= 0`` is False for NaN, so before the
+    # finiteness check a NaN strength passed and came back as a NaN
+    # knockdown, and an infinite Poisson ratio passed (its compliance
+    # eigenvalues are NaN) and failed later as a singular stiffness matrix.
+    NUMERIC_FIELDS = (
+        "E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23",
+        "Xt", "Xc", "Yt", "Yc", "Zt", "Zc", "S12", "S13", "S23",
+        "alpha1", "alpha2", "alpha3", "beta1", "beta2", "beta3",
+        "gamma_Y", "GIc", "GIIc", "beta_shear", "alpha_0",
+        "sigma_max", "tau_max",
+    )
+
+    def test_numeric_fields_list_is_complete(self):
+        from dataclasses import fields
+
+        names = {f.name for f in fields(OrthotropicMaterial)} - {"name"}
+        assert names == set(self.NUMERIC_FIELDS)
+
+    @pytest.mark.parametrize("attr", NUMERIC_FIELDS)
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_value_raises(self, attr, bad):
+        with pytest.raises(ValueError, match=f"{attr} must be"):
+            OrthotropicMaterial(**{attr: bad})
+
+    def test_non_finite_value_names_the_finiteness_rule(self):
+        with pytest.raises(ValueError, match="Xc must be finite, got nan"):
+            OrthotropicMaterial(Xc=float("nan"))
+
+    def test_non_finite_value_rejected_from_dict_and_json(self):
+        with pytest.raises(ValueError, match="S12 must be finite"):
+            OrthotropicMaterial.from_dict({"S12": float("inf")})
+        # JSON accepts the NaN / Infinity literals, so a material file can
+        # carry them; the card rejects them on load.
+        with pytest.raises(ValueError, match="Xt must be finite"):
+            MaterialLibrary.from_json('{"BAD": {"Xt": NaN}}')
+
+    def test_optional_toughness_none_still_accepted(self):
+        mat = OrthotropicMaterial(GIc=None, GIIc=None)
+        assert mat.GIc is None and mat.GIIc is None
+
+    def test_every_builtin_card_is_finite(self):
+        from dataclasses import fields
+
+        lib = MaterialLibrary()
+        for name in lib.list_names():
+            mat = lib.get(name)
+            for f in fields(mat):
+                val = getattr(mat, f.name)
+                if f.name != "name" and val is not None:
+                    assert np.isfinite(val), (name, f.name, val)
+
 
 BUILTIN_NAMES = (
     "AS4_3501_6",

@@ -94,6 +94,25 @@ version produced a given file.
   integer". Each now raises a `ValueError` naming the field, as the
   multi-wrinkle `WrinkleSpec` already did. Found by a randomised probe of
   the analytical path (2,000 configurations, no other failures).
+- Materials — **non-finite material properties are rejected.** An
+  `OrthotropicMaterial` card checked its moduli and strengths only for
+  sign, and `val <= 0` is False for NaN, so 23 of its 31 numeric
+  properties accepted NaN or infinity. A NaN compressive strength returned
+  a NaN strength with no error, and an infinite Poisson ratio slipped past
+  the positive-definite check (its eigenvalues are NaN) and failed later
+  in the solve as a singular matrix. Every numeric property must now be
+  finite (`ValueError: Xc must be finite, got nan`), wherever the card
+  comes from: the constructor, `from_dict`, a `MaterialLibrary` JSON file
+  (JSON accepts `NaN` and `Infinity`), or a config file or permalink with
+  a custom card. The micromechanics constituents (`FiberProperties`,
+  `MatrixProperties`) get the same check. The existing "must be positive"
+  messages are unchanged.
+- `AnalysisConfig` — **a material field must hold a material card.**
+  `AnalysisConfig(material="IM7_8552")` was accepted and then failed
+  inside `run()` with `'str' object has no attribute 'E1'`. The
+  `material` and `resin_pocket_material` fields now raise a `TypeError`
+  at construction, which for a string names the fix
+  (`MaterialLibrary().get('IM7_8552')`).
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which

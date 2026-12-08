@@ -1762,12 +1762,32 @@ class AnalysisConfig:
 
         Called from :meth:`__post_init__` after defaults (``domain_length``,
         ``material``, ``angles``) have been resolved.  Each check raises a
-        :class:`ValueError` naming the offending field and value so that
-        misconfiguration surfaces at construction time rather than as an
-        obscure traceback deep in the solver/mesh path.
+        :class:`ValueError` naming the offending field and value (a
+        :class:`TypeError` for a material field that does not hold a
+        material card) so that misconfiguration surfaces at construction
+        time rather than as an obscure traceback deep in the solver/mesh
+        path.
         """
         # ``angles`` is filled in __post_init__ before _validate runs.
         assert self.angles is not None
+        # --- Material cards -------------------------------------------
+        # A preset name (or anything else) where a card belongs used to be
+        # accepted here and then fail inside run() with "'str' object has
+        # no attribute 'E1'". The card's own values are validated when the
+        # card is built (OrthotropicMaterial.validate).
+        for name in ("material", "resin_pocket_material"):
+            card = getattr(self, name)
+            if card is None or isinstance(card, OrthotropicMaterial):
+                continue
+            hint = (
+                f"; for a library preset use MaterialLibrary().get({card!r})"
+                if isinstance(card, str) else ""
+            )
+            raise TypeError(
+                f"AnalysisConfig.{name} must be an OrthotropicMaterial"
+                f"{' or None' if name == 'resin_pocket_material' else ''}, "
+                f"got {type(card).__name__}{hint}"
+            )
         # --- Ply angles ------------------------------------------------
         # Enforce the canonical fibre-angle range (|angle| <= 90) using
         # the shared parser rule so a mis-typed layup (e.g. 900°) fails

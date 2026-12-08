@@ -330,6 +330,27 @@ class TestValidation:
         with pytest.raises(ValueError, match=f"{attr} must be positive"):
             FiberProperties(**kwargs)
 
+    @pytest.mark.parametrize(
+        "attr", ["E1f", "E2f", "G12f", "nu12f", "alpha1f", "alpha2f", "G23f"]
+    )
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_non_finite_fiber_value_raises(self, attr, bad):
+        kwargs = dict(
+            E1f=230_000.0, E2f=15_000.0, G12f=27_000.0, nu12f=0.2,
+            alpha1f=-0.5e-6, alpha2f=15e-6,
+        )
+        kwargs[attr] = bad
+        with pytest.raises(ValueError, match=f"{attr} must be finite"):
+            FiberProperties(**kwargs)
+
+    @pytest.mark.parametrize("attr", ["Em", "num", "alpham"])
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_non_finite_matrix_value_raises(self, attr, bad):
+        kwargs = dict(Em=3500.0, num=0.35, alpham=45e-6)
+        kwargs[attr] = bad
+        with pytest.raises(ValueError, match=f"{attr} must be finite"):
+            MatrixProperties(**kwargs)
+
     def test_non_positive_fiber_G23f_raises(self):
         with pytest.raises(ValueError, match="G23f must be positive"):
             FiberProperties(
