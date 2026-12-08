@@ -295,7 +295,9 @@ config = AnalysisConfig(
 )
 result = WrinkleAnalysis(config).run()
 print(result.summary())          # states the ΔT and its sense
-print(result.failure_report.critical_mode)   # -> matrix_tension
+# First-ply failure of the pristine laminate at the applied strain:
+print(result.failure_report.fpf["larc05"])
+# -> fibre kinking in a 0-degree ply at a load factor of 0.66 (0.70 without ΔT)
 ```
 
 ```bash
@@ -1014,6 +1016,12 @@ for `pandas.read_csv` or `csv.DictReader`. `min_RF` is the ply's reserve
 factor: the factor by which the load can be scaled before the ply fails.
 It is not `1 / max_FI` when the governing failure index is not linear in
 the load, as for LaRC05 fibre kinking.
+
+`load_factor`, `first_ply_failure` and these per-ply rows describe the
+**flat (pristine) laminate** at the applied strain, by classical
+lamination theory. A `load_factor` of 0.70 means the pristine laminate's
+first ply fails at 70% of the applied strain. They do not include the
+wrinkle: its effect is in `knockdown_factors`.
 
 Every JSON export carries a `provenance` block recording the installed
 WrinkleFE version (never a hardcoded literal), the Python/numpy/scipy

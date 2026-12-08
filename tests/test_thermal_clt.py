@@ -144,7 +144,8 @@ def _pipeline_load_state(delta_T: float, **cfg_kwargs) -> LoadState:
     cfg = AnalysisConfig(
         delta_T=delta_T, analytical_only=True, **cfg_kwargs
     )
-    return WrinkleAnalysis(cfg)._clt_load_state()
+    analysis = WrinkleAnalysis(cfg)
+    return analysis._clt_load_state(analysis._build_laminate())
 
 
 # --------------------------------------------------------------------------- #
@@ -347,7 +348,9 @@ class TestConfigPlumbing:
     def test_default_is_zero_and_load_state_is_thermally_neutral(self):
         cfg = AnalysisConfig()
         assert cfg.delta_T == 0.0
-        assert WrinkleAnalysis(cfg)._clt_load_state().delta_T == 0.0
+        analysis = WrinkleAnalysis(cfg)
+        load = analysis._clt_load_state(analysis._build_laminate())
+        assert load.delta_T == 0.0
 
     def test_delta_T_reaches_the_load_state(self):
         load = _pipeline_load_state(CURE_COOLDOWN_DT)
@@ -457,7 +460,7 @@ class TestKnockdownEffect:
         lam = analysis._build_laminate()
         mat = MaterialLibrary().get("IM7_8552")
 
-        cold = analysis._clt_load_state()
+        cold = analysis._clt_load_state(lam)
         neutral = LoadState(Nx=cold.Nx)
 
         deltas = [
@@ -476,14 +479,17 @@ class TestKnockdownEffect:
         )
 
     def test_cooldown_lowers_the_clt_first_ply_failure_margin(self):
-        """FPF load factor drops and the critical mode becomes matrix tension.
+        """A cure cool-down lowers the first-ply-failure load factor.
 
-        Measured on this case: 173.3 -> 3.62 (a 97.9 % reduction), with the
-        critical mode moving from ``matrix_compression`` to
-        ``matrix_tension``. The reference mechanical resultant the pipeline
-        uses is deliberately small, so the thermal term dominates — which is
-        precisely why leaving it out of a run that asks for it would be a
-        wrong number rather than a small one.
+        At the applied 1 % compression the pristine laminate fails by fibre
+        kinking in the 0-degree plies, and the residual stress takes the
+        load factor from 0.700 to 0.656.
+
+        With no mechanical load the residual stress alone gives matrix
+        tension at a load factor of 3.62: the cool-down by itself uses 28 %
+        of the transverse strength.  (Before the report was evaluated at
+        the applied load, its nominal mechanical load was so small that
+        this thermal-only number is what every run reported.)
         """
         from wrinklefe.failure.evaluator import FailureEvaluator
 
@@ -493,23 +499,40 @@ class TestKnockdownEffect:
         evaluator = FailureEvaluator.default_criteria()
 
         warm = evaluator.evaluate_laminate(
-            lam, warm_analysis._clt_load_state()
+            lam, warm_analysis._clt_load_state(lam)
         )
         cold = evaluator.evaluate_laminate(
-            lam, cold_analysis._clt_load_state()
+            lam, cold_analysis._clt_load_state(lam)
         )
-
         criterion = cold.critical_criterion or next(iter(cold.fpf))
         lf_warm = warm.fpf[criterion]["load_factor"]
         lf_cold = cold.fpf[criterion]["load_factor"]
 
         assert lf_cold < lf_warm, (
-            "a cure cool-down superposes matrix tension and must reduce, "
+            "a cure cool-down superposes residual stress and must reduce, "
             f"not raise, the first-ply-failure margin ({lf_warm} -> {lf_cold})"
         )
-        # Direction pinned tightly, magnitude loosely.
-        assert lf_cold < 0.5 * lf_warm
-        assert "tension" in (cold.fpf[criterion]["mode"] or "")
+        # Measured 0.700 -> 0.656. Direction pinned tightly, size loosely.
+        assert 0.85 * lf_warm < lf_cold < 0.99 * lf_warm
+        assert warm.fpf[criterion]["mode"] == "fiber_kinking"
+
+        thermal_only = evaluator.evaluate_laminate(
+            lam, LoadState(delta_T=CURE_COOLDOWN_DT)
+        )
+        assert "tension" in (thermal_only.fpf[criterion]["mode"] or "")
+        assert 2.5 < thermal_only.fpf[criterion]["load_factor"] < 5.0
+
+    def test_the_load_is_the_one_the_applied_strain_implies(self):
+        """The report's mechanical load strains the mid-plane by exactly
+        ``applied_strain``.  It used to be a nominal
+        ``applied_strain * 1000`` N/mm, about 1 % of this."""
+        analysis = WrinkleAnalysis(self._config(0.0))
+        lam = analysis._build_laminate()
+        load = analysis._clt_load_state(lam)
+        assert lam.midplane_strains(load)[0] == pytest.approx(-0.01, rel=1e-12)
+        assert load.Ny == load.Nxy == load.Mx == 0.0
+        # -944 N/mm for this 8-ply laminate, against the nominal -10.
+        assert abs(load.Nx) > 50.0 * abs(-0.01 * 1000.0)
 
     def test_analytical_run_populates_a_thermal_failure_report(self):
         """A thermal analytical run produces an output that depends on ΔT.

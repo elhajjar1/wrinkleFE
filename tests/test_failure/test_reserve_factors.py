@@ -176,7 +176,7 @@ class TestExport:
 
     def test_per_ply_rows_use_the_report_not_one_over_fi(self):
         """The default analysis is governed by LaRC05 fibre kinking, where
-        the two differ by 17%."""
+        the two differ by 6% at the applied load."""
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = WrinkleAnalysis(AnalysisConfig()).run(analytical_only=False)
@@ -190,7 +190,7 @@ class TestExport:
         assert rows[critical]["min_RF"] == pytest.approx(
             report.fpf["larc05"]["load_factor"], rel=1e-12
         )
-        assert abs(rows[critical]["min_RF"] * rows[critical]["max_FI"] - 1) > 0.1
+        assert abs(rows[critical]["min_RF"] * rows[critical]["max_FI"] - 1) > 0.03
 
     def test_per_ply_rows_fall_back_without_reserve_factors(self):
         """A report built by hand, or loaded from an archive written before

@@ -4604,7 +4604,7 @@ with tab_analyze:
                         st.table(base_table)
 
             if fe.get("ply_failure_indices"):
-                st.markdown("**Per-ply failure index**")
+                st.markdown("**Per-ply failure index, pristine laminate**")
                 pf = fe["ply_failure_indices"]
                 crit_for_plot = (
                     fe.get("critical_criterion")
@@ -4646,11 +4646,14 @@ with tab_analyze:
                 fig_fi.tight_layout()
                 st.pyplot(fig_fi, clear_figure=True)
                 st.caption(
-                    "Critical ply highlighted in red, with a hatched fill "
-                    "and black outline so it remains identifiable in "
-                    "grayscale or for colour-vision deficiencies. "
+                    "The flat (pristine) laminate at the applied strain, by "
+                    "classical lamination theory. The wrinkle is not "
+                    "included: its effect is the retention above. "
                     "FI ≥ 1 indicates failure of that ply under the "
-                    "applied strain."
+                    "applied strain. Critical ply highlighted in red, with "
+                    "a hatched fill and black outline so it remains "
+                    "identifiable in grayscale or for colour-vision "
+                    "deficiencies."
                 )
 
             crit = fe.get("critical_criterion")
@@ -4660,7 +4663,10 @@ with tab_analyze:
                     pieces.append(f"mode `{fe['critical_mode']}`")
                 if fe.get("critical_ply") is not None:
                     pieces.append(f"first failing ply index `{fe['critical_ply']}`")
-                st.markdown("**Critical failure:** " + ", ".join(pieces))
+                st.markdown(
+                    "**Critical failure (pristine laminate):** "
+                    + ", ".join(pieces)
+                )
 
             if (
                 isinstance(fe.get("nodes"), np.ndarray)

@@ -2999,7 +2999,12 @@ class AnalysisResults:
     field_results : FieldResults or None
         FE solution fields (displacement, stress, strain).
     failure_report : LaminateFailureReport or None
-        Multi-criteria failure evaluation.
+        First-ply failure of the **flat (pristine) laminate** at the
+        applied load, by classical lamination theory.  Its failure
+        indices and load factors refer to the applied strain (or
+        ``load_state``), but not to the wrinkle: the same laminate gives
+        the same report for any wrinkle.  ``None`` on an analytical-only
+        run without a thermal load.
     failure_indices : dict or None
         Per-criterion FE failure index fields.
     """
@@ -6071,28 +6076,44 @@ class WrinkleAnalysis:
 
         return evaluator, materials, eval_ply_ids, elem_fiber_angles
 
-    def _clt_load_state(self) -> LoadState:
-        """Build the CLT :class:`LoadState` the pipeline evaluates.
+    def _clt_load_state(self, laminate: Laminate) -> LoadState:
+        """The applied load as a CLT :class:`LoadState`.
 
-        The mechanical part is the same approximate membrane resultant the
-        laminate-level failure check has always used
-        (``Nx = applied_strain * 1000``); the environmental part carries
-        ``AnalysisConfig.delta_T`` (issue #273) so the thermal
-        resultants reach :meth:`~wrinklefe.core.laminate.Laminate.midplane_strains`
-        and the ply stress recovery.
+        The mechanical part is the load the config asks for:
 
-        ``delta_T`` keeps the config's sign convention unchanged: it is the
-        temperature change *from* the stress-free (cure) state, so a
-        cool-down is negative.
+        - With ``AnalysisConfig.load_state`` set (issue #275), that state.
+        - Otherwise the uniaxial resultant that strains the laminate's
+          mid-plane by ``applied_strain``:
+          ``Nx = applied_strain / a11``, with ``a11`` the first entry of
+          the inverse ABD matrix.  For a symmetric laminate this is
+          ``Ex * thickness * applied_strain``.
+
+        It used to be a nominal ``Nx = applied_strain * 1000`` N/mm, which
+        for a typical laminate is a few tenths of a percent of the applied
+        load, so the report's indices and load factors did not refer to
+        the applied strain.
+
+        The environmental part carries ``AnalysisConfig.delta_T``
+        (issue #273), so the cure residual stresses superpose on the
+        mechanical ones.  ``delta_T`` is the temperature change *from* the
+        stress-free (cure) state, so a cool-down is negative.
+
+        Parameters
+        ----------
+        laminate : Laminate
+            The laminate whose compliance converts the strain to a load.
 
         Returns
         -------
         LoadState
-            Load state for the CLT / analytical failure evaluation.
+            Load state for the laminate-level (CLT) failure evaluation.
         """
         cfg = self.config
+        if cfg.load_state is not None:
+            return replace(cfg.load_state, delta_T=cfg.delta_T)
+        compliance = float(laminate.abd_inverse()[0, 0])
         return LoadState(
-            Nx=cfg.applied_strain * 1000.0,  # approximate
+            Nx=cfg.applied_strain / compliance,
             delta_T=cfg.delta_T,
         )
 
@@ -6103,12 +6124,17 @@ class WrinkleAnalysis:
     ) -> None:
         """Run the laminate-level (CLT) failure evaluation into *results*.
 
+        This is first-ply failure of the **flat (pristine) laminate** at
+        the applied load, by classical lamination theory.  It does not
+        include the wrinkle: the wrinkle's effect is in the knockdowns and
+        the FE field results.
+
         Shared by the FE path (alongside the field-level evaluation) and
         the analytical path (when a thermal load is present), so both
         consume the same :meth:`_clt_load_state`.
         """
         evaluator = FailureEvaluator.default_criteria()
-        load = self._clt_load_state()
+        load = self._clt_load_state(laminate)
         try:
             report = evaluator.evaluate_laminate(laminate, load)
             results.failure_report = report

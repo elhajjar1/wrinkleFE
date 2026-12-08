@@ -41,7 +41,7 @@ It does **not** mean:
   measurement on all nine multidirectional coupons, by up to about
   240%, and 94% to 98% below it on the UD ones. The structured results
   JSON (`wrinklefe.io.results`, or `--json-schema structured` on the
-  CLI; currently schema 1.7) flags it
+  CLI; currently schema 1.8) flags it
   (`analytical_onset_validated: false` and `analytical_onset_caveat`,
   since schema 1.7);
 - a UD compression prediction that is scale-aware. The angle-based
@@ -554,6 +554,32 @@ retained strength by up to +92% on Datasets A, C and D (see
 embedded wrinkle under flat surfaces no FE strength path is offered
 (issue #453). The app and the NCR summary print this warning next to the
 number.
+
+### `failure_report` — first-ply failure of the pristine laminate
+
+`AnalysisResults.failure_report` is a classical-lamination-theory check
+of the **flat (pristine) laminate** at the applied load. It feeds the
+structured JSON's `load_factor`, `first_ply_failure` and `per_ply` rows,
+the per-ply CSV, and the app's "Per-ply failure index, pristine laminate"
+chart.
+
+- The load is the uniaxial resultant that strains the laminate's
+  mid-plane by `applied_strain`, or the `load_state` when one is set.
+- `load_factor` is the factor on that load at which the first ply fails.
+  A value of 0.70 at the default 1% compression means the pristine
+  laminate's first ply fails at 0.70% strain.
+- `min_RF` in each per-ply row is that ply's own load factor. It is not
+  `1 / max_FI` when the governing index is not linear in the load, as for
+  LaRC05 fibre kinking.
+- With a thermal load (`delta_T`), the cure residual stress is superposed
+  and the factor scales the combined stress.
+
+It does **not** include the wrinkle: the same laminate gives the same
+report for any wrinkle. The wrinkle's effect on first-ply failure is
+`retention_factors`, above. The report is absent (`None`, and
+`first_ply_failure` is `null`) on an analytical-only run without a
+thermal load; the JSON's top-level `load_factor` then carries the
+analytical knockdown instead, which is a different quantity.
 
 ### `progressive_knockdown` — ultimate strength from load-stepping FE
 

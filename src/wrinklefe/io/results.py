@@ -90,8 +90,15 @@ if TYPE_CHECKING:
 #: margin on the analytical knockdown, its regime and the number of
 #: validation cases behind it (issue #455). 1.7 added the ``analytical``
 #: keys ``analytical_onset_validated`` and ``analytical_onset_caveat``:
-#: the onset estimate is unvalidated (issue #463).
-SCHEMA_VERSION = "1.7"
+#: the onset estimate is unvalidated (issue #463). 1.8 added
+#: ``first_ply_failure.basis``. From 1.8, ``load_factor``,
+#: ``first_ply_failure`` and the ``per_ply`` rows are evaluated at the
+#: applied load; before, they used a nominal load of
+#: ``applied_strain * 1000`` N/mm, so their values differ.
+SCHEMA_VERSION = "1.8"
+
+#: What ``first_ply_failure`` and the ``per_ply`` rows describe.
+FIRST_PLY_FAILURE_BASIS = "pristine_laminate_clt"
 
 #: 1D arrays at or below this length are serialised in full; longer
 #: arrays are reduced to {min, max, mean, p95}.  A few-hundred-element
@@ -250,6 +257,8 @@ def _per_ply_rows(results: AnalysisResults) -> list[dict]:
     One row per ply with:
         index, angle_deg, max_FI, min_RF, critical_mode, critical_criterion
 
+    The rows describe the **flat (pristine) laminate** at the applied
+    load, by classical lamination theory; they do not include the wrinkle.
     ``max_FI`` is the largest failure index across the criteria and
     ``min_RF`` the smallest reserve factor (see
     :func:`ply_min_reserve_factor`).  ``min_RF`` is not ``1 / max_FI``
@@ -317,13 +326,20 @@ def _per_ply_rows(results: AnalysisResults) -> list[dict]:
 
 
 def _first_ply_failure(results: AnalysisResults) -> dict | None:
-    """First-ply failure summary across all criteria (lowest load factor)."""
+    """First-ply failure summary across all criteria (lowest load factor).
+
+    This is the **flat (pristine) laminate** at the applied load, by
+    classical lamination theory: ``basis`` says so in the document.  The
+    load factor is the factor on the applied strain (or ``load_state``) at
+    which the first ply fails.  It does not include the wrinkle.
+    """
     rep = results.failure_report
     if rep is None or not getattr(rep, "fpf", None):
         return None
     crit = rep.critical_criterion or next(iter(rep.fpf))
     data = rep.fpf.get(crit, {})
     return {
+        "basis": FIRST_PLY_FAILURE_BASIS,
         "criterion": crit,
         "ply_index": int(data.get("ply", rep.critical_ply or 0)),
         "mode": data.get("mode") or rep.critical_mode or None,
@@ -396,10 +412,15 @@ def _knockdown_factors(results: AnalysisResults) -> dict:
 def _load_factor(results: AnalysisResults) -> float:
     """Top-level "load factor" surfaced in the export.
 
-    For a wrinkled laminate the most useful single number is the FPF
-    load factor from the failure report.  When no FE/failure report is
-    available (analytical_only runs) we fall back to the analytical
-    knockdown so the field is always populated.
+    With a failure report, this is the first-ply-failure load factor of
+    the **pristine laminate** at the applied load (see
+    :func:`_first_ply_failure`): the factor on the applied strain at which
+    the flat laminate's first ply fails.  It does not include the wrinkle.
+
+    Without one (an analytical-only run with no thermal load) the field
+    falls back to the analytical knockdown so that it is always populated.
+    That is a different quantity, so read ``first_ply_failure``: it is
+    ``null`` exactly when this fallback is in use.
     """
     rep = results.failure_report
     if rep is not None and getattr(rep, "fpf", None):

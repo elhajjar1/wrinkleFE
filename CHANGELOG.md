@@ -264,6 +264,34 @@ version produced a given file.
   before that loads with none, and the export then falls back to `1 / FI`.
   The top-level `load_factor`, the failure indices and the knockdowns are
   unchanged.
+- Failure report — **the laminate-level first-ply-failure report is
+  evaluated at the applied load.** `AnalysisResults.failure_report` feeds
+  the JSON export's `load_factor`, `first_ply_failure` and `per_ply` rows,
+  the per-ply CSV, and the app's per-ply failure-index chart. Its load was
+  a nominal `Nx = applied_strain × 1000` N/mm, marked "approximate" in the
+  code. For the default laminate that is −10 N/mm where 1% strain implies
+  −2833 N/mm. So the exported load factor was 198 and the per-ply indices
+  about 0.004, and neither referred to the applied strain. With
+  `load_state` set, the report ignored it.
+
+  The load is now the uniaxial resultant that strains the laminate's
+  mid-plane by `applied_strain` (`Nx = applied_strain / a11`, with `a11`
+  from the inverse ABD matrix), or the `load_state` when one is given. The
+  default analysis now reports a load factor of 0.70: the pristine
+  laminate's first ply fails, by fibre kinking, at 0.70% strain. For a
+  unidirectional laminate the factor equals `Xc / (E1 × strain)` to 1e-6.
+
+  The report describes the **flat (pristine) laminate**, by classical
+  lamination theory. It never included the wrinkle and still does not: the
+  same laminate gives the same report for any wrinkle. The docstrings, the
+  README and the app now say so, and `first_ply_failure` gains a `basis`
+  key (`"pristine_laminate_clt"`; JSON schema 1.8). The values of
+  `load_factor`, `first_ply_failure` and `per_ply` therefore change for
+  every FE run. The knockdowns, the retention factors and the validation
+  numbers do not. On a thermal run the cure residual stress used to
+  dominate the tiny nominal load, so every such run reported the
+  thermal-only result (matrix tension at 3.62); it now reports the
+  combined state (fibre kinking at 0.66 for the README example).
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
