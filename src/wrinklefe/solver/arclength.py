@@ -72,6 +72,8 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse import linalg as spla
 
+from wrinklefe.core._checks import require_count, require_finite
+
 if TYPE_CHECKING:
     from wrinklefe.solver.assembler import GlobalAssembler
     from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler
@@ -109,6 +111,11 @@ class ArcLengthSolver:
         part of the out-of-balance vector.  Default 1e-4.
     tol_absolute : float, optional
         Absolute floor for the physical residual.  Default 1e-10.
+
+    The step and iteration counts must be at least 1
+    (``max_halvings_per_step`` at least 0), the arc length finite and
+    positive, and the tolerances finite and non-negative; a
+    ``ValueError`` is raised otherwise.
     """
 
     def __init__(
@@ -134,6 +141,12 @@ class ArcLengthSolver:
         self.tol_absolute = float(tol_absolute)
         self.adaptive = bool(adaptive)
         self.max_halvings_per_step = int(max_halvings_per_step)
+        require_count("n_arc_steps", self.n_arc_steps, 1)
+        require_count("max_newton_iter", self.max_newton_iter, 1)
+        require_count("max_halvings_per_step", self.max_halvings_per_step, 0)
+        require_finite("arc_length", self.arc_length, 0.0, strict=True)
+        require_finite("tol_residual", self.tol_residual, 0.0)
+        require_finite("tol_absolute", self.tol_absolute, 0.0)
 
     # ------------------------------------------------------------------
     # Main solve

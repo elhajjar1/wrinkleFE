@@ -35,6 +35,8 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse import linalg as spla
 
+from wrinklefe.core._checks import require_count, require_finite
+
 if TYPE_CHECKING:
     from wrinklefe.solver.assembler import GlobalAssembler
     from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler
@@ -60,9 +62,10 @@ class NewtonRaphsonSolver:
         scaled by the current load factor; force/pressure BCs are scaled
         the same way.
     n_increments : int, optional
-        Number of equal load increments from 0 to 1.  Default 10.
+        Number of equal load increments from 0 to 1, at least 1.
+        Default 10.
     max_newton_iter : int, optional
-        Maximum Newton iterations per increment.  Default 25.
+        Maximum Newton iterations per increment, at least 1.  Default 25.
     tol_residual : float, optional
         Relative residual tolerance ``||R_phys|| / ||R_phys,0||`` on the
         free-DOF (non-constrained) part of the physical residual, where
@@ -86,6 +89,13 @@ class NewtonRaphsonSolver:
         Observational: it must not modify ``u``.  A truthy return value
         stops the ramp after that increment (``stopped_early`` in the
         result).  Default ``None`` (no callback; the solve is unchanged).
+
+    The three tolerances must be finite and non-negative.
+
+    Raises
+    ------
+    ValueError
+        If a count is below 1 or a tolerance is negative or not finite.
     """
 
     def __init__(
@@ -111,6 +121,12 @@ class NewtonRaphsonSolver:
         self.tol_residual = float(tol_residual)
         self.tol_absolute = float(tol_absolute)
         self.tol_displacement = float(tol_displacement)
+        # n_increments=0 used to apply no load and report convergence;
+        # max_newton_iter=0 crashed with an UnboundLocalError.
+        require_count("n_increments", self.n_increments, 1)
+        require_count("max_newton_iter", self.max_newton_iter, 1)
+        for name in ("tol_residual", "tol_absolute", "tol_displacement"):
+            require_finite(name, getattr(self, name), 0.0)
         self.line_search = bool(line_search)
         self.increment_callback = increment_callback
 

@@ -194,6 +194,27 @@ version produced a given file.
   `wrinklefe.core._checks`, and the failure criteria use them too. Their
   messages now read "must be finite and positive" or "must be finite and
   non-negative", and "must be >= N" for counts.
+- Solvers — **the Newton-Raphson, arc-length and progressive-damage
+  solvers reject settings that apply no load, fail nothing, or crash.**
+  The settings were coerced with `int()` / `float()` and hardly bounded.
+  Before this fix:
+  - `NewtonRaphsonSolver(n_increments=0)` applied no load and reported
+    `converged=True`, and `max_newton_iter=0` crashed with an
+    `UnboundLocalError`.
+  - `ProgressiveDamageSolver` returned a peak stress of 0 for a NaN
+    `applied_strain`, which passed its `== 0.0` check.
+  - A NaN `fi_threshold` failed no element and returned the elastic
+    "peak" (1813 MPa against 623 MPa on a small UD test).
+  - A non-positive `Gc_fiber` was silently clamped by the snap-back guard.
+  - `max_equilibrium_iters=0` raised an `AssertionError`.
+  - `ArcLengthSolver` accepted a zero or NaN arc length.
+
+  The counts must now be at least 1 (`max_halvings_per_step` at least 0).
+  Tolerances must be finite and non-negative. The arc length,
+  `fi_threshold` and `Gc_fiber` must be finite and positive, and the
+  strain and `delta_T` finite. `AnalysisConfig` already validated the
+  settings it passes, so analysis results are unchanged. The
+  progressive-damage docstring now documents `crack_band` and `Gc_fiber`.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
