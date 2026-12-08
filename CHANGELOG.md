@@ -133,6 +133,42 @@ version produced a given file.
   library; the module's script entry point turns that logging on, and
   reports a bad `--sweep`/`--range` argument as a usage error (exit
   status 2) instead of printing it and exiting with status 1.
+- Tsai-Wu — **an interaction coefficient that opens the 3D failure
+  surface is rejected.** `TsaiWuCriterion(f12_star)` checked
+  `f12_star**2 < 1`, which is the plane-stress condition. In 3D the
+  coefficient is shared by F12, F13 and F23, and the surface is bounded
+  only for `-0.5 <= f12_star < 1`. Below -0.5 it opens into a hyperboloid.
+  With `f12_star=-0.7`, a triaxial stress whose normal components are the
+  same multiple of `sqrt(Xt*Xc)`, `sqrt(Yt*Yc)` and `sqrt(Zt*Zc)` never
+  failed: its failure index was negative and its reserve factor infinite
+  at any magnitude. A NaN coefficient was also accepted and made every failure index NaN.
+  Both now raise a `ValueError`. The default (-0.5, the Tsai-Hahn value)
+  is unchanged, and the docstring now says the surface it gives is open
+  along one direction, as von Mises is open along the hydrostatic axis.
+  The coefficient is not exposed in the app, CLI or `AnalysisConfig`.
+- Failure criteria — **the other criteria's constructor parameters are
+  checked too.** Most were stored unchecked. The two that were checked,
+  the kink-band angle and damage index, were checked only for sign, which
+  NaN passes. As a result:
+  - A NaN `BudianskyFleckKinkBand` angle or damage index reported failure
+    at zero load.
+  - A NaN `PuckCriterion` compression inclination parameter gave a NaN
+    index, and a negative one changed the index.
+  - A NaN `LaRC05Criterion` ply thickness silently used the thick-ply
+    strengths, and a zero or negative one the thin-ply strengths.
+  - A fracture- or kink-plane count of 0, or a non-integer count, crashed
+    at the first evaluation, and `n_theta=1` searched a single plane.
+
+  The rules now:
+  - The angle, the `InterlaminarDamage` coefficients and the Puck
+    inclination parameters must be finite and non-negative.
+  - The damage index must be in [0, 1).
+  - LaRC05's `ply_thickness` and `t_ref` must be finite and positive.
+  - `n_theta` must be an integer of at least 2, and `n_psi` of at least 1.
+
+  A bad value raises a `ValueError` (a `TypeError` for a non-integer
+  count). The analysis builds only LaRC05, with its defaults and the
+  already-validated ply thickness, so its results are unchanged.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which

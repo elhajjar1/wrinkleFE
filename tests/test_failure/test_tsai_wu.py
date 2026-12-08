@@ -170,3 +170,63 @@ class TestTsaiWuMixed:
         result = criterion.evaluate(stress, mat)
         expected_R = 1.0 / np.sqrt(result.index)
         assert result.reserve_factor == pytest.approx(expected_R, rel=1e-12)
+
+
+def _equal_scaled_normal_stresses(mat, t):
+    """Stress on the line sqrt(F11) s11 = sqrt(F22) s22 = sqrt(F33) s33 = t."""
+    return np.array([
+        t * np.sqrt(mat.Xt * mat.Xc),
+        t * np.sqrt(mat.Yt * mat.Yc),
+        t * np.sqrt(mat.Zt * mat.Zc),
+        0.0, 0.0, 0.0,
+    ])
+
+
+class TestInteractionCoefficientBounds:
+    """``f12_star`` is shared by F12, F13 and F23, so the 3D surface is
+    bounded only for -0.5 <= f12_star < 1.  The check used to be the
+    plane-stress ``f12_star**2 < 1``.  It let -1 < f12_star < -0.5 through,
+    where triaxial states never fail however large, and it let NaN
+    through, which made every failure index NaN."""
+
+    @pytest.mark.parametrize("f", [-0.5, -0.3, 0.0, 0.5, 0.99])
+    def test_bounded_values_are_accepted(self, f):
+        assert TsaiWuCriterion(f12_star=f).f12_star == f
+
+    @pytest.mark.parametrize(
+        "f", [-0.51, -0.7, -0.99, -1.0, 1.0, 1.5, np.nan, np.inf, -np.inf]
+    )
+    def test_unbounded_or_non_finite_values_are_rejected(self, f):
+        with pytest.raises(ValueError, match="-0.5 <= f12_star < 1"):
+            TsaiWuCriterion(f12_star=f)
+
+    @pytest.mark.parametrize("f", [-0.49, -0.3, 0.0, 0.5])
+    def test_above_minus_half_every_direction_fails_at_finite_load(
+        self, f, material
+    ):
+        criterion = TsaiWuCriterion(f12_star=f)
+        rng = np.random.default_rng(0)
+        directions = rng.normal(size=(500, 6))
+        directions[:, :3] *= [material.Xc, material.Yc, material.Zc]
+        directions[:, 3:] *= [material.S23, material.S13, material.S12]
+        for t in (1.0, -1.0):
+            s = t * _equal_scaled_normal_stresses(material, 1.0)
+            directions = np.vstack([directions, s])
+        _, _, rf = criterion.evaluate_field(directions, material)
+        assert np.all(np.isfinite(rf)) and np.all(rf > 0)
+
+    def test_at_minus_half_only_the_linear_term_acts_on_that_line(
+        self, criterion, material
+    ):
+        """The default is the von Mises-like limit: the quadratic part
+        vanishes on the line of equal scaled normal stresses, so the index
+        there is the linear term alone."""
+        F = np.array([
+            1 / material.Xt - 1 / material.Xc,
+            1 / material.Yt - 1 / material.Yc,
+            1 / material.Zt - 1 / material.Zc,
+        ])
+        for t in (-3.0, -0.5, 0.5, 3.0):
+            s = _equal_scaled_normal_stresses(material, t)
+            result = criterion.evaluate(s, material)
+            assert result.index == pytest.approx(F @ s[:3], rel=1e-9)

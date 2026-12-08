@@ -83,7 +83,12 @@ from typing import Any
 import numpy as np
 
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import FailureCriterion, FailureResult
+from wrinklefe.failure.base import (
+    FailureCriterion,
+    FailureResult,
+    _require_count,
+    _require_finite,
+)
 
 #: Misalignment beyond which the kink band is taken to have formed (the
 #: index is then ``1 / reserve factor``; see the module docstring). The
@@ -99,11 +104,14 @@ class LaRC05Criterion(FailureCriterion):
     ----------
     ply_thickness : float
         Ply thickness in mm for in-situ correction (default 0.183).
+        Finite and positive.
     t_ref : float
         Reference ply thickness in mm (default 0.183).  Plies thinner
-        than ``2 * t_ref`` use thin-ply in-situ strengths.
+        than ``2 * t_ref`` use thin-ply in-situ strengths.  Finite and
+        positive.
     n_theta : int
-        Number of fracture-plane angles to search (default 181).
+        Number of fracture-plane angles to search (default 181).  At
+        least 2.
     max_phi_c_iter : int
         Reserved for API compatibility (default 20); unused. The kinking
         misalignment is a closed-form evaluation.
@@ -113,7 +121,15 @@ class LaRC05Criterion(FailureCriterion):
         Kink-plane angles searched over ``[0, π)`` (default 36, i.e. 5°
         steps). The plane of maximum fibre-direction shear is always
         evaluated exactly in addition, so the dominant plane is never
-        missed between grid points.
+        missed between grid points.  At least 1.
+
+    Raises
+    ------
+    ValueError
+        If a thickness is not finite and positive, *n_theta* is below 2
+        or *n_psi* is below 1.
+    TypeError
+        If *n_theta* or *n_psi* is not an integer.
     """
 
     name = "larc05"
@@ -130,6 +146,10 @@ class LaRC05Criterion(FailureCriterion):
         phi_c_tol: float = 1e-6,
         n_psi: int = 36,
     ) -> None:
+        _require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
+        _require_finite("t_ref", t_ref, 0.0, strict=True)
+        _require_count("n_theta", n_theta, 2)
+        _require_count("n_psi", n_psi, 1)
         self.ply_thickness = ply_thickness
         self.t_ref = t_ref
         self.n_theta = n_theta

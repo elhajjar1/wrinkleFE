@@ -54,9 +54,22 @@ where the strength tensors are:
     F_{13} = f_{12}^* \\sqrt{F_{11}\\,F_{33}}, \\quad
     F_{23} = f_{12}^* \\sqrt{F_{22}\\,F_{33}}
 
-The dimensionless interaction coefficient f_{12}^* is typically in the
-range [-0.5, 0] and must satisfy the stability condition
-f_{12}^{*2} < 1 to ensure a closed failure surface.
+The dimensionless interaction coefficient :math:`f_{12}^*` is typically
+in the range [-0.5, 0].  In plane stress only :math:`F_{12}` acts, and
+:math:`f_{12}^{*2} < 1` closes the surface.  In 3D the same coefficient
+couples all three normal stresses.  In the scaled stresses
+:math:`\\sqrt{F_{ii}}\\,\\sigma_{ii}` the quadratic part has eigenvalues
+:math:`1 + 2 f_{12}^*` (once) and :math:`1 - f_{12}^*` (twice).  So the
+surface needs :math:`-0.5 \\le f_{12}^* < 1`:
+
+* :math:`-0.5 < f_{12}^* < 1`: closed, an ellipsoid in the normal stresses.
+* :math:`f_{12}^* = -0.5` (the default, after Tsai and Hahn): the quadratic
+  part vanishes along the line of equal scaled normal stresses.  Along that
+  line only the linear term acts, so the surface is open in one direction,
+  as the von Mises cylinder is open along the hydrostatic axis.
+* :math:`f_{12}^* < -0.5`: open, a hyperboloid.  The quadratic part is
+  negative along that line, so a large enough triaxial stress there never
+  registers as failure.  These values are rejected.
 
 Failure occurs when f >= 1.0.
 
@@ -95,8 +108,14 @@ class TsaiWuCriterion(FailureCriterion):
         Dimensionless interaction coefficient, typically in [-0.5, 0].
         Default is -0.5.  The same value is used for all normal-stress
         interaction pairs (F12, F13, F23).  Must satisfy
-        ``f12_star**2 < 1`` for the failure surface to be closed
-        (ellipsoidal).
+        ``-0.5 <= f12_star < 1``.  Below -0.5 the 3D surface is open (see
+        the module docstring).  At -0.5 it is open only along the line of
+        equal scaled normal stresses.
+
+    Raises
+    ------
+    ValueError
+        If *f12_star* is outside ``[-0.5, 1)``, or is NaN.
 
     Examples
     --------
@@ -123,10 +142,15 @@ class TsaiWuCriterion(FailureCriterion):
             ``F_{12} = f12_star * sqrt(F_{11} * F_{22})``, and similarly
             for F13 and F23.
         """
-        if f12_star ** 2 >= 1.0:
+        # Written so that NaN fails it.  f12_star**2 < 1, the plane-stress
+        # condition this used to check, lets -1 < f12_star < -0.5 through.
+        # There the 3D surface is open and some triaxial states never fail.
+        if not -0.5 <= f12_star < 1.0:
             raise ValueError(
-                f"f12_star**2 must be < 1 for a closed failure surface, "
-                f"got f12_star={f12_star} (f12_star**2={f12_star**2})"
+                "f12_star must satisfy -0.5 <= f12_star < 1 for the 3D "
+                "failure surface to be bounded: the coefficient is shared "
+                "by F12, F13 and F23, and below -0.5 the surface opens into "
+                f"a hyperboloid; got f12_star={f12_star}"
             )
         self.f12_star = f12_star
 

@@ -42,7 +42,7 @@ from __future__ import annotations
 import numpy as np
 
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import FailureCriterion, FailureResult
+from wrinklefe.failure.base import FailureCriterion, FailureResult, _require_finite
 
 
 class BudianskyFleckKinkBand(FailureCriterion):
@@ -59,7 +59,8 @@ class BudianskyFleckKinkBand(FailureCriterion):
     Parameters
     ----------
     theta_eff : float
-        Effective fibre misalignment angle in radians.  This is the
+        Effective fibre misalignment angle in radians, finite and
+        non-negative.  This is the
         wrinkle-induced angle modified by the morphology factor::
 
             theta_eff = theta_max * M_f(phi, loading)
@@ -67,6 +68,12 @@ class BudianskyFleckKinkBand(FailureCriterion):
     damage_index : float
         Interlaminar damage index D in [0, 1).  Computed from
         :class:`InterlaminarDamage` or set directly.
+
+    Raises
+    ------
+    ValueError
+        If *theta_eff* is negative or not finite, or *damage_index* is
+        outside [0, 1) (NaN included).
 
     Attributes
     ----------
@@ -106,14 +113,13 @@ class BudianskyFleckKinkBand(FailureCriterion):
         theta_eff: float = 0.0,
         damage_index: float = 0.0,
     ) -> None:
-        if damage_index < 0.0 or damage_index >= 1.0:
+        # Written so that NaN fails both checks: it used to pass, and the
+        # criterion then reported failure at zero load.
+        if not 0.0 <= damage_index < 1.0:
             raise ValueError(
                 f"damage_index must be in [0, 1), got {damage_index}"
             )
-        if theta_eff < 0.0:
-            raise ValueError(
-                f"theta_eff must be non-negative, got {theta_eff}"
-            )
+        _require_finite("theta_eff", theta_eff, 0.0)
         self.theta_eff = theta_eff
         self.damage_index = damage_index
 
@@ -348,6 +354,9 @@ class InterlaminarDamage:
     theta_crit : float
         Critical misalignment angle in radians (default 0.1).
 
+    All three must be finite and non-negative; a ``ValueError`` is raised
+    otherwise.
+
     Examples
     --------
     >>> dmg = InterlaminarDamage()
@@ -362,6 +371,9 @@ class InterlaminarDamage:
         beta_angle: float = 3.0,
         theta_crit: float = 0.1,
     ) -> None:
+        _require_finite("D0", D0, 0.0)
+        _require_finite("beta_angle", beta_angle, 0.0)
+        _require_finite("theta_crit", theta_crit, 0.0)
         self.D0 = D0
         self.beta_angle = beta_angle
         self.theta_crit = theta_crit
