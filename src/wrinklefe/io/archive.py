@@ -79,8 +79,9 @@ __all__ = [
 #: bump the **major** part when it cannot, because :func:`load_results`
 #: refuses a major it does not know.
 # 1.1: optional czm_damage_history (#453); 1.2: its onset location and
-# gauge-section index (#465).
-ARCHIVE_FORMAT_VERSION = "1.2"
+# gauge-section index (#465); 1.3: per-ply reserve factors on the failure
+# report.
+ARCHIVE_FORMAT_VERSION = "1.3"
 
 #: Conventional suffix — "WrinkleFE result". Nothing enforces it; the file is
 #: a ``.npz`` whatever it is called.

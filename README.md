@@ -1010,7 +1010,10 @@ The JSON output is deterministic (`sort_keys=True`), pins a top-level
 per-Gauss-point stress fields) to summary statistics so the file stays
 compact. The CSV is one row per ply with columns `ply_index,
 angle_deg, max_FI, min_RF, critical_mode, critical_criterion`, suitable
-for `pandas.read_csv` or `csv.DictReader`.
+for `pandas.read_csv` or `csv.DictReader`. `min_RF` is the ply's reserve
+factor: the factor by which the load can be scaled before the ply fails.
+It is not `1 / max_FI` when the governing failure index is not linear in
+the load, as for LaRC05 fibre kinking.
 
 Every JSON export carries a `provenance` block recording the installed
 WrinkleFE version (never a hardcoded literal), the Python/numpy/scipy

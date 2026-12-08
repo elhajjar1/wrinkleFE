@@ -45,6 +45,8 @@ from __future__ import annotations
 
 import csv
 import json
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -193,11 +195,59 @@ def _config_to_dict(cfg: AnalysisConfig) -> dict:
     return out
 
 
+def ply_min_reserve_factor(
+    ply: int,
+    failure_indices: Mapping[str, Sequence[float] | np.ndarray],
+    reserve_factors: Mapping[str, Sequence[float] | np.ndarray] | None = None,
+) -> float | None:
+    """Smallest reserve factor of one ply across the criteria.
+
+    The reserve factor is the factor by which the load can be scaled
+    before the ply fails.  It is taken from *reserve_factors* (see
+    :attr:`~wrinklefe.failure.evaluator.LaminateFailureReport.ply_reserve_factors`).
+    ``1 / FI`` is used only for a criterion that has no entry there: it is
+    the reserve factor only when the index is linear in the load, which
+    LaRC05 fibre kinking, for one, is not.
+
+    Parameters
+    ----------
+    ply : int
+        Ply index.
+    failure_indices, reserve_factors : mapping of str to sequence
+        Per-ply values for each criterion name.
+
+    Returns
+    -------
+    float or None
+        ``None`` when no criterion gives a finite positive value (an
+        unloaded ply has an infinite reserve factor), which keeps the JSON
+        and CSV exports free of ``inf``.
+    """
+    reserve_factors = reserve_factors or {}
+    best = math.inf
+    for name, fi_values in failure_indices.items():
+        rf_values = reserve_factors.get(name)
+        if rf_values is not None and ply < len(rf_values):
+            rf = float(rf_values[ply])
+        elif ply < len(fi_values) and fi_values[ply] > 0:
+            rf = 1.0 / float(fi_values[ply])
+        else:
+            continue
+        if math.isfinite(rf) and 0.0 < rf < best:
+            best = rf
+    return best if math.isfinite(best) else None
+
+
 def _per_ply_rows(results: AnalysisResults) -> list[dict]:
     """Build the per-ply summary table.
 
     One row per ply with:
         index, angle_deg, max_FI, min_RF, critical_mode, critical_criterion
+
+    ``max_FI`` is the largest failure index across the criteria and
+    ``min_RF`` the smallest reserve factor (see
+    :func:`ply_min_reserve_factor`).  ``min_RF`` is not ``1 / max_FI``
+    unless the governing index is linear in the load.
 
     If no failure_report is attached (e.g. ``analytical_only=True``) only
     ``index`` and ``angle_deg`` are populated — the FI / mode columns are
@@ -216,6 +266,12 @@ def _per_ply_rows(results: AnalysisResults) -> list[dict]:
     if rep is not None and getattr(rep, "ply_failure_indices", None):
         for crit_name, arr in rep.ply_failure_indices.items():
             per_ply_fi[crit_name] = np.asarray(arr, dtype=np.float64).ravel()
+    per_ply_rf: dict[str, np.ndarray] = {
+        crit_name: np.asarray(arr, dtype=np.float64).ravel()
+        for crit_name, arr in (
+            getattr(rep, "ply_reserve_factors", None) or {}
+        ).items()
+    }
 
     for k in range(n_plies):
         row: dict = {
@@ -236,10 +292,7 @@ def _per_ply_rows(results: AnalysisResults) -> list[dict]:
                     crit_best = crit_name
             if crit_best is not None and np.isfinite(fi_best):
                 row["max_FI"] = fi_best
-                # Reserve factor = 1 / FI for linear criteria; fall back
-                # to None when FI is zero (infinite RF) to keep the CSV
-                # round-trippable through csv.DictReader.
-                row["min_RF"] = (1.0 / fi_best) if fi_best > 0 else None
+                row["min_RF"] = ply_min_reserve_factor(k, per_ply_fi, per_ply_rf)
                 row["critical_criterion"] = crit_best
                 # Mode: pull from the FPF/LPF dict if available; the
                 # LaminateFailureReport stores per-criterion FPF/LPF
@@ -582,6 +635,12 @@ def export_results_csv(
     failure report is attached (e.g. ``analytical_only=True``) the FI /
     mode columns are written as empty strings, but the table shape is
     preserved.
+
+    ``min_RF`` is the ply's reserve factor from the failure report: the
+    factor by which the report's load can be scaled before the ply fails.
+    It equals ``1 / max_FI`` only when the governing index is linear in
+    the load, which LaRC05 fibre kinking is not.  It is empty for an
+    unloaded ply.
 
     Parameters
     ----------

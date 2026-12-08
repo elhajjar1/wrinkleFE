@@ -76,6 +76,7 @@ from wrinklefe.io.permalink import (  # noqa: E402
     decode_config,
     permalink_url,
 )
+from wrinklefe.io.results import ply_min_reserve_factor  # noqa: E402
 from wrinklefe.viz import plotly_figs  # noqa: E402
 from wrinklefe.viz.style import (  # noqa: E402
     MORPHOLOGY_COLORS,
@@ -2481,6 +2482,12 @@ def _run_analysis(
                 k: [float(v) for v in np.asarray(arr).ravel().tolist()]
                 for k, arr in rep.ply_failure_indices.items()
             }
+        ply_rf: dict[str, list[float]] = {
+            k: [float(v) for v in np.asarray(arr).ravel().tolist()]
+            for k, arr in (
+                getattr(rep, "ply_reserve_factors", None) or {}
+            ).items()
+        }
         mesh = result.mesh
         fr = result.field_results
         # The FE path populates mesh and field_results together; the
@@ -2547,6 +2554,7 @@ def _run_analysis(
                 else None
             ),
             "ply_failure_indices": ply_fi,
+            "ply_reserve_factors": ply_rf,
             # Numpy arrays for the 3D viz. Stripped from the JSON export.
             "nodes": nodes_arr,
             "elements": elements_arr,
@@ -3032,6 +3040,51 @@ def _comparison_payloads(
         )
         for morph in morphs
     ]
+
+
+def _per_ply_csv(angles: Sequence[float], fe: dict | None) -> str:
+    """Per-ply results as CSV text, one row per ply.
+
+    Same columns as :func:`wrinklefe.io.results.export_results_csv`.
+    ``min_RF`` is the ply's reserve factor from the failure report, not
+    ``1 / max_FI``: LaRC05 fibre kinking is not linear in the load, so the
+    two differ.  A ply with no failure index gets empty result columns.
+    """
+    ply_fi = (fe or {}).get("ply_failure_indices") or {}
+    ply_rf = (fe or {}).get("ply_reserve_factors") or {}
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "ply_index", "angle_deg",
+        "max_FI", "min_RF", "critical_mode", "critical_criterion",
+    ])
+    for k, angle in enumerate(angles):
+        row_fi = -float("inf")
+        row_crit: str | None = None
+        for crit_name, arr in ply_fi.items():
+            if k < len(arr) and arr[k] > row_fi:
+                row_fi = float(arr[k])
+                row_crit = crit_name
+        if row_crit is None or not np.isfinite(row_fi):
+            writer.writerow([k, angle, "", "", "", ""])
+            continue
+        row_rf = ply_min_reserve_factor(k, ply_fi, ply_rf)
+        mode = ""
+        if (
+            fe
+            and fe.get("critical_criterion") == row_crit
+            and fe.get("critical_ply") == k
+        ):
+            mode = fe.get("critical_mode") or ""
+        writer.writerow([
+            k,
+            angle,
+            f"{row_fi:.10g}",
+            (f"{row_rf:.10g}" if row_rf is not None else ""),
+            mode,
+            row_crit,
+        ])
+    return buf.getvalue()
 
 
 def _comparison_max_fi(fe: dict | None) -> float | None:
@@ -4979,46 +5032,12 @@ with tab_export:
 
         # Per-ply CSV — Pandas-friendly tabular dump matching the
         # wrinklefe.io.results.export_results_csv schema (issue #2).
-        _angles_export = list(
-            dict(st.session_state["cfg_payload"])["angles_tuple"]
+        _per_ply_csv_text = _per_ply_csv(
+            list(dict(st.session_state["cfg_payload"])["angles_tuple"]), fe
         )
-        _per_ply_buf = io.StringIO()
-        _per_ply_writer = csv.writer(_per_ply_buf)
-        _per_ply_writer.writerow([
-            "ply_index", "angle_deg",
-            "max_FI", "min_RF", "critical_mode", "critical_criterion",
-        ])
-        _ply_fi = (fe or {}).get("ply_failure_indices") or {}
-        for _k, _ang in enumerate(_angles_export):
-            _row_fi = -float("inf")
-            _row_crit: str | None = None
-            for _crit_name, _arr in _ply_fi.items():
-                if _k < len(_arr) and _arr[_k] > _row_fi:
-                    _row_fi = float(_arr[_k])
-                    _row_crit = _crit_name
-            if _row_crit is None or not np.isfinite(_row_fi):
-                _per_ply_writer.writerow([_k, _ang, "", "", "", ""])
-                continue
-            _row_rf = (1.0 / _row_fi) if _row_fi > 0 else ""
-            _mode = ""
-            if (
-                _row_crit
-                and fe
-                and fe.get("critical_criterion") == _row_crit
-                and fe.get("critical_ply") == _k
-            ):
-                _mode = fe.get("critical_mode") or ""
-            _per_ply_writer.writerow([
-                _k,
-                _ang,
-                f"{_row_fi:.10g}",
-                (f"{_row_rf:.10g}" if isinstance(_row_rf, float) else ""),
-                _mode,
-                _row_crit,
-            ])
         st.download_button(
             "Download per-ply results as CSV",
-            data=_per_ply_buf.getvalue().encode(),
+            data=_per_ply_csv_text.encode(),
             file_name="wrinklefe_per_ply.csv",
             mime="text/csv",
             help=(

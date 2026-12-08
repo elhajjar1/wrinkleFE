@@ -103,7 +103,11 @@ class HashinCriterion(FailureCriterion):
         -------
         FailureResult
             Failure index (linear scale), dominant mode, reserve factor,
-            and criterion name.
+            and criterion name.  The mode is the one with the largest
+            index at the applied load.  The reserve factor is the load
+            factor at which the first mode fails under proportional
+            scaling, which can be a different mode: matrix compression
+            does not scale linearly with the load.
         """
         s = stress_local  # [sigma_11, sigma_22, sigma_33, tau_23, tau_13, tau_12]
 
@@ -178,12 +182,16 @@ class HashinCriterion(FailureCriterion):
             rf_mc = float("inf")
 
         # ---------------------------------------------------------------
-        # Determine dominant failure mode (by FI value, as before).
-        # Per-mode reserve factors:
-        #   - fiber_tension, fiber_compression, matrix_tension are pure
-        #     quadratics in the stress, so RF = 1/sqrt(FI^2) = 1/FI.
-        #   - matrix_compression has a mixed linear+quadratic FI^2, so RF
-        #     comes from the quadratic root above.
+        # Dominant mode: the largest index at the applied load.
+        #
+        # Reserve factor: the load factor at which the FIRST mode fails
+        # under proportional scaling, i.e. the smallest per-mode value.
+        #   - fiber_tension, fiber_compression and matrix_tension scale
+        #     linearly with the load, so each fails at 1 / FI.
+        #   - matrix_compression mixes linear and quadratic terms, so it
+        #     fails at the quadratic root above.  It can therefore fail
+        #     first while another mode has the largest index now, and its
+        #     root must be compared even when its index is zero.
         # ---------------------------------------------------------------
         modes = {
             "fiber_tension": fi_ft,
@@ -194,12 +202,11 @@ class HashinCriterion(FailureCriterion):
         dominant = max(modes, key=lambda m: modes[m])
         fi_max = modes[dominant]
 
-        if fi_max <= 0:
-            reserve_factor = float("inf")
-        elif dominant == "matrix_compression":
-            reserve_factor = rf_mc
-        else:
-            reserve_factor = 1.0 / fi_max
+        reserve_factor = min(
+            rf_mc,
+            *(1.0 / fi if fi > 0 else float("inf")
+              for fi in (fi_ft, fi_fc, fi_mt)),
+        )
 
         return FailureResult(
             index=fi_max,
@@ -242,9 +249,10 @@ class HashinCriterion(FailureCriterion):
         Returns
         -------
         indices, modes, reserve_factors : np.ndarray, np.ndarray, np.ndarray
-            Each of shape ``(N,)``.  ``reserve_factors`` uses the closed-form
-            quadratic root for the matrix-compression branch (see
-            :func:`_quadratic_reserve_factor`).
+            Each of shape ``(N,)``.  ``reserve_factors`` is the load factor
+            at which the first mode fails: the smallest of ``1 / FI`` for
+            the three linear modes and the closed-form quadratic root for
+            matrix compression (see :func:`_quadratic_reserve_factor`).
         """
         s = np.asarray(stress_field, dtype=np.float64)
         if s.ndim != 2 or s.shape[1] != 6:
@@ -291,19 +299,20 @@ class HashinCriterion(FailureCriterion):
         fi_max = all_fi[idx, np.arange(s.shape[0])]
         modes = self._HASHIN_MODE_LABELS[idx]
 
-        # --- Reserve factor ---
-        # For ft/fc/mt branches the FI is a pure quadratic in load, so
-        # RF = 1/FI.  For mc, solve A*R^2 + B*R = 1 elementwise.
-        rf = np.full_like(fi_max, np.inf)
-
-        # mc branch via vectorised quadratic roots, then mask in
-        rf_mc = _quadratic_reserve_factor_vec(A_mc, B_mc)
-
-        # Default: 1/FI; override for the mc-dominant points.
-        nonzero = fi_max > 0
-        rf[nonzero] = 1.0 / fi_max[nonzero]
-        mc_dominant = (idx == 3) & nonzero
-        rf[mc_dominant] = rf_mc[mc_dominant]
+        # --- Reserve factor: the first mode to fail under scaling ---
+        # ft/fc/mt scale linearly with the load, so each fails at 1/FI.
+        # mc fails at the root of A*R^2 + B*R = 1, which can come first
+        # while another mode has the largest index at the applied load.
+        linear_fi = np.maximum(np.maximum(fi_ft, fi_fc), fi_mt)
+        with np.errstate(divide="ignore"):
+            rf = np.where(
+                linear_fi > 0, 1.0 / np.where(linear_fi > 0, linear_fi, 1.0),
+                np.inf,
+            )
+        rf_mc = np.where(
+            sig_t < 0, _quadratic_reserve_factor_vec(A_mc, B_mc), np.inf
+        )
+        rf = np.minimum(rf, rf_mc)
 
         return fi_max, modes, rf
 

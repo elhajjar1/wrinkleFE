@@ -413,6 +413,35 @@ class TestRefusals:
         with pytest.raises(ArchiveFormatError, match="newer than this"):
             load_results(future)
 
+    def test_an_archive_without_reserve_factors_still_loads(
+        self, fe_result, tmp_path
+    ):
+        """Format 1.2 had no per-ply reserve factors on the failure report.
+        Such an archive loads with none, and the per-ply export then falls
+        back to 1 / FI."""
+        from wrinklefe.io.results import _per_ply_rows
+
+        path, _ = _roundtrip(fe_result, tmp_path)
+        with np.load(path, allow_pickle=False) as npz:
+            payload = {k: npz[k] for k in npz.files}
+        manifest = json.loads(bytes(payload["__manifest__"]).decode())
+        del manifest["results"]["failure_report"]["fields"]["ply_reserve_factors"]
+        manifest["format_version"] = "1.2"
+        for key in [k for k in payload if "ply_reserve_factors" in k]:
+            del payload[key]
+        payload["__manifest__"] = np.frombuffer(
+            json.dumps(manifest).encode(), dtype=np.uint8
+        )
+        old = tmp_path / "format_1_2.wfr"
+        with open(old, "wb") as fh:
+            np.savez_compressed(fh, **payload)
+
+        loaded = load_results(old)
+        assert loaded.failure_report.ply_reserve_factors == {}
+        assert fe_result.failure_report.ply_reserve_factors
+        for row in _per_ply_rows(loaded):
+            assert row["min_RF"] == pytest.approx(1.0 / row["max_FI"])
+
     def test_a_missing_format_version_is_refused(self, fe_result, tmp_path):
         path, _ = _roundtrip(fe_result, tmp_path)
         with np.load(path, allow_pickle=False) as npz:

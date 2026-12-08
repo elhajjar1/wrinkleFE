@@ -241,6 +241,29 @@ version produced a given file.
   field about 30% slower. The analysis uses LaRC05, so its results and the
   validation numbers are unchanged; anyone calling `PuckCriterion`
   directly will get different indices.
+- Reserve factors — **Hashin reports the first mode to fail, and the
+  per-ply export reports the reserve factor, not `1 / FI`.** A reserve
+  factor is the factor by which the load can be scaled before failure, so
+  scaling the stress by it must put the failure index at exactly 1. A new
+  test checks that for every criterion, and two things failed it:
+  - `HashinCriterion` took the reserve factor of whichever mode had the
+    largest index at the applied load. Matrix compression is not linear in
+    the load, so it can fail first while a fibre mode looks dominant. In
+    22 of 400 random stress states the reported value was too high; in one
+    it was 6.76 where the index at that load was already 4.2. It is now
+    the smallest value over the four modes. The failure index and the
+    reported mode are unchanged.
+  - The per-ply `min_RF` column of the JSON and CSV exports, and of the
+    app's per-ply CSV, was `1 / max_FI`. That holds only for an index
+    linear in the load, which LaRC05 fibre kinking (the analysis default)
+    is not: the default analysis exported 232 where the reserve factor is
+    198. The column now carries the value from the failure report.
+
+  `LaminateFailureReport` gains `ply_reserve_factors`, per criterion and
+  ply, and the archive format goes to 1.3 to store it. An archive written
+  before that loads with none, and the export then falls back to `1 / FI`.
+  The top-level `load_factor`, the failure indices and the knockdowns are
+  unchanged.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
