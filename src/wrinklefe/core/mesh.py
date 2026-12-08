@@ -1189,7 +1189,8 @@ class WrinkleMesh:
 
         Nodes and elements use **1-based** indexing as required by Abaqus.
         Elements are grouped into element sets ``PLY_<k>`` for easy section
-        assignment.
+        assignment.  This is :func:`wrinklefe.io.export.export_abaqus_inp`
+        with this mesher's laminate.
 
         Parameters
         ----------
@@ -1198,36 +1199,9 @@ class WrinkleMesh:
         filename : str
             Output file path (should end with ``.inp``).
         """
-        with open(filename, "w") as f:
-            f.write("*HEADING\n")
-            f.write("Wrinkled composite laminate mesh\n")
-            f.write(f"** {mesh.n_nodes} nodes, {mesh.n_elements} C3D8 elements, "
-                    f"{self.laminate.n_plies} plies\n")
+        from wrinklefe.io.export import export_abaqus_inp
 
-            # Nodes (1-based)
-            f.write("*NODE\n")
-            for nid in range(mesh.n_nodes):
-                x, y, z = mesh.nodes[nid]
-                f.write(f"{nid + 1:8d}, {x:14.6e}, {y:14.6e}, {z:14.6e}\n")
-
-            # Elements grouped by ply
-            for ply_idx in range(self.laminate.n_plies):
-                elem_ids = mesh.elements_in_ply(ply_idx)
-                if elem_ids.size == 0:
-                    continue
-                f.write(f"*ELEMENT, TYPE=C3D8, ELSET=PLY_{ply_idx}\n")
-                for eid in elem_ids:
-                    conn = mesh.elements[eid] + 1  # 1-based
-                    conn_str = ", ".join(str(int(n)) for n in conn)
-                    f.write(f"{eid + 1:8d}, {conn_str}\n")
-
-            # Node sets for boundary faces
-            for face in ["x_min", "x_max", "y_min", "y_max", "z_min", "z_max"]:
-                face_nodes = mesh.nodes_on_face(face) + 1  # 1-based
-                f.write(f"*NSET, NSET={face.upper()}\n")
-                for line_start in range(0, len(face_nodes), 16):
-                    chunk = face_nodes[line_start: line_start + 16]
-                    f.write(", ".join(str(int(n)) for n in chunk) + "\n")
+        export_abaqus_inp(mesh, self.laminate, filename)
 
     def to_vtk(self, mesh: MeshData, filename: str) -> None:
         """Write the mesh in VTK legacy format for ParaView visualisation.
@@ -1237,7 +1211,8 @@ class WrinkleMesh:
         * **Point data**: ``fiber_angle`` (radians)
         * **Cell data**: ``ply_id``, ``ply_angle`` (degrees)
 
-        The VTK cell type for hexahedra is 12 (``VTK_HEXAHEDRON``).
+        This is :func:`wrinklefe.io.export.export_vtk` with no field
+        results; call that directly to add displacements and stresses.
 
         Parameters
         ----------
@@ -1246,49 +1221,6 @@ class WrinkleMesh:
         filename : str
             Output file path (should end with ``.vtk``).
         """
-        n_nodes = mesh.n_nodes
-        n_elem = mesh.n_elements
+        from wrinklefe.io.export import export_vtk
 
-        with open(filename, "w") as f:
-            # Header
-            f.write("# vtk DataFile Version 3.0\n")
-            f.write("Wrinkled composite laminate mesh\n")
-            f.write("ASCII\n")
-            f.write("DATASET UNSTRUCTURED_GRID\n")
-
-            # Points
-            f.write(f"POINTS {n_nodes} double\n")
-            for nid in range(n_nodes):
-                x, y, z = mesh.nodes[nid]
-                f.write(f"{x:.8e} {y:.8e} {z:.8e}\n")
-
-            # Cells — each hex8 line: 8 node_id0 node_id1 ... node_id7
-            total_ints = n_elem * 9  # 8 nodes + 1 count per element
-            f.write(f"CELLS {n_elem} {total_ints}\n")
-            for eid in range(n_elem):
-                conn = mesh.elements[eid]
-                conn_str = " ".join(str(int(n)) for n in conn)
-                f.write(f"8 {conn_str}\n")
-
-            # Cell types — 12 = VTK_HEXAHEDRON
-            f.write(f"CELL_TYPES {n_elem}\n")
-            for _ in range(n_elem):
-                f.write("12\n")
-
-            # Point data
-            f.write(f"POINT_DATA {n_nodes}\n")
-            f.write("SCALARS fiber_angle double 1\n")
-            f.write("LOOKUP_TABLE default\n")
-            for nid in range(n_nodes):
-                f.write(f"{mesh.fiber_angles[nid]:.8e}\n")
-
-            # Cell data
-            f.write(f"CELL_DATA {n_elem}\n")
-            f.write("SCALARS ply_id int 1\n")
-            f.write("LOOKUP_TABLE default\n")
-            for eid in range(n_elem):
-                f.write(f"{int(mesh.ply_ids[eid])}\n")
-            f.write("SCALARS ply_angle double 1\n")
-            f.write("LOOKUP_TABLE default\n")
-            for eid in range(n_elem):
-                f.write(f"{mesh.ply_angles[eid]:.4f}\n")
+        export_vtk(mesh, None, filename)
