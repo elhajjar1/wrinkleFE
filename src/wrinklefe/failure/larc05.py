@@ -82,13 +82,9 @@ from typing import Any
 
 import numpy as np
 
+from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.material import OrthotropicMaterial
-from wrinklefe.failure.base import (
-    FailureCriterion,
-    FailureResult,
-    _require_count,
-    _require_finite,
-)
+from wrinklefe.failure.base import FailureCriterion, FailureResult
 
 #: Misalignment beyond which the kink band is taken to have formed (the
 #: index is then ``1 / reserve factor``; see the module docstring). The
@@ -146,10 +142,10 @@ class LaRC05Criterion(FailureCriterion):
         phi_c_tol: float = 1e-6,
         n_psi: int = 36,
     ) -> None:
-        _require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
-        _require_finite("t_ref", t_ref, 0.0, strict=True)
-        _require_count("n_theta", n_theta, 2)
-        _require_count("n_psi", n_psi, 1)
+        require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
+        require_finite("t_ref", t_ref, 0.0, strict=True)
+        require_count("n_theta", n_theta, 2)
+        require_count("n_psi", n_psi, 1)
         self.ply_thickness = ply_thickness
         self.t_ref = t_ref
         self.n_theta = n_theta

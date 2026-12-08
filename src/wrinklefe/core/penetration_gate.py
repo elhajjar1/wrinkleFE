@@ -47,6 +47,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from wrinklefe.core._checks import require_finite
 from wrinklefe.core.process import ManufacturingProcess, parse_process
 
 
@@ -242,10 +243,10 @@ def predict_from_geometry(
     float
         Predicted knockdown.
     """
-    if wavelength <= 0 or ply_thickness <= 0 or n_plies <= 0:
-        raise ValueError(
-            "wavelength, ply_thickness, n_plies must all be > 0"
-        )
+    require_finite("amplitude", amplitude, 0.0)
+    require_finite("wavelength", wavelength, 0.0, strict=True)
+    require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
+    require_finite("n_plies", n_plies, 0.0, strict=True)
     theta_deg = math.degrees(math.atan(2.0 * math.pi * amplitude / wavelength))
     dt = amplitude / (n_plies * ply_thickness)
     return float(penetration_gate_kd(theta_deg, dt, params))

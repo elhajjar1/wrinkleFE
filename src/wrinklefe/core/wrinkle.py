@@ -30,6 +30,8 @@ from abc import ABC, abstractmethod
 import numpy as np
 from scipy.optimize import minimize_scalar
 
+from wrinklefe.core._checks import require_finite
+
 # ---------------------------------------------------------------------------
 # Abstract base class
 # ---------------------------------------------------------------------------
@@ -69,17 +71,18 @@ class WrinkleProfile(ABC):
         mid-surface from the flat reference, so
         ``z(x) = A * cos(2*pi*(x - x0) / lambda)`` (modulated by the
         envelope) and the peak-to-trough height is ``2A``. For a
-        measured wrinkle, ``A = (z_max - z_min) / 2``. Must be
-        non-negative. Larger *A* increases the fibre misalignment angle
+        measured wrinkle, ``A = (z_max - z_min) / 2``. Must be finite
+        and non-negative. Larger *A* increases the fibre misalignment angle
         and the strength knockdown.
     wavelength : float
         Sinusoidal wavelength *lambda* (mm) along the longitudinal
         *x*-direction: the period of the underlying ``cos(2*pi*x/lambda)``
         carrier, i.e. the crest-to-crest distance of the wave.  Must be
-        positive.  The wavenumber is ``k = 2*pi/lambda`` (1/mm).
+        finite and positive.  The wavenumber is ``k = 2*pi/lambda`` (1/mm).
     width : float
         Envelope width parameter *w* (mm) controlling how far the wrinkle
-        decays longitudinally about ``center``.  Must be positive.  Its
+        decays longitudinally about ``center``.  Must be finite and
+        positive.  Its
         precise geometric meaning depends on the concrete subclass:
         Gaussian ``exp(-(x-x0)^2 / w^2)`` length scale
         (:class:`GaussianSinusoidal`, :class:`GaussianBump`), the
@@ -91,7 +94,13 @@ class WrinkleProfile(ABC):
     center : float, optional
         Longitudinal centre position *x0* (mm) of the wrinkle crest /
         envelope peak, expressed in the same global *x* coordinate as the
-        mesh.  Default is 0.0.
+        mesh.  Must be finite.  Default is 0.0.
+
+    Raises
+    ------
+    ValueError
+        If a dimension is NaN, infinite or out of range.  NaN used to pass
+        the sign checks and make every displacement and angle NaN.
     """
 
     def __init__(
@@ -101,12 +110,10 @@ class WrinkleProfile(ABC):
         width: float,
         center: float = 0.0,
     ) -> None:
-        if amplitude < 0:
-            raise ValueError("amplitude must be non-negative")
-        if wavelength <= 0:
-            raise ValueError("wavelength must be positive")
-        if width <= 0:
-            raise ValueError("width must be positive")
+        require_finite("amplitude", amplitude, 0.0)
+        require_finite("wavelength", wavelength, 0.0, strict=True)
+        require_finite("width", width, 0.0, strict=True)
+        require_finite("center", center)
         self.amplitude = amplitude
         self.wavelength = wavelength
         self.width = width
@@ -540,12 +547,13 @@ class WrinkleSurface3D:
         One of ``"uniform"``, ``"gaussian_decay"``, ``"sinusoidal_y"``,
         or ``"elliptical"``.
     width_y : float
-        Transverse width parameter (mm).  Used by ``"gaussian_decay"``
-        and ``"elliptical"`` modes.
+        Transverse width parameter (mm), finite and positive.  Used by
+        ``"gaussian_decay"`` and ``"elliptical"`` modes.
     span_y : float
-        Total specimen width in the *y*-direction (mm).  Used by
-        ``"sinusoidal_y"`` mode and to define the transverse centerline
-        for ``"gaussian_decay"`` and ``"elliptical"`` modes.
+        Total specimen width in the *y*-direction (mm), finite and
+        positive.  Used by ``"sinusoidal_y"`` mode and to define the
+        transverse centerline for ``"gaussian_decay"`` and ``"elliptical"``
+        modes.
     """
 
     _VALID_MODES = {"uniform", "gaussian_decay", "sinusoidal_y", "elliptical"}
@@ -562,10 +570,8 @@ class WrinkleSurface3D:
                 f"transverse_mode must be one of {self._VALID_MODES}, "
                 f"got '{transverse_mode}'"
             )
-        if width_y <= 0:
-            raise ValueError("width_y must be positive")
-        if span_y <= 0:
-            raise ValueError("span_y must be positive")
+        require_finite("width_y", width_y, 0.0, strict=True)
+        require_finite("span_y", span_y, 0.0, strict=True)
         self.profile = profile
         self.transverse_mode = transverse_mode
         self.width_y = width_y

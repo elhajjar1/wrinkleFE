@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.elements.hex8 import _detJ_at_centroid_batch
 
@@ -786,15 +787,23 @@ class WrinkleMesh:
     wrinkle_config : WrinkleConfiguration or None
         Wrinkle geometry applied to the mesh.  If ``None``, the mesh is flat.
     Lx : float
-        Domain length in x (mm).
+        Domain length in x (mm), finite and positive.
     Ly : float
-        Domain width in y (mm).
+        Domain width in y (mm), finite and positive.
     nx : int
-        Number of elements in x.
+        Number of elements in x, at least 1.
     ny : int
-        Number of elements in y.
+        Number of elements in y, at least 1.
     nz_per_ply : int
-        Number of elements per ply through the thickness.
+        Number of elements per ply through the thickness, at least 1.
+
+    Raises
+    ------
+    ValueError
+        If a length is NaN, infinite or not positive, or a count is
+        below 1.
+    TypeError
+        If a count is not an integer.
     """
 
     def __init__(
@@ -807,10 +816,11 @@ class WrinkleMesh:
         ny: int = 20,
         nz_per_ply: int = 1,
     ) -> None:
-        if Lx <= 0 or Ly <= 0:
-            raise ValueError("Domain dimensions Lx, Ly must be positive.")
-        if nx < 1 or ny < 1 or nz_per_ply < 1:
-            raise ValueError("Mesh resolution (nx, ny, nz_per_ply) must be >= 1.")
+        require_finite("Lx", Lx, 0.0, strict=True)
+        require_finite("Ly", Ly, 0.0, strict=True)
+        require_count("nx", nx, 1)
+        require_count("ny", ny, 1)
+        require_count("nz_per_ply", nz_per_ply, 1)
 
         self.laminate = laminate
         self.wrinkle_config = wrinkle_config
