@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.mesh import MeshData
@@ -119,7 +120,15 @@ class ProgressiveDamageSolver:
     max_equilibrium_iters : int, optional
         Maximum re-solve iterations per increment.  Default 10.
     fi_threshold : float, optional
-        Failure-index threshold for degradation.  Default 1.0.
+        Failure-index threshold for degradation, finite and positive.
+        Default 1.0.
+    crack_band : bool, optional
+        Soften the dominant fibre-compression mode by crack-band
+        regularisation, so the energy dissipated per unit crack area is
+        *Gc_fiber* whatever the mesh size.  Default False (ply discount).
+    Gc_fiber : float, optional
+        Fibre-kink fracture energy (N/mm) for *crack_band*, finite and
+        positive.  Default 50.0.
     solver : str, optional
         Linear solver backend (``"direct"`` / ``"iterative"``).
         Default ``"direct"``.
@@ -130,6 +139,13 @@ class ProgressiveDamageSolver:
         (deg C, negative for a cool-down).  Applies the thermal
         initial-strain load at every increment, so the reported ultimate
         strength includes cure residual stress.  Default ``0.0``.
+
+    Raises
+    ------
+    ValueError
+        If *applied_strain* is zero or not finite, *delta_T* is not
+        finite, *fi_threshold* or *Gc_fiber* is not finite and positive,
+        or *n_increments* or *max_equilibrium_iters* is below 1.
     """
 
     def __init__(
@@ -183,10 +199,17 @@ class ProgressiveDamageSolver:
             [MaxStressCriterion(), LaRC05Criterion()]
         )
 
-        if self.n_increments < 1:
-            raise ValueError("n_increments must be >= 1")
+        require_count("n_increments", self.n_increments, 1)
+        require_count("max_equilibrium_iters", self.max_equilibrium_iters, 1)
+        # NaN passed the old ``== 0.0`` check and gave a peak stress of 0.
+        require_finite("applied_strain", self.applied_strain)
         if self.applied_strain == 0.0:
             raise ValueError("applied_strain must be non-zero")
+        require_finite("delta_T", self.delta_T)
+        # A NaN threshold failed no element (an elastic "peak"); a
+        # non-positive Gc_fiber was silently clamped by the snap-back guard.
+        require_finite("fi_threshold", self.fi_threshold, 0.0, strict=True)
+        require_finite("Gc_fiber", self.Gc_fiber, 0.0, strict=True)
 
     # ------------------------------------------------------------------
     def solve(self) -> ProgressiveDamageResult:
