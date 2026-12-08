@@ -24,8 +24,8 @@ Dependencies:
 import argparse
 import itertools
 import json
+import logging
 import os
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -34,8 +34,12 @@ import numpy as np
 
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
 
-# Valid sweep parameter names
-VALID_PARAMS = {'amplitude', 'wavelength', 'phase'}
+logger = logging.getLogger(__name__)
+
+# The parameters a sweep can vary: each one reaches AnalysisConfig through
+# ``_make_config``. ``run_sweep`` rejects any other name, which it used to
+# ignore silently (every point then ran the same geometry).
+VALID_PARAMS = {'amplitude', 'wavelength', 'width', 'phase'}
 
 # Default parameter values (Jin et al. typical, 2A baseline).
 # The value type is heterogeneous: geometry params are floats, ``phase`` is
@@ -47,7 +51,6 @@ DEFAULTS: dict[str, float | str | None] = {
     'wavelength': 16.0,   # mm
     'width': 12.0,        # mm
     'phase': None,         # swept via morphology, not directly
-    'applied_stress': -100.0,  # MPa
 }
 
 # Morphologies to analyze
@@ -55,38 +58,47 @@ MORPHOLOGIES = ['stack', 'convex', 'concave']
 
 
 def validate_args(sweep_params, ranges):
-    """Validate CLI arguments. Exits with clear error on failure."""
+    """Validate the script's ``--sweep`` / ``--range`` arguments.
+
+    Raises
+    ------
+    ValueError
+        With a message naming the bad argument. :func:`main` reports it
+        through ``argparse`` (usage message, exit status 2).
+    """
     # Check parameter names
     for p in sweep_params:
         if p not in VALID_PARAMS:
-            print(f"Error: '{p}' is not a valid sweep parameter. "
-                  f"Choose from: {', '.join(sorted(VALID_PARAMS))}")
-            sys.exit(1)
+            raise ValueError(
+                f"'{p}' is not a valid sweep parameter. "
+                f"Choose from: {', '.join(sorted(VALID_PARAMS))}"
+            )
 
     # Check for duplicates
     if len(sweep_params) != len(set(sweep_params)):
-        print(f"Error: duplicate sweep parameters: {sweep_params}")
-        sys.exit(1)
+        raise ValueError(f"duplicate sweep parameters: {sweep_params}")
 
     # Check range count matches sweep count
     if len(ranges) != len(sweep_params):
-        print(f"Error: {len(sweep_params)} sweep parameter(s) but "
-              f"{len(ranges)} --range flag(s). Counts must match.")
-        sys.exit(1)
+        raise ValueError(
+            f"{len(sweep_params)} sweep parameter(s) but "
+            f"{len(ranges)} --range flag(s). Counts must match."
+        )
 
     # Validate each range
     for i, r in enumerate(ranges):
         if len(r) != 3:
-            print(f"Error: --range #{i+1} needs exactly 3 values (min max num_points), "
-                  f"got {len(r)}")
-            sys.exit(1)
+            raise ValueError(
+                f"--range #{i+1} needs exactly 3 values "
+                f"(min max num_points), got {len(r)}"
+            )
         rmin, rmax, npts = r[0], r[1], int(r[2])
         if rmin >= rmax:
-            print(f"Error: --range #{i+1} has min ({rmin}) >= max ({rmax})")
-            sys.exit(1)
+            raise ValueError(
+                f"--range #{i+1} has min ({rmin}) >= max ({rmax})"
+            )
         if npts < 2:
-            print(f"Error: --range #{i+1} has num_points ({npts}) < 2")
-            sys.exit(1)
+            raise ValueError(f"--range #{i+1} has num_points ({npts}) < 2")
 
 
 def _make_config(params, fine_mesh=False):
@@ -163,6 +175,34 @@ def _evaluate_point(swept_params, param_vals, fine_mesh, is_phase_sweep):
     return point_results
 
 
+def _check_sweep_config(sweep_config) -> None:
+    """Reject a sweep that would not vary what it names.
+
+    An unknown name (a typo, or a quantity the sweep does not pass to the
+    analysis) used to be ignored: every point then ran the default
+    geometry and the sweep returned identical results. An empty config ran
+    a single default point, and an empty value list failed with an
+    ``IndexError``.
+    """
+    if not sweep_config:
+        raise ValueError(
+            "sweep_config is empty: give at least one parameter to sweep, "
+            f"from {sorted(VALID_PARAMS)}"
+        )
+    unknown = sorted(set(sweep_config) - VALID_PARAMS)
+    if unknown:
+        raise ValueError(
+            f"cannot sweep {unknown}: the sweepable parameters are "
+            f"{sorted(VALID_PARAMS)}"
+        )
+    for name, values in sweep_config.items():
+        if np.ndim(values) != 1 or len(values) == 0:
+            raise ValueError(
+                f"sweep_config[{name!r}] must be a non-empty 1-D sequence "
+                f"of values, got {values!r}"
+            )
+
+
 def _resolve_n_workers(n_workers) -> int:
     """Validate and resolve the ``n_workers`` count (0 -> all cores)."""
     if not isinstance(n_workers, int) or isinstance(n_workers, bool):
@@ -178,10 +218,15 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
     """
     Run parametric sweep over wrinkle parameters.
 
+    Progress is reported through the module logger at ``INFO`` level
+    (``logging.getLogger("wrinklefe.sweep.parametric_sweep")``), not
+    printed.
+
     Parameters
     ----------
     sweep_config : dict
-        Maps parameter name -> array of values to sweep.
+        Maps parameter name -> array of values to sweep, one or more of
+        ``amplitude``, ``wavelength``, ``width`` and ``phase``.
         Example: {'amplitude': np.linspace(0.183, 0.549, 5)}
     fine_mesh : bool
         If True, use fine mesh (50x20). Default coarse (30x15).
@@ -204,8 +249,16 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
             'results': {param_key: {morph: {metrics}}},
             'elapsed_seconds': float
         }
+
+    Raises
+    ------
+    ValueError
+        If ``sweep_config`` is empty, names a parameter outside
+        ``amplitude``, ``wavelength``, ``width`` and ``phase``, or gives
+        a parameter an empty or non-1-D list of values.
     """
     n_workers = _resolve_n_workers(n_workers)
+    _check_sweep_config(sweep_config)
     swept_params = sorted(sweep_config.keys())
     is_phase_sweep = 'phase' in sweep_config
 
@@ -214,19 +267,21 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
     grid = list(itertools.product(*param_arrays))
     total = len(grid)
 
-    print("\nParametric Sweep Configuration:")
-    print(f"  Parameters: {', '.join(swept_params)}")
+    logger.info("Parametric sweep configuration:")
+    logger.info("  Parameters: %s", ', '.join(swept_params))
     for p in swept_params:
         vals = sweep_config[p]
-        print(f"    {p}: {vals[0]:.4f} to {vals[-1]:.4f} ({len(vals)} points)")
+        logger.info("    %s: %.4f to %.4f (%d points)",
+                    p, vals[0], vals[-1], len(vals))
     if is_phase_sweep:
-        print("  Mode: phase sweep (single morphology per point, arbitrary phase)")
+        logger.info(
+            "  Mode: phase sweep (single morphology per point, arbitrary phase)"
+        )
     else:
-        print(f"  Total configurations: {total} x {len(MORPHOLOGIES)} morphologies"
-              f" = {total * len(MORPHOLOGIES)} runs")
+        logger.info("  Total configurations: %d x %d morphologies = %d runs",
+                    total, len(MORPHOLOGIES), total * len(MORPHOLOGIES))
     if n_workers > 1:
-        print(f"  Workers: {n_workers} processes")
-    print()
+        logger.info("  Workers: %d processes", n_workers)
 
     def _param_key(param_vals):
         if len(swept_params) == 1:
@@ -245,12 +300,11 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
         results = {}
         for idx, param_vals in enumerate(grid):
             t_point = time.time()
-            print(f"  [{idx+1}/{total}] {_param_str(param_vals)} ...",
-                  end='', flush=True)
             results[_param_key(param_vals)] = _evaluate_point(
                 swept_params, param_vals, fine_mesh, is_phase_sweep
             )
-            print(f" done ({time.time() - t_point:.1f}s)")
+            logger.info("  [%d/%d] %s done (%.1fs)", idx + 1, total,
+                        _param_str(param_vals), time.time() - t_point)
     else:
         # Parallel path: every grid point is an independent analysis
         # (separate mesh, separate solve, no shared state), so fan them
@@ -272,8 +326,8 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
                 idx = future_to_idx[future]
                 point_results[idx] = future.result()
                 n_done += 1
-                print(f"  [{n_done}/{total} done] {_param_str(grid[idx])}",
-                      flush=True)
+                logger.info("  [%d/%d done] %s", n_done, total,
+                            _param_str(grid[idx]))
         except BaseException:
             # KeyboardInterrupt (or a worker failure): cancel everything
             # still queued instead of letting the pool drain.
@@ -287,7 +341,7 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
         }
 
     total_elapsed = time.time() - t_start
-    print(f"\nSweep complete: {total} points in {total_elapsed:.1f}s")
+    logger.info("Sweep complete: %d points in %.1fs", total, total_elapsed)
 
     return {
         'swept_params': swept_params,
@@ -311,7 +365,7 @@ def save_sweep_results(sweep_results, output_dir):
     with open(filepath, 'w') as f:
         json.dump(serializable, f, indent=2)
 
-    print(f"Saved: {filepath}")
+    logger.info("Saved: %s", filepath)
     return filepath
 
 
@@ -330,7 +384,8 @@ def plot_sweep_results(sweep_results, output_dir='./sweep_output/'):
     elif len(swept) == 2:
         _plot_2d_sweep(sweep_results, output_dir)
     else:
-        print(f"Warning: no plotting support for {len(swept)}-parameter sweeps")
+        logger.warning("No plotting support for %d-parameter sweeps",
+                       len(swept))
 
 
 def _plot_1d_sweep(sweep_results, output_dir):
@@ -364,7 +419,7 @@ def _plot_1d_sweep(sweep_results, output_dir):
     path = os.path.join(output_dir, f'sweep_{param}_knockdown.png')
     fig.savefig(path, dpi=300, bbox_inches='tight')
     plt.close(fig)
-    print(f"Saved: {path}")
+    logger.info("Saved: %s", path)
 
     # Plot 2: Effective angle vs parameter
     fig, ax = plt.subplots(figsize=(8, 5))
@@ -385,7 +440,7 @@ def _plot_1d_sweep(sweep_results, output_dir):
     path = os.path.join(output_dir, f'sweep_{param}_angle.png')
     fig.savefig(path, dpi=300, bbox_inches='tight')
     plt.close(fig)
-    print(f"Saved: {path}")
+    logger.info("Saved: %s", path)
 
 
 def _plot_2d_sweep(sweep_results, output_dir):
@@ -394,8 +449,11 @@ def _plot_2d_sweep(sweep_results, output_dir):
     p1_vals = np.array(sweep_results['param_values'][params[0]])
     p2_vals = np.array(sweep_results['param_values'][params[1]])
     results = sweep_results['results']
+    # A phase sweep stores each point under 'custom' instead of the three
+    # named morphologies; reading MORPHOLOGIES here raised KeyError 'stack'.
+    morphs = list(next(iter(results.values())).keys())
 
-    for morph in MORPHOLOGIES:
+    for morph in morphs:
         fig, ax = plt.subplots(figsize=(8, 6))
 
         # Build 2D grid of knockdown values
@@ -411,14 +469,15 @@ def _plot_2d_sweep(sweep_results, output_dir):
 
         ax.set_xlabel(_param_label(params[0]), fontsize=12, fontweight='bold')
         ax.set_ylabel(_param_label(params[1]), fontsize=12, fontweight='bold')
-        ax.set_title(f'{morph.capitalize()} - Knockdown Factor',
+        title = 'Phase sweep' if morph == 'custom' else morph.capitalize()
+        ax.set_title(f'{title} - Knockdown Factor',
                     fontsize=13, fontweight='bold')
         ax.tick_params(labelsize=11)
 
         path = os.path.join(output_dir, f'sweep_{params[0]}_{params[1]}_knockdown_{morph}.png')
         fig.savefig(path, dpi=300, bbox_inches='tight')
         plt.close(fig)
-        print(f"Saved: {path}")
+        logger.info("Saved: %s", path)
 
 
 def _param_label(param):
@@ -426,6 +485,7 @@ def _param_label(param):
     labels = {
         'amplitude': 'Amplitude A (mm)',
         'wavelength': 'Wavelength lambda (mm)',
+        'width': 'Width w (mm)',
         'phase': 'Phase Offset phi (rad)',
     }
     return labels.get(param, param)
@@ -444,7 +504,8 @@ Examples:
         """
     )
     parser.add_argument('--sweep', nargs='+', required=True,
-                       help='Parameter(s) to sweep: amplitude, wavelength, phase')
+                       help='Parameter(s) to sweep: amplitude, wavelength, '
+                            'width, phase')
     parser.add_argument('--range', nargs=3, action='append', dest='ranges',
                        type=float, metavar=('MIN', 'MAX', 'NUM_POINTS'),
                        help='Range for each swept parameter: min max num_points')
@@ -456,11 +517,16 @@ Examples:
                        help='Skip plot generation, JSON only')
 
     args = parser.parse_args()
+    # The library functions report progress through logging; show it.
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     if args.ranges is None:
         parser.error("--range is required for each --sweep parameter")
 
-    validate_args(args.sweep, args.ranges)
+    try:
+        validate_args(args.sweep, args.ranges)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     # Build sweep config
     sweep_config = {}
@@ -478,7 +544,7 @@ Examples:
     if not args.no_plots:
         plot_sweep_results(results, args.output_dir)
 
-    print(f"\nAll outputs saved to: {args.output_dir}")
+    logger.info("All outputs saved to: %s", args.output_dir)
 
 
 if __name__ == '__main__':
