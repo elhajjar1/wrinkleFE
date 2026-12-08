@@ -136,7 +136,9 @@ def payload():
 class TestTheExport:
     def test_first_ply_failure_names_its_basis(self, payload):
         data, _ = payload
-        assert data["schema_version"] == SCHEMA_VERSION == "1.8"
+        assert data["schema_version"] == SCHEMA_VERSION
+        # The basis key arrived in schema 1.8.
+        assert tuple(map(int, SCHEMA_VERSION.split("."))) >= (1, 8)
         assert data["first_ply_failure"]["basis"] == FIRST_PLY_FAILURE_BASIS
         assert FIRST_PLY_FAILURE_BASIS == "pristine_laminate_clt"
 

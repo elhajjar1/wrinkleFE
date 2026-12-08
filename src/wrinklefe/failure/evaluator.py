@@ -87,6 +87,10 @@ class LaminateFailureReport:
         matrix compression are not, so read the reserve factor here, not
         from the index.  Empty on a report that was not built by
         :meth:`FailureEvaluator.evaluate_laminate`.
+    ply_failure_modes : dict[str, list[str]]
+        Per-ply failure mode for each criterion: the mode behind each
+        entry of *ply_failure_indices*.  Empty on a report built before
+        this field existed.
     critical_ply : int
         Index of the ply that fails first (across all criteria).
     critical_mode : str
@@ -99,6 +103,7 @@ class LaminateFailureReport:
     lpf: dict[str, dict] = field(default_factory=dict)
     ply_failure_indices: dict[str, np.ndarray] = field(default_factory=dict)
     ply_reserve_factors: dict[str, np.ndarray] = field(default_factory=dict)
+    ply_failure_modes: dict[str, list[str]] = field(default_factory=dict)
     critical_ply: int = 0
     critical_mode: str = ""
     critical_criterion: str = ""
@@ -430,6 +435,10 @@ class FailureEvaluator:
             lpf=lpf,
             ply_failure_indices=ply_fi,
             ply_reserve_factors=ply_rf,
+            ply_failure_modes={
+                name: [str(m) for m in modes]
+                for name, modes in ply_modes.items()
+            },
             critical_ply=best_ply,
             critical_mode=best_mode,
             critical_criterion=best_crit,

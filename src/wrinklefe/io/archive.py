@@ -80,8 +80,9 @@ __all__ = [
 #: refuses a major it does not know.
 # 1.1: optional czm_damage_history (#453); 1.2: its onset location and
 # gauge-section index (#465); 1.3: per-ply reserve factors on the failure
-# report.
-ARCHIVE_FORMAT_VERSION = "1.3"
+# report; 1.4: its per-ply failure modes, and the FE per-ply reports
+# (fe_failure_report, fe_failure_report_pristine).
+ARCHIVE_FORMAT_VERSION = "1.4"
 
 #: Conventional suffix — "WrinkleFE result". Nothing enforces it; the file is
 #: a ``.npz`` whatever it is called.

@@ -76,7 +76,11 @@ from wrinklefe.io.permalink import (  # noqa: E402
     decode_config,
     permalink_url,
 )
-from wrinklefe.io.results import ply_min_reserve_factor  # noqa: E402
+from wrinklefe.io.results import (  # noqa: E402
+    failure_report_plain,
+    per_ply_csv_text,
+    per_ply_rows,
+)
 from wrinklefe.viz import plotly_figs  # noqa: E402
 from wrinklefe.viz.style import (  # noqa: E402
     MORPHOLOGY_COLORS,
@@ -2476,23 +2480,14 @@ def _run_analysis(
     if not cfg_dict["analytical_only"] and result.field_results is not None:
         max_disp_mm, _ = result.field_results.max_displacement()
         rep = result.failure_report
-        ply_fi: dict[str, list[float]] = {}
-        if rep is not None and getattr(rep, "ply_failure_indices", None):
-            ply_fi = {
-                k: [float(v) for v in np.asarray(arr).ravel().tolist()]
-                for k, arr in rep.ply_failure_indices.items()
-            }
-        # An unloaded ply has an infinite reserve factor. Stored as None:
-        # this dict goes into the JSON download, and JSON has no infinity.
-        ply_rf: dict[str, list[float | None]] = {
-            k: [
-                float(v) if np.isfinite(v) else None
-                for v in np.asarray(arr, dtype=float).ravel().tolist()
-            ]
-            for k, arr in (
-                getattr(rep, "ply_reserve_factors", None) or {}
-            ).items()
-        }
+        # Plain, JSON-safe copies of the failure reports (an infinite
+        # reserve factor is stored as None): they go into the JSON
+        # download. ``clt`` is the pristine laminate by lamination theory;
+        # the other two are the wrinkled laminate and its flat baseline
+        # from the FE field.
+        clt_plain = failure_report_plain(rep) or {}
+        ply_fi = clt_plain.get("ply_failure_indices", {})
+        ply_rf = clt_plain.get("ply_reserve_factors", {})
         mesh = result.mesh
         fr = result.field_results
         # The FE path populates mesh and field_results together; the
@@ -2560,6 +2555,12 @@ def _run_analysis(
             ),
             "ply_failure_indices": ply_fi,
             "ply_reserve_factors": ply_rf,
+            "ply_failure_modes": clt_plain.get("ply_failure_modes", {}),
+            "load_factor": clt_plain.get("load_factor"),
+            "fe_report": failure_report_plain(result.fe_failure_report),
+            "fe_report_pristine": failure_report_plain(
+                result.fe_failure_report_pristine
+            ),
             # Numpy arrays for the 3D viz. Stripped from the JSON export.
             "nodes": nodes_arr,
             "elements": elements_arr,
@@ -3050,46 +3051,82 @@ def _comparison_payloads(
 def _per_ply_csv(angles: Sequence[float], fe: dict | None) -> str:
     """Per-ply results as CSV text, one row per ply.
 
-    Same columns as :func:`wrinklefe.io.results.export_results_csv`.
-    ``min_RF`` is the ply's reserve factor from the failure report, not
-    ``1 / max_FI``: LaRC05 fibre kinking is not linear in the load, so the
-    two differ.  A ply with no failure index gets empty result columns.
+    The same table as :func:`wrinklefe.io.results.export_results_csv`:
+    the pristine laminate by lamination theory, then the wrinkled laminate
+    and its flat baseline from the FE field (the ``fe_`` columns).  A
+    reserve factor is the ply's own load factor, not ``1 / max_FI``.  A
+    column whose report is missing is left empty.
     """
-    ply_fi = (fe or {}).get("ply_failure_indices") or {}
-    ply_rf = (fe or {}).get("ply_reserve_factors") or {}
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow([
-        "ply_index", "angle_deg",
-        "max_FI", "min_RF", "critical_mode", "critical_criterion",
-    ])
-    for k, angle in enumerate(angles):
-        row_fi = -float("inf")
-        row_crit: str | None = None
-        for crit_name, arr in ply_fi.items():
-            if k < len(arr) and arr[k] > row_fi:
-                row_fi = float(arr[k])
-                row_crit = crit_name
-        if row_crit is None or not np.isfinite(row_fi):
-            writer.writerow([k, angle, "", "", "", ""])
-            continue
-        row_rf = ply_min_reserve_factor(k, ply_fi, ply_rf)
-        mode = ""
-        if (
-            fe
-            and fe.get("critical_criterion") == row_crit
-            and fe.get("critical_ply") == k
-        ):
-            mode = fe.get("critical_mode") or ""
-        writer.writerow([
-            k,
-            angle,
-            f"{row_fi:.10g}",
-            (f"{row_rf:.10g}" if row_rf is not None else ""),
-            mode,
-            row_crit,
-        ])
-    return buf.getvalue()
+    fe = fe or {}
+    rows = per_ply_rows(
+        list(angles), fe, fe.get("fe_report"), fe.get("fe_report_pristine"),
+    )
+    return per_ply_csv_text(rows)
+
+
+def _per_ply_fe_figure(fe: dict | None) -> Figure | None:
+    """Per-ply failure index of the wrinkled laminate against its flat
+    baseline, both from the FE field.  ``None`` without an FE report."""
+    report = (fe or {}).get("fe_report") or {}
+    indices = report.get("ply_failure_indices") or {}
+    if not indices:
+        return None
+    criterion = report.get("critical_criterion")
+    if criterion not in indices:
+        criterion = next(iter(indices))
+    wrinkled = np.asarray(indices[criterion], dtype=float)
+    pristine_indices = (
+        ((fe or {}).get("fe_report_pristine") or {}).get("ply_failure_indices")
+        or {}
+    ).get(criterion)
+    plies = np.arange(len(wrinkled))
+    critical = report.get("critical_ply")
+
+    fig, ax = plt.subplots(figsize=(7, 3))
+    width = 0.4 if pristine_indices is not None else 0.7
+    offset = width / 2 if pristine_indices is not None else 0.0
+    if pristine_indices is not None:
+        ax.bar(
+            plies - offset, np.asarray(pristine_indices, dtype=float), width,
+            color="0.8", edgecolor="0.4", linewidth=0.6, label="flat baseline",
+        )
+    bars = ax.bar(
+        plies + offset, wrinkled, width,
+        color=MORPHOLOGY_COLORS["stack"], label="wrinkled",
+    )
+    # The first ply to fail: hatched and outlined, so it is identifiable
+    # in grayscale and with a colour-vision deficiency.
+    if critical is not None and 0 <= critical < len(bars):
+        bars[critical].set_color(MORPHOLOGY_COLORS["concave"])
+        bars[critical].set_edgecolor("black")
+        bars[critical].set_linewidth(1.6)
+        bars[critical].set_hatch("//")
+    ax.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
+    ax.set_xticks(plies)
+    ax.set_xlabel("Ply index")
+    ax.set_ylabel(f"FI ({criterion})")
+    ax.legend(
+        frameon=False, fontsize=8, ncol=2,
+        loc="lower right", bbox_to_anchor=(1.0, 1.0),
+    )
+    fig.tight_layout()
+    return fig
+
+
+def _first_ply_failure_text(report: dict | None) -> str | None:
+    """One line naming a report's first ply failure, or ``None``."""
+    report = report or {}
+    criterion = report.get("critical_criterion")
+    if not criterion:
+        return None
+    pieces = [f"criterion `{criterion}`"]
+    if report.get("critical_mode"):
+        pieces.append(f"mode `{report['critical_mode']}`")
+    if report.get("critical_ply") is not None:
+        pieces.append(f"ply index `{report['critical_ply']}`")
+    if report.get("load_factor") is not None:
+        pieces.append(f"load factor `{report['load_factor']:.3f}`")
+    return ", ".join(pieces)
 
 
 def _comparison_max_fi(fe: dict | None) -> float | None:
@@ -4603,70 +4640,95 @@ with tab_analyze:
                     with st.expander("Per-criterion details", expanded=False):
                         st.table(base_table)
 
-            if fe.get("ply_failure_indices"):
-                st.markdown("**Per-ply failure index, pristine laminate**")
-                pf = fe["ply_failure_indices"]
-                crit_for_plot = (
-                    fe.get("critical_criterion")
-                    if fe.get("critical_criterion") in pf
-                    else next(iter(pf))
-                )
-                fi_arr = np.asarray(pf[crit_for_plot], dtype=float)
-                _critical_ply = fe.get("critical_ply")
-                colours = [
-                    MORPHOLOGY_COLORS["concave"] if i == _critical_ply
-                    else MORPHOLOGY_COLORS["stack"]
-                    for i in range(len(fi_arr))
-                ]
-                # Extra non-colour cue for deuteranopia: outline the critical
-                # ply in black and thicken its edge so it remains visually
-                # distinct without relying on the red/blue contrast alone.
-                edge_colors = [
-                    "black" if i == _critical_ply else "none"
-                    for i in range(len(fi_arr))
-                ]
-                edge_widths = [
-                    1.6 if i == _critical_ply else 0.0
-                    for i in range(len(fi_arr))
-                ]
-                fig_fi, ax_fi = plt.subplots(figsize=(7, 3))
-                _bars = ax_fi.bar(
-                    range(len(fi_arr)), fi_arr,
-                    color=colours,
-                    edgecolor=edge_colors,
-                    linewidth=edge_widths,
-                )
-                # Hatch the critical ply individually — matplotlib's bar
-                # hatch kwarg only accepts a single value, so apply per-bar.
-                if _critical_ply is not None and 0 <= _critical_ply < len(_bars):
-                    _bars[_critical_ply].set_hatch("//")
-                ax_fi.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
-                ax_fi.set_xlabel("Ply index")
-                ax_fi.set_ylabel(f"FI ({crit_for_plot})")
-                fig_fi.tight_layout()
-                st.pyplot(fig_fi, clear_figure=True)
+            _fig_fe_ply = _per_ply_fe_figure(fe)
+            if _fig_fe_ply is not None:
+                st.markdown("**Per-ply failure index, wrinkled laminate (FE)**")
+                st.pyplot(_fig_fe_ply, clear_figure=True)
                 st.caption(
-                    "The flat (pristine) laminate at the applied strain, by "
-                    "classical lamination theory. The wrinkle is not "
-                    "included: its effect is the retention above. "
-                    "FI ≥ 1 indicates failure of that ply under the "
-                    "applied strain. Critical ply highlighted in red, with "
-                    "a hatched fill and black outline so it remains "
-                    "identifiable in grayscale or for colour-vision "
-                    "deficiencies."
+                    "The largest element failure index in each ply at the "
+                    "applied strain, from the FE stress field: the wrinkled "
+                    "laminate and, in grey, the flat baseline. FI ≥ 1 means "
+                    "the ply has failed at the applied strain. The first "
+                    "ply to fail is in red, hatched and outlined."
+                )
+                _fpf_wrinkled = _first_ply_failure_text(fe.get("fe_report"))
+                if _fpf_wrinkled:
+                    st.markdown(
+                        "**First ply failure (wrinkled laminate, FE):** "
+                        + _fpf_wrinkled
+                    )
+                _fpf_flat = _first_ply_failure_text(fe.get("fe_report_pristine"))
+                if _fpf_flat:
+                    st.markdown(
+                        "**First ply failure (flat baseline, FE):** " + _fpf_flat
+                    )
+                st.caption(
+                    "The load factor is the factor on the applied strain at "
+                    "which the first ply fails."
                 )
 
-            crit = fe.get("critical_criterion")
-            if crit:
-                pieces = [f"criterion `{crit}`"]
-                if fe.get("critical_mode"):
-                    pieces.append(f"mode `{fe['critical_mode']}`")
-                if fe.get("critical_ply") is not None:
-                    pieces.append(f"first failing ply index `{fe['critical_ply']}`")
-                st.markdown(
-                    "**Critical failure (pristine laminate):** "
-                    + ", ".join(pieces)
-                )
+            with st.expander(
+                "Pristine laminate by lamination theory", expanded=False
+            ):
+                if fe.get("ply_failure_indices"):
+                    st.markdown("**Per-ply failure index, pristine laminate**")
+                    pf = fe["ply_failure_indices"]
+                    crit_for_plot = (
+                        fe.get("critical_criterion")
+                        if fe.get("critical_criterion") in pf
+                        else next(iter(pf))
+                    )
+                    fi_arr = np.asarray(pf[crit_for_plot], dtype=float)
+                    _critical_ply = fe.get("critical_ply")
+                    colours = [
+                        MORPHOLOGY_COLORS["concave"] if i == _critical_ply
+                        else MORPHOLOGY_COLORS["stack"]
+                        for i in range(len(fi_arr))
+                    ]
+                    # Extra non-colour cue for deuteranopia: outline the critical
+                    # ply in black and thicken its edge so it remains visually
+                    # distinct without relying on the red/blue contrast alone.
+                    edge_colors = [
+                        "black" if i == _critical_ply else "none"
+                        for i in range(len(fi_arr))
+                    ]
+                    edge_widths = [
+                        1.6 if i == _critical_ply else 0.0
+                        for i in range(len(fi_arr))
+                    ]
+                    fig_fi, ax_fi = plt.subplots(figsize=(7, 3))
+                    _bars = ax_fi.bar(
+                        range(len(fi_arr)), fi_arr,
+                        color=colours,
+                        edgecolor=edge_colors,
+                        linewidth=edge_widths,
+                    )
+                    # Hatch the critical ply individually — matplotlib's bar
+                    # hatch kwarg only accepts a single value, so apply per-bar.
+                    if _critical_ply is not None and 0 <= _critical_ply < len(_bars):
+                        _bars[_critical_ply].set_hatch("//")
+                    ax_fi.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
+                    ax_fi.set_xlabel("Ply index")
+                    ax_fi.set_ylabel(f"FI ({crit_for_plot})")
+                    fig_fi.tight_layout()
+                    st.pyplot(fig_fi, clear_figure=True)
+                    st.caption(
+                        "The flat (pristine) laminate at the applied strain, by "
+                        "classical lamination theory. The wrinkle is not "
+                        "included: its effect is the retention above. "
+                        "FI ≥ 1 indicates failure of that ply under the "
+                        "applied strain. Critical ply highlighted in red, with "
+                        "a hatched fill and black outline so it remains "
+                        "identifiable in grayscale or for colour-vision "
+                        "deficiencies."
+                    )
+
+                _fpf_clt = _first_ply_failure_text(fe)
+                if _fpf_clt:
+                    st.markdown(
+                        "**First ply failure (pristine laminate, lamination "
+                        "theory):** " + _fpf_clt
+                    )
 
             if (
                 isinstance(fe.get("nodes"), np.ndarray)

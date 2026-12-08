@@ -416,18 +416,24 @@ class TestRefusals:
     def test_an_archive_without_reserve_factors_still_loads(
         self, fe_result, tmp_path
     ):
-        """Format 1.2 had no per-ply reserve factors on the failure report.
-        Such an archive loads with none, and the per-ply export then falls
-        back to 1 / FI."""
+        """Format 1.2 had no per-ply reserve factors or modes on the
+        failure report, and no FE per-ply reports.  Such an archive loads
+        without them, and the per-ply export then falls back to 1 / FI and
+        leaves the FE columns empty."""
         from wrinklefe.io.results import _per_ply_rows
 
         path, _ = _roundtrip(fe_result, tmp_path)
         with np.load(path, allow_pickle=False) as npz:
             payload = {k: npz[k] for k in npz.files}
         manifest = json.loads(bytes(payload["__manifest__"]).decode())
-        del manifest["results"]["failure_report"]["fields"]["ply_reserve_factors"]
+        report = manifest["results"]["failure_report"]["fields"]
+        del report["ply_reserve_factors"]
+        del report["ply_failure_modes"]
+        del manifest["results"]["fe_failure_report"]
+        del manifest["results"]["fe_failure_report_pristine"]
         manifest["format_version"] = "1.2"
-        for key in [k for k in payload if "ply_reserve_factors" in k]:
+        for key in [k for k in payload
+                    if "ply_reserve_factors" in k or "fe_failure_report" in k]:
             del payload[key]
         payload["__manifest__"] = np.frombuffer(
             json.dumps(manifest).encode(), dtype=np.uint8
@@ -438,9 +444,14 @@ class TestRefusals:
 
         loaded = load_results(old)
         assert loaded.failure_report.ply_reserve_factors == {}
+        assert loaded.failure_report.ply_failure_modes == {}
+        assert loaded.fe_failure_report is None
+        assert loaded.fe_failure_report_pristine is None
         assert fe_result.failure_report.ply_reserve_factors
+        assert fe_result.fe_failure_report is not None
         for row in _per_ply_rows(loaded):
             assert row["min_RF"] == pytest.approx(1.0 / row["max_FI"])
+            assert row["fe_max_FI"] is None and row["fe_min_RF"] is None
 
     def test_a_missing_format_version_is_refused(self, fe_result, tmp_path):
         path, _ = _roundtrip(fe_result, tmp_path)

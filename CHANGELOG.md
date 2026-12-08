@@ -15,6 +15,39 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Failure report — **per-ply first-ply failure of the wrinkled laminate,
+  from the FE field.** The per-ply table and the app's per-ply chart
+  described only the flat laminate by lamination theory, which is the
+  same for any wrinkle. `AnalysisResults` gains `fe_failure_report`, built
+  from the wrinkled FE stress field at the applied load, and
+  `fe_failure_report_pristine`, the same for the flat FE baseline the
+  retention factors are formed against. For each ply they give:
+  - the largest element failure index (the element mean over its Gauss
+    points, the measure `retention_factors` uses, so the ratio of the two
+    maxima is the retention factor);
+  - its failure mode;
+  - the factor on the applied load at which the ply first fails, found by
+    scaling the stress field rather than as `1 / FI`.
+
+  For the default quasi-isotropic example at 1% compression, the first
+  ply fails at a load factor of 0.54 in the wrinkled laminate, against
+  0.68 for the flat FE baseline and 0.70 by lamination theory.
+
+  Where they appear:
+  - JSON export (schema 1.9): a `fe_first_ply_failure` block with
+    `wrinkled` and `pristine` entries, and `fe_max_FI`, `fe_min_RF`,
+    `fe_critical_mode`, `fe_critical_criterion`, `fe_pristine_max_FI` and
+    `fe_pristine_min_RF` in each `per_ply` row.
+  - Per-ply CSV: the same six columns, appended after the existing ones.
+  - App: a "Per-ply failure index, wrinkled laminate (FE)" chart with the
+    flat baseline beside each ply, and the first ply failure of each. The
+    lamination-theory chart moves into an expander.
+  - Archive: format 1.4 stores both reports.
+
+  `LaminateFailureReport` also gains `ply_failure_modes`, so the per-ply
+  `critical_mode` is now given for every ply, not only the first- and
+  last-failing ones. The two reports add about 0.5 s to an FE run,
+  whatever the mesh size.
 - `tool_flat` — **a core that decays toward the free face** (issue
   #469): `AnalysisConfig.tool_flat_free_face_fraction` (CLI
   `--tool-flat-free-face-fraction`), default 1.0, the unchanged
