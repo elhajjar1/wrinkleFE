@@ -1782,35 +1782,41 @@ class AnalysisConfig:
         # mid-surface profile z(x) = A * envelope reduces to 0, so the
         # closed-form misalignment angle arctan(2*pi*A/lambda) is 0.
         # Only a negative amplitude is physically meaningless.
-        if self.amplitude < 0:
+        # Every geometry value must also be finite: ``A < 0`` is False for
+        # NaN, so a NaN amplitude used to pass and return a NaN knockdown,
+        # and an infinite domain length crashed the mesher with an
+        # OverflowError. ``WrinkleSpec`` already rejects non-finite values;
+        # the scalar fields now match it.
+        if not (math.isfinite(self.amplitude) and self.amplitude >= 0):
             raise ValueError(
-                f"AnalysisConfig.amplitude must be >= 0 "
+                f"AnalysisConfig.amplitude must be finite and >= 0 "
                 f"(0 = flat / no wrinkle), got {self.amplitude}"
             )
-        if not (self.wavelength > 0):
+        if not (math.isfinite(self.wavelength) and self.wavelength > 0):
             # Strictly positive: lambda divides into the closed-form
             # slope (2*pi*A/lambda) and the auto-derived domain_length.
             raise ValueError(
-                f"AnalysisConfig.wavelength must be > 0, "
+                f"AnalysisConfig.wavelength must be finite and > 0, "
                 f"got {self.wavelength}"
             )
-        if not (self.width > 0):
+        if not (math.isfinite(self.width) and self.width > 0):
             raise ValueError(
-                f"AnalysisConfig.width must be > 0, got {self.width}"
+                f"AnalysisConfig.width must be finite and > 0, "
+                f"got {self.width}"
             )
-        if not (self.domain_length > 0):
+        if not (math.isfinite(self.domain_length) and self.domain_length > 0):
             raise ValueError(
-                f"AnalysisConfig.domain_length must be > 0, "
+                f"AnalysisConfig.domain_length must be finite and > 0, "
                 f"got {self.domain_length}"
             )
-        if not (self.domain_width > 0):
+        if not (math.isfinite(self.domain_width) and self.domain_width > 0):
             raise ValueError(
-                f"AnalysisConfig.domain_width must be > 0, "
+                f"AnalysisConfig.domain_width must be finite and > 0, "
                 f"got {self.domain_width}"
             )
-        if not (self.ply_thickness > 0):
+        if not (math.isfinite(self.ply_thickness) and self.ply_thickness > 0):
             raise ValueError(
-                f"AnalysisConfig.ply_thickness must be > 0, "
+                f"AnalysisConfig.ply_thickness must be finite and > 0, "
                 f"got {self.ply_thickness}"
             )
 
