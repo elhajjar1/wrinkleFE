@@ -215,6 +215,32 @@ version produced a given file.
   strain and `delta_T` finite. `AnalysisConfig` already validated the
   settings it passes, so analysis results are unchanged. The
   progressive-damage docstring now documents `crack_band` and `Gc_fiber`.
+- Puck — **the inter-fibre criterion is Puck's published 3D form, and
+  recovers the strengths it is built from.** `PuckCriterion` used ad-hoc
+  mode formulas. For IM7/8552 they gave:
+  - An index of 0.47 at `sigma_22 = Yt`, so transverse tension failed only
+    at 2.3 times the strength. Mode A never used `Yt`.
+  - An index of 1.14 at `sigma_22 = -Yc`.
+  - An index of 3.5e15 for pure `tau_23`: mode C divided by a
+    rounding-level normal stress.
+  - A reserve factor of `1/FI` although mode A was not linear in the load
+    (8% off for pure `sigma_22`).
+  - Mode labels B and C the wrong way round against Puck's definition,
+    and dependent on the axes chosen about the fibre.
+
+  The criterion is now the action-plane stress exposure of Puck and
+  Schürmann (2002), with `R_tt = Yc / (2 (1 + p_perp_psi_c))` and the
+  inclination parameters interpolated by shear direction. It gives exactly
+  1 at `Yt`, `-Yc` and `S12`, is linear in the load (so `1/FI` is exact),
+  and is unchanged by turning the axes about the fibre. It matches Puck's
+  analytical plane-stress modes A, B and C to 1e-6 over the
+  `sigma_2`–`tau_21` plane. Mode B is now a compressed fracture plane
+  without transverse shear, and mode C one with it. `S23` is no longer an
+  input, as in Puck's theory. The scalar and field paths share one
+  implementation: a single point evaluates about 4 times faster and a
+  field about 30% slower. The analysis uses LaRC05, so its results and the
+  validation numbers are unchanged; anyone calling `PuckCriterion`
+  directly will get different indices.
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which
