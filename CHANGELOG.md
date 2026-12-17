@@ -85,6 +85,20 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Packaging — **the dependency floors are raised to versions that work,
+  and CI now tests them** (issue #507). `pyproject.toml` declared
+  numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed
+  the newest versions. Installed at those floors, 8 tests fail:
+  - `solver="iterative"` raises `TypeError`, because the library calls
+    `cg(rtol=...)`, which SciPy added in 1.12;
+  - the app uses `np.trapezoid`, which NumPy added in 2.0.
+
+  The floors are now numpy>=2.1, scipy>=1.14 and matplotlib>=3.9, the
+  versions `requirements.txt` already required and the oldest series that
+  cover Python 3.10 to 3.13. A new `test-min-deps` CI job installs exactly
+  those versions on Python 3.10 and runs the fast suite, with the pins
+  derived from `pyproject.toml` by `scripts/min_constraints.py`. If you
+  are on an older NumPy or SciPy, upgrade before installing this release.
 - Documentation — **the API reference covers every public module**
   (issue #508). It documented 3 of the 12 failure modules, had no
   elements page, and left out the matplotlib plots, the cohesive mesh

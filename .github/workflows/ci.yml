@@ -109,6 +109,43 @@ jobs:
       - name: Check import
         run: python -c "import wrinklefe; print(f'WrinkleFE {wrinklefe.__version__} imported successfully')"
 
+  test-min-deps:
+    # The declared dependency floors, exercised (issue #507). Every other
+    # job installs the newest numpy / scipy / matplotlib, so nothing would
+    # notice if the code came to need something newer than pyproject.toml
+    # says. This cell pins those three to their floors, on the oldest
+    # supported Python, and runs the fast lane.
+    #
+    # Only `[project].dependencies` is pinned (scripts/min_constraints.py
+    # derives the pins from pyproject.toml, so there is no second list to
+    # keep in step). The extras resolve to current versions: the app tests
+    # use a newer Streamlit testing API than the `streamlit` extra's floor
+    # provides. Installed without the `vtk` extra, like the experimental
+    # cell: VTK is the wheel most likely to lag an old numpy.
+    name: test (ubuntu-latest, 3.10, minimum dependencies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+
+      - name: Install with the runtime dependencies at their floors
+        run: |
+          python -m pip install --upgrade pip
+          python scripts/min_constraints.py > min-constraints.txt
+          cat min-constraints.txt
+          pip install -e ".[streamlit,dev]" -c min-constraints.txt
+          pip list | grep -i -E "^(numpy|scipy|matplotlib) "
+
+      - name: Run tests
+        run: pytest --tb=short -q -m "not slow" -n auto --cov=wrinklefe --cov-report=term --cov-fail-under=0
+
   test-full:
     # Complete suite on a single interpreter, including the slow FE/CZM
     # integration solves the matrix job skips. `-m "not benchmark"` runs

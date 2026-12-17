@@ -36,10 +36,15 @@ classifiers = [
     # .github/workflows/ci.yml and the support policy in CONTRIBUTING.md.
 ]
 
+# Floors, not guesses: the `test-min-deps` CI job installs exactly these
+# versions and runs the fast suite (issue #507). They are the oldest series
+# that cover the whole supported Python range, as in requirements.txt. The
+# code needs at least SciPy 1.12 (`cg(rtol=...)`) and NumPy 2.0
+# (`np.trapezoid` in the app).
 dependencies = [
-    "numpy>=1.24",
-    "scipy>=1.10",
-    "matplotlib>=3.7",
+    "numpy>=2.1",
+    "scipy>=1.14",
+    "matplotlib>=3.9",
 ]
 
 # Note: wrinklefe is Streamlit-first / CLI-only and has no desktop GUI code.

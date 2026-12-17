@@ -3693,10 +3693,13 @@ def _reaction_solve_duplicates_mechanical(cfg: AnalysisConfig) -> bool:
 
 #: What a numerical step is allowed to fail with before the analysis
 #: falls back: arithmetic errors, a solver's ``RuntimeError`` (a singular
-#: factorisation), and ``ValueError`` (which ``numpy.linalg.LinAlgError``
-#: subclasses). Anything else (``TypeError``, ``AttributeError``,
-#: ``KeyError``...) is a programming error and propagates (issue #511).
-_NUMERICAL_ERRORS = (ArithmeticError, RuntimeError, ValueError)
+#: factorisation), ``ValueError``, and ``numpy.linalg.LinAlgError``, named
+#: on its own because it is a ``ValueError`` only from NumPy 2. Anything
+#: else (``TypeError``, ``AttributeError``, ``KeyError``...) is a
+#: programming error and propagates (issue #511).
+_NUMERICAL_ERRORS = (
+    ArithmeticError, RuntimeError, ValueError, np.linalg.LinAlgError,
+)
 
 
 def _proportional_load_factor(
