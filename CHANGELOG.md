@@ -15,6 +15,19 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Summary — **`AnalysisResults.summary()` states the first-ply-failure
+  results.** The text summary, which `wrinklefe analyze` prints, showed an
+  FE run's displacement and modulus retention but no strength result. It
+  now lists the factor on the applied load at which the first ply fails,
+  with the criterion, ply and mode, for:
+  - the wrinkled laminate, from the FE field;
+  - its flat FE baseline;
+  - the pristine laminate by lamination theory.
+
+  It also prints the FE strength retention and one line saying that FE
+  strength is indicative, not an allowable. A thermal analytical run shows
+  the lamination-theory line alone, and an analytical run without a
+  thermal load shows no block.
 - Failure report — **per-ply first-ply failure of the wrinkled laminate,
   from the FE field.** The per-ply table and the app's per-ply chart
   described only the flat laminate by lamination theory, which is the
@@ -77,7 +90,10 @@ version produced a given file.
   minutes. It and the matrix cells now pass `-n auto` to pytest, using
   `pytest-xdist` (added to the `dev` extra). On four cores the fast lane
   takes about two minutes locally instead of six to eight. The benchmark
-  suite is unchanged and still runs serially.
+  suite is unchanged and still runs serially. `test-full` also uses the
+  work-stealing scheduler: a few validation solves take 10 to 15 minutes
+  each, and the default scheduler queued several on one worker, which
+  left the job at 64 minutes.
 - Meshing — **`WrinkleMesh.to_vtk` and `to_abaqus_inp` call
   `wrinklefe.io.export`.** They were an untested copy of
   `export_vtk` and `export_abaqus_inp` whose header and comment text had
@@ -130,6 +146,22 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- App — **the morphology comparison shows each morphology's own failure
+  index** (issue #502). The table's max FI, governing criterion and mode
+  came from the lamination-theory report of the flat laminate, which is
+  the same for every morphology, so all six rows showed one value. They
+  now come from the wrinkled laminate's FE report.
+- Progressive damage — **`ProgressiveDamageSolver.solve()` leaves the
+  caller's mesh as it found it** (issue #506). The solver degrades an
+  element by replacing its entry in `mesh.element_material_override`. It
+  wrote those entries into the caller's dict and left them there, so a
+  second solve on the same mesh started from the damaged state: 622.8 MPa,
+  then 262.2 MPa, on a four-ply test mesh. The damage now goes to a
+  working copy that is on the mesh only while the solve runs. The caller's
+  object is put back when the solve returns or raises, and the degraded
+  materials come back on the result as `degraded_materials`.
+  `WrinkleAnalysis` no longer saves and restores the attribute itself. Its
+  results, and the pinned progressive-damage predictions, are unchanged.
 - `AnalysisConfig` — **non-finite wrinkle geometry is rejected.** The
   amplitude, wavelength, width, domain length, domain width and ply
   thickness were checked only for sign, and `A < 0` is False for NaN. So

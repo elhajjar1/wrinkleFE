@@ -3260,6 +3260,59 @@ class AnalysisResults:
     and :meth:`~wrinklefe.solver.czm_history.CzmDamageHistory.separation`
     give the load at delamination onset. ``None`` unless the CZM path ran."""
 
+    def _first_ply_failure_lines(self) -> list[str]:
+        """The summary's first-ply-failure block, or ``[]`` with no report.
+
+        One line per report that exists: the wrinkled laminate and its
+        flat baseline from the FE field, then the pristine laminate by
+        lamination theory.  Each gives the factor on the applied load at
+        which the first ply fails, with the criterion, ply and mode.
+        """
+        def entry(report: LaminateFailureReport | None) -> str | None:
+            if report is None or not report.fpf:
+                return None
+            criterion = report.critical_criterion or next(iter(report.fpf))
+            data = report.fpf.get(criterion, {})
+            factor = data.get("load_factor")
+            shown = (
+                f"{factor:.3f}"
+                if factor is not None and math.isfinite(factor)
+                else "not reached"
+            )
+            where = f"{criterion}, ply {data.get('ply', 0)}"
+            if data.get("mode"):
+                where += f", {data['mode']}"
+            return f"{shown}  ({where})"
+
+        rows = [
+            (label, text)
+            for label, text in (
+                ("Wrinkled laminate (FE):", entry(self.fe_failure_report)),
+                ("Flat baseline (FE):",
+                 entry(self.fe_failure_report_pristine)),
+                ("Pristine laminate (CLT):", entry(self.failure_report)),
+            )
+            if text is not None
+        ]
+        if not rows:
+            return []
+        out = ["  First ply failure (factor on the applied load):"]
+        out.extend(f"    {label:<25s}{text}" for label, text in rows)
+        if self.retention_factors:
+            ratios = ", ".join(
+                f"{name} {value:.4f}"
+                for name, value in self.retention_factors.items()
+            )
+            out.append(f"    {'FE strength retention:':<25s}{ratios}")
+        if self.fe_failure_report is not None:
+            out.extend([
+                "    FE strength is indicative, not an allowable: it has "
+                "over-predicted",
+                "    retained strength on severe wrinkles. See "
+                "docs/interpreting_results.md.",
+            ])
+        return out
+
     def summary(self) -> str:
         """Generate a comprehensive text summary.
 
@@ -3394,6 +3447,10 @@ class AnalysisResults:
                     else ""
                 ),
             ])
+
+        fpf_lines = self._first_ply_failure_lines()
+        if fpf_lines:
+            lines.extend(["", *fpf_lines])
 
         if self.progressive_history is not None:
             lines.extend([
@@ -5982,9 +6039,9 @@ class WrinkleAnalysis:
 
         Solves the wrinkled mesh (with any resin pocket already attached)
         and a pristine flat baseline, then records the ultimate strengths
-        and their ratio as the progressive-damage knockdown.  The wrinkled
-        mesh's per-element material override is cleared afterwards so the
-        subsequent linear field/failure/retention pass is unaffected.
+        and their ratio as the progressive-damage knockdown.  The solver
+        leaves each mesh as it found it, so the subsequent linear
+        field/failure/retention pass is unaffected.
         """
         from wrinklefe.solver.progressive_damage import (
             ProgressiveDamageResult,
@@ -6014,11 +6071,9 @@ class WrinkleAnalysis:
                 delta_T=cfg.delta_T,
             ).solve()
 
-        # Wrinkled run — snapshot/restore the override so the later linear
-        # pass sees the undamaged mesh.
-        saved_override = mesh.element_material_override
+        # Wrinkled run. solve() leaves the mesh as it found it, so the later
+        # linear pass sees the undamaged mesh.
         wr = _run(mesh)
-        mesh.element_material_override = saved_override
 
         pristine = _run(self._build_flat_mesh(laminate))
 
@@ -6193,12 +6248,10 @@ class WrinkleAnalysis:
         Channel
         -------
         The materials go on ``mesh.resin_blend_materials``, **not**
-        ``mesh.element_material_override``.  The override dict is owned and
-        *mutated in place* by
-        :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`
-        as elements fail, so anything parked there would be overwritten by
-        the degraded cards (and the snapshot/restore in
-        :meth:`_run_progressive_path` restores the same mutated object).
+        ``mesh.element_material_override``.  That channel belongs to
+        :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`,
+        which degrades an element by replacing its entry there, so a card
+        parked there would be replaced by the degraded one during a solve.
         ``resin_blend_materials`` sits one step lower in
         :meth:`~wrinklefe.core.mesh.MeshData.element_material` precedence,
         which is exactly right: damage still wins over compaction, and the

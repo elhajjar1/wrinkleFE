@@ -3129,14 +3129,27 @@ def _first_ply_failure_text(report: dict | None) -> str | None:
     return ", ".join(pieces)
 
 
+def _comparison_report(fe: dict | None) -> dict:
+    """The failure report a morphology's comparison row is read from.
+
+    The wrinkled laminate's FE report where the payload has one.  The
+    lamination-theory keys on the payload itself describe the flat
+    laminate, which is the same for every morphology; they are the
+    fallback for a payload cached before the FE report existed.
+    """
+    fe = fe or {}
+    return fe.get("fe_report") or fe
+
+
 def _comparison_max_fi(fe: dict | None) -> float | None:
-    """Global max failure index across every criterion and ply.
+    """Largest failure index of the wrinkled laminate, across every
+    criterion and ply.
 
     ``None`` on the analytical path, which has no failure indices at all
     — reported as an empty cell rather than a zero, because "no FE was
     run" and "nothing was close to failing" are different answers.
     """
-    ply_fi = (fe or {}).get("ply_failure_indices") or {}
+    ply_fi = _comparison_report(fe).get("ply_failure_indices") or {}
     values = [
         float(v)
         for arr in ply_fi.values()
@@ -3163,8 +3176,10 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
             "morphology_factor": float(res["morphology_factor"]),
             "damage_index": float(res["damage_index"]),
             "max_FI": _comparison_max_fi(fe),
-            "critical_criterion": (fe or {}).get("critical_criterion"),
-            "critical_mode": (fe or {}).get("critical_mode"),
+            "critical_criterion": _comparison_report(fe).get(
+                "critical_criterion"
+            ),
+            "critical_mode": _comparison_report(fe).get("critical_mode"),
             "analytical_only": fe is None,
         })
     return rows

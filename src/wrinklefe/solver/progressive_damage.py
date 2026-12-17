@@ -88,6 +88,11 @@ class ProgressiveDamageResult:
     converged : bool
         Whether every increment's equilibrium loop reached a damage-free
         state within ``max_equilibrium_iters``.
+    degraded_materials : dict[int, OrthotropicMaterial]
+        The material of each element the solve degraded, at the end of the
+        ramp, keyed by element index.  The mesh itself is not changed: to
+        continue from this state, set it as
+        ``mesh.element_material_override``.
     """
 
     peak_stress: float
@@ -95,6 +100,9 @@ class ProgressiveDamageResult:
     n_failed_elements: int = 0
     failed_at_increment: int | None = None
     converged: bool = True
+    degraded_materials: dict[int, OrthotropicMaterial] = field(
+        default_factory=dict
+    )
 
 
 class ProgressiveDamageSolver:
@@ -103,8 +111,10 @@ class ProgressiveDamageSolver:
     Parameters
     ----------
     mesh : MeshData
-        The (wrinkled, optionally resin-pocketed) hex8 mesh.  The solver
-        mutates ``mesh.element_material_override`` as elements fail.
+        The (wrinkled, optionally resin-pocketed) hex8 mesh.  It is left
+        unchanged: while :meth:`solve` runs,
+        ``mesh.element_material_override`` holds a working copy with the
+        degraded materials, and the caller's object is restored afterwards.
     laminate : Laminate
         Laminate definition (ply materials / angles).
     applied_strain : float
@@ -213,11 +223,39 @@ class ProgressiveDamageSolver:
 
     # ------------------------------------------------------------------
     def solve(self) -> ProgressiveDamageResult:
-        """Run the load-stepping damage analysis."""
+        """Run the load-stepping damage analysis.
+
+        The mesh is left as it was given.  The assembler reads each
+        element's material through ``mesh.element_material_override``, so
+        for the duration of the solve that attribute holds a working copy:
+        the caller's own entries plus the materials degraded so far.  The
+        caller's object is put back when the solve returns or raises, and
+        the degraded materials are returned on the result.
+
+        It used to write the damage into the caller's dict and leave it
+        there, so a second solve on the same mesh started damaged.
+        """
         mesh = self.mesh
-        if mesh.element_material_override is None:
-            mesh.element_material_override = {}
-        override = mesh.element_material_override
+        callers_override = mesh.element_material_override
+        override = dict(callers_override or {})
+        mesh.element_material_override = override
+        try:
+            result = self._solve(override)
+        finally:
+            mesh.element_material_override = callers_override
+        result.degraded_materials = {
+            elem: material
+            for elem, material in override.items()
+            if (callers_override or {}).get(elem) is not material
+        }
+        return result
+
+    def _solve(
+        self, override: dict[int, OrthotropicMaterial]
+    ) -> ProgressiveDamageResult:
+        """The damage analysis, writing degraded materials to *override*
+        (the working copy :meth:`solve` has installed on the mesh)."""
+        mesh = self.mesh
 
         # One StaticSolver instance; its assembler caches per-element Ke
         # which we refresh via update_element after each degradation.
