@@ -80,6 +80,7 @@ Benzeggagh, M.L. & Kenane, M. (1996). Measurement of mixed-mode
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
 
@@ -199,9 +200,45 @@ def _quad_shape_derivatives(xi: float, eta: float) -> np.ndarray:
     return dN
 
 
+@cache
+def _jump_matrices(order: int) -> tuple[np.ndarray, ...]:
+    """The ``(3, 24)`` displacement-jump matrix at each Gauss point.
+
+    ``delta_global = B @ u_elem``: minus the bottom-face shape functions
+    on the bottom nodes' DOFs, plus the same functions on the top nodes'.
+    It depends only on the quadrature rule, not on the element's geometry,
+    so one set serves every element.  A Newton iteration evaluates it four
+    times per element, which made rebuilding it the largest single cost of
+    a cohesive solve.
+
+    The matrices are read-only because they are shared.
+    """
+    points, _weights = _gauss_points_quad(order=order)
+    matrices = []
+    for xi, eta in points:
+        N = _quad_shape_functions(xi, eta)  # (4,)
+        B = np.zeros((3, 24))
+        for i in range(4):
+            # Bottom node i (DOF cols 3i .. 3i+2): contribution -N_i * I.
+            B[0, 3 * i + 0] = -N[i]
+            B[1, 3 * i + 1] = -N[i]
+            B[2, 3 * i + 2] = -N[i]
+            # Top node i+4 (DOF cols 3(i+4) .. 3(i+4)+2): +N_i * I.
+            j = i + 4
+            B[0, 3 * j + 0] = N[i]
+            B[1, 3 * j + 1] = N[i]
+            B[2, 3 * j + 2] = N[i]
+        B.setflags(write=False)
+        matrices.append(B)
+    return tuple(matrices)
+
+
 # ----------------------------------------------------------------------
 # Cohesive element
 # ----------------------------------------------------------------------
+
+_QUADRATURE_ORDER = 2
+
 
 class Cohesive8Element:
     """8-node zero-thickness cohesive interface element.
@@ -252,8 +289,11 @@ class Cohesive8Element:
         self.node_ids = node_ids
         self.elem_id = elem_id
 
-        self._gp_points, self._gp_weights = _gauss_points_quad(order=2)
+        self._gp_points, self._gp_weights = _gauss_points_quad(
+            order=_QUADRATURE_ORDER
+        )
         self._n_gp: int = int(self._gp_points.shape[0])
+        self._B_gp = _jump_matrices(_QUADRATURE_ORDER)
 
         # Pre-compute local frame and 2D detJ at each Gauss point from the
         # bottom-face reference geometry — these are constant for the
@@ -320,21 +360,11 @@ class Cohesive8Element:
 
     def _B_jump(self, gp: int) -> np.ndarray:
         """(3, 24) matrix mapping element DOFs to the global-frame jump
-        ``delta_global = B_jump @ u_elem`` at Gauss point ``gp``."""
-        xi, eta = self._gp_points[gp]
-        N = _quad_shape_functions(xi, eta)  # (4,)
-        B = np.zeros((3, 24))
-        for i in range(4):
-            # Bottom node i (DOF cols 3i .. 3i+2): contribution -N_i * I.
-            B[0, 3 * i + 0] = -N[i]
-            B[1, 3 * i + 1] = -N[i]
-            B[2, 3 * i + 2] = -N[i]
-            # Top node i+4 (DOF cols 3(i+4) .. 3(i+4)+2): +N_i * I.
-            j = i + 4
-            B[0, 3 * j + 0] = N[i]
-            B[1, 3 * j + 1] = N[i]
-            B[2, 3 * j + 2] = N[i]
-        return B
+        ``delta_global = B_jump @ u_elem`` at Gauss point ``gp``.
+
+        Read-only: it is shared by every element (:func:`_jump_matrices`).
+        """
+        return self._B_gp[gp]
 
     # ------------------------------------------------------------------
     # Constitutive law (in local n, s, t frame)
@@ -441,7 +471,9 @@ class Cohesive8Element:
         T_local = np.array([T_n, (1.0 - d) * K * d_s, (1.0 - d) * K * d_t])
 
         # Consistent tangent — secant for the damaged components.
-        D_local = np.diag([D_nn, (1.0 - d) * K, (1.0 - d) * K])
+        D_local = np.zeros((3, 3))
+        D_local[0, 0] = D_nn
+        D_local[1, 1] = D_local[2, 2] = (1.0 - d) * K
 
         state_new = CohesiveState(
             d=d,
@@ -480,7 +512,7 @@ class Cohesive8Element:
         state_new: list[CohesiveState] = []
 
         for g in range(self._n_gp):
-            B = self._B_jump(g)            # (3, 24)
+            B = self._B_gp[g]              # (3, 24)
             R = self._R_gp[g]              # (3, 3) — local frame rows = (n,s,t)
             detJ = self._detJ_gp[g]
             w = self._gp_weights[g]

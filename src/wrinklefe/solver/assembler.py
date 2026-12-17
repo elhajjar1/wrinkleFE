@@ -128,6 +128,11 @@ class GlobalAssembler:
         )
         self.cohesive_state: dict[int, list[CohesiveState]] = {}
         self.cohesive_state_trial: dict[int, list[CohesiveState]] = {}
+        # Per cohesive element: (node_ids, dofs, COO rows, COO cols).
+        # See :meth:`_cohesive_indices`.
+        self._cohesive_index_cache: dict[
+            int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+        ] = {}
         n_nodes = self.mesh.nodes.shape[0]
         for e_idx, c_elem in self.cohesive_elements:
             if c_elem.node_ids is None:
@@ -525,16 +530,15 @@ class GlobalAssembler:
         coh_cols: list[np.ndarray] = []
         coh_vals: list[np.ndarray] = []
         for e_idx, c_elem in self.cohesive_elements:
-            dofs = self._cohesive_dof_indices(c_elem)
+            dofs, rows, cols = self._cohesive_indices(e_idx, c_elem)
             u_e = u[dofs]
             K_e, _F_e, state_new = c_elem.tangent_and_force(
                 u_e, state_prev=self.cohesive_state[e_idx]
             )
             self.cohesive_state_trial[e_idx] = state_new
 
-            ii, jj = np.meshgrid(dofs, dofs, indexing="ij")
-            coh_rows.append(ii.ravel())
-            coh_cols.append(jj.ravel())
+            coh_rows.append(rows)
+            coh_cols.append(cols)
             coh_vals.append(K_e.ravel())
 
         K_coh = sparse.coo_matrix(
@@ -593,7 +597,7 @@ class GlobalAssembler:
         coh_cols: list[np.ndarray] = []
         coh_vals: list[np.ndarray] = []
         for e_idx, c_elem in self.cohesive_elements:
-            dofs = self._cohesive_dof_indices(c_elem)
+            dofs, rows, cols = self._cohesive_indices(e_idx, c_elem)
             u_e = u[dofs]
             K_e, F_e, state_new = c_elem.tangent_and_force(
                 u_e, state_prev=self.cohesive_state[e_idx]
@@ -601,9 +605,8 @@ class GlobalAssembler:
             self.cohesive_state_trial[e_idx] = state_new
             F_int[dofs] += F_e
 
-            ii, jj = np.meshgrid(dofs, dofs, indexing="ij")
-            coh_rows.append(ii.ravel())
-            coh_cols.append(jj.ravel())
+            coh_rows.append(rows)
+            coh_cols.append(cols)
             coh_vals.append(K_e.ravel())
 
         K_coh = sparse.coo_matrix(
@@ -648,6 +651,30 @@ class GlobalAssembler:
     # ------------------------------------------------------------------
     # Cohesive DOF mapping
     # ------------------------------------------------------------------
+
+    def _cohesive_indices(
+        self, e_idx: int, c_elem: Cohesive8Element
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """A cohesive element's global DOFs and the COO row and column
+        indices of its ``(24, 24)`` tangent, in ``K_e.ravel()`` order.
+
+        All three depend only on the element's nodes, so they are built
+        once and reused: every Newton iteration needs them for every
+        element.  The entry is rebuilt if the element's ``node_ids`` array
+        has been replaced.  The arrays are read-only because they are
+        handed out again.
+        """
+        cached = self._cohesive_index_cache.get(e_idx)
+        if cached is not None and cached[0] is c_elem.node_ids:
+            return cached[1], cached[2], cached[3]
+        dofs = self._cohesive_dof_indices(c_elem)
+        ii, jj = np.meshgrid(dofs, dofs, indexing="ij")
+        rows, cols = ii.ravel(), jj.ravel()
+        for array in (dofs, rows, cols):
+            array.setflags(write=False)
+        assert c_elem.node_ids is not None  # _cohesive_dof_indices checked
+        self._cohesive_index_cache[e_idx] = (c_elem.node_ids, dofs, rows, cols)
+        return dofs, rows, cols
 
     @staticmethod
     def _cohesive_dof_indices(c_elem: Cohesive8Element) -> np.ndarray:
@@ -712,7 +739,7 @@ class GlobalAssembler:
             F -= self.assemble_thermal_force()
 
         for e_idx, c_elem in self.cohesive_elements:
-            dofs = self._cohesive_dof_indices(c_elem)
+            dofs, _rows, _cols = self._cohesive_indices(e_idx, c_elem)
             u_e = u[dofs]
             _K_e, F_e, state_new = c_elem.tangent_and_force(
                 u_e, state_prev=self.cohesive_state[e_idx]
