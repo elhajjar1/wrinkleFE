@@ -15,6 +15,19 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Summary — **`AnalysisResults.summary()` states the first-ply-failure
+  results.** The text summary, which `wrinklefe analyze` prints, showed an
+  FE run's displacement and modulus retention but no strength result. It
+  now lists the factor on the applied load at which the first ply fails,
+  with the criterion, ply and mode, for:
+  - the wrinkled laminate, from the FE field;
+  - its flat FE baseline;
+  - the pristine laminate by lamination theory.
+
+  It also prints the FE strength retention and one line saying that FE
+  strength is indicative, not an allowable. A thermal analytical run shows
+  the lamination-theory line alone, and an analytical run without a
+  thermal load shows no block.
 - Failure report — **per-ply first-ply failure of the wrinkled laminate,
   from the FE field.** The per-ply table and the app's per-ply chart
   described only the flat laminate by lamination theory, which is the
