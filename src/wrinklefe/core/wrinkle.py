@@ -214,7 +214,9 @@ class WrinkleProfile(ABC):
                 refined_val = float(np.abs(self.slope(np.atleast_1d(result.x))[0]))
                 if refined_val > best_val:
                     best_val = refined_val
-            except (ArithmeticError, RuntimeError, ValueError):
+            except (
+                ArithmeticError, RuntimeError, ValueError, np.linalg.LinAlgError
+            ):
                 # The optimiser failed numerically: keep the grid winner.
                 pass
 

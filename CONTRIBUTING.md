@@ -99,6 +99,21 @@ Review this once a year, in October, when CPython cuts its next release:
 add the new version as experimental, promote last year's if its wheels
 have landed, and drop any version that has reached end-of-life.
 
+### Dependency floors
+
+The floors in `[project].dependencies` (`numpy`, `scipy`, `matplotlib`)
+are a support claim too, and CI backs them: the `test-min-deps` job
+installs exactly those versions on the oldest supported Python and runs
+the fast lane. `scripts/min_constraints.py` derives the pins from
+`pyproject.toml`, so there is one list to edit.
+
+- If you use an API that needs a newer version, raise the floor in
+  `pyproject.toml` in the same pull request. The job fails otherwise.
+- `requirements.txt` (the deployed app) may ask for newer versions than
+  the package, never older (`tests/test_requirements_consistency.py`).
+- The optional extras' floors are not exercised: the app tests use a
+  newer Streamlit testing API than the `streamlit` extra's floor has.
+
 ## Code Contributions
 
 1. Fork the repository
