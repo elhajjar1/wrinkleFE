@@ -4045,6 +4045,219 @@ def _render_export_tab() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Analyze tab: the live preview (issue #510). The figure builders are pure;
+# ``_render_preview`` lays them out from the sidebar's current inputs.
+# ---------------------------------------------------------------------------
+def _graded_amplitude_fractions(n_plies: int, decay_floor: float) -> np.ndarray:
+    """Fraction of the core amplitude each ply carries in the graded
+    morphology: 1 at the mid-plane, falling linearly to ``decay_floor`` at
+    the two surfaces."""
+    ply_idx = np.arange(n_plies)
+    p_mid = (n_plies - 1) / 2.0
+    raw = np.maximum(0.0, 1.0 - np.abs(ply_idx - p_mid) / max(p_mid, 1e-9))
+    return np.asarray(decay_floor + (1.0 - decay_floor) * raw)
+
+
+def _graded_amplitude_figure(n_plies: int, decay_floor: float) -> Figure:
+    """Bar per ply of :func:`_graded_amplitude_fractions`, top ply first."""
+    fig_d, ax_d = plt.subplots(figsize=(4, 3))
+    ax_d.barh(
+        np.arange(n_plies),
+        _graded_amplitude_fractions(n_plies, decay_floor),
+        color=MORPHOLOGY_COLORS["anti-stack"],
+    )
+    ax_d.set_xlabel("Amplitude fraction")
+    ax_d.set_ylabel("Ply index")
+    ax_d.set_xlim(0, 1.05)
+    ax_d.invert_yaxis()
+    fig_d.tight_layout()
+    return fig_d
+
+
+def _layup_stack_figure(angles: Sequence[float]) -> Figure:
+    """One labelled band per ply, top ply first, coloured by fibre angle
+    modulo 180°."""
+    cmap = plt.get_cmap("twilight")
+    n = len(angles)
+    fig_l, ax_l = plt.subplots(figsize=(5, max(2.5, 0.18 * n)))
+    for i, a in enumerate(angles):
+        colour = cmap(((a % 180) + 180) % 180 / 180)
+        ax_l.barh(i, 1.0, color=colour, edgecolor="white", linewidth=0.4)
+        ax_l.text(
+            0.5, i, f"{int(a):+d}°",
+            ha="center", va="center", fontsize=8,
+            color="white" if abs(a) % 180 not in (0, 90) else "black",
+        )
+    ax_l.set_xlim(0, 1)
+    ax_l.set_xticks([])
+    ax_l.set_ylabel("Ply index (top ↓ bottom)")
+    ax_l.set_yticks(range(n))
+    ax_l.invert_yaxis()
+    fig_l.tight_layout()
+    return fig_l
+
+
+def _midsurface_profile_figure(
+    profile: GaussianSinusoidal, width: float
+) -> Figure:
+    """The wrinkle's mid-surface height z(x) above its fibre angle θ(x),
+    over three envelope widths either side, with ±θ_max marked."""
+    theta_max_deg = np.degrees(profile.max_angle())
+    x = np.linspace(-3 * width, 3 * width, 800)
+    z = profile.displacement(x)
+    theta_deg = np.degrees(np.arctan(profile.slope(x)))
+    fig, (ax_z, ax_theta) = plt.subplots(
+        2, 1, figsize=(8, 4.6), sharex=True,
+        gridspec_kw={"height_ratios": [1.4, 1.0]},
+    )
+    ax_z.plot(x, z, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5)
+    ax_z.axhline(0.0, color="grey", linewidth=0.5)
+    ax_z.set_ylabel("z(x) [mm]")
+    ax_z.set_title("z(x) = A · exp(−x²/w²) · cos(2π x/λ)")
+    ax_z.grid(alpha=0.3)
+
+    ax_theta.plot(x, theta_deg, color=MORPHOLOGY_COLORS["concave"], linewidth=1.2)
+    ax_theta.axhline(theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
+    ax_theta.axhline(-theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
+    ax_theta.set_xlabel("x [mm]")
+    ax_theta.set_ylabel("θ(x) [deg]")
+    ax_theta.grid(alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
+def _render_preview(
+    *,
+    profile: GaussianSinusoidal,
+    expert_mode: bool,
+    layup_str: str,
+    morphology: str,
+    amplitude: float,
+    wavelength: float,
+    width: float,
+    ply_thickness: float,
+    decay_floor: float,
+    amplitude_profile: str,
+    amplitude_profile_decay_length: float | None,
+    amplitude_profile_axis: str,
+    enable_surface_pockets: bool,
+    surface_pocket_side: str,
+    surface_transition_plies: int,
+) -> None:
+    """The wrinkle and laminate as the sidebar currently describes them.
+
+    Drawn from the live inputs, not from a run, so it updates as they
+    change. Open until there are results to show.
+    """
+    with st.expander(
+        "Wrinkle & laminate preview",
+        expanded=("results" not in st.session_state),
+    ):
+        # θ_max is shared by the through-thickness caption below and the
+        # mid-surface caption at the bottom, so compute it once up front.
+        theta_max_deg = np.degrees(profile.max_angle())
+
+        st.subheader("Through-thickness cross-section")
+        st.caption(
+            "How the wrinkle manifests through the laminate thickness. Each "
+            "band is one ply, coloured by its fibre angle (same hue mapping as "
+            "the layup visualizer below); the section is deformed by the real "
+            "morphology field the FE mesh uses, so it tracks the amplitude, "
+            "wavelength, envelope width"
+            + (
+                ", morphology, and decay-floor"
+                if expert_mode else " (switch on Expert mode to vary morphology)"
+            )
+            + " you set in the sidebar."
+        )
+        try:
+            _tt_angles = parse_layup(layup_str)
+        except Exception as e:  # noqa: BLE001 — surface parse errors to the user
+            st.warning(f"Could not parse layup: {e}")
+        else:
+            if len(_tt_angles) < 1:
+                st.info("Enter a layup to render the cross-section.")
+            else:
+                fig_tt = _through_thickness_cross_section(
+                    morphology=morphology,
+                    amplitude=amplitude,
+                    wavelength=wavelength,
+                    width=width,
+                    angles=_tt_angles,
+                    ply_thickness=ply_thickness,
+                    decay_floor=decay_floor,
+                    amplitude_profile=amplitude_profile,
+                    amplitude_profile_decay_length=amplitude_profile_decay_length,
+                    amplitude_profile_axis=amplitude_profile_axis,
+                    enable_surface_resin_pockets=enable_surface_pockets,
+                    surface_pocket_side=surface_pocket_side,
+                    surface_transition_plies=surface_transition_plies,
+                )
+                _gap_areas = getattr(fig_tt, "surface_pocket_gap_area", {})
+                st.pyplot(fig_tt, clear_figure=True)
+                _total_t = len(_tt_angles) * ply_thickness
+                st.caption(
+                    f"{len(_tt_angles)} plies · total thickness "
+                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}° · "
+                    "red outlines mark the wrinkle-interface plies. Vertical "
+                    "scale is exaggerated relative to x for visibility."
+                    if morphology in ("stack", "convex", "concave")
+                    else
+                    f"{len(_tt_angles)} plies · total thickness "
+                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}°. "
+                    "Vertical scale is exaggerated relative to x for visibility."
+                )
+                if _gap_areas:
+                    _total_gap = sum(_gap_areas.values())
+                    _sides_txt = " + ".join(sorted(_gap_areas))
+                    st.caption(
+                        "Amber hatching marks the surface resin pockets "
+                        f"filling the wrinkle troughs under the tool-flat "
+                        f"surface ({_sides_txt}) — total gap "
+                        f"≈ {_total_gap:.3f} mm² per unit width. The FE run "
+                        "models this same zone as a soft isotropic resin blend."
+                    )
+
+        if morphology == "graded":
+            with st.expander("Through-thickness amplitude profile", expanded=False):
+                try:
+                    _angles_preview = parse_layup(layup_str)
+                except ValueError as e:
+                    st.warning(f"Could not parse layup: {e}")
+                else:
+                    st.pyplot(
+                        _graded_amplitude_figure(
+                            len(_angles_preview), decay_floor
+                        ),
+                        clear_figure=True,
+                    )
+                    st.caption(
+                        f"Decay floor = {decay_floor:.2f}; surface plies retain "
+                        f"{decay_floor*100:.0f}% of the wrinkle-core amplitude."
+                    )
+
+        with st.expander("Layup stack visualizer", expanded=False):
+            try:
+                _angles = parse_layup(layup_str)
+            except Exception as e:
+                st.warning(f"Could not parse layup: {e}")
+            else:
+                st.pyplot(_layup_stack_figure(_angles), clear_figure=True)
+                st.caption(
+                    f"{len(_angles)} plies · colours hue-mapped on ply angle "
+                    "modulo 180°."
+                )
+
+        st.subheader("Wrinkle mid-surface profile")
+        st.pyplot(_midsurface_profile_figure(profile, width), clear_figure=True)
+        st.caption(
+            f"Numerical θ_max = {theta_max_deg:.2f}°  ·  "
+            f"Closed-form approx arctan(2πA/λ) = "
+            f"{np.degrees(profile.max_angle_approx()):.2f}°"
+        )
+
+
+# ---------------------------------------------------------------------------
 # Analyze tab: one run's results (issue #510). ``_before_after`` is a pure
 # builder; the ``_render_*`` functions are the Streamlit layout, moved here
 # from the page script so that it only has to call ``_render_results``.
@@ -5219,153 +5432,23 @@ tab_analyze, tab_export, tab_help = st.tabs(
 )
 
 with tab_analyze:
-    with st.expander(
-        "Wrinkle & laminate preview",
-        expanded=("results" not in st.session_state),
-    ):
-        # θ_max is shared by the through-thickness caption below and the
-        # mid-surface plot at the bottom of the tab, so compute it once up front.
-        theta_max_deg = np.degrees(profile.max_angle())
-
-        st.subheader("Through-thickness cross-section")
-        st.caption(
-            "How the wrinkle manifests through the laminate thickness. Each "
-            "band is one ply, coloured by its fibre angle (same hue mapping as "
-            "the layup visualizer below); the section is deformed by the real "
-            "morphology field the FE mesh uses, so it tracks the amplitude, "
-            "wavelength, envelope width"
-            + (
-                ", morphology, and decay-floor"
-                if expert_mode else " (switch on Expert mode to vary morphology)"
-            )
-            + " you set in the sidebar."
-        )
-        try:
-            _tt_angles = parse_layup(layup_str)
-        except Exception as e:  # noqa: BLE001 — surface parse errors to the user
-            st.warning(f"Could not parse layup: {e}")
-        else:
-            if len(_tt_angles) < 1:
-                st.info("Enter a layup to render the cross-section.")
-            else:
-                fig_tt = _through_thickness_cross_section(
-                    morphology=morphology,
-                    amplitude=amplitude,
-                    wavelength=wavelength,
-                    width=width,
-                    angles=_tt_angles,
-                    ply_thickness=ply_thickness,
-                    decay_floor=decay_floor,
-                    amplitude_profile=amplitude_profile,
-                    amplitude_profile_decay_length=amplitude_profile_decay_length,
-                    amplitude_profile_axis=amplitude_profile_axis,
-                    enable_surface_resin_pockets=enable_surface_pockets,
-                    surface_pocket_side=surface_pocket_side,
-                    surface_transition_plies=surface_transition_plies,
-                )
-                _gap_areas = getattr(fig_tt, "surface_pocket_gap_area", {})
-                st.pyplot(fig_tt, clear_figure=True)
-                _total_t = len(_tt_angles) * ply_thickness
-                st.caption(
-                    f"{len(_tt_angles)} plies · total thickness "
-                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}° · "
-                    "red outlines mark the wrinkle-interface plies. Vertical "
-                    "scale is exaggerated relative to x for visibility."
-                    if morphology in ("stack", "convex", "concave")
-                    else
-                    f"{len(_tt_angles)} plies · total thickness "
-                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}°. "
-                    "Vertical scale is exaggerated relative to x for visibility."
-                )
-                if _gap_areas:
-                    _total_gap = sum(_gap_areas.values())
-                    _sides_txt = " + ".join(sorted(_gap_areas))
-                    st.caption(
-                        "Amber hatching marks the surface resin pockets "
-                        f"filling the wrinkle troughs under the tool-flat "
-                        f"surface ({_sides_txt}) — total gap "
-                        f"≈ {_total_gap:.3f} mm² per unit width. The FE run "
-                        "models this same zone as a soft isotropic resin blend."
-                    )
-
-        if morphology == "graded":
-            with st.expander("Through-thickness amplitude profile", expanded=False):
-                try:
-                    _angles_preview = parse_layup(layup_str)
-                except ValueError as e:
-                    st.warning(f"Could not parse layup: {e}")
-                else:
-                    _n_plies = len(_angles_preview)
-                    ply_idx = np.arange(_n_plies)
-                    p_mid = (_n_plies - 1) / 2.0
-                    raw = np.maximum(0.0, 1.0 - np.abs(ply_idx - p_mid) / max(p_mid, 1e-9))
-                    decay = decay_floor + (1.0 - decay_floor) * raw
-                    fig_d, ax_d = plt.subplots(figsize=(4, 3))
-                    ax_d.barh(ply_idx, decay, color=MORPHOLOGY_COLORS["anti-stack"])
-                    ax_d.set_xlabel("Amplitude fraction")
-                    ax_d.set_ylabel("Ply index")
-                    ax_d.set_xlim(0, 1.05)
-                    ax_d.invert_yaxis()
-                    fig_d.tight_layout()
-                    st.pyplot(fig_d, clear_figure=True)
-                    st.caption(
-                        f"Decay floor = {decay_floor:.2f}; surface plies retain "
-                        f"{decay_floor*100:.0f}% of the wrinkle-core amplitude."
-                    )
-
-        with st.expander("Layup stack visualizer", expanded=False):
-            try:
-                _angles = parse_layup(layup_str)
-            except Exception as e:
-                st.warning(f"Could not parse layup: {e}")
-            else:
-                cmap = plt.get_cmap("twilight")
-                n = len(_angles)
-                fig_l, ax_l = plt.subplots(figsize=(5, max(2.5, 0.18 * n)))
-                for i, a in enumerate(_angles):
-                    colour = cmap(((a % 180) + 180) % 180 / 180)
-                    ax_l.barh(i, 1.0, color=colour, edgecolor="white", linewidth=0.4)
-                    ax_l.text(
-                        0.5, i, f"{int(a):+d}°",
-                        ha="center", va="center", fontsize=8,
-                        color="white" if abs(a) % 180 not in (0, 90) else "black",
-                    )
-                ax_l.set_xlim(0, 1)
-                ax_l.set_xticks([])
-                ax_l.set_ylabel("Ply index (top ↓ bottom)")
-                ax_l.set_yticks(range(n))
-                ax_l.invert_yaxis()
-                fig_l.tight_layout()
-                st.pyplot(fig_l, clear_figure=True)
-                st.caption(f"{n} plies · colours hue-mapped on ply angle modulo 180°.")
-
-        st.subheader("Wrinkle mid-surface profile")
-        x = np.linspace(-3 * width, 3 * width, 800)
-        z = profile.displacement(x)
-        theta_deg = np.degrees(np.arctan(profile.slope(x)))
-        fig, (ax_z, ax_theta) = plt.subplots(
-            2, 1, figsize=(8, 4.6), sharex=True,
-            gridspec_kw={"height_ratios": [1.4, 1.0]},
-        )
-        ax_z.plot(x, z, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5)
-        ax_z.axhline(0.0, color="grey", linewidth=0.5)
-        ax_z.set_ylabel("z(x) [mm]")
-        ax_z.set_title("z(x) = A · exp(−x²/w²) · cos(2π x/λ)")
-        ax_z.grid(alpha=0.3)
-
-        ax_theta.plot(x, theta_deg, color=MORPHOLOGY_COLORS["concave"], linewidth=1.2)
-        ax_theta.axhline(theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
-        ax_theta.axhline(-theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
-        ax_theta.set_xlabel("x [mm]")
-        ax_theta.set_ylabel("θ(x) [deg]")
-        ax_theta.grid(alpha=0.3)
-        fig.tight_layout()
-        st.pyplot(fig, clear_figure=True)
-        st.caption(
-            f"Numerical θ_max = {theta_max_deg:.2f}°  ·  "
-            f"Closed-form approx arctan(2πA/λ) = "
-            f"{np.degrees(profile.max_angle_approx()):.2f}°"
-        )
+    _render_preview(
+        profile=profile,
+        expert_mode=expert_mode,
+        layup_str=layup_str,
+        morphology=morphology,
+        amplitude=amplitude,
+        wavelength=wavelength,
+        width=width,
+        ply_thickness=ply_thickness,
+        decay_floor=decay_floor,
+        amplitude_profile=amplitude_profile,
+        amplitude_profile_decay_length=amplitude_profile_decay_length,
+        amplitude_profile_axis=amplitude_profile_axis,
+        enable_surface_pockets=enable_surface_pockets,
+        surface_pocket_side=surface_pocket_side,
+        surface_transition_plies=surface_transition_plies,
+    )
 
     # ----------------------------------------------------------------------
     # Acceptable limit (issue #280). Rendered above the run results and

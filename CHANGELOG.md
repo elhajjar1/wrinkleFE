@@ -93,14 +93,16 @@ version produced a given file.
   downloads (`_results_json_payload`, `_retention_csv`, `_comparison_json`,
   `_summary_inputs`, `_summary_file_stem`) now have unit tests; before,
   only a full app run could reach that code.
-- App — **the Analyze tab's results display moved into functions too**
-  (issue #510, second step). `_render_results` and the functions it calls
-  replace 600 inline lines; the tab's block in the page script drops from
-  799 lines to 193. The page renders exactly as before: all 1,139 elements
-  of nine recorded cases (novice and expert, analytical and FE, compression
-  and tension, goal seek, morphology comparison, stale inputs) match, with
-  plots compared by image content. The numbers on the *Before / after*
-  card now come from `_before_after`, which has unit tests.
+- App — **the Analyze tab moved into functions too** (issue #510, second
+  step). `_render_preview` draws the live preview and `_render_results`
+  one run's results; the tab's block in the page script drops from 799
+  lines to 63. The page renders exactly as before: all 2,630 elements of 25
+  recorded cases match (novice and expert, analytical and FE, compression
+  and tension, goal seek, morphology comparison, stale inputs, every
+  morphology, surface pockets, layups that do not parse), with plots
+  compared by image content. Now unit-tested: the numbers on the *Before /
+  after* card (`_before_after`), the graded morphology's amplitude
+  fractions, and the preview's three figures.
 - Packaging — **the dependency floors are raised to versions that work,
   and CI now tests them** (issue #507). `pyproject.toml` declared
   numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed

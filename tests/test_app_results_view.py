@@ -1,13 +1,15 @@
-"""The Analyze tab's results display (issue #510).
+"""The Analyze tab (issue #510).
 
-One run's results were 600 lines inline under ``with tab_analyze:``.  They
-are now ``_render_results`` and the functions it calls, and the numbers on
-the *Before / after* card come from ``_before_after``.  This module covers:
+The tab was 800 lines inline under ``with tab_analyze:``.  The live preview
+is now ``_render_preview`` and one run's results are ``_render_results``;
+the preview's figures and the numbers on the *Before / after* card come
+from plain functions.  This module covers:
 
-1. ``_before_after`` as a plain function.
+1. Those functions: ``_before_after``, ``_graded_amplitude_fractions`` and
+   the three figure builders.
 2. ``AppTest`` runs on the analytical path that pin what the tab shows
    before a run, after one, and once an input has changed since.
-3. That the page script only calls the two entry points.
+3. That the page script only calls the entry points.
 """
 
 from __future__ import annotations
@@ -16,7 +18,13 @@ import ast
 import sys
 from pathlib import Path
 
+import matplotlib
+import numpy as np
 import pytest
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
 
 # ``app.py`` lives at the repo root, not under ``src/``.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +123,97 @@ class TestBeforeAfter:
         assert card["pristine_strength_MPa"] == 0.0
 
 
+class TestGradedAmplitudeFractions:
+    def test_full_at_the_mid_plane_and_the_floor_at_the_surfaces(
+        self, app_module
+    ):
+        np.testing.assert_allclose(
+            app_module._graded_amplitude_fractions(5, 0.2),
+            [0.2, 0.6, 1.0, 0.6, 0.2],
+        )
+
+    def test_an_even_stack_has_no_ply_on_the_mid_plane(self, app_module):
+        np.testing.assert_allclose(
+            app_module._graded_amplitude_fractions(4, 0.1),
+            [0.1, 0.7, 0.7, 0.1],
+        )
+
+    def test_a_floor_of_one_is_the_uniform_morphology(self, app_module):
+        np.testing.assert_allclose(
+            app_module._graded_amplitude_fractions(6, 1.0), np.ones(6)
+        )
+
+    def test_a_floor_of_zero_leaves_the_surfaces_flat(self, app_module):
+        fractions = app_module._graded_amplitude_fractions(7, 0.0)
+        assert fractions[0] == fractions[-1] == 0.0
+        assert fractions[3] == 1.0
+
+    def test_a_single_ply_carries_the_full_amplitude(self, app_module):
+        np.testing.assert_allclose(
+            app_module._graded_amplitude_fractions(1, 0.3), [1.0]
+        )
+
+    def test_an_empty_stack_gives_no_fractions(self, app_module):
+        assert app_module._graded_amplitude_fractions(0, 0.3).shape == (0,)
+
+
+@pytest.fixture
+def close_figures():
+    yield
+    plt.close("all")
+
+
+@pytest.mark.usefixtures("close_figures")
+class TestPreviewFigures:
+    def test_graded_figure_draws_the_fractions_top_ply_first(self, app_module):
+        fig = app_module._graded_amplitude_figure(5, 0.2)
+        (ax,) = fig.axes
+        np.testing.assert_allclose(
+            [bar.get_width() for bar in ax.patches],
+            [0.2, 0.6, 1.0, 0.6, 0.2],
+        )
+        assert ax.yaxis_inverted()
+        assert ax.get_xlabel() == "Amplitude fraction"
+
+    def test_layup_figure_has_one_labelled_band_per_ply(self, app_module):
+        fig = app_module._layup_stack_figure([0.0, 45.0, -45.0, 90.0])
+        (ax,) = fig.axes
+        assert len(ax.patches) == 4
+        assert [t.get_text() for t in ax.texts] == [
+            "+0°", "+45°", "-45°", "+90°"
+        ]
+        assert ax.yaxis_inverted()
+
+    def test_layup_figure_colours_by_angle_modulo_180(self, app_module):
+        """+45 and -135 are the same fibre direction; +45 and -45 are not."""
+        fig = app_module._layup_stack_figure([45.0, -135.0, -45.0])
+        (ax,) = fig.axes
+        same, also_same, other = [bar.get_facecolor() for bar in ax.patches]
+        assert same == also_same
+        assert same != other
+
+    def test_layup_figure_grows_with_the_stack(self, app_module):
+        short = app_module._layup_stack_figure([0.0] * 4)
+        tall = app_module._layup_stack_figure([0.0] * 48)
+        assert tall.get_figheight() > short.get_figheight()
+
+    def test_profile_figure_plots_height_over_angle(self, app_module):
+        from wrinklefe.core.wrinkle import GaussianSinusoidal
+
+        profile = GaussianSinusoidal(amplitude=0.4, wavelength=16.0, width=12.0)
+        fig = app_module._midsurface_profile_figure(profile, 12.0)
+        ax_z, ax_theta = fig.axes
+        x, z = ax_z.lines[0].get_data()
+        assert x[0] == pytest.approx(-36.0) and x[-1] == pytest.approx(36.0)
+        assert np.max(z) == pytest.approx(0.4, rel=1e-3)
+        theta = ax_theta.lines[0].get_ydata()
+        theta_max = np.degrees(profile.max_angle())
+        assert np.max(np.abs(theta)) == pytest.approx(theta_max, rel=1e-2)
+        # The two dashed guides sit at plus and minus the peak angle.
+        guides = sorted(line.get_ydata()[0] for line in ax_theta.lines[1:])
+        assert guides == pytest.approx([-theta_max, theta_max])
+
+
 # ----------------------------------------------------------------------
 # 2. What the tab shows
 # ----------------------------------------------------------------------
@@ -148,6 +247,28 @@ _RESULT_SECTIONS = [
     "Analytical predictions",
     "Full text summary",
 ]
+
+
+class TestPreview:
+    def test_the_preview_draws_the_section_and_the_profile(self):
+        at = _fresh_app()
+        assert not at.exception, [str(e.value) for e in at.exception]
+        assert "Wrinkle & laminate preview" in [e.label for e in at.expander]
+        subheaders = _texts(at, "subheader")
+        assert "Through-thickness cross-section" in subheaders
+        assert "Wrinkle mid-surface profile" in subheaders
+        assert any("Numerical θ_max = " in c for c in _texts(at, "caption"))
+
+    def test_a_layup_that_does_not_parse_is_reported_not_raised(self):
+        at = _fresh_app()
+        (layup,) = [f for f in at.text_area if f.key == "sb_layup"]
+        layup.set_value("not a layup")
+        at.run()
+        assert not at.exception, [str(e.value) for e in at.exception]
+        assert any(
+            text.startswith("Could not parse layup: ")
+            for text in _texts(at, "warning")
+        )
 
 
 class TestResultsView:
@@ -258,3 +379,23 @@ def test_the_analyze_tab_hands_results_to_one_function():
     ]
     assert _is_bare_call(branch.body, "_render_no_results")
     assert _is_bare_call(branch.orelse, "_render_results")
+
+
+def test_the_analyze_tab_builds_no_figure_in_the_page_script():
+    """The preview is the first thing in the tab and is one call; no plot
+    is assembled inline, where it could not be tested."""
+    tree = ast.parse(Path(_app_path()).read_text())
+    (tab,) = [
+        node for node in tree.body
+        if isinstance(node, ast.With)
+        and any(
+            isinstance(item.context_expr, ast.Name)
+            and item.context_expr.id == "tab_analyze"
+            for item in node.items
+        )
+    ]
+    assert _is_bare_call(tab.body[:1], "_render_preview")
+    assert not any(
+        isinstance(node, ast.Name) and node.id == "plt"
+        for node in ast.walk(tab)
+    )
