@@ -26,34 +26,56 @@ The fracture plane is defined by the angle theta measured from the
     tau_nt(theta)   = (s3-s2)*sin(theta)*cos(theta) + t23*(cos^2(theta) - sin^2(theta))
     tau_n1(theta)   = t12*cos(theta) + t13*sin(theta)
 
-Three IFF modes are evaluated depending on the sign and magnitude of
-sigma_n:
+The stress exposure on a plane at angle theta is Puck's 3D action-plane
+criterion (Puck & Schurmann 2002; VDI 2014), which is linear in the
+load::
 
-**Mode A** (sigma_n >= 0)::
+    sigma_n >= 0:
+        f_E = sqrt( ((1/Yt - P_t) * sigma_n)^2
+                    + (tau_nt / R_tt)^2 + (tau_n1 / S12)^2 )
+              + P_t * sigma_n
 
-    FI_A = sqrt( (tau_nt / (S23 + p_perp_psi_t * sigma_n))^2
-               + (tau_n1 / (S12 + p_perp_par_t * sigma_n))^2 )
-         + p_perp_psi_t * sigma_n / S23
+    sigma_n < 0:
+        f_E = sqrt( (tau_nt / R_tt)^2 + (tau_n1 / S12)^2
+                    + (P_c * sigma_n)^2 )
+              + P_c * sigma_n
 
-**Mode B** (sigma_n < 0, |tau_nt/sigma_n| >= threshold)::
+with the action-plane transverse shear strength
+``R_tt = Yc / (2 * (1 + p_perp_psi_c))`` and the inclination terms
+interpolated between the two shear directions on the plane::
 
-    FI_B = sqrt( tau_nt^2 + (tau_n1 + p_perp_par_c * sigma_n)^2 ) / S12
-         + p_perp_psi_c * sigma_n / S23
+    P = p_perp_psi / R_tt * cos^2(psi) + p_perp_par / S12 * sin^2(psi),
+    cos^2(psi) = tau_nt^2 / (tau_nt^2 + tau_n1^2)
 
-**Mode C** (sigma_n < 0, |tau_nt/sigma_n| < threshold)::
+(``p_perp_psi_t`` / ``p_perp_par_t`` in ``P_t``, the ``_c`` pair in
+``P_c``).  The criterion recovers the strengths it is built from: pure
+``sigma_22 = Yt`` and pure ``tau_12 = S12`` give ``f_E = 1`` on the
+``theta = 0`` plane, and pure ``sigma_22 = -Yc`` gives ``f_E = 1`` on the
+inclined plane ``cos^2(theta) = 1 / (2 (1 + p_perp_psi_c))`` (about 51
+degrees for the default parameter).  ``S23`` is not an input: Puck
+derives the transverse shear resistance from ``Yc``.
 
-    FI_C = [ (tau_nt / (2*(1 + p_perp_psi_c)*S23))^2 + (tau_n1/S12)^2 ]
-           * (-Yc / sigma_n)
+The search sweeps theta from -90 deg to +90 deg (``n_theta`` planes,
+1 deg apart by default) and returns the largest ``f_E``.  The mode is
+labelled from the critical plane:
 
-The search sweeps theta from -90 deg to +90 deg in 1 deg increments and
-returns the maximum IFF failure index found.
+- ``iff_mode_a``: the plane is in tension (``sigma_n >= 0``).
+- ``iff_mode_b``: the plane is compressed and carries no transverse
+  shear ``tau_nt``, so it fails by longitudinal shear.
+- ``iff_mode_c``: the plane is compressed and carries transverse shear.
+
+In plane stress these are Puck's modes A, B and C: B fractures on the
+``theta = 0`` plane and C on an inclined one.
+
+Because ``f_E`` is linear in the load, the reserve factor is ``1 / FI``
+exactly.
 
 Default Puck Inclination Parameters
 ------------------------------------
 - p_perp_par_t  = 0.30  (p_perp_parallel, tension)
 - p_perp_par_c  = 0.25  (p_perp_parallel, compression)
-- p_perp_psi_t  = 0.20  (p_perp_psi, tension)
-- p_perp_psi_c  = 0.25  (p_perp_psi, compression)
+- p_perp_psi_t  = 0.20  (Puck's p_perp_perp, tension)
+- p_perp_psi_c  = 0.25  (Puck's p_perp_perp, compression)
 
 References
 ----------
@@ -83,9 +105,12 @@ class PuckCriterion(FailureCriterion):
     p_perp_par_c : float
         Inclination parameter p_perp_parallel for compression (default 0.25).
     p_perp_psi_t : float
-        Inclination parameter p_perp_psi for tension (default 0.20).
+        Inclination parameter for transverse shear, Puck's
+        ``p_perp_perp``, for tension (default 0.20).
     p_perp_psi_c : float
-        Inclination parameter p_perp_psi for compression (default 0.25).
+        The same for compression (default 0.25).  It also sets the
+        action-plane transverse shear strength
+        ``R_tt = Yc / (2 * (1 + p_perp_psi_c))``.
     n_theta : int
         Number of fracture-plane angles to search over [-90, 90] degrees
         (default 181, i.e. 1-degree increments).  At least 2.
@@ -167,138 +192,100 @@ class PuckCriterion(FailureCriterion):
     # Inter-fibre failure (action-plane search)
     # ------------------------------------------------------------------
 
+    def _iff_kernel(
+        self,
+        s: np.ndarray,
+        material: OrthotropicMaterial,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Action-plane search for ``N`` stress states at once.
+
+        The one implementation of the inter-fibre criterion: the scalar
+        :meth:`evaluate` calls it with ``N = 1`` and :meth:`evaluate_field`
+        with blocks of rows, so the two paths agree bitwise (issue #299).
+
+        Parameters
+        ----------
+        s : np.ndarray
+            Shape ``(N, 6)`` local stress vectors.
+        material : OrthotropicMaterial
+            Supplies ``Yt``, ``Yc`` and ``S12``.
+
+        Returns
+        -------
+        fi : np.ndarray
+            Shape ``(N,)`` largest stress exposure over the planes.
+        mode_code : np.ndarray
+            Shape ``(N,)``: 0, 1 or 2 for modes A, B and C.
+        theta : np.ndarray
+            Shape ``(N,)`` critical plane angle (radians).
+        """
+        s2 = s[:, 1][:, None]
+        s3 = s[:, 2][:, None]
+        t23 = s[:, 3][:, None]
+        t13 = s[:, 4][:, None]
+        t12 = s[:, 5][:, None]
+
+        R_par = material.S12
+        R_tt = material.Yc / (2.0 * (1.0 + self.p_perp_psi_c))
+
+        thetas = np.linspace(-np.pi / 2, np.pi / 2, self.n_theta)
+        cos_t = np.cos(thetas)[None, :]
+        sin_t = np.sin(thetas)[None, :]
+
+        sigma_n = s2 * cos_t * cos_t + s3 * sin_t * sin_t + 2.0 * t23 * sin_t * cos_t
+        tau_nt = (s3 - s2) * sin_t * cos_t + t23 * (cos_t * cos_t - sin_t * sin_t)
+        tau_n1 = t12 * cos_t + t13 * sin_t
+
+        # Direction of the resultant shear on the plane.  A plane with no
+        # shear takes cos^2(psi) = 1.
+        nt_sq = tau_nt * tau_nt
+        n1_sq = tau_n1 * tau_n1
+        tau_sq = nt_sq + n1_sq
+        with np.errstate(invalid="ignore"):
+            cos2psi = nt_sq / tau_sq
+        cos2psi[tau_sq == 0.0] = 1.0
+
+        # P = p_tt / R_tt * cos^2(psi) + p_par / S12 * sin^2(psi)
+        t_par = self.p_perp_par_t / R_par
+        c_par = self.p_perp_par_c / R_par
+        pt_sn = (t_par + (self.p_perp_psi_t / R_tt - t_par) * cos2psi) * sigma_n
+        pc_sn = (c_par + (self.p_perp_psi_c / R_tt - c_par) * cos2psi) * sigma_n
+
+        shear = nt_sq / (R_tt * R_tt) + n1_sq / (R_par * R_par)
+        a = sigma_n / material.Yt - pt_sn
+        tension = sigma_n >= 0.0
+        fi_grid = np.where(
+            tension,
+            np.sqrt(a * a + shear) + pt_sn,
+            np.sqrt(shear + pc_sn * pc_sn) + pc_sn,
+        )
+
+        rows = np.arange(s.shape[0])
+        idx = np.argmax(fi_grid, axis=1)
+        theta = thetas[idx]
+        # Mode B: a compressed critical plane with no transverse shear,
+        # i.e. normal to a principal direction of (s2, s3, t23).  tau_nt
+        # varies as radius * sin(2 * offset) about that direction, so
+        # "none" means within three quarters of a grid step of it.
+        radius = np.sqrt(0.25 * (s2 - s3) * (s2 - s3) + t23 * t23)[:, 0]
+        step = np.pi / (self.n_theta - 1)
+        no_transverse_shear = (
+            np.abs(tau_nt[rows, idx]) <= radius * np.sin(1.5 * step)
+        )
+        mode_code = np.where(
+            tension[rows, idx], 0, np.where(no_transverse_shear, 1, 2)
+        )
+        return fi_grid[rows, idx], mode_code, theta
+
     def _inter_fibre_failure(
         self,
         stress_local: np.ndarray,
         material: OrthotropicMaterial,
     ) -> tuple[float, str, float]:
-        """Search over fracture plane angles for maximum IFF index.
-
-        Parameters
-        ----------
-        stress_local : np.ndarray
-            Shape ``(6,)`` stress vector.
-        material : OrthotropicMaterial
-            Material strength properties.
-
-        Returns
-        -------
-        fi_max : float
-            Maximum inter-fibre failure index over all angles.
-        mode : str
-            IFF sub-mode at the critical angle (``"iff_mode_a"``,
-            ``"iff_mode_b"``, or ``"iff_mode_c"``).
-        theta_crit : float
-            Critical fracture plane angle in radians.
-        """
-        s1, s2, s3, t23, t13, t12 = stress_local
-
-        S12 = material.S12
-        S23 = material.S23
-        Yc = material.Yc
-
-        p_ppt = self.p_perp_par_t
-        p_ppc = self.p_perp_par_c
-        p_pst = self.p_perp_psi_t
-        p_psc = self.p_perp_psi_c
-
-        thetas = np.linspace(-np.pi / 2, np.pi / 2, self.n_theta)
-        cos_t = np.cos(thetas)
-        sin_t = np.sin(thetas)
-
-        # Stresses on the fracture plane (vectorised over theta)
-        sigma_n = s2 * cos_t**2 + s3 * sin_t**2 + 2.0 * t23 * sin_t * cos_t
-        tau_nt = (s3 - s2) * sin_t * cos_t + t23 * (cos_t**2 - sin_t**2)
-        tau_n1 = t12 * cos_t + t13 * sin_t
-
-        # Pre-compute the Mode B / Mode C corner slope. Mode B and C live on
-        # the compressive (sigma_n < 0) half of the action-plane failure
-        # envelope, and the corner between them is at a constant geometric
-        # ratio |tau_nt / sigma_n| = sqrt(1 + 2 p_psc). Above that ratio
-        # (shear-dominated) Mode C governs; below it (compression-dominated)
-        # Mode B governs. See issue #85 — previously the threshold simplified
-        # to a constant on |tau_nt| alone, with the labels physically swapped.
-        bc_corner_slope = self._mode_bc_corner_slope(p_psc)
-
-        fi_arr = np.zeros_like(thetas)
-        mode_arr = np.empty(len(thetas), dtype=object)
-
-        for i in range(len(thetas)):
-            sn = sigma_n[i]
-            tnt = tau_nt[i]
-            tn1 = tau_n1[i]
-
-            # Squares are written ``x * x`` rather than ``x ** 2``:
-            # ``np.float64.__pow__`` routes through libm ``pow`` and can
-            # land 1 ULP away from the exact product, whereas the
-            # vectorised field path's array ``** 2`` is an exact multiply
-            # — the explicit product keeps the two paths bit-identical
-            # (issue #299).
-            if sn >= 0:
-                # Mode A (tension on fracture plane)
-                denom_nt = S23 + p_pst * sn
-                denom_n1 = S12 + p_ppt * sn
-                # Guard against denominator approaching zero
-                if denom_nt <= 0 or denom_n1 <= 0:
-                    fi_arr[i] = float("inf")
-                else:
-                    r_nt = tnt / denom_nt
-                    r_n1 = tn1 / denom_n1
-                    fi_arr[i] = (
-                        np.sqrt(r_nt * r_nt + r_n1 * r_n1)
-                        + p_pst * sn / S23
-                    )
-                mode_arr[i] = "iff_mode_a"
-            else:
-                # sigma_n < 0: distinguish Mode B vs Mode C using the
-                # geometric (stress-magnitude-independent) corner slope.
-                if abs(tnt) > bc_corner_slope * abs(sn):
-                    # Mode C: shear-dominated, mild compression.
-                    denom_c = 2.0 * (1.0 + p_psc) * S23
-                    r_nt = tnt / denom_c
-                    r_n1 = tn1 / S12
-                    bracket = r_nt * r_nt + r_n1 * r_n1
-                    fi_arr[i] = bracket * (-Yc / sn)
-                    mode_arr[i] = "iff_mode_c"
-                else:
-                    # Mode B: compression-dominated, mild shear.
-                    b1 = tn1 + p_ppc * sn
-                    inner = tnt * tnt + b1 * b1
-                    fi_arr[i] = np.sqrt(inner) / S12 + p_psc * sn / S23
-                    mode_arr[i] = "iff_mode_b"
-
-        idx_max = int(np.argmax(fi_arr))
-        return float(fi_arr[idx_max]), str(mode_arr[idx_max]), float(thetas[idx_max])
-
-    @staticmethod
-    def _mode_bc_corner_slope(p_psc: float) -> float:
-        """Slope ``|tau_nt / sigma_n|`` at the Mode B / Mode C corner.
-
-        Following Puck & Schurmann (2002), the corner sits at a constant
-        ratio derived from the action-plane strength ``RA_perp_perp`` and
-        the shear stress ``tau_nt_c`` at the corner — both proportional
-        to ``S23 / (1 + p_perp_psi_c)`` — leaving a stress-magnitude-
-        independent slope of ``sqrt(1 + 2 p_perp_psi_c)``.
-
-        Exposed as a static method so the Mode B/C classification can be
-        unit-tested without driving a full action-plane search (the Mode C
-        formula has a 1/|sigma_n| factor that dominates the argmax-over-
-        theta result and would mask classification regressions). See #85.
-        """
-        return float(np.sqrt(1.0 + 2.0 * float(p_psc)))
-
-    @staticmethod
-    def _classify_iff_mode_bc(sn: float, tnt: float, p_psc: float) -> str:
-        """Return ``"iff_mode_b"`` or ``"iff_mode_c"`` for a single plane
-        with ``sigma_n < 0``.
-
-        Mode C governs when the shear-to-compression ratio exceeds the
-        Mode B/C corner slope; Mode B governs below it. Pure helper for
-        tests; production code uses the inline check in
-        :meth:`_inter_fibre_failure` for vectorisation. See #85.
-        """
-        slope = PuckCriterion._mode_bc_corner_slope(p_psc)
-        return "iff_mode_c" if abs(tnt) > slope * abs(sn) else "iff_mode_b"
+        """Inter-fibre failure at one point: ``(f_E, mode, theta_fp)``."""
+        s = np.asarray(stress_local, dtype=np.float64).reshape(1, 6)
+        fi, code, theta = self._iff_kernel(s, material)
+        return float(fi[0]), str(self._IFF_MODE_LABELS[code[0]]), float(theta[0])
 
     # ------------------------------------------------------------------
     # Public interface
@@ -416,74 +403,8 @@ class PuckCriterion(FailureCriterion):
         material: OrthotropicMaterial,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """One cache-sized block of the vectorised evaluation."""
-        n = s.shape[0]
         s1 = s[:, 0]
-        s2 = s[:, 1][:, None]
-        s3 = s[:, 2][:, None]
-        t23 = s[:, 3][:, None]
-        t13 = s[:, 4][:, None]
-        t12 = s[:, 5][:, None]
-
-        S12 = material.S12
-        S23 = material.S23
-        Yc = material.Yc
-        p_ppt = self.p_perp_par_t
-        p_ppc = self.p_perp_par_c
-        p_pst = self.p_perp_psi_t
-        p_psc = self.p_perp_psi_c
-
-        thetas = np.linspace(-np.pi / 2, np.pi / 2, self.n_theta)
-        cos_t = np.cos(thetas)[None, :]
-        sin_t = np.sin(thetas)[None, :]
-
-        # Fracture-plane stresses, (N, n_theta). Same expressions as the
-        # scalar path so results agree bitwise.
-        sigma_n = s2 * cos_t**2 + s3 * sin_t**2 + 2.0 * t23 * sin_t * cos_t
-        tau_nt = (s3 - s2) * sin_t * cos_t + t23 * (cos_t**2 - sin_t**2)
-        tau_n1 = t12 * cos_t + t13 * sin_t
-
-        bc_corner_slope = self._mode_bc_corner_slope(p_psc)
-
-        tension_plane = sigma_n >= 0
-        mode_c_mask = ~tension_plane & (
-            np.abs(tau_nt) > bc_corner_slope * np.abs(sigma_n)
-        )
-        mode_b_mask = ~tension_plane & ~mode_c_mask
-
-        fi_grid = np.zeros_like(sigma_n)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            # Mode A (tension on the fracture plane)
-            denom_nt = S23 + p_pst * sigma_n
-            denom_n1 = S12 + p_ppt * sigma_n
-            fi_a = (
-                np.sqrt((tau_nt / denom_nt) ** 2 + (tau_n1 / denom_n1) ** 2)
-                + p_pst * sigma_n / S23
-            )
-            bad_a = tension_plane & ((denom_nt <= 0) | (denom_n1 <= 0))
-            np.copyto(fi_grid, fi_a, where=tension_plane)
-            fi_grid[bad_a] = np.inf
-
-            # Mode C (shear-dominated, mild compression)
-            denom_c = 2.0 * (1.0 + p_psc) * S23
-            bracket = (tau_nt / denom_c) ** 2 + (tau_n1 / S12) ** 2
-            np.copyto(fi_grid, bracket * (-Yc / sigma_n), where=mode_c_mask)
-
-            # Mode B (compression-dominated, mild shear)
-            inner = tau_nt**2 + (tau_n1 + p_ppc * sigma_n) ** 2
-            np.copyto(
-                fi_grid,
-                np.sqrt(inner) / S12 + p_psc * sigma_n / S23,
-                where=mode_b_mask,
-            )
-
-        rows = np.arange(n)
-        idx_max = np.argmax(fi_grid, axis=1)
-        fi_iff = fi_grid[rows, idx_max]
-        mode_code = np.where(
-            tension_plane[rows, idx_max],
-            0,
-            np.where(mode_c_mask[rows, idx_max], 2, 1),
-        )
+        fi_iff, mode_code, _ = self._iff_kernel(s, material)
         modes_iff = self._IFF_MODE_LABELS[mode_code]
 
         # Fibre failure (simplified): tension vs compression on sigma_11.
