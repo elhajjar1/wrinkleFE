@@ -32,3 +32,24 @@ matplotlib plots) is unaffected.
 .. automodule:: wrinklefe.viz.plotly_figs
    :members:
    :show-inheritance:
+
+Matplotlib plots
+----------------
+
+Static figures for reports and papers. In 2D: wrinkle profiles, strength
+and failure-envelope charts, through-thickness stress, and cohesive-zone
+damage plots. In 3D: mesh, displacement and stress views, buckling modes,
+and interface damage. They apply the publication style only while they
+draw, so they do not change the caller's matplotlib settings.
+
+.. automodule:: wrinklefe.viz.plots_2d
+   :members:
+
+.. automodule:: wrinklefe.viz.plots_3d
+   :members:
+
+Style
+-----
+
+.. automodule:: wrinklefe.viz.style
+   :members:

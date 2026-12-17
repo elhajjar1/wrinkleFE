@@ -85,6 +85,23 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Documentation — **the API reference covers every public module**
+  (issue #508). It documented 3 of the 12 failure modules, had no
+  elements page, and left out the matplotlib plots, the cohesive mesh
+  builder and the sweep module. Their docstrings, formulas included, were
+  never published and never checked by `sphinx-build -W`. Added:
+  - the Hashin, Puck, Tsai-Wu, Tsai-Hill, maximum-stress and
+    maximum-strain criteria, the kink-band and interlaminar-damage models,
+    the delamination report and the post-failure degradation models;
+  - an elements page (hexahedra, the cohesive element, quadrature);
+  - the 2D and 3D matplotlib plots and the plot style helpers;
+  - `insert_cohesive_interface` and a sweep page.
+
+  A new test fails when a public module is missing from the reference.
+  `failure/base.py` no longer defines the reserve factor as `1 / FI`: it
+  is the factor by which the load can be scaled before failure, and equals
+  `1 / FI` only for an index linear in the load. Two docstrings in the
+  sweep module were fixed so that they render.
 - CI — **the test jobs run in parallel** (issue #504). `test-full`, which
   gates every merge, ran the whole suite serially and took 70 to 98
   minutes. It and the matrix cells now pass `-n auto` to pytest, using
