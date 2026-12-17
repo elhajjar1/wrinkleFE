@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
-"""
-PARAMETRIC SWEEP FOR DUAL-WRINKLE ANALYSIS
-============================================
+"""Parametric sweep for dual-wrinkle analysis.
 
-Runs systematic parameter sweeps over wrinkle geometry parameters
-(amplitude, wavelength, phase) using WrinkleAnalysis from the core module.
+Runs systematic sweeps over the wrinkle geometry (amplitude, wavelength,
+width and phase) with :class:`~wrinklefe.analysis.WrinkleAnalysis`.
 
-Usage:
+As a script::
+
     # Single-parameter sweep
-    python parametric_sweep.py --sweep amplitude --range 0.183 0.549 5
+    python -m wrinklefe.sweep.parametric_sweep --sweep amplitude --range 0.183 0.549 5
 
     # Two-parameter sweep
-    python parametric_sweep.py --sweep amplitude wavelength \\
+    python -m wrinklefe.sweep.parametric_sweep --sweep amplitude wavelength \\
         --range 0.183 0.549 3 --range 8.0 24.0 3
 
     # Fine mesh
-    python parametric_sweep.py --sweep amplitude --range 0.183 0.549 5 --fine
-
-Dependencies:
-    numpy, matplotlib, wrinklefe core package
+    python -m wrinklefe.sweep.parametric_sweep --sweep amplitude --range 0.183 0.549 5 --fine
 """
 
 import argparse
@@ -241,14 +237,16 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
 
     Returns
     -------
-    dict : Sweep results with structure:
-        {
-            'swept_params': [...],
-            'param_values': {param: [values]},
-            'defaults': {param: value},
-            'results': {param_key: {morph: {metrics}}},
-            'elapsed_seconds': float
-        }
+    dict
+        Sweep results::
+
+            {
+                'swept_params': [...],
+                'param_values': {param: [values]},
+                'defaults': {param: value},
+                'results': {param_key: {morph: {metrics}}},
+                'elapsed_seconds': float
+            }
 
     Raises
     ------

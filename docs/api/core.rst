@@ -113,3 +113,12 @@ Coordinate transforms
 .. automodule:: wrinklefe.core.transforms
    :members:
    :show-inheritance:
+
+Cohesive interfaces
+-------------------
+
+Inserts zero-thickness cohesive elements between plies of a generated
+mesh, for the cohesive-zone (delamination) path.
+
+.. automodule:: wrinklefe.core.cohesive_mesh
+   :members: insert_cohesive_interface

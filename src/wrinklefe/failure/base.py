@@ -22,8 +22,14 @@ where:
 Failure Index Convention
 ------------------------
 A **failure index** (FI) >= 1.0 indicates failure.  The **reserve factor**
-is defined as RF = 1 / FI and represents the factor by which the applied
-load can be scaled before failure occurs.
+(RF) is the factor by which the applied load can be scaled before failure
+occurs: scaling the stress by RF puts the failure index at exactly 1.
+
+RF equals ``1 / FI`` only when the index is linear in the load (maximum
+stress, maximum strain, Puck).  Tsai-Wu, Tsai-Hill, Hashin matrix
+compression and LaRC05 (fibre kinking, and matrix failure under
+compression) are not, and those criteria return the load factor itself,
+so read ``reserve_factor`` rather than inverting the index.
 """
 
 from __future__ import annotations
@@ -53,9 +59,11 @@ class FailureResult:
         Dominant failure mode label, e.g. ``"fiber_tension"``,
         ``"matrix_compression"``, ``"shear_12"``.
     reserve_factor : float
-        Reserve factor RF = 1 / FI.  Values > 1.0 indicate a positive
-        margin of safety; values <= 1.0 indicate failure.  Set to
-        ``float('inf')`` when FI == 0.
+        Factor by which the applied load can be scaled before failure.
+        It is ``1 / FI`` only for an index linear in the load (see the
+        module docstring).  Values > 1.0 indicate a positive margin of
+        safety; values <= 1.0 indicate failure.  ``float('inf')`` when
+        the load cannot cause failure, as at zero stress.
     criterion_name : str
         Name of the criterion that produced this result (e.g.
         ``"max_stress"``, ``"hashin"``, ``"tsai_wu"``).

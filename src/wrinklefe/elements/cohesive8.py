@@ -140,6 +140,18 @@ class CohesiveState:
 
 
 def make_initial_state(n_gp: int = 4) -> list[CohesiveState]:
+    """Undamaged history state for one cohesive element.
+
+    Parameters
+    ----------
+    n_gp : int
+        Number of Gauss points (default 4, the element's 2x2 rule).
+
+    Returns
+    -------
+    list of CohesiveState
+        One fresh state per Gauss point.
+    """
     return [CohesiveState() for _ in range(n_gp)]
 
 

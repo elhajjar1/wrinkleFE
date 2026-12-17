@@ -3691,6 +3691,14 @@ def _reaction_solve_duplicates_mechanical(cfg: AnalysisConfig) -> bool:
     return cfg.delta_T == 0.0 and cfg.load_state is None
 
 
+#: What a numerical step is allowed to fail with before the analysis
+#: falls back: arithmetic errors, a solver's ``RuntimeError`` (a singular
+#: factorisation), and ``ValueError`` (which ``numpy.linalg.LinAlgError``
+#: subclasses). Anything else (``TypeError``, ``AttributeError``,
+#: ``KeyError``...) is a programming error and propagates (issue #511).
+_NUMERICAL_ERRORS = (ArithmeticError, RuntimeError, ValueError)
+
+
 def _proportional_load_factor(
     max_fi_at: Callable[[float], float],
     *,
@@ -6465,12 +6473,20 @@ class WrinkleAnalysis:
         consume the same :meth:`_clt_load_state`.
         """
         evaluator = FailureEvaluator.default_criteria()
-        load = self._clt_load_state(laminate)
         try:
+            load = self._clt_load_state(laminate)
             report = evaluator.evaluate_laminate(laminate, load)
             results.failure_report = report
-        except Exception as exc:
-            logger.warning("CLT evaluation skipped: %s", exc)
+        except _NUMERICAL_ERRORS:
+            # A laminate the theory cannot solve (a singular ABD matrix,
+            # say) leaves the run without this report. A programming
+            # error is not caught: it used to be, and the report then
+            # vanished without a trace.
+            logger.warning(
+                "Laminate-level (CLT) failure evaluation failed; "
+                "failure_report is left as None",
+                exc_info=True,
+            )
 
     def _compute_load_factors(
         self,
@@ -6671,7 +6687,7 @@ class WrinkleAnalysis:
             results.modulus_retention = self._local_modulus_retention(
                 results, flat_field, cfg.applied_strain
             )
-        except Exception:
+        except _NUMERICAL_ERRORS:
             logger.warning(
                 "Local (σ₁₁ proxy) modulus-retention computation failed; "
                 "forcing modulus_retention to the 1.0 fallback "
@@ -6705,7 +6721,7 @@ class WrinkleAnalysis:
                     )
                 else:
                     results.modulus_retention_global = 1.0
-        except Exception:
+        except _NUMERICAL_ERRORS:
             logger.warning(
                 "Global reaction-based modulus-retention computation failed; "
                 "forcing modulus_retention_global to the 1.0 fallback "
