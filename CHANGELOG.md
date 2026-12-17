@@ -85,6 +85,16 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Performance — **cohesive (delamination) solves take about a quarter
+  less time, with bit-for-bit the same results.** Each Newton iteration
+  rebuilt three things that never change: the displacement-jump matrix at
+  each Gauss point, each cohesive element's global DOFs, and the row and
+  column indices of its tangent. They are now built once. On the
+  four-point-bend validation solve (200 increments, 13,846 Newton
+  iterations) the time falls from 1,251 s to 903 s, and the
+  load-displacement curve, the damage and the 65 non-converging increments
+  are identical to the last bit. The jump matrices and index arrays are
+  shared and read-only.
 - App — **the Export tab's code moved out of the page script into
   functions** (issue #510, first step). The tab offers exactly what it did:
   every download and every line of text was compared before and after, for
