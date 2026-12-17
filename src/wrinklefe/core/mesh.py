@@ -35,7 +35,7 @@ import numpy as np
 
 from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.laminate import Laminate
-from wrinklefe.elements.hex8 import _detJ_at_centroid_batch
+from wrinklefe.elements._hex8_geometry import _detJ_at_centroid_batch
 
 logger = logging.getLogger(__name__)
 

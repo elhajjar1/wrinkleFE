@@ -4045,6 +4045,874 @@ def _render_export_tab() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Analyze tab: the live preview (issue #510). The figure builders are pure;
+# ``_render_preview`` lays them out from the sidebar's current inputs.
+# ---------------------------------------------------------------------------
+def _graded_amplitude_fractions(n_plies: int, decay_floor: float) -> np.ndarray:
+    """Fraction of the core amplitude each ply carries in the graded
+    morphology: 1 at the mid-plane, falling linearly to ``decay_floor`` at
+    the two surfaces."""
+    ply_idx = np.arange(n_plies)
+    p_mid = (n_plies - 1) / 2.0
+    raw = np.maximum(0.0, 1.0 - np.abs(ply_idx - p_mid) / max(p_mid, 1e-9))
+    return np.asarray(decay_floor + (1.0 - decay_floor) * raw)
+
+
+def _graded_amplitude_figure(n_plies: int, decay_floor: float) -> Figure:
+    """Bar per ply of :func:`_graded_amplitude_fractions`, top ply first."""
+    fig_d, ax_d = plt.subplots(figsize=(4, 3))
+    ax_d.barh(
+        np.arange(n_plies),
+        _graded_amplitude_fractions(n_plies, decay_floor),
+        color=MORPHOLOGY_COLORS["anti-stack"],
+    )
+    ax_d.set_xlabel("Amplitude fraction")
+    ax_d.set_ylabel("Ply index")
+    ax_d.set_xlim(0, 1.05)
+    ax_d.invert_yaxis()
+    fig_d.tight_layout()
+    return fig_d
+
+
+def _layup_stack_figure(angles: Sequence[float]) -> Figure:
+    """One labelled band per ply, top ply first, coloured by fibre angle
+    modulo 180°."""
+    cmap = plt.get_cmap("twilight")
+    n = len(angles)
+    fig_l, ax_l = plt.subplots(figsize=(5, max(2.5, 0.18 * n)))
+    for i, a in enumerate(angles):
+        colour = cmap(((a % 180) + 180) % 180 / 180)
+        ax_l.barh(i, 1.0, color=colour, edgecolor="white", linewidth=0.4)
+        ax_l.text(
+            0.5, i, f"{int(a):+d}°",
+            ha="center", va="center", fontsize=8,
+            color="white" if abs(a) % 180 not in (0, 90) else "black",
+        )
+    ax_l.set_xlim(0, 1)
+    ax_l.set_xticks([])
+    ax_l.set_ylabel("Ply index (top ↓ bottom)")
+    ax_l.set_yticks(range(n))
+    ax_l.invert_yaxis()
+    fig_l.tight_layout()
+    return fig_l
+
+
+def _midsurface_profile_figure(
+    profile: GaussianSinusoidal, width: float
+) -> Figure:
+    """The wrinkle's mid-surface height z(x) above its fibre angle θ(x),
+    over three envelope widths either side, with ±θ_max marked."""
+    theta_max_deg = np.degrees(profile.max_angle())
+    x = np.linspace(-3 * width, 3 * width, 800)
+    z = profile.displacement(x)
+    theta_deg = np.degrees(np.arctan(profile.slope(x)))
+    fig, (ax_z, ax_theta) = plt.subplots(
+        2, 1, figsize=(8, 4.6), sharex=True,
+        gridspec_kw={"height_ratios": [1.4, 1.0]},
+    )
+    ax_z.plot(x, z, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5)
+    ax_z.axhline(0.0, color="grey", linewidth=0.5)
+    ax_z.set_ylabel("z(x) [mm]")
+    ax_z.set_title("z(x) = A · exp(−x²/w²) · cos(2π x/λ)")
+    ax_z.grid(alpha=0.3)
+
+    ax_theta.plot(x, theta_deg, color=MORPHOLOGY_COLORS["concave"], linewidth=1.2)
+    ax_theta.axhline(theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
+    ax_theta.axhline(-theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
+    ax_theta.set_xlabel("x [mm]")
+    ax_theta.set_ylabel("θ(x) [deg]")
+    ax_theta.grid(alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
+def _render_preview(
+    *,
+    profile: GaussianSinusoidal,
+    expert_mode: bool,
+    layup_str: str,
+    morphology: str,
+    amplitude: float,
+    wavelength: float,
+    width: float,
+    ply_thickness: float,
+    decay_floor: float,
+    amplitude_profile: str,
+    amplitude_profile_decay_length: float | None,
+    amplitude_profile_axis: str,
+    enable_surface_pockets: bool,
+    surface_pocket_side: str,
+    surface_transition_plies: int,
+) -> None:
+    """The wrinkle and laminate as the sidebar currently describes them.
+
+    Drawn from the live inputs, not from a run, so it updates as they
+    change. Open until there are results to show.
+    """
+    with st.expander(
+        "Wrinkle & laminate preview",
+        expanded=("results" not in st.session_state),
+    ):
+        # θ_max is shared by the through-thickness caption below and the
+        # mid-surface caption at the bottom, so compute it once up front.
+        theta_max_deg = np.degrees(profile.max_angle())
+
+        st.subheader("Through-thickness cross-section")
+        st.caption(
+            "How the wrinkle manifests through the laminate thickness. Each "
+            "band is one ply, coloured by its fibre angle (same hue mapping as "
+            "the layup visualizer below); the section is deformed by the real "
+            "morphology field the FE mesh uses, so it tracks the amplitude, "
+            "wavelength, envelope width"
+            + (
+                ", morphology, and decay-floor"
+                if expert_mode else " (switch on Expert mode to vary morphology)"
+            )
+            + " you set in the sidebar."
+        )
+        try:
+            _tt_angles = parse_layup(layup_str)
+        except Exception as e:  # noqa: BLE001 — surface parse errors to the user
+            st.warning(f"Could not parse layup: {e}")
+        else:
+            if len(_tt_angles) < 1:
+                st.info("Enter a layup to render the cross-section.")
+            else:
+                fig_tt = _through_thickness_cross_section(
+                    morphology=morphology,
+                    amplitude=amplitude,
+                    wavelength=wavelength,
+                    width=width,
+                    angles=_tt_angles,
+                    ply_thickness=ply_thickness,
+                    decay_floor=decay_floor,
+                    amplitude_profile=amplitude_profile,
+                    amplitude_profile_decay_length=amplitude_profile_decay_length,
+                    amplitude_profile_axis=amplitude_profile_axis,
+                    enable_surface_resin_pockets=enable_surface_pockets,
+                    surface_pocket_side=surface_pocket_side,
+                    surface_transition_plies=surface_transition_plies,
+                )
+                _gap_areas = getattr(fig_tt, "surface_pocket_gap_area", {})
+                st.pyplot(fig_tt, clear_figure=True)
+                _total_t = len(_tt_angles) * ply_thickness
+                st.caption(
+                    f"{len(_tt_angles)} plies · total thickness "
+                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}° · "
+                    "red outlines mark the wrinkle-interface plies. Vertical "
+                    "scale is exaggerated relative to x for visibility."
+                    if morphology in ("stack", "convex", "concave")
+                    else
+                    f"{len(_tt_angles)} plies · total thickness "
+                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}°. "
+                    "Vertical scale is exaggerated relative to x for visibility."
+                )
+                if _gap_areas:
+                    _total_gap = sum(_gap_areas.values())
+                    _sides_txt = " + ".join(sorted(_gap_areas))
+                    st.caption(
+                        "Amber hatching marks the surface resin pockets "
+                        f"filling the wrinkle troughs under the tool-flat "
+                        f"surface ({_sides_txt}) — total gap "
+                        f"≈ {_total_gap:.3f} mm² per unit width. The FE run "
+                        "models this same zone as a soft isotropic resin blend."
+                    )
+
+        if morphology == "graded":
+            with st.expander("Through-thickness amplitude profile", expanded=False):
+                try:
+                    _angles_preview = parse_layup(layup_str)
+                except ValueError as e:
+                    st.warning(f"Could not parse layup: {e}")
+                else:
+                    st.pyplot(
+                        _graded_amplitude_figure(
+                            len(_angles_preview), decay_floor
+                        ),
+                        clear_figure=True,
+                    )
+                    st.caption(
+                        f"Decay floor = {decay_floor:.2f}; surface plies retain "
+                        f"{decay_floor*100:.0f}% of the wrinkle-core amplitude."
+                    )
+
+        with st.expander("Layup stack visualizer", expanded=False):
+            try:
+                _angles = parse_layup(layup_str)
+            except Exception as e:
+                st.warning(f"Could not parse layup: {e}")
+            else:
+                st.pyplot(_layup_stack_figure(_angles), clear_figure=True)
+                st.caption(
+                    f"{len(_angles)} plies · colours hue-mapped on ply angle "
+                    "modulo 180°."
+                )
+
+        st.subheader("Wrinkle mid-surface profile")
+        st.pyplot(_midsurface_profile_figure(profile, width), clear_figure=True)
+        st.caption(
+            f"Numerical θ_max = {theta_max_deg:.2f}°  ·  "
+            f"Closed-form approx arctan(2πA/λ) = "
+            f"{np.degrees(profile.max_angle_approx()):.2f}°"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Analyze tab: one run's results (issue #510). ``_before_after`` is a pure
+# builder; the ``_render_*`` functions are the Streamlit layout, moved here
+# from the page script so that it only has to call ``_render_results``.
+# ---------------------------------------------------------------------------
+def _before_after(results: dict, cfg: dict) -> dict:
+    """Numbers for the *Before / after this wrinkle* card.
+
+    Strength comes from the analytical model: the pristine strength is the
+    wrinkled strength divided by the knockdown.  Stiffness needs an FE run:
+    the wrinkled modulus is the material's E1 scaled by the FE modulus
+    retention.  A value that cannot be computed is ``None``.
+    """
+    knockdown = float(results.get("analytical_knockdown", 1.0))
+    wrinkled_strength = float(results.get("analytical_strength_MPa", 0.0))
+    material = dict(cfg.get("material_tuple", ()))
+    pristine_modulus: float | None = None
+    if material.get("E1"):
+        pristine_modulus = float(material["E1"]) / 1000.0
+
+    fe = results.get("fe")
+    wrinkled_modulus: float | None = None
+    stiffness_loss_pct: float | None = None
+    if fe is not None and pristine_modulus is not None:
+        modulus_retention = float(fe.get("modulus_retention", 1.0))
+        wrinkled_modulus = pristine_modulus * modulus_retention
+        stiffness_loss_pct = (1.0 - modulus_retention) * 100.0
+    return {
+        "pristine_strength_MPa": (
+            wrinkled_strength / knockdown if knockdown > 1e-6 else None
+        ),
+        "wrinkled_strength_MPa": wrinkled_strength,
+        "strength_loss_pct": (1.0 - knockdown) * 100.0,
+        "pristine_modulus_GPa": pristine_modulus,
+        "wrinkled_modulus_GPa": wrinkled_modulus,
+        "stiffness_loss_pct": stiffness_loss_pct,
+    }
+
+
+def _render_no_results() -> None:
+    """What the Analyze tab says before any run."""
+    st.markdown(
+        "**No results yet** — set up the laminate in the sidebar and "
+        "click **▶ Run analysis**. Results will appear here, below the "
+        "preview."
+    )
+    st.markdown(
+        "Once the analysis completes this view will show:\n\n"
+        "- The peak fibre misalignment angle in the wrinkle\n"
+        "- The analytical and FE-predicted strength knockdown\n"
+        "- A breakdown by failure criterion "
+        "(Tsai-Wu, Hashin, Puck, LaRC)\n"
+        "- A 3-D view of the stress field through the laminate\n"
+        "- Per-ply failure indices and the controlling ply"
+    )
+    st.caption(
+        "Tip: tick **Analytical only** inside the *Advanced — mesh & "
+        "solver* expander for a fast estimate that skips the FE solve. "
+        "Open the **What do these terms mean?** expander at the bottom "
+        "of the sidebar if any term is unfamiliar."
+    )
+
+
+def _render_staleness_banner() -> None:
+    """Warn when the sidebar no longer matches the run on display."""
+    # ------------------------------------------------------------------
+    # Staleness banner (issue #374): the displayed results were computed
+    # from st.session_state["cfg_payload"]. If the live sidebar inputs no
+    # longer hash to that payload, the results below (including the
+    # Before/after card, which mixes stored + live values) describe the
+    # PREVIOUS configuration — say so prominently rather than silently.
+    # ------------------------------------------------------------------
+    _stored_payload = st.session_state.get("cfg_payload")
+    _current_payload = _live_cfg_payload()
+    if (
+        _stored_payload is not None
+        and _current_payload is not None
+        and _current_payload != _stored_payload
+    ):
+        st.warning(
+            "⚠️ **Inputs have changed since this run.** The results below "
+            "are for the previous configuration. Click **▶ Run analysis** "
+            "to update them.",
+            icon="⚠️",
+        )
+
+
+def _render_before_after(r: dict) -> None:
+    """Before / after comparison card (#98 item 6)."""
+    card = _before_after(r, dict(st.session_state.get("cfg_payload", ())))
+    strength_loss = card["strength_loss_pct"]
+    stiffness_loss = card["stiffness_loss_pct"]
+
+    st.subheader("Before / after this wrinkle")
+    ba_cols = st.columns(2)
+    with ba_cols[0]:
+        st.markdown("**Pristine baseline**")
+        if card["pristine_strength_MPa"] is not None:
+            st.markdown(
+                f"Strength · **{card['pristine_strength_MPa']:,.0f} MPa**"
+            )
+        if card["pristine_modulus_GPa"] is not None:
+            st.markdown(
+                f"Stiffness (E₁) · **{card['pristine_modulus_GPa']:.1f} GPa**"
+            )
+    with ba_cols[1]:
+        st.markdown("**Your wrinkled laminate**")
+        strength_arrow = "▼" if strength_loss >= 0 else "▲"
+        st.markdown(
+            f"Strength · **{card['wrinkled_strength_MPa']:,.0f} MPa**  "
+            f"({strength_arrow} {abs(strength_loss):.0f} %)"
+        )
+        if card["wrinkled_modulus_GPa"] is not None and stiffness_loss is not None:
+            stiffness_arrow = "▼" if stiffness_loss >= 0 else "▲"
+            st.markdown(
+                f"Stiffness (E₁) · **{card['wrinkled_modulus_GPa']:.1f} GPa**  "
+                f"({stiffness_arrow} {abs(stiffness_loss):.1f} %)"
+            )
+        else:
+            st.markdown(
+                "Stiffness (E₁) · _run with FE on to compute_"
+            )
+
+    if stiffness_loss is not None:
+        st.caption(
+            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
+            f"of strength and **{abs(stiffness_loss):.1f} %** of "
+            "stiffness. Wrinkles almost always hurt strength far more "
+            "than stiffness."
+        )
+    else:
+        st.caption(
+            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
+            "of strength. Untick *Analytical only* in the sidebar's "
+            "*Advanced* expander to also see the stiffness drop."
+        )
+
+
+def _render_analytical_predictions(r: dict) -> None:
+    """The analytical model's knockdown, angles and mechanisms."""
+    st.subheader("Analytical predictions")
+    # Above the metrics, like the FE caveat: the knockdown next to it is
+    # outside its validated regime when this fires (issue #439), and
+    # may be the eccentric-column bending bound (issue #452).
+    if r.get("bending_dominated"):
+        _bend_caveat = bending_caveat(
+            True, bool(r.get("bending_bound_applied")),
+        )
+        st.warning(f"**Bending-dominated wrinkle:** {_bend_caveat}")
+    if r.get("process_out_of_scope"):
+        st.warning(
+            "**Manufacturing process outside the validated scope:** "
+            f"{r.get('process_scope_caveat')}"
+        )
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric(
+        "Max fibre misalignment", f"{r['max_angle_deg']:.2f}°",
+        help=(
+            "How far the worst fibres have rotated away from straight. "
+            "Below ~3° is mild; above ~10° starts to dominate failure."
+        ),
+    )
+    c2.metric(
+        "Analytical knockdown", f"{r['analytical_knockdown']:.3f}",
+        help=(
+            "Fraction of pristine strength remaining. `1.0` = no loss; "
+            "`0.5` = half the strength lost; lower is worse."
+        ),
+    )
+    c3.metric(
+        "Predicted strength", f"{r['analytical_strength_MPa']:.1f} MPa",
+        help=(
+            "Closed-form failure stress estimate for the wrinkled "
+            "laminate. Compare against the allowable stress your "
+            "design needs to carry."
+        ),
+    )
+    c4.metric(
+        "Damage index D", f"{r['damage_index']:.3f}",
+        help=(
+            "0-to-1 severity score. `0` = no damage; `1` = total loss "
+            "of load-carrying capacity. Above 0.5 is severe."
+        ),
+    )
+
+    if r.get("load_path_eccentricity_ratio") is not None:
+        st.caption(
+            f"Load-path eccentricity **e/t = "
+            f"{float(r['load_path_eccentricity_ratio']):.3f}**: how far "
+            "the wrinkle moves the laminate's load path, as a fraction "
+            "of its thickness. At or above "
+            f"{ECCENTRICITY_REGIME_THRESHOLD:.2f} in compression the "
+            "section bends as well as kinks, which the kink-band "
+            "knockdown does not represent; on a whole-thickness wave "
+            "the knockdown is then capped by an eccentric-column "
+            "bending bound."
+        )
+    if r.get("bending_knockdown") is not None:
+        _governs = (
+            "governs" if r.get("governing_bound") == "bending"
+            else "does not govern"
+        )
+        st.caption(
+            f"Eccentric-column bending bound **"
+            f"{float(r['bending_knockdown']):.3f}** against kink-band "
+            f"**{float(r['kink_band_knockdown']):.3f}**: the bending "
+            f"bound {_governs} (issue #452)."
+        )
+
+    _mod_kd = float(r.get("analytical_modulus_knockdown", 1.0))
+    if _mod_kd < 0.9999:
+        st.caption(
+            f"Analytical **stiffness** knockdown (axial modulus E₁): "
+            f"**{_mod_kd:.3f}** — closed-form CLT estimate for this "
+            "unidirectional wrinkle (no FE solve). Stiffness is far "
+            "more wrinkle-tolerant than strength."
+        )
+
+    d1, d2, d3 = st.columns(3)
+    d1.metric(
+        "Morphology factor M_f", f"{r['morphology_factor']:.3f}",
+        help=(
+            "How damaging this wrinkle shape is vs the stack baseline "
+            "(`1.0`). `>1` = more damaging; `<1` = less damaging."
+        ),
+    )
+    d2.metric(
+        "Effective fibre angle θ_eff", f"{r['effective_angle_deg']:.2f}°",
+        help=(
+            "Single-angle representation of the wrinkle that drives "
+            "the analytical knockdown. Roughly the peak misalignment "
+            "scaled by the wrinkle envelope."
+        ),
+    )
+    d3.metric(
+        "Yield strain γ_Y eff", f"{r['gamma_Y_eff']:.4f}",
+        help=(
+            "Matrix shear-yield strain used by the Budiansky-Fleck "
+            "kink-band model. For a UD-dominated laminate (at least "
+            "75% 0° plies) on any morphology except graded it is the "
+            "material's S12 / Xc. Internal parameter — useful for "
+            "advanced calibration, less so for first-time interpretation."
+        ),
+    )
+
+    if r.get("tension_mechanisms"):
+        with st.expander(
+            "Tension mechanism breakdown", expanded=True
+        ):
+            tm = r["tension_mechanisms"]
+            bar_keys = [k for k in ("kd_fiber", "kd_matrix", "kd_oop")
+                        if isinstance(tm.get(k), (int, float))]
+            if bar_keys:
+                fig_tm, ax_tm = plt.subplots(figsize=(5, 2.6))
+                _tm_labels = [k.replace("kd_", "") for k in bar_keys]
+                ax_tm.bar(
+                    _tm_labels,
+                    [tm[k] for k in bar_keys],
+                    color=[
+                        TENSION_MECHANISM_COLORS.get(label, "gray")
+                        for label in _tm_labels
+                    ],
+                )
+                ax_tm.set_ylabel("Knockdown contribution")
+                ax_tm.set_ylim(0, max(1.05, max(tm[k] for k in bar_keys) * 1.1))
+                ax_tm.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
+                ax_tm.grid(axis="y", alpha=0.3)
+                fig_tm.tight_layout()
+                st.pyplot(fig_tm, clear_figure=True)
+            if tm.get("mode"):
+                st.markdown(f"Controlling mechanism: **{tm['mode']}**")
+            rest = {k: v for k, v in tm.items()
+                    if k not in {"kd_fiber", "kd_matrix", "kd_oop", "mode"}}
+            if rest:
+                st.json(rest)
+
+
+def _render_fe_results(fe: dict) -> None:
+    """The FE solve: retention, per-ply failure, fields and mesh."""
+    st.subheader("FE solution")
+    # Above the metrics, not below them or behind an expander: the
+    # strength-retention number sits right next to it, and the
+    # validated direction of its error is the unsafe one. Same words
+    # as the NCR summary (FE_STRENGTH_CAVEAT), so the app and the
+    # attachment cannot disagree.
+    st.warning(f"**Caveat:** {FE_STRENGTH_CAVEAT}")
+    f1, f2, f3 = st.columns(3)
+    f1.metric(
+        "Modulus retention", f"{fe['modulus_retention']:.3f}",
+        help=(
+            "Fraction of pristine stiffness remaining. Usually "
+            "stays above `0.9` even for severe wrinkles — wrinkles "
+            "hurt strength far more than they hurt stiffness."
+        ),
+    )
+    worst = (
+        min(fe["retention_factors"].values())
+        if fe["retention_factors"] else None
+    )
+    f2.metric(
+        "Strength retention (worst criterion)",
+        f"{worst:.3f}" if worst is not None else "—",
+        help=(
+            "Fraction of strength remaining under the *worst* of "
+            "all failure criteria evaluated. `1.0` = no loss; the "
+            "controlling criterion is shown below. Indicative only "
+            "— see the caveat above: against measured strength it "
+            "over-predicted the most severe wrinkles."
+        ),
+    )
+    f3.metric(
+        "Max displacement", f"{fe['max_displacement_mm']:.4f} mm",
+        help=(
+            "Peak nodal displacement magnitude in the FE solve. "
+            "Sanity-check that this scales with the applied strain; "
+            "extremely small values suggest constraint issues."
+        ),
+    )
+
+    if fe["retention_factors"]:
+        st.markdown("**Strength retention by failure criterion**")
+        crits = list(fe["retention_factors"].keys())
+        ret_vals = [fe["retention_factors"][c] for c in crits]
+        base_vals = [fe["baseline_fi"].get(c) for c in crits]
+        fig_ret, ax_ret = plt.subplots(
+            figsize=(7, max(1.6, 0.55 * len(crits) + 1.0))
+        )
+        y = np.arange(len(crits))
+        ax_ret.barh(y, ret_vals, color=MORPHOLOGY_COLORS["convex"],
+                    label="Retention (wrinkled / pristine)")
+        ax_ret.axvline(1.0, color="grey", linestyle="--", linewidth=0.8)
+        ax_ret.set_yticks(y)
+        ax_ret.set_yticklabels(crits)
+        ax_ret.set_xlabel("Retention")
+        ax_ret.set_xlim(0, max(1.05, max(ret_vals) * 1.1))
+        ax_ret.grid(axis="x", alpha=0.3)
+        fig_ret.tight_layout()
+        st.pyplot(fig_ret, clear_figure=True)
+        if any(b is not None for b in base_vals):
+            base_table = {
+                c: {
+                    "retention": ret_vals[i],
+                    "pristine max FI": base_vals[i],
+                }
+                for i, c in enumerate(crits)
+            }
+            with st.expander("Per-criterion details", expanded=False):
+                st.table(base_table)
+
+    _fig_fe_ply = _per_ply_fe_figure(fe)
+    if _fig_fe_ply is not None:
+        st.markdown("**Per-ply failure index, wrinkled laminate (FE)**")
+        st.pyplot(_fig_fe_ply, clear_figure=True)
+        st.caption(
+            "The largest element failure index in each ply at the "
+            "applied strain, from the FE stress field: the wrinkled "
+            "laminate and, in grey, the flat baseline. FI ≥ 1 means "
+            "the ply has failed at the applied strain. The first "
+            "ply to fail is in red, hatched and outlined."
+        )
+        _fpf_wrinkled = _first_ply_failure_text(fe.get("fe_report"))
+        if _fpf_wrinkled:
+            st.markdown(
+                "**First ply failure (wrinkled laminate, FE):** "
+                + _fpf_wrinkled
+            )
+        _fpf_flat = _first_ply_failure_text(fe.get("fe_report_pristine"))
+        if _fpf_flat:
+            st.markdown(
+                "**First ply failure (flat baseline, FE):** " + _fpf_flat
+            )
+        st.caption(
+            "The load factor is the factor on the applied strain at "
+            "which the first ply fails."
+        )
+
+    with st.expander(
+        "Pristine laminate by lamination theory", expanded=False
+    ):
+        if fe.get("ply_failure_indices"):
+            st.markdown("**Per-ply failure index, pristine laminate**")
+            pf = fe["ply_failure_indices"]
+            crit_for_plot = (
+                fe.get("critical_criterion")
+                if fe.get("critical_criterion") in pf
+                else next(iter(pf))
+            )
+            fi_arr = np.asarray(pf[crit_for_plot], dtype=float)
+            _critical_ply = fe.get("critical_ply")
+            colours = [
+                MORPHOLOGY_COLORS["concave"] if i == _critical_ply
+                else MORPHOLOGY_COLORS["stack"]
+                for i in range(len(fi_arr))
+            ]
+            # Extra non-colour cue for deuteranopia: outline the critical
+            # ply in black and thicken its edge so it remains visually
+            # distinct without relying on the red/blue contrast alone.
+            edge_colors = [
+                "black" if i == _critical_ply else "none"
+                for i in range(len(fi_arr))
+            ]
+            edge_widths = [
+                1.6 if i == _critical_ply else 0.0
+                for i in range(len(fi_arr))
+            ]
+            fig_fi, ax_fi = plt.subplots(figsize=(7, 3))
+            _bars = ax_fi.bar(
+                range(len(fi_arr)), fi_arr,
+                color=colours,
+                edgecolor=edge_colors,
+                linewidth=edge_widths,
+            )
+            # Hatch the critical ply individually — matplotlib's bar
+            # hatch kwarg only accepts a single value, so apply per-bar.
+            if _critical_ply is not None and 0 <= _critical_ply < len(_bars):
+                _bars[_critical_ply].set_hatch("//")
+            ax_fi.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
+            ax_fi.set_xlabel("Ply index")
+            ax_fi.set_ylabel(f"FI ({crit_for_plot})")
+            fig_fi.tight_layout()
+            st.pyplot(fig_fi, clear_figure=True)
+            st.caption(
+                "The flat (pristine) laminate at the applied strain, by "
+                "classical lamination theory. The wrinkle is not "
+                "included: its effect is the retention above. "
+                "FI ≥ 1 indicates failure of that ply under the "
+                "applied strain. Critical ply highlighted in red, with "
+                "a hatched fill and black outline so it remains "
+                "identifiable in grayscale or for colour-vision "
+                "deficiencies."
+            )
+
+        _fpf_clt = _first_ply_failure_text(fe)
+        if _fpf_clt:
+            st.markdown(
+                "**First ply failure (pristine laminate, lamination "
+                "theory):** " + _fpf_clt
+            )
+
+    if (
+        isinstance(fe.get("nodes"), np.ndarray)
+        and isinstance(fe.get("elements"), np.ndarray)
+    ):
+        st.subheader("3D field viz")
+        st.caption(
+            "Drag to rotate, scroll to zoom. Sliders below the plot "
+            "re-render in milliseconds (the FE solve is cached)."
+        )
+        STRESS_COMPONENTS = [
+            (0, "σ₁₁"), (1, "σ₂₂"), (2, "σ₃₃"),
+            (3, "τ₂₃"), (4, "τ₁₃"), (5, "τ₁₂"),
+        ]
+        view_mode = st.radio(
+            "View mode",
+            ["Stress contour", "Deformed mesh", "Failure index"],
+            horizontal=True,
+            key="viz_view_mode",
+        )
+        y_centers = fe["element_centers"][:, 1]
+        y_unique = np.unique(y_centers)
+
+        def _y_station_slider() -> float | None:
+            """Render the shared keyed y-station slider.
+
+            Uses a stable ``key`` so the chosen station is
+            preserved across view-mode switches. Returns
+            ``None`` if the mesh has no y-variation to scrub.
+            """
+            if y_unique.size <= 1:
+                return None
+            return float(
+                st.select_slider(
+                    "y-station [mm]",
+                    options=[float(y) for y in y_unique],
+                    value=float(y_unique[len(y_unique) // 2]),
+                    key="viz_y_station",
+                )
+            )
+
+        if view_mode == "Stress contour":
+            comp = st.selectbox(
+                "Stress component (Voigt)",
+                STRESS_COMPONENTS,
+                index=2,
+                format_func=lambda t: t[1],
+                key="viz_stress_component",
+            )
+            fig_3d = plotly_figs.stress_contour_figure(
+                fe["nodes"], fe["elements"], fe["stress_per_elem"],
+                component_index=comp[0],
+                component_label=comp[1],
+                precomputed_geometry=fe.get("mesh3d_geometry"),
+            )
+            st.plotly_chart(fig_3d, width="stretch")
+
+            st.markdown("**y-slice scrubber**")
+            y_station = _y_station_slider()
+            if y_station is not None:
+                slice_comp = st.selectbox(
+                    "Slice stress component",
+                    STRESS_COMPONENTS,
+                    index=2,
+                    format_func=lambda t: t[1],
+                    key="viz_slice_component",
+                )
+                slice_range = st.radio(
+                    "Colorbar range",
+                    ["global (default)", "per-slice"],
+                    index=0,
+                    horizontal=True,
+                    key="viz_slice_range_mode",
+                    help=(
+                        "Default uses the global |max| of this "
+                        "stress component across the whole part, so "
+                        "the slice colorbar matches the 3D contour "
+                        "and you see real changes as you scrub y. "
+                        "'per-slice' renormalises to the visible "
+                        "station only — useful for inspecting one "
+                        "cold cross-section in detail. See #200."
+                    ),
+                )
+                vmax_global = float(
+                    fe["stress_vmax_per_comp"][slice_comp[0]]
+                )
+                if slice_range == "global (default)" and vmax_global > 0:
+                    slice_kwargs = dict(
+                        vmin=-vmax_global, vmax=vmax_global
+                    )
+                else:
+                    slice_kwargs = {}
+                fig_slice = plotly_figs.y_slice_figure(
+                    fe["element_centers"], fe["elements"], fe["nodes"],
+                    fe["stress_per_elem"], slice_comp[0], y_station,
+                    component_label=slice_comp[1],
+                    **slice_kwargs,
+                )
+                if fig_slice is not None:
+                    st.plotly_chart(fig_slice, width="stretch")
+        elif view_mode == "Deformed mesh":
+            scale = st.slider(
+                "Deformation exaggeration",
+                1.0, 200.0, 50.0, 1.0,
+                key="viz_deformation_scale",
+                help=(
+                    "FE displacements are ~10⁻³ mm, far below the "
+                    "mesh dimensions. Multiply by this factor to "
+                    "make the deformation visible."
+                ),
+            )
+            fig_3d = plotly_figs.deformed_mesh_figure(
+                fe["nodes"], fe["elements"], fe["displacement"],
+                scale=scale,
+                precomputed_geometry=fe.get("mesh3d_geometry"),
+            )
+            st.plotly_chart(fig_3d, width="stretch")
+            # No y-slice for the deformed-mesh view: a stress
+            # component picker would be confusing here and a
+            # displacement-magnitude slice helper does not
+            # exist. See issue #77.
+        else:
+            fi_dict = fe.get("fi_per_gauss", {})
+            fi_keys = list(fi_dict.keys())
+            if not fi_keys:
+                st.info("No per-gauss failure indices were captured.")
+            else:
+                crit_for_3d = st.selectbox(
+                    "Failure criterion",
+                    fi_keys,
+                    index=(
+                        fi_keys.index(fe.get("critical_criterion"))
+                        if fe.get("critical_criterion") in fi_keys else 0
+                    ),
+                    key="viz_fi_criterion",
+                )
+                fig_3d = plotly_figs.fi_3d_figure(
+                    fe["nodes"], fe["elements"],
+                    fi_dict[crit_for_3d], crit_for_3d,
+                    precomputed_geometry=fe.get("mesh3d_geometry"),
+                )
+                st.plotly_chart(fig_3d, width="stretch")
+
+                st.markdown("**y-slice scrubber**")
+                y_station = _y_station_slider()
+                if y_station is not None:
+                    fi_slice_range = st.radio(
+                        "Colorbar range",
+                        ["global (default)", "per-slice"],
+                        index=0,
+                        horizontal=True,
+                        key="viz_fi_slice_range_mode",
+                        help=(
+                            "Default uses the global max FI for "
+                            "this criterion so the slice colorbar "
+                            "matches the 3D contour and the "
+                            "saturation tracks the real per-station "
+                            "FI as you scrub y. 'per-slice' "
+                            "renormalises to the visible station "
+                            "only. See #200."
+                        ),
+                    )
+                    fi_vmax_global = float(
+                        fe.get("fi_vmax_per_crit", {}).get(
+                            crit_for_3d, 0.0
+                        )
+                    )
+                    if (
+                        fi_slice_range == "global (default)"
+                        and fi_vmax_global > 0
+                    ):
+                        fi_slice_kwargs = dict(
+                            vmin=0.0, vmax=fi_vmax_global
+                        )
+                    else:
+                        fi_slice_kwargs = {}
+                    fig_slice = plotly_figs.fi_y_slice_figure(
+                        fe["element_centers"], fe["elements"],
+                        fe["nodes"], fi_dict[crit_for_3d], y_station,
+                        criterion=crit_for_3d,
+                        **fi_slice_kwargs,
+                    )
+                    if fig_slice is not None:
+                        st.plotly_chart(fig_slice, width="stretch")
+
+    with st.expander("Mesh statistics"):
+        st.write(
+            f"Nodes: **{fe['n_nodes']:,}**  ·  "
+            f"Elements: **{fe['n_elements']:,}**"
+        )
+
+
+def _render_results(r: dict) -> None:
+    """One run's results, top to bottom, on the Analyze tab."""
+    _render_staleness_banner()
+    _render_before_after(r)
+    _render_analytical_predictions(r)
+
+    fe = r.get("fe")
+    if fe is not None:
+        _render_fe_results(fe)
+    else:
+        st.info(
+            "FE outputs are hidden because the run used **Analytical "
+            "only**. Untick that option in the sidebar's *Advanced* "
+            "panel and re-run to see modulus and strength retention."
+        )
+
+    # Cohesive Zone Modeling Results — only rendered when CZM ran.
+    czm = r.get("czm")
+    if czm is not None:
+        _render_czm_results(czm)
+
+    st.subheader("Full text summary")
+    st.text(r["summary"])
+
+
+# ---------------------------------------------------------------------------
 # Config file I/O UI (issue #375). Rendered as a second sidebar block — it
 # lives after ``_live_cfg_payload`` / ``_config_from_payload`` are defined so
 # the download can serialise the live effective config. Appears at the bottom
@@ -4564,153 +5432,23 @@ tab_analyze, tab_export, tab_help = st.tabs(
 )
 
 with tab_analyze:
-    with st.expander(
-        "Wrinkle & laminate preview",
-        expanded=("results" not in st.session_state),
-    ):
-        # θ_max is shared by the through-thickness caption below and the
-        # mid-surface plot at the bottom of the tab, so compute it once up front.
-        theta_max_deg = np.degrees(profile.max_angle())
-
-        st.subheader("Through-thickness cross-section")
-        st.caption(
-            "How the wrinkle manifests through the laminate thickness. Each "
-            "band is one ply, coloured by its fibre angle (same hue mapping as "
-            "the layup visualizer below); the section is deformed by the real "
-            "morphology field the FE mesh uses, so it tracks the amplitude, "
-            "wavelength, envelope width"
-            + (
-                ", morphology, and decay-floor"
-                if expert_mode else " (switch on Expert mode to vary morphology)"
-            )
-            + " you set in the sidebar."
-        )
-        try:
-            _tt_angles = parse_layup(layup_str)
-        except Exception as e:  # noqa: BLE001 — surface parse errors to the user
-            st.warning(f"Could not parse layup: {e}")
-        else:
-            if len(_tt_angles) < 1:
-                st.info("Enter a layup to render the cross-section.")
-            else:
-                fig_tt = _through_thickness_cross_section(
-                    morphology=morphology,
-                    amplitude=amplitude,
-                    wavelength=wavelength,
-                    width=width,
-                    angles=_tt_angles,
-                    ply_thickness=ply_thickness,
-                    decay_floor=decay_floor,
-                    amplitude_profile=amplitude_profile,
-                    amplitude_profile_decay_length=amplitude_profile_decay_length,
-                    amplitude_profile_axis=amplitude_profile_axis,
-                    enable_surface_resin_pockets=enable_surface_pockets,
-                    surface_pocket_side=surface_pocket_side,
-                    surface_transition_plies=surface_transition_plies,
-                )
-                _gap_areas = getattr(fig_tt, "surface_pocket_gap_area", {})
-                st.pyplot(fig_tt, clear_figure=True)
-                _total_t = len(_tt_angles) * ply_thickness
-                st.caption(
-                    f"{len(_tt_angles)} plies · total thickness "
-                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}° · "
-                    "red outlines mark the wrinkle-interface plies. Vertical "
-                    "scale is exaggerated relative to x for visibility."
-                    if morphology in ("stack", "convex", "concave")
-                    else
-                    f"{len(_tt_angles)} plies · total thickness "
-                    f"{_total_t:.2f} mm · θ_max = {theta_max_deg:.2f}°. "
-                    "Vertical scale is exaggerated relative to x for visibility."
-                )
-                if _gap_areas:
-                    _total_gap = sum(_gap_areas.values())
-                    _sides_txt = " + ".join(sorted(_gap_areas))
-                    st.caption(
-                        "Amber hatching marks the surface resin pockets "
-                        f"filling the wrinkle troughs under the tool-flat "
-                        f"surface ({_sides_txt}) — total gap "
-                        f"≈ {_total_gap:.3f} mm² per unit width. The FE run "
-                        "models this same zone as a soft isotropic resin blend."
-                    )
-
-        if morphology == "graded":
-            with st.expander("Through-thickness amplitude profile", expanded=False):
-                try:
-                    _angles_preview = parse_layup(layup_str)
-                except ValueError as e:
-                    st.warning(f"Could not parse layup: {e}")
-                else:
-                    _n_plies = len(_angles_preview)
-                    ply_idx = np.arange(_n_plies)
-                    p_mid = (_n_plies - 1) / 2.0
-                    raw = np.maximum(0.0, 1.0 - np.abs(ply_idx - p_mid) / max(p_mid, 1e-9))
-                    decay = decay_floor + (1.0 - decay_floor) * raw
-                    fig_d, ax_d = plt.subplots(figsize=(4, 3))
-                    ax_d.barh(ply_idx, decay, color=MORPHOLOGY_COLORS["anti-stack"])
-                    ax_d.set_xlabel("Amplitude fraction")
-                    ax_d.set_ylabel("Ply index")
-                    ax_d.set_xlim(0, 1.05)
-                    ax_d.invert_yaxis()
-                    fig_d.tight_layout()
-                    st.pyplot(fig_d, clear_figure=True)
-                    st.caption(
-                        f"Decay floor = {decay_floor:.2f}; surface plies retain "
-                        f"{decay_floor*100:.0f}% of the wrinkle-core amplitude."
-                    )
-
-        with st.expander("Layup stack visualizer", expanded=False):
-            try:
-                _angles = parse_layup(layup_str)
-            except Exception as e:
-                st.warning(f"Could not parse layup: {e}")
-            else:
-                cmap = plt.get_cmap("twilight")
-                n = len(_angles)
-                fig_l, ax_l = plt.subplots(figsize=(5, max(2.5, 0.18 * n)))
-                for i, a in enumerate(_angles):
-                    colour = cmap(((a % 180) + 180) % 180 / 180)
-                    ax_l.barh(i, 1.0, color=colour, edgecolor="white", linewidth=0.4)
-                    ax_l.text(
-                        0.5, i, f"{int(a):+d}°",
-                        ha="center", va="center", fontsize=8,
-                        color="white" if abs(a) % 180 not in (0, 90) else "black",
-                    )
-                ax_l.set_xlim(0, 1)
-                ax_l.set_xticks([])
-                ax_l.set_ylabel("Ply index (top ↓ bottom)")
-                ax_l.set_yticks(range(n))
-                ax_l.invert_yaxis()
-                fig_l.tight_layout()
-                st.pyplot(fig_l, clear_figure=True)
-                st.caption(f"{n} plies · colours hue-mapped on ply angle modulo 180°.")
-
-        st.subheader("Wrinkle mid-surface profile")
-        x = np.linspace(-3 * width, 3 * width, 800)
-        z = profile.displacement(x)
-        theta_deg = np.degrees(np.arctan(profile.slope(x)))
-        fig, (ax_z, ax_theta) = plt.subplots(
-            2, 1, figsize=(8, 4.6), sharex=True,
-            gridspec_kw={"height_ratios": [1.4, 1.0]},
-        )
-        ax_z.plot(x, z, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5)
-        ax_z.axhline(0.0, color="grey", linewidth=0.5)
-        ax_z.set_ylabel("z(x) [mm]")
-        ax_z.set_title("z(x) = A · exp(−x²/w²) · cos(2π x/λ)")
-        ax_z.grid(alpha=0.3)
-
-        ax_theta.plot(x, theta_deg, color=MORPHOLOGY_COLORS["concave"], linewidth=1.2)
-        ax_theta.axhline(theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
-        ax_theta.axhline(-theta_max_deg, color="grey", linestyle="--", linewidth=0.6)
-        ax_theta.set_xlabel("x [mm]")
-        ax_theta.set_ylabel("θ(x) [deg]")
-        ax_theta.grid(alpha=0.3)
-        fig.tight_layout()
-        st.pyplot(fig, clear_figure=True)
-        st.caption(
-            f"Numerical θ_max = {theta_max_deg:.2f}°  ·  "
-            f"Closed-form approx arctan(2πA/λ) = "
-            f"{np.degrees(profile.max_angle_approx()):.2f}°"
-        )
+    _render_preview(
+        profile=profile,
+        expert_mode=expert_mode,
+        layup_str=layup_str,
+        morphology=morphology,
+        amplitude=amplitude,
+        wavelength=wavelength,
+        width=width,
+        ply_thickness=ply_thickness,
+        decay_floor=decay_floor,
+        amplitude_profile=amplitude_profile,
+        amplitude_profile_decay_length=amplitude_profile_decay_length,
+        amplitude_profile_axis=amplitude_profile_axis,
+        enable_surface_pockets=enable_surface_pockets,
+        surface_pocket_side=surface_pocket_side,
+        surface_transition_plies=surface_transition_plies,
+    )
 
     # ----------------------------------------------------------------------
     # Acceptable limit (issue #280). Rendered above the run results and
@@ -4751,617 +5489,9 @@ with tab_analyze:
         st.divider()
 
     if "results" not in st.session_state:
-        st.markdown(
-            "**No results yet** — set up the laminate in the sidebar and "
-            "click **▶ Run analysis**. Results will appear here, below the "
-            "preview."
-        )
-        st.markdown(
-            "Once the analysis completes this view will show:\n\n"
-            "- The peak fibre misalignment angle in the wrinkle\n"
-            "- The analytical and FE-predicted strength knockdown\n"
-            "- A breakdown by failure criterion "
-            "(Tsai-Wu, Hashin, Puck, LaRC)\n"
-            "- A 3-D view of the stress field through the laminate\n"
-            "- Per-ply failure indices and the controlling ply"
-        )
-        st.caption(
-            "Tip: tick **Analytical only** inside the *Advanced — mesh & "
-            "solver* expander for a fast estimate that skips the FE solve. "
-            "Open the **What do these terms mean?** expander at the bottom "
-            "of the sidebar if any term is unfamiliar."
-        )
+        _render_no_results()
     else:
-        r = st.session_state["results"]
-
-        # ------------------------------------------------------------------
-        # Staleness banner (issue #374): the displayed results were computed
-        # from st.session_state["cfg_payload"]. If the live sidebar inputs no
-        # longer hash to that payload, the results below (including the
-        # Before/after card, which mixes stored + live values) describe the
-        # PREVIOUS configuration — say so prominently rather than silently.
-        # ------------------------------------------------------------------
-        _stored_payload = st.session_state.get("cfg_payload")
-        _current_payload = _live_cfg_payload()
-        if (
-            _stored_payload is not None
-            and _current_payload is not None
-            and _current_payload != _stored_payload
-        ):
-            st.warning(
-                "⚠️ **Inputs have changed since this run.** The results below "
-                "are for the previous configuration. Click **▶ Run analysis** "
-                "to update them.",
-                icon="⚠️",
-            )
-
-        # ------------------------------------------------------------------
-        # Before / after comparison card (#98 item 6)
-        # ------------------------------------------------------------------
-        _knockdown = float(r.get("analytical_knockdown", 1.0))
-        _wrinkled_strength = float(r.get("analytical_strength_MPa", 0.0))
-        _pristine_strength = (
-            _wrinkled_strength / _knockdown if _knockdown > 1e-6 else None
-        )
-        _strength_delta_pct = (1.0 - _knockdown) * 100.0
-
-        _cfg_runtime = dict(st.session_state.get("cfg_payload", ()))
-        _mat_runtime = dict(_cfg_runtime.get("material_tuple", ()))
-        _E1_pristine_GPa: float | None = None
-        if _mat_runtime.get("E1"):
-            _E1_pristine_GPa = float(_mat_runtime["E1"]) / 1000.0
-
-        _fe_runtime = r.get("fe")
-        _E1_wrinkled_GPa: float | None = None
-        _stiffness_delta_pct: float | None = None
-        if _fe_runtime is not None and _E1_pristine_GPa is not None:
-            _modulus_ret = float(_fe_runtime.get("modulus_retention", 1.0))
-            _E1_wrinkled_GPa = _E1_pristine_GPa * _modulus_ret
-            _stiffness_delta_pct = (1.0 - _modulus_ret) * 100.0
-
-        st.subheader("Before / after this wrinkle")
-        ba_cols = st.columns(2)
-        with ba_cols[0]:
-            st.markdown("**Pristine baseline**")
-            if _pristine_strength is not None:
-                st.markdown(f"Strength · **{_pristine_strength:,.0f} MPa**")
-            if _E1_pristine_GPa is not None:
-                st.markdown(f"Stiffness (E₁) · **{_E1_pristine_GPa:.1f} GPa**")
-        with ba_cols[1]:
-            st.markdown("**Your wrinkled laminate**")
-            _strength_arrow = "▼" if _strength_delta_pct >= 0 else "▲"
-            st.markdown(
-                f"Strength · **{_wrinkled_strength:,.0f} MPa**  "
-                f"({_strength_arrow} {abs(_strength_delta_pct):.0f} %)"
-            )
-            if _E1_wrinkled_GPa is not None and _stiffness_delta_pct is not None:
-                _stiff_arrow = "▼" if _stiffness_delta_pct >= 0 else "▲"
-                st.markdown(
-                    f"Stiffness (E₁) · **{_E1_wrinkled_GPa:.1f} GPa**  "
-                    f"({_stiff_arrow} {abs(_stiffness_delta_pct):.1f} %)"
-                )
-            else:
-                st.markdown(
-                    "Stiffness (E₁) · _run with FE on to compute_"
-                )
-
-        if _stiffness_delta_pct is not None:
-            st.caption(
-                f"This wrinkle costs you **{abs(_strength_delta_pct):.0f} %** "
-                f"of strength and **{abs(_stiffness_delta_pct):.1f} %** of "
-                "stiffness. Wrinkles almost always hurt strength far more "
-                "than stiffness."
-            )
-        else:
-            st.caption(
-                f"This wrinkle costs you **{abs(_strength_delta_pct):.0f} %** "
-                "of strength. Untick *Analytical only* in the sidebar's "
-                "*Advanced* expander to also see the stiffness drop."
-            )
-
-        st.subheader("Analytical predictions")
-        # Above the metrics, like the FE caveat: the knockdown next to it is
-        # outside its validated regime when this fires (issue #439), and
-        # may be the eccentric-column bending bound (issue #452).
-        if r.get("bending_dominated"):
-            _bend_caveat = bending_caveat(
-                True, bool(r.get("bending_bound_applied")),
-            )
-            st.warning(f"**Bending-dominated wrinkle:** {_bend_caveat}")
-        if r.get("process_out_of_scope"):
-            st.warning(
-                "**Manufacturing process outside the validated scope:** "
-                f"{r.get('process_scope_caveat')}"
-            )
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric(
-            "Max fibre misalignment", f"{r['max_angle_deg']:.2f}°",
-            help=(
-                "How far the worst fibres have rotated away from straight. "
-                "Below ~3° is mild; above ~10° starts to dominate failure."
-            ),
-        )
-        c2.metric(
-            "Analytical knockdown", f"{r['analytical_knockdown']:.3f}",
-            help=(
-                "Fraction of pristine strength remaining. `1.0` = no loss; "
-                "`0.5` = half the strength lost; lower is worse."
-            ),
-        )
-        c3.metric(
-            "Predicted strength", f"{r['analytical_strength_MPa']:.1f} MPa",
-            help=(
-                "Closed-form failure stress estimate for the wrinkled "
-                "laminate. Compare against the allowable stress your "
-                "design needs to carry."
-            ),
-        )
-        c4.metric(
-            "Damage index D", f"{r['damage_index']:.3f}",
-            help=(
-                "0-to-1 severity score. `0` = no damage; `1` = total loss "
-                "of load-carrying capacity. Above 0.5 is severe."
-            ),
-        )
-
-        if r.get("load_path_eccentricity_ratio") is not None:
-            st.caption(
-                f"Load-path eccentricity **e/t = "
-                f"{float(r['load_path_eccentricity_ratio']):.3f}**: how far "
-                "the wrinkle moves the laminate's load path, as a fraction "
-                "of its thickness. At or above "
-                f"{ECCENTRICITY_REGIME_THRESHOLD:.2f} in compression the "
-                "section bends as well as kinks, which the kink-band "
-                "knockdown does not represent; on a whole-thickness wave "
-                "the knockdown is then capped by an eccentric-column "
-                "bending bound."
-            )
-        if r.get("bending_knockdown") is not None:
-            _governs = (
-                "governs" if r.get("governing_bound") == "bending"
-                else "does not govern"
-            )
-            st.caption(
-                f"Eccentric-column bending bound **"
-                f"{float(r['bending_knockdown']):.3f}** against kink-band "
-                f"**{float(r['kink_band_knockdown']):.3f}**: the bending "
-                f"bound {_governs} (issue #452)."
-            )
-
-        _mod_kd = float(r.get("analytical_modulus_knockdown", 1.0))
-        if _mod_kd < 0.9999:
-            st.caption(
-                f"Analytical **stiffness** knockdown (axial modulus E₁): "
-                f"**{_mod_kd:.3f}** — closed-form CLT estimate for this "
-                "unidirectional wrinkle (no FE solve). Stiffness is far "
-                "more wrinkle-tolerant than strength."
-            )
-
-        d1, d2, d3 = st.columns(3)
-        d1.metric(
-            "Morphology factor M_f", f"{r['morphology_factor']:.3f}",
-            help=(
-                "How damaging this wrinkle shape is vs the stack baseline "
-                "(`1.0`). `>1` = more damaging; `<1` = less damaging."
-            ),
-        )
-        d2.metric(
-            "Effective fibre angle θ_eff", f"{r['effective_angle_deg']:.2f}°",
-            help=(
-                "Single-angle representation of the wrinkle that drives "
-                "the analytical knockdown. Roughly the peak misalignment "
-                "scaled by the wrinkle envelope."
-            ),
-        )
-        d3.metric(
-            "Yield strain γ_Y eff", f"{r['gamma_Y_eff']:.4f}",
-            help=(
-                "Matrix shear-yield strain used by the Budiansky-Fleck "
-                "kink-band model. For a UD-dominated laminate (at least "
-                "75% 0° plies) on any morphology except graded it is the "
-                "material's S12 / Xc. Internal parameter — useful for "
-                "advanced calibration, less so for first-time interpretation."
-            ),
-        )
-
-        if r.get("tension_mechanisms"):
-            with st.expander(
-                "Tension mechanism breakdown", expanded=True
-            ):
-                tm = r["tension_mechanisms"]
-                bar_keys = [k for k in ("kd_fiber", "kd_matrix", "kd_oop")
-                            if isinstance(tm.get(k), (int, float))]
-                if bar_keys:
-                    fig_tm, ax_tm = plt.subplots(figsize=(5, 2.6))
-                    _tm_labels = [k.replace("kd_", "") for k in bar_keys]
-                    ax_tm.bar(
-                        _tm_labels,
-                        [tm[k] for k in bar_keys],
-                        color=[
-                            TENSION_MECHANISM_COLORS.get(label, "gray")
-                            for label in _tm_labels
-                        ],
-                    )
-                    ax_tm.set_ylabel("Knockdown contribution")
-                    ax_tm.set_ylim(0, max(1.05, max(tm[k] for k in bar_keys) * 1.1))
-                    ax_tm.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
-                    ax_tm.grid(axis="y", alpha=0.3)
-                    fig_tm.tight_layout()
-                    st.pyplot(fig_tm, clear_figure=True)
-                if tm.get("mode"):
-                    st.markdown(f"Controlling mechanism: **{tm['mode']}**")
-                rest = {k: v for k, v in tm.items()
-                        if k not in {"kd_fiber", "kd_matrix", "kd_oop", "mode"}}
-                if rest:
-                    st.json(rest)
-
-        fe = r.get("fe")
-        if fe is not None:
-            st.subheader("FE solution")
-            # Above the metrics, not below them or behind an expander: the
-            # strength-retention number sits right next to it, and the
-            # validated direction of its error is the unsafe one. Same words
-            # as the NCR summary (FE_STRENGTH_CAVEAT), so the app and the
-            # attachment cannot disagree.
-            st.warning(f"**Caveat:** {FE_STRENGTH_CAVEAT}")
-            f1, f2, f3 = st.columns(3)
-            f1.metric(
-                "Modulus retention", f"{fe['modulus_retention']:.3f}",
-                help=(
-                    "Fraction of pristine stiffness remaining. Usually "
-                    "stays above `0.9` even for severe wrinkles — wrinkles "
-                    "hurt strength far more than they hurt stiffness."
-                ),
-            )
-            worst = (
-                min(fe["retention_factors"].values())
-                if fe["retention_factors"] else None
-            )
-            f2.metric(
-                "Strength retention (worst criterion)",
-                f"{worst:.3f}" if worst is not None else "—",
-                help=(
-                    "Fraction of strength remaining under the *worst* of "
-                    "all failure criteria evaluated. `1.0` = no loss; the "
-                    "controlling criterion is shown below. Indicative only "
-                    "— see the caveat above: against measured strength it "
-                    "over-predicted the most severe wrinkles."
-                ),
-            )
-            f3.metric(
-                "Max displacement", f"{fe['max_displacement_mm']:.4f} mm",
-                help=(
-                    "Peak nodal displacement magnitude in the FE solve. "
-                    "Sanity-check that this scales with the applied strain; "
-                    "extremely small values suggest constraint issues."
-                ),
-            )
-
-            if fe["retention_factors"]:
-                st.markdown("**Strength retention by failure criterion**")
-                crits = list(fe["retention_factors"].keys())
-                ret_vals = [fe["retention_factors"][c] for c in crits]
-                base_vals = [fe["baseline_fi"].get(c) for c in crits]
-                fig_ret, ax_ret = plt.subplots(
-                    figsize=(7, max(1.6, 0.55 * len(crits) + 1.0))
-                )
-                y = np.arange(len(crits))
-                ax_ret.barh(y, ret_vals, color=MORPHOLOGY_COLORS["convex"],
-                            label="Retention (wrinkled / pristine)")
-                ax_ret.axvline(1.0, color="grey", linestyle="--", linewidth=0.8)
-                ax_ret.set_yticks(y)
-                ax_ret.set_yticklabels(crits)
-                ax_ret.set_xlabel("Retention")
-                ax_ret.set_xlim(0, max(1.05, max(ret_vals) * 1.1))
-                ax_ret.grid(axis="x", alpha=0.3)
-                fig_ret.tight_layout()
-                st.pyplot(fig_ret, clear_figure=True)
-                if any(b is not None for b in base_vals):
-                    base_table = {
-                        c: {
-                            "retention": ret_vals[i],
-                            "pristine max FI": base_vals[i],
-                        }
-                        for i, c in enumerate(crits)
-                    }
-                    with st.expander("Per-criterion details", expanded=False):
-                        st.table(base_table)
-
-            _fig_fe_ply = _per_ply_fe_figure(fe)
-            if _fig_fe_ply is not None:
-                st.markdown("**Per-ply failure index, wrinkled laminate (FE)**")
-                st.pyplot(_fig_fe_ply, clear_figure=True)
-                st.caption(
-                    "The largest element failure index in each ply at the "
-                    "applied strain, from the FE stress field: the wrinkled "
-                    "laminate and, in grey, the flat baseline. FI ≥ 1 means "
-                    "the ply has failed at the applied strain. The first "
-                    "ply to fail is in red, hatched and outlined."
-                )
-                _fpf_wrinkled = _first_ply_failure_text(fe.get("fe_report"))
-                if _fpf_wrinkled:
-                    st.markdown(
-                        "**First ply failure (wrinkled laminate, FE):** "
-                        + _fpf_wrinkled
-                    )
-                _fpf_flat = _first_ply_failure_text(fe.get("fe_report_pristine"))
-                if _fpf_flat:
-                    st.markdown(
-                        "**First ply failure (flat baseline, FE):** " + _fpf_flat
-                    )
-                st.caption(
-                    "The load factor is the factor on the applied strain at "
-                    "which the first ply fails."
-                )
-
-            with st.expander(
-                "Pristine laminate by lamination theory", expanded=False
-            ):
-                if fe.get("ply_failure_indices"):
-                    st.markdown("**Per-ply failure index, pristine laminate**")
-                    pf = fe["ply_failure_indices"]
-                    crit_for_plot = (
-                        fe.get("critical_criterion")
-                        if fe.get("critical_criterion") in pf
-                        else next(iter(pf))
-                    )
-                    fi_arr = np.asarray(pf[crit_for_plot], dtype=float)
-                    _critical_ply = fe.get("critical_ply")
-                    colours = [
-                        MORPHOLOGY_COLORS["concave"] if i == _critical_ply
-                        else MORPHOLOGY_COLORS["stack"]
-                        for i in range(len(fi_arr))
-                    ]
-                    # Extra non-colour cue for deuteranopia: outline the critical
-                    # ply in black and thicken its edge so it remains visually
-                    # distinct without relying on the red/blue contrast alone.
-                    edge_colors = [
-                        "black" if i == _critical_ply else "none"
-                        for i in range(len(fi_arr))
-                    ]
-                    edge_widths = [
-                        1.6 if i == _critical_ply else 0.0
-                        for i in range(len(fi_arr))
-                    ]
-                    fig_fi, ax_fi = plt.subplots(figsize=(7, 3))
-                    _bars = ax_fi.bar(
-                        range(len(fi_arr)), fi_arr,
-                        color=colours,
-                        edgecolor=edge_colors,
-                        linewidth=edge_widths,
-                    )
-                    # Hatch the critical ply individually — matplotlib's bar
-                    # hatch kwarg only accepts a single value, so apply per-bar.
-                    if _critical_ply is not None and 0 <= _critical_ply < len(_bars):
-                        _bars[_critical_ply].set_hatch("//")
-                    ax_fi.axhline(1.0, color="grey", linestyle="--", linewidth=0.6)
-                    ax_fi.set_xlabel("Ply index")
-                    ax_fi.set_ylabel(f"FI ({crit_for_plot})")
-                    fig_fi.tight_layout()
-                    st.pyplot(fig_fi, clear_figure=True)
-                    st.caption(
-                        "The flat (pristine) laminate at the applied strain, by "
-                        "classical lamination theory. The wrinkle is not "
-                        "included: its effect is the retention above. "
-                        "FI ≥ 1 indicates failure of that ply under the "
-                        "applied strain. Critical ply highlighted in red, with "
-                        "a hatched fill and black outline so it remains "
-                        "identifiable in grayscale or for colour-vision "
-                        "deficiencies."
-                    )
-
-                _fpf_clt = _first_ply_failure_text(fe)
-                if _fpf_clt:
-                    st.markdown(
-                        "**First ply failure (pristine laminate, lamination "
-                        "theory):** " + _fpf_clt
-                    )
-
-            if (
-                isinstance(fe.get("nodes"), np.ndarray)
-                and isinstance(fe.get("elements"), np.ndarray)
-            ):
-                st.subheader("3D field viz")
-                st.caption(
-                    "Drag to rotate, scroll to zoom. Sliders below the plot "
-                    "re-render in milliseconds (the FE solve is cached)."
-                )
-                STRESS_COMPONENTS = [
-                    (0, "σ₁₁"), (1, "σ₂₂"), (2, "σ₃₃"),
-                    (3, "τ₂₃"), (4, "τ₁₃"), (5, "τ₁₂"),
-                ]
-                view_mode = st.radio(
-                    "View mode",
-                    ["Stress contour", "Deformed mesh", "Failure index"],
-                    horizontal=True,
-                    key="viz_view_mode",
-                )
-                y_centers = fe["element_centers"][:, 1]
-                y_unique = np.unique(y_centers)
-
-                def _y_station_slider() -> float | None:
-                    """Render the shared keyed y-station slider.
-
-                    Uses a stable ``key`` so the chosen station is
-                    preserved across view-mode switches. Returns
-                    ``None`` if the mesh has no y-variation to scrub.
-                    """
-                    if y_unique.size <= 1:
-                        return None
-                    return float(
-                        st.select_slider(
-                            "y-station [mm]",
-                            options=[float(y) for y in y_unique],
-                            value=float(y_unique[len(y_unique) // 2]),
-                            key="viz_y_station",
-                        )
-                    )
-
-                if view_mode == "Stress contour":
-                    comp = st.selectbox(
-                        "Stress component (Voigt)",
-                        STRESS_COMPONENTS,
-                        index=2,
-                        format_func=lambda t: t[1],
-                        key="viz_stress_component",
-                    )
-                    fig_3d = plotly_figs.stress_contour_figure(
-                        fe["nodes"], fe["elements"], fe["stress_per_elem"],
-                        component_index=comp[0],
-                        component_label=comp[1],
-                        precomputed_geometry=fe.get("mesh3d_geometry"),
-                    )
-                    st.plotly_chart(fig_3d, width="stretch")
-
-                    st.markdown("**y-slice scrubber**")
-                    y_station = _y_station_slider()
-                    if y_station is not None:
-                        slice_comp = st.selectbox(
-                            "Slice stress component",
-                            STRESS_COMPONENTS,
-                            index=2,
-                            format_func=lambda t: t[1],
-                            key="viz_slice_component",
-                        )
-                        slice_range = st.radio(
-                            "Colorbar range",
-                            ["global (default)", "per-slice"],
-                            index=0,
-                            horizontal=True,
-                            key="viz_slice_range_mode",
-                            help=(
-                                "Default uses the global |max| of this "
-                                "stress component across the whole part, so "
-                                "the slice colorbar matches the 3D contour "
-                                "and you see real changes as you scrub y. "
-                                "'per-slice' renormalises to the visible "
-                                "station only — useful for inspecting one "
-                                "cold cross-section in detail. See #200."
-                            ),
-                        )
-                        vmax_global = float(
-                            fe["stress_vmax_per_comp"][slice_comp[0]]
-                        )
-                        if slice_range == "global (default)" and vmax_global > 0:
-                            slice_kwargs = dict(
-                                vmin=-vmax_global, vmax=vmax_global
-                            )
-                        else:
-                            slice_kwargs = {}
-                        fig_slice = plotly_figs.y_slice_figure(
-                            fe["element_centers"], fe["elements"], fe["nodes"],
-                            fe["stress_per_elem"], slice_comp[0], y_station,
-                            component_label=slice_comp[1],
-                            **slice_kwargs,
-                        )
-                        if fig_slice is not None:
-                            st.plotly_chart(fig_slice, width="stretch")
-                elif view_mode == "Deformed mesh":
-                    scale = st.slider(
-                        "Deformation exaggeration",
-                        1.0, 200.0, 50.0, 1.0,
-                        key="viz_deformation_scale",
-                        help=(
-                            "FE displacements are ~10⁻³ mm, far below the "
-                            "mesh dimensions. Multiply by this factor to "
-                            "make the deformation visible."
-                        ),
-                    )
-                    fig_3d = plotly_figs.deformed_mesh_figure(
-                        fe["nodes"], fe["elements"], fe["displacement"],
-                        scale=scale,
-                        precomputed_geometry=fe.get("mesh3d_geometry"),
-                    )
-                    st.plotly_chart(fig_3d, width="stretch")
-                    # No y-slice for the deformed-mesh view: a stress
-                    # component picker would be confusing here and a
-                    # displacement-magnitude slice helper does not
-                    # exist. See issue #77.
-                else:
-                    fi_dict = fe.get("fi_per_gauss", {})
-                    fi_keys = list(fi_dict.keys())
-                    if not fi_keys:
-                        st.info("No per-gauss failure indices were captured.")
-                    else:
-                        crit_for_3d = st.selectbox(
-                            "Failure criterion",
-                            fi_keys,
-                            index=(
-                                fi_keys.index(fe.get("critical_criterion"))
-                                if fe.get("critical_criterion") in fi_keys else 0
-                            ),
-                            key="viz_fi_criterion",
-                        )
-                        fig_3d = plotly_figs.fi_3d_figure(
-                            fe["nodes"], fe["elements"],
-                            fi_dict[crit_for_3d], crit_for_3d,
-                            precomputed_geometry=fe.get("mesh3d_geometry"),
-                        )
-                        st.plotly_chart(fig_3d, width="stretch")
-
-                        st.markdown("**y-slice scrubber**")
-                        y_station = _y_station_slider()
-                        if y_station is not None:
-                            fi_slice_range = st.radio(
-                                "Colorbar range",
-                                ["global (default)", "per-slice"],
-                                index=0,
-                                horizontal=True,
-                                key="viz_fi_slice_range_mode",
-                                help=(
-                                    "Default uses the global max FI for "
-                                    "this criterion so the slice colorbar "
-                                    "matches the 3D contour and the "
-                                    "saturation tracks the real per-station "
-                                    "FI as you scrub y. 'per-slice' "
-                                    "renormalises to the visible station "
-                                    "only. See #200."
-                                ),
-                            )
-                            fi_vmax_global = float(
-                                fe.get("fi_vmax_per_crit", {}).get(
-                                    crit_for_3d, 0.0
-                                )
-                            )
-                            if (
-                                fi_slice_range == "global (default)"
-                                and fi_vmax_global > 0
-                            ):
-                                fi_slice_kwargs = dict(
-                                    vmin=0.0, vmax=fi_vmax_global
-                                )
-                            else:
-                                fi_slice_kwargs = {}
-                            fig_slice = plotly_figs.fi_y_slice_figure(
-                                fe["element_centers"], fe["elements"],
-                                fe["nodes"], fi_dict[crit_for_3d], y_station,
-                                criterion=crit_for_3d,
-                                **fi_slice_kwargs,
-                            )
-                            if fig_slice is not None:
-                                st.plotly_chart(fig_slice, width="stretch")
-
-            with st.expander("Mesh statistics"):
-                st.write(
-                    f"Nodes: **{fe['n_nodes']:,}**  ·  "
-                    f"Elements: **{fe['n_elements']:,}**"
-                )
-        else:
-            st.info(
-                "FE outputs are hidden because the run used **Analytical "
-                "only**. Untick that option in the sidebar's *Advanced* "
-                "panel and re-run to see modulus and strength retention."
-            )
-
-        # ------------------------------------------------------------------
-        # Cohesive Zone Modeling Results — only rendered when CZM ran.
-        # ------------------------------------------------------------------
-        _czm = r.get("czm")
-        if _czm is not None:
-            _render_czm_results(_czm)
-
-        st.subheader("Full text summary")
-        st.text(r["summary"])
+        _render_results(st.session_state["results"])
 
 with tab_export:
     _render_export_tab()

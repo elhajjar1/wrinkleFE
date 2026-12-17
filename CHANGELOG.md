@@ -93,6 +93,16 @@ version produced a given file.
   downloads (`_results_json_payload`, `_retention_csv`, `_comparison_json`,
   `_summary_inputs`, `_summary_file_stem`) now have unit tests; before,
   only a full app run could reach that code.
+- App — **the Analyze tab moved into functions too** (issue #510, second
+  step). `_render_preview` draws the live preview and `_render_results`
+  one run's results; the tab's block in the page script drops from 799
+  lines to 63. The page renders exactly as before: all 2,630 elements of 25
+  recorded cases match (novice and expert, analytical and FE, compression
+  and tension, goal seek, morphology comparison, stale inputs, every
+  morphology, surface pockets, layups that do not parse), with plots
+  compared by image content. Now unit-tested: the numbers on the *Before /
+  after* card (`_before_after`), the graded morphology's amplitude
+  fractions, and the preview's three figures.
 - Packaging — **the dependency floors are raised to versions that work,
   and CI now tests them** (issue #507). `pyproject.toml` declared
   numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed
@@ -185,6 +195,17 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Imports — **`import wrinklefe.elements.hex8` failed when it was the
+  first wrinklefe import.** A script that began with `from
+  wrinklefe.elements.hex8 import Hex8Element` raised `ImportError: cannot
+  import name '_detJ_at_centroid_batch' from partially initialized module`.
+  The element imported `wrinklefe.core`, which imported the mesh, which
+  imported a Jacobian helper back from the half-loaded element module.
+  Importing anything from `wrinklefe.core` first hid it, which is why no
+  test saw it; the documentation build failed on the runs where it happened
+  to import the element first. The helpers now live in a module that
+  imports nothing else from the package, and a test imports each of the 64
+  modules with no other wrinklefe module loaded.
 - Analysis — **fallbacks catch numerical failures, not programming
   errors** (issue #511). Four places caught every `Exception` and carried
   on: the laminate-level failure report, the local and global
