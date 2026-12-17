@@ -85,6 +85,14 @@ version produced a given file.
   artifact).
 
 ### Changed
+- App — **the Export tab's code moved out of the page script into
+  functions** (issue #510, first step). The tab offers exactly what it did:
+  every download and every line of text was compared before and after, for
+  an analytical run, an FE run, the morphology comparison, and the analysis
+  summary with and without an acceptance limit. The builders behind the
+  downloads (`_results_json_payload`, `_retention_csv`, `_comparison_json`,
+  `_summary_inputs`, `_summary_file_stem`) now have unit tests; before,
+  only a full app run could reach that code.
 - Packaging — **the dependency floors are raised to versions that work,
   and CI now tests them** (issue #507). `pyproject.toml` declared
   numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed

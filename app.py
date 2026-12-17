@@ -2992,8 +2992,8 @@ def _assemble_cfg_payload(
 def _app_wrinklefe_version() -> str:
     """Installed package version, or a visible sentinel when unknown.
 
-    Mirrors the Export tab's local lookup; factored out so the comparison
-    CSV can stamp provenance without duplicating the fallback.
+    One lookup for every export that stamps provenance: the results JSON,
+    the analysis summary and the morphology comparison.
     """
     try:
         return version("wrinklefe")
@@ -3630,6 +3630,418 @@ def _render_goalseek_result(
                 result.parameter, float(result.critical_value)
             )
             st.rerun()
+
+
+# ---------------------------------------------------------------------------
+# Export tab (issue #510). The builders come first: each takes the cached
+# payloads and returns the text or document a download carries, so it can be
+# unit-tested without running the page. The ``_render_*`` functions after
+# them are the Streamlit layout.
+# ---------------------------------------------------------------------------
+_SUMMARY_FILE_STEM = "wrinkle_analysis_summary"
+
+
+def _comparison_json(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
+    """The morphology comparison as JSON, with the configuration it shares.
+
+    ``morphology`` is left out of the configuration: it is the one input
+    that differs from row to row.
+    """
+    return json.dumps(
+        {
+            "wrinklefe_version": _app_wrinklefe_version(),
+            "configuration": {
+                k: (list(v) if isinstance(v, tuple) else v)
+                for k, v in dict(cfg_payload).items()
+                if k != "morphology"
+            },
+            "morphologies": rows,
+        },
+        indent=2,
+        default=str,
+    ).encode()
+
+
+def _strip_arrays(obj: Any) -> Any:
+    """Drop numpy arrays and internal AnalysisResults handles so the JSON
+    export stays small.
+
+    Arrays are only useful for the in-app 3D viz; underscore-prefixed keys
+    hold non-JSON-safe Python objects (e.g. the CZM ``_result``) that the
+    export must not attempt to serialise.
+    """
+    if isinstance(obj, dict):
+        return {
+            k: _strip_arrays(v)
+            for k, v in obj.items()
+            if not isinstance(v, np.ndarray)
+            and not (isinstance(k, str) and k.startswith("_"))
+        }
+    if isinstance(obj, list):
+        return [_strip_arrays(v) for v in obj]
+    return obj
+
+
+def _results_json_payload(
+    cfg_payload: tuple,
+    results: dict,
+    *,
+    tool_version: str,
+    timestamp_utc: str,
+) -> dict:
+    """The *Download results as JSON* document: provenance, the run's
+    configuration, and its results without the field arrays."""
+    config = dict(cfg_payload)
+    config["angles"] = list(config.pop("angles_tuple"))
+    config["material"] = dict(config.pop("material_tuple"))
+    return {
+        "meta": {
+            "wrinklefe_version": tool_version,
+            "timestamp_utc": timestamp_utc,
+        },
+        "config": config,
+        "results": _strip_arrays(results),
+    }
+
+
+def _retention_csv(fe: dict) -> str:
+    """FE strength-retention factors as CSV text, one row per criterion.
+
+    The wrinkled laminate's maximum failure index is recovered from the
+    flat baseline's and the retention factor, which is their ratio.
+    """
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        ["criterion", "retention_factor",
+         "pristine_max_fi", "wrinkled_max_fi"]
+    )
+    for crit, ret in fe["retention_factors"].items():
+        base = fe.get("baseline_fi", {}).get(crit)
+        wrinkled = (base / ret) if (base is not None and ret) else None
+        writer.writerow([
+            crit,
+            f"{ret:.6g}",
+            f"{base:.6g}" if base is not None else "",
+            f"{wrinkled:.6g}" if wrinkled is not None else "",
+        ])
+    return buf.getvalue()
+
+
+def _summary_inputs(cfg: dict, results: dict) -> tuple[dict, dict]:
+    """The ``defect`` and ``engineering`` blocks of the analysis summary,
+    read from a run's configuration and its cached results."""
+    material = dict(cfg.get("material_tuple", ()))
+    angles = list(cfg.get("angles_tuple", ()))
+    fe = results.get("fe")
+    defect = {
+        "amplitude_mm": cfg.get("amplitude"),
+        "wavelength_mm": cfg.get("wavelength"),
+        "width_mm": cfg.get("width"),
+        "morphology": cfg.get("morphology"),
+        "loading": cfg.get("loading"),
+        "ply_thickness_mm": cfg.get("ply_thickness"),
+        "n_plies": len(angles),
+        "layup": angles,
+        "material_name": material.get("name"),
+        "manufacturing_process": cfg.get(
+            "manufacturing_process", DEFAULT_MANUFACTURING_PROCESS
+        ),
+    }
+    engineering = {
+        "analytical_knockdown": results.get("analytical_knockdown"),
+        "analytical_strength_MPa": results.get("analytical_strength_MPa"),
+        "damage_index": results.get("damage_index"),
+        "max_angle_deg": results.get("max_angle_deg"),
+        "effective_angle_deg": results.get("effective_angle_deg"),
+        "morphology_factor": results.get("morphology_factor"),
+        "load_path_eccentricity_ratio": results.get(
+            "load_path_eccentricity_ratio"
+        ),
+        "bending_dominated": results.get("bending_dominated"),
+        "bending_bound_applied": results.get("bending_bound_applied"),
+        "governing_bound": results.get("governing_bound"),
+        "bending_knockdown": results.get("bending_knockdown"),
+        "kink_band_knockdown": results.get("kink_band_knockdown"),
+        "analytical_path": results.get("analytical_path"),
+        "fe": (
+            {
+                "modulus_retention": fe.get("modulus_retention"),
+                "modulus_retention_global": fe.get(
+                    "modulus_retention_global"
+                ),
+                "retention_factors": fe.get("retention_factors"),
+                "critical_criterion": fe.get("critical_criterion"),
+                "critical_mode": fe.get("critical_mode"),
+                "critical_ply": fe.get("critical_ply"),
+            }
+            if fe
+            else None
+        ),
+        "progressive": results.get("progressive"),
+    }
+    return defect, engineering
+
+
+def _summary_file_stem(reference: str | None) -> str:
+    """File-name stem for the summary downloads: the reference with its
+    spaces as underscores, or a default when there is none."""
+    return (
+        (reference or _SUMMARY_FILE_STEM).strip().replace(" ", "_")
+        or _SUMMARY_FILE_STEM
+    )
+
+
+def _render_comparison_export() -> None:
+    """Downloads for the morphology comparison (issue #263).
+
+    The comparison exports independently of a single run: it is its own
+    result, and gating it behind "results" would tell a user who has only
+    compared that there is nothing to export when there plainly is.
+    """
+    comparison = st.session_state.get("morph_comparison")
+    cfg_payload = st.session_state.get("morph_comparison_payload")
+    if not comparison or cfg_payload is None:
+        return
+    st.subheader("Morphology comparison")
+    rows = _comparison_rows(comparison)
+    st.download_button(
+        "Download morphology comparison as CSV",
+        data=_comparison_csv(rows, cfg_payload),
+        file_name="wrinklefe_morphology_comparison.csv",
+        mime="text/csv",
+    )
+    st.download_button(
+        "Download morphology comparison as JSON",
+        data=_comparison_json(rows, cfg_payload),
+        file_name="wrinklefe_morphology_comparison.json",
+        mime="application/json",
+    )
+    st.divider()
+
+
+def _render_archive_download(result: Any) -> None:
+    """Download for the full-result archive (issue #277).
+
+    Distinct from the results JSON, which is a report: that one reduces
+    per-Gauss-point fields to summary statistics, this one keeps them, so
+    the run can be reopened later — or handed to a colleague — without
+    re-solving.
+    """
+    try:
+        from wrinklefe.io.archive import (
+            DEFAULT_SUFFIX,
+        )
+        from wrinklefe.io.archive import (
+            save_results as _save_archive,
+        )
+
+        # Encoded once per result, not once per rerun: Streamlit
+        # re-executes the whole script on every widget interaction, and
+        # re-walking a full field graph each time (leaving a temp directory
+        # behind each time) would make simply clicking around the Export
+        # tab expensive.
+        #
+        # Keyed by holding the result object and comparing with ``is``, not
+        # by ``id()``: an id is only unique among live objects, so a freed
+        # result's id could be reused by the next one and serve last run's
+        # bytes under this run's button.
+        cache = st.session_state.get("_archive_bytes")
+        if cache is not None and cache[0] is result:
+            archive_bytes = cache[1]
+        else:
+            with tempfile.TemporaryDirectory() as archive_dir:
+                archive_bytes = _save_archive(
+                    result,
+                    Path(archive_dir) / f"wrinklefe_result{DEFAULT_SUFFIX}",
+                ).read_bytes()
+            # One run's archive at a time: these are megabytes, and only
+            # the current result has a button.
+            st.session_state["_archive_bytes"] = (result, archive_bytes)
+    except Exception as exc:  # noqa: BLE001 — report it
+        st.caption(f"Full-result archive unavailable for this run: {exc}")
+        return
+    st.download_button(
+        "Download full result archive (.wfr, "
+        f"{len(archive_bytes) / 1024:.0f} KB)",
+        data=archive_bytes,
+        file_name=f"wrinklefe_result{DEFAULT_SUFFIX}",
+        mime="application/octet-stream",
+        help=(
+            "The complete result, losslessly: per-Gauss-point "
+            "stress and strain, failure indices and modes, and "
+            "the cohesive fields. Reload it with "
+            "wrinklefe.io.archive.load_results to re-plot or "
+            "post-process without re-solving. Unlike the JSON "
+            "above, no array is reduced to summary statistics."
+        ),
+    )
+
+
+def _render_result_downloads(tool_version: str) -> None:
+    """Downloads for the current run: the results JSON, the full archive,
+    and the retention and per-ply CSVs."""
+    results = st.session_state["results"]
+    cfg_payload = st.session_state["cfg_payload"]
+    timestamp_utc = datetime.now(timezone.utc).isoformat()
+
+    payload = _results_json_payload(
+        cfg_payload,
+        results,
+        tool_version=tool_version,
+        timestamp_utc=timestamp_utc,
+    )
+    st.download_button(
+        "Download results as JSON",
+        data=json.dumps(payload, indent=2).encode(),
+        file_name="wrinklefe_results.json",
+        mime="application/json",
+    )
+
+    archive_result = results.get("_result")
+    if archive_result is not None:
+        _render_archive_download(archive_result)
+
+    fe = results.get("fe")
+    if fe and fe.get("retention_factors"):
+        st.download_button(
+            "Download retention factors as CSV",
+            data=_retention_csv(fe).encode(),
+            file_name="wrinklefe_retention.csv",
+            mime="text/csv",
+        )
+
+    # Per-ply CSV — Pandas-friendly tabular dump matching the
+    # wrinklefe.io.results.export_results_csv schema (issue #2).
+    st.download_button(
+        "Download per-ply results as CSV",
+        data=_per_ply_csv(
+            list(dict(cfg_payload)["angles_tuple"]), fe
+        ).encode(),
+        file_name="wrinklefe_per_ply.csv",
+        mime="text/csv",
+        help=(
+            "Per-ply tabular summary (one row per ply). Schema matches "
+            "wrinklefe.io.results.export_results_csv."
+        ),
+    )
+
+    st.caption(
+        f"WrinkleFE {tool_version} · export timestamp {timestamp_utc}"
+    )
+
+
+def _render_analysis_summary(tool_version: str) -> None:
+    """The analysis validation summary: an attachment for a
+    Nonconformance Report, generated from the current run on request."""
+    st.divider()
+    st.subheader("Analysis validation summary (NCR attachment)")
+    st.caption(
+        "A concise engineering validation of this wrinkle, intended to "
+        "be attached to a Nonconformance Report. It carries the "
+        "geometry, laminate, WrinkleFE analysis, cited criteria, and a "
+        "**non-binding** recommended disposition — no part/serial or "
+        "MRB sign-off (that lives on the NCR itself). It does not issue "
+        "a final disposition; a qualified Material Review Board reviews, "
+        "may modify, and approves the outcome."
+    )
+
+    # Acceptance limit (issue #280). Attached ONLY when the stored
+    # goal-seek converged against exactly the configuration these results
+    # were computed from — an acceptance limit derived for a different
+    # laminate, loading or morphology riding along on an NCR attachment is
+    # a wrong-number-on-a-controlled-document hazard, so the guard is
+    # payload equality, not a heuristic.
+    critical_limit = _critical_limit_block(
+        st.session_state.get("goalseek_result"),
+        st.session_state.get("goalseek_payload"),
+        st.session_state.get("cfg_payload"),
+    )
+    if critical_limit is not None:
+        st.caption(
+            "✓ The acceptance limit found for this exact configuration "
+            f"(**{critical_limit['critical_value']:.4g} "
+            f"{critical_limit['parameter_units'] or ''}** "
+            f"{critical_limit['parameter']}) is included in the "
+            "summary below."
+        )
+    elif st.session_state.get("goalseek_result") is not None:
+        st.caption(
+            "The stored acceptable-limit search is **not** included: it "
+            "either did not converge or was run against different "
+            "inputs. Re-run **Find acceptable limit** and **Run "
+            "analysis** on the same configuration to carry the limit "
+            "onto this attachment."
+        )
+
+    with st.form("summary_form"):
+        reference = st.text_input(
+            "Reference (optional)",
+            placeholder="e.g. NCR no. or part reference",
+        )
+        prepared_by = st.text_input("Prepared by (optional)")
+        notes = st.text_area("Engineering notes (optional)", height=80)
+        submitted = st.form_submit_button("Generate analysis summary")
+    if not submitted:
+        return
+
+    defect, engineering = _summary_inputs(
+        dict(st.session_state["cfg_payload"]), st.session_state["results"]
+    )
+    summary = build_analysis_summary(
+        defect=defect,
+        engineering=engineering,
+        reference=reference,
+        prepared_by=prepared_by,
+        notes=notes,
+        tool_version=tool_version,
+        critical_limit=critical_limit,
+    )
+
+    recommendation = summary["disposition_recommendation"]
+    st.success(
+        f"Severity: **{recommendation['severity']}** · Recommended path "
+        f"(non-binding): {recommendation['recommended_path']}"
+    )
+    summary_md = render_summary_markdown(summary)
+    with st.expander("Preview summary", expanded=True):
+        st.markdown(summary_md)
+
+    stem = _summary_file_stem(reference)
+    as_pdf, as_markdown, as_json = st.columns(3)
+    with as_pdf:
+        st.download_button(
+            "Download summary (PDF)",
+            data=render_summary_pdf(summary),
+            file_name=f"{stem}.pdf",
+            mime="application/pdf",
+        )
+    with as_markdown:
+        st.download_button(
+            "Download summary (Markdown)",
+            data=summary_md.encode(),
+            file_name=f"{stem}.md",
+            mime="text/markdown",
+        )
+    with as_json:
+        st.download_button(
+            "Download summary (JSON)",
+            data=json.dumps(summary, indent=2).encode(),
+            file_name=f"{stem}.json",
+            mime="application/json",
+        )
+
+
+def _render_export_tab() -> None:
+    """The Export tab: the comparison's downloads, then the current run's
+    downloads and its analysis summary."""
+    _render_comparison_export()
+    if "results" not in st.session_state:
+        st.info("Run an analysis to enable export.")
+        return
+    tool_version = _app_wrinklefe_version()
+    _render_result_downloads(tool_version)
+    _render_analysis_summary(tool_version)
 
 
 # ---------------------------------------------------------------------------
@@ -4952,355 +5364,7 @@ with tab_analyze:
         st.text(r["summary"])
 
 with tab_export:
-    # The morphology comparison (issue #263) exports independently of a
-    # single run: it is its own result, and gating it behind "results"
-    # would tell a user who has only compared that there is nothing to
-    # export when there plainly is.
-    _cmp_export = st.session_state.get("morph_comparison")
-    _cmp_export_payload = st.session_state.get("morph_comparison_payload")
-    if _cmp_export and _cmp_export_payload is not None:
-        st.subheader("Morphology comparison")
-        _cmp_export_rows = _comparison_rows(_cmp_export)
-        st.download_button(
-            "Download morphology comparison as CSV",
-            data=_comparison_csv(_cmp_export_rows, _cmp_export_payload),
-            file_name="wrinklefe_morphology_comparison.csv",
-            mime="text/csv",
-        )
-        st.download_button(
-            "Download morphology comparison as JSON",
-            data=json.dumps(
-                {
-                    "wrinklefe_version": _app_wrinklefe_version(),
-                    "configuration": {
-                        k: (list(v) if isinstance(v, tuple) else v)
-                        for k, v in dict(_cmp_export_payload).items()
-                        if k != "morphology"
-                    },
-                    "morphologies": _cmp_export_rows,
-                },
-                indent=2,
-                default=str,
-            ).encode(),
-            file_name="wrinklefe_morphology_comparison.json",
-            mime="application/json",
-        )
-        st.divider()
-
-    if "results" not in st.session_state:
-        st.info("Run an analysis to enable export.")
-    else:
-        try:
-            _wrinklefe_version = version("wrinklefe")
-        except PackageNotFoundError:
-            _wrinklefe_version = "0.0.0+unknown"
-
-        def _strip_arrays(obj):
-            """Drop numpy arrays and internal AnalysisResults handles so
-            the JSON export stays small. Arrays are only useful for the
-            in-app 3D viz; underscore-prefixed keys hold non-JSON-safe
-            Python objects (e.g. the CZM `_result`) that the export must
-            not attempt to serialise."""
-            if isinstance(obj, dict):
-                return {
-                    k: _strip_arrays(v)
-                    for k, v in obj.items()
-                    if not isinstance(v, np.ndarray)
-                    and not (isinstance(k, str) and k.startswith("_"))
-                }
-            if isinstance(obj, list):
-                return [_strip_arrays(v) for v in obj]
-            return obj
-
-        payload = {
-            "meta": {
-                "wrinklefe_version": _wrinklefe_version,
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            },
-            "config": dict(st.session_state["cfg_payload"]),
-            "results": _strip_arrays(st.session_state["results"]),
-        }
-        payload["config"]["angles"] = list(payload["config"].pop("angles_tuple"))
-        payload["config"]["material"] = dict(payload["config"].pop("material_tuple"))
-
-        st.download_button(
-            "Download results as JSON",
-            data=json.dumps(payload, indent=2).encode(),
-            file_name="wrinklefe_results.json",
-            mime="application/json",
-        )
-
-        # Full-result archive (issue #277). Distinct from the JSON above,
-        # which is a report: that one reduces per-Gauss-point fields to
-        # summary statistics, this one keeps them, so the run can be
-        # reopened later — or handed to a colleague — without re-solving.
-        _archive_result = st.session_state["results"].get("_result")
-        if _archive_result is not None:
-            try:
-                from wrinklefe.io.archive import (
-                    DEFAULT_SUFFIX,
-                )
-                from wrinklefe.io.archive import (
-                    save_results as _save_archive,
-                )
-
-                # Encoded once per result, not once per rerun: Streamlit
-                # re-executes the whole script on every widget interaction,
-                # and re-walking a full field graph each time (leaving a temp
-                # directory behind each time) would make simply clicking
-                # around the Export tab expensive.
-                #
-                # Keyed by holding the result object and comparing with
-                # ``is``, not by ``id()``: an id is only unique among live
-                # objects, so a freed result's id could be reused by the next
-                # one and serve last run's bytes under this run's button.
-                _archive_cache = st.session_state.get("_archive_bytes")
-                if (
-                    _archive_cache is not None
-                    and _archive_cache[0] is _archive_result
-                ):
-                    _archive_bytes = _archive_cache[1]
-                else:
-                    with tempfile.TemporaryDirectory() as _archive_dir:
-                        _archive_bytes = _save_archive(
-                            _archive_result,
-                            Path(_archive_dir)
-                            / f"wrinklefe_result{DEFAULT_SUFFIX}",
-                        ).read_bytes()
-                    # One run's archive at a time: these are megabytes, and
-                    # only the current result has a button.
-                    st.session_state["_archive_bytes"] = (
-                        _archive_result, _archive_bytes,
-                    )
-            except Exception as _archive_exc:  # noqa: BLE001 — report it
-                st.caption(
-                    "Full-result archive unavailable for this run: "
-                    f"{_archive_exc}"
-                )
-            else:
-                st.download_button(
-                    "Download full result archive (.wfr, "
-                    f"{len(_archive_bytes) / 1024:.0f} KB)",
-                    data=_archive_bytes,
-                    file_name=f"wrinklefe_result{DEFAULT_SUFFIX}",
-                    mime="application/octet-stream",
-                    help=(
-                        "The complete result, losslessly: per-Gauss-point "
-                        "stress and strain, failure indices and modes, and "
-                        "the cohesive fields. Reload it with "
-                        "wrinklefe.io.archive.load_results to re-plot or "
-                        "post-process without re-solving. Unlike the JSON "
-                        "above, no array is reduced to summary statistics."
-                    ),
-                )
-
-        fe = st.session_state["results"].get("fe")
-        if fe and fe.get("retention_factors"):
-            buf = io.StringIO()
-            writer = csv.writer(buf)
-            writer.writerow(
-                ["criterion", "retention_factor",
-                 "pristine_max_fi", "wrinkled_max_fi"]
-            )
-            for crit, ret in fe["retention_factors"].items():
-                base = fe.get("baseline_fi", {}).get(crit)
-                wrinkled = (base / ret) if (base is not None and ret) else None
-                writer.writerow([
-                    crit,
-                    f"{ret:.6g}",
-                    f"{base:.6g}" if base is not None else "",
-                    f"{wrinkled:.6g}" if wrinkled is not None else "",
-                ])
-            st.download_button(
-                "Download retention factors as CSV",
-                data=buf.getvalue().encode(),
-                file_name="wrinklefe_retention.csv",
-                mime="text/csv",
-            )
-
-        # Per-ply CSV — Pandas-friendly tabular dump matching the
-        # wrinklefe.io.results.export_results_csv schema (issue #2).
-        _per_ply_csv_text = _per_ply_csv(
-            list(dict(st.session_state["cfg_payload"])["angles_tuple"]), fe
-        )
-        st.download_button(
-            "Download per-ply results as CSV",
-            data=_per_ply_csv_text.encode(),
-            file_name="wrinklefe_per_ply.csv",
-            mime="text/csv",
-            help=(
-                "Per-ply tabular summary (one row per ply). Schema matches "
-                "wrinklefe.io.results.export_results_csv."
-            ),
-        )
-
-        st.caption(
-            f"WrinkleFE {_wrinklefe_version} · "
-            f"export timestamp {payload['meta']['timestamp_utc']}"
-        )
-
-        # ------------------------------------------------------------------
-        # Analysis validation summary — NCR attachment
-        # ------------------------------------------------------------------
-        st.divider()
-        st.subheader("Analysis validation summary (NCR attachment)")
-        st.caption(
-            "A concise engineering validation of this wrinkle, intended to "
-            "be attached to a Nonconformance Report. It carries the "
-            "geometry, laminate, WrinkleFE analysis, cited criteria, and a "
-            "**non-binding** recommended disposition — no part/serial or "
-            "MRB sign-off (that lives on the NCR itself). It does not issue "
-            "a final disposition; a qualified Material Review Board reviews, "
-            "may modify, and approves the outcome."
-        )
-
-        _cfg = dict(st.session_state["cfg_payload"])
-        _mat = dict(_cfg.get("material_tuple", ()))
-        _angles = list(_cfg.get("angles_tuple", ()))
-        _res = st.session_state["results"]
-
-        # Acceptance limit (issue #280). Attached ONLY when the stored
-        # goal-seek converged against exactly the configuration these
-        # results were computed from — an acceptance limit derived for a
-        # different laminate, loading or morphology riding along on an NCR
-        # attachment is a wrong-number-on-a-controlled-document hazard, so
-        # the guard is payload equality, not a heuristic.
-        _summary_critical_limit = _critical_limit_block(
-            st.session_state.get("goalseek_result"),
-            st.session_state.get("goalseek_payload"),
-            st.session_state.get("cfg_payload"),
-        )
-        if _summary_critical_limit is not None:
-            st.caption(
-                "✓ The acceptance limit found for this exact configuration "
-                f"(**{_summary_critical_limit['critical_value']:.4g} "
-                f"{_summary_critical_limit['parameter_units'] or ''}** "
-                f"{_summary_critical_limit['parameter']}) is included in the "
-                "summary below."
-            )
-        elif st.session_state.get("goalseek_result") is not None:
-            st.caption(
-                "The stored acceptable-limit search is **not** included: it "
-                "either did not converge or was run against different "
-                "inputs. Re-run **Find acceptable limit** and **Run "
-                "analysis** on the same configuration to carry the limit "
-                "onto this attachment."
-            )
-
-        with st.form("summary_form"):
-            summary_reference = st.text_input(
-                "Reference (optional)",
-                placeholder="e.g. NCR no. or part reference",
-            )
-            summary_prepared_by = st.text_input("Prepared by (optional)")
-            summary_notes = st.text_area(
-                "Engineering notes (optional)", height=80
-            )
-            summary_submit = st.form_submit_button(
-                "Generate analysis summary"
-            )
-
-        if summary_submit:
-            _fe = _res.get("fe")
-            summary = build_analysis_summary(
-                defect={
-                    "amplitude_mm": _cfg.get("amplitude"),
-                    "wavelength_mm": _cfg.get("wavelength"),
-                    "width_mm": _cfg.get("width"),
-                    "morphology": _cfg.get("morphology"),
-                    "loading": _cfg.get("loading"),
-                    "ply_thickness_mm": _cfg.get("ply_thickness"),
-                    "n_plies": len(_angles),
-                    "layup": _angles,
-                    "material_name": _mat.get("name"),
-                    "manufacturing_process": _cfg.get(
-                        "manufacturing_process", DEFAULT_MANUFACTURING_PROCESS
-                    ),
-                },
-                engineering={
-                    "analytical_knockdown": _res.get("analytical_knockdown"),
-                    "analytical_strength_MPa": _res.get(
-                        "analytical_strength_MPa"
-                    ),
-                    "damage_index": _res.get("damage_index"),
-                    "max_angle_deg": _res.get("max_angle_deg"),
-                    "effective_angle_deg": _res.get("effective_angle_deg"),
-                    "morphology_factor": _res.get("morphology_factor"),
-                    "load_path_eccentricity_ratio": _res.get(
-                        "load_path_eccentricity_ratio"
-                    ),
-                    "bending_dominated": _res.get("bending_dominated"),
-                    "bending_bound_applied": _res.get(
-                        "bending_bound_applied"
-                    ),
-                    "governing_bound": _res.get("governing_bound"),
-                    "bending_knockdown": _res.get("bending_knockdown"),
-                    "kink_band_knockdown": _res.get("kink_band_knockdown"),
-                    "analytical_path": _res.get("analytical_path"),
-                    "fe": (
-                        {
-                            "modulus_retention": _fe.get("modulus_retention"),
-                            "modulus_retention_global": _fe.get(
-                                "modulus_retention_global"
-                            ),
-                            "retention_factors": _fe.get(
-                                "retention_factors"
-                            ),
-                            "critical_criterion": _fe.get(
-                                "critical_criterion"
-                            ),
-                            "critical_mode": _fe.get("critical_mode"),
-                            "critical_ply": _fe.get("critical_ply"),
-                        }
-                        if _fe
-                        else None
-                    ),
-                    "progressive": _res.get("progressive"),
-                },
-                reference=summary_reference,
-                prepared_by=summary_prepared_by,
-                notes=summary_notes,
-                tool_version=_wrinklefe_version,
-                critical_limit=_summary_critical_limit,
-            )
-
-            _dr = summary["disposition_recommendation"]
-            st.success(
-                f"Severity: **{_dr['severity']}** · Recommended path "
-                f"(non-binding): {_dr['recommended_path']}"
-            )
-            summary_md = render_summary_markdown(summary)
-            with st.expander("Preview summary", expanded=True):
-                st.markdown(summary_md)
-
-            _fn_base = (
-                (summary_reference or "wrinkle_analysis_summary")
-                .strip()
-                .replace(" ", "_")
-                or "wrinkle_analysis_summary"
-            )
-            dl1, dl2, dl3 = st.columns(3)
-            with dl1:
-                st.download_button(
-                    "Download summary (PDF)",
-                    data=render_summary_pdf(summary),
-                    file_name=f"{_fn_base}.pdf",
-                    mime="application/pdf",
-                )
-            with dl2:
-                st.download_button(
-                    "Download summary (Markdown)",
-                    data=summary_md.encode(),
-                    file_name=f"{_fn_base}.md",
-                    mime="text/markdown",
-                )
-            with dl3:
-                st.download_button(
-                    "Download summary (JSON)",
-                    data=json.dumps(summary, indent=2).encode(),
-                    file_name=f"{_fn_base}.json",
-                    mime="application/json",
-                )
+    _render_export_tab()
 
 
 with tab_help:
