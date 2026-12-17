@@ -126,6 +126,13 @@ jobs:
     # to 98 minutes and gated every merge. The benchmark suite is not run
     # here, and must never be run with `-n`: pytest-benchmark disables
     # itself under xdist.
+    #
+    # `--dist worksteal`: a few validation solves take 10 to 15 minutes
+    # each. The default scheduler hands tests out in batches up front, so
+    # several of them queued on one worker and the job still took 64
+    # minutes. Work stealing lets idle workers take queued tests from a
+    # busy one. Locally on four cores: 38 minutes by default, 24 with
+    # work stealing.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +151,7 @@ jobs:
           pip install -e ".[all,dev]"
 
       - name: Run full test suite
-        run: pytest --tb=short -q -m "not benchmark" -n auto --cov=wrinklefe --cov-report=xml --cov-report=term
+        run: pytest --tb=short -q -m "not benchmark" -n auto --dist worksteal --cov=wrinklefe --cov-report=xml --cov-report=term
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7

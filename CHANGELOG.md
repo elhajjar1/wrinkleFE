@@ -90,7 +90,10 @@ version produced a given file.
   minutes. It and the matrix cells now pass `-n auto` to pytest, using
   `pytest-xdist` (added to the `dev` extra). On four cores the fast lane
   takes about two minutes locally instead of six to eight. The benchmark
-  suite is unchanged and still runs serially.
+  suite is unchanged and still runs serially. `test-full` also uses the
+  work-stealing scheduler: a few validation solves take 10 to 15 minutes
+  each, and the default scheduler queued several on one worker, which
+  left the job at 64 minutes.
 - Meshing — **`WrinkleMesh.to_vtk` and `to_abaqus_inp` call
   `wrinklefe.io.export`.** They were an untested copy of
   `export_vtk` and `export_abaqus_inp` whose header and comment text had
