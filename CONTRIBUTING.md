@@ -207,6 +207,20 @@ benchmark"`) once and owns the coverage upload. Run the full suite
 locally (`pytest`) before opening a PR when your change touches the FE,
 CZM, or analysis paths.
 
+Both lanes run in parallel with
+[`pytest-xdist`](https://pytest-xdist.readthedocs.io/) (in the `dev`
+extra), in CI and locally:
+
+```bash
+pytest -m "not slow" -n auto
+```
+
+On four cores the fast lane takes about two minutes instead of six to
+eight. Tests must therefore not depend on each other's side effects or on
+running in a fixed order: use `tmp_path` for files, and fixtures for
+shared results. Do not pass `-n` to the benchmark suite, which disables
+itself under xdist.
+
 ### Doctests
 
 The `>>>` examples in the source docstrings are executed as tests so a

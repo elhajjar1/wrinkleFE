@@ -51,8 +51,12 @@ jobs:
       # would trip a floor that is perfectly healthy. ``test-full`` is the
       # job the floor is meant to gate. The `--cov` here stays only for
       # the per-cell terminal report.
+      #
+      # `-n auto` runs the tests on every core of the runner
+      # (pytest-xdist, issue #504). pytest-cov combines the workers'
+      # coverage data, so the report is unchanged.
       - name: Run tests
-        run: pytest --tb=short -q -m "not slow" --cov=wrinklefe --cov-report=xml --cov-report=term --cov-fail-under=0
+        run: pytest --tb=short -q -m "not slow" -n auto --cov=wrinklefe --cov-report=xml --cov-report=term --cov-fail-under=0
 
       - name: Check import
         run: python -c "import wrinklefe; print(f'WrinkleFE {wrinklefe.__version__} imported successfully')"
@@ -100,7 +104,7 @@ jobs:
           pip install -e ".[streamlit,dev]"
 
       - name: Run tests
-        run: pytest --tb=short -q -m "not slow" --cov=wrinklefe --cov-report=term --cov-fail-under=0
+        run: pytest --tb=short -q -m "not slow" -n auto --cov=wrinklefe --cov-report=term --cov-fail-under=0
 
       - name: Check import
         run: python -c "import wrinklefe; print(f'WrinkleFE {wrinklefe.__version__} imported successfully')"
@@ -117,6 +121,11 @@ jobs:
     # gates: this run's number is the one the floor was measured against,
     # so no `--cov-fail-under` override appears below (unlike the matrix
     # job above, which opts out).
+    #
+    # `-n auto` (pytest-xdist, issue #504): run serially, this job took 70
+    # to 98 minutes and gated every merge. The benchmark suite is not run
+    # here, and must never be run with `-n`: pytest-benchmark disables
+    # itself under xdist.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -135,7 +144,7 @@ jobs:
           pip install -e ".[all,dev]"
 
       - name: Run full test suite
-        run: pytest --tb=short -q -m "not benchmark" --cov=wrinklefe --cov-report=xml --cov-report=term
+        run: pytest --tb=short -q -m "not benchmark" -n auto --cov=wrinklefe --cov-report=xml --cov-report=term
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
