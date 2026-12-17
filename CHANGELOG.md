@@ -72,6 +72,12 @@ version produced a given file.
   artifact).
 
 ### Changed
+- CI — **the test jobs run in parallel** (issue #504). `test-full`, which
+  gates every merge, ran the whole suite serially and took 70 to 98
+  minutes. It and the matrix cells now pass `-n auto` to pytest, using
+  `pytest-xdist` (added to the `dev` extra). On four cores the fast lane
+  takes about two minutes locally instead of six to eight. The benchmark
+  suite is unchanged and still runs serially.
 - Meshing — **`WrinkleMesh.to_vtk` and `to_abaqus_inp` call
   `wrinklefe.io.export`.** They were an untested copy of
   `export_vtk` and `export_abaqus_inp` whose header and comment text had
