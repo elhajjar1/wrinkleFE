@@ -195,6 +195,17 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Imports — **`import wrinklefe.elements.hex8` failed when it was the
+  first wrinklefe import.** A script that began with `from
+  wrinklefe.elements.hex8 import Hex8Element` raised `ImportError: cannot
+  import name '_detJ_at_centroid_batch' from partially initialized module`.
+  The element imported `wrinklefe.core`, which imported the mesh, which
+  imported a Jacobian helper back from the half-loaded element module.
+  Importing anything from `wrinklefe.core` first hid it, which is why no
+  test saw it; the documentation build failed on the runs where it happened
+  to import the element first. The helpers now live in a module that
+  imports nothing else from the package, and a test imports each of the 64
+  modules with no other wrinklefe module loaded.
 - Analysis — **fallbacks catch numerical failures, not programming
   errors** (issue #511). Four places caught every `Exception` and carried
   on: the laminate-level failure report, the local and global

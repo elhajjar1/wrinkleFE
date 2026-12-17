@@ -41,7 +41,7 @@ from wrinklefe.core.material import MaterialLibrary
 from wrinklefe.core.mesh import MeshData, WrinkleMesh
 from wrinklefe.core.morphology import WrinkleConfiguration
 from wrinklefe.core.wrinkle import GaussianSinusoidal
-from wrinklefe.elements.hex8 import _detJ_at_centroid_batch
+from wrinklefe.elements._hex8_geometry import _detJ_at_centroid_batch
 
 # App defaults reproduced from the issue.
 N_PLIES = 24
