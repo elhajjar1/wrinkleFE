@@ -132,7 +132,10 @@ jobs:
     # several of them queued on one worker and the job still took 64
     # minutes. Work stealing lets idle workers take queued tests from a
     # busy one. Locally on four cores: 38 minutes by default, 24 with
-    # work stealing.
+    # work stealing. On the hosted runner: 64 minutes, then 36.
+    #
+    # `--durations=15` lists the slowest tests in the log. The job cannot
+    # finish faster than its longest test, so that list says what bounds it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -151,7 +154,7 @@ jobs:
           pip install -e ".[all,dev]"
 
       - name: Run full test suite
-        run: pytest --tb=short -q -m "not benchmark" -n auto --dist worksteal --cov=wrinklefe --cov-report=xml --cov-report=term
+        run: pytest --tb=short -q -m "not benchmark" -n auto --dist worksteal --durations=15 --cov=wrinklefe --cov-report=xml --cov-report=term
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
