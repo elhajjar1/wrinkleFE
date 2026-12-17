@@ -15,6 +15,39 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Failure report — **per-ply first-ply failure of the wrinkled laminate,
+  from the FE field.** The per-ply table and the app's per-ply chart
+  described only the flat laminate by lamination theory, which is the
+  same for any wrinkle. `AnalysisResults` gains `fe_failure_report`, built
+  from the wrinkled FE stress field at the applied load, and
+  `fe_failure_report_pristine`, the same for the flat FE baseline the
+  retention factors are formed against. For each ply they give:
+  - the largest element failure index (the element mean over its Gauss
+    points, the measure `retention_factors` uses, so the ratio of the two
+    maxima is the retention factor);
+  - its failure mode;
+  - the factor on the applied load at which the ply first fails, found by
+    scaling the stress field rather than as `1 / FI`.
+
+  For the default quasi-isotropic example at 1% compression, the first
+  ply fails at a load factor of 0.54 in the wrinkled laminate, against
+  0.68 for the flat FE baseline and 0.70 by lamination theory.
+
+  Where they appear:
+  - JSON export (schema 1.9): a `fe_first_ply_failure` block with
+    `wrinkled` and `pristine` entries, and `fe_max_FI`, `fe_min_RF`,
+    `fe_critical_mode`, `fe_critical_criterion`, `fe_pristine_max_FI` and
+    `fe_pristine_min_RF` in each `per_ply` row.
+  - Per-ply CSV: the same six columns, appended after the existing ones.
+  - App: a "Per-ply failure index, wrinkled laminate (FE)" chart with the
+    flat baseline beside each ply, and the first ply failure of each. The
+    lamination-theory chart moves into an expander.
+  - Archive: format 1.4 stores both reports.
+
+  `LaminateFailureReport` also gains `ply_failure_modes`, so the per-ply
+  `critical_mode` is now given for every ply, not only the first- and
+  last-failing ones. The two reports add about 0.5 s to an FE run,
+  whatever the mesh size.
 - `tool_flat` — **a core that decays toward the free face** (issue
   #469): `AnalysisConfig.tool_flat_free_face_fraction` (CLI
   `--tool-flat-free-face-fraction`), default 1.0, the unchanged
@@ -241,6 +274,57 @@ version produced a given file.
   field about 30% slower. The analysis uses LaRC05, so its results and the
   validation numbers are unchanged; anyone calling `PuckCriterion`
   directly will get different indices.
+- Reserve factors — **Hashin reports the first mode to fail, and the
+  per-ply export reports the reserve factor, not `1 / FI`.** A reserve
+  factor is the factor by which the load can be scaled before failure, so
+  scaling the stress by it must put the failure index at exactly 1. A new
+  test checks that for every criterion, and two things failed it:
+  - `HashinCriterion` took the reserve factor of whichever mode had the
+    largest index at the applied load. Matrix compression is not linear in
+    the load, so it can fail first while a fibre mode looks dominant. In
+    22 of 400 random stress states the reported value was too high; in one
+    it was 6.76 where the index at that load was already 4.2. It is now
+    the smallest value over the four modes. The failure index and the
+    reported mode are unchanged.
+  - The per-ply `min_RF` column of the JSON and CSV exports, and of the
+    app's per-ply CSV, was `1 / max_FI`. That holds only for an index
+    linear in the load, which LaRC05 fibre kinking (the analysis default)
+    is not: the default analysis exported 232 where the reserve factor is
+    198. The column now carries the value from the failure report.
+
+  `LaminateFailureReport` gains `ply_reserve_factors`, per criterion and
+  ply, and the archive format goes to 1.3 to store it. An archive written
+  before that loads with none, and the export then falls back to `1 / FI`.
+  The top-level `load_factor`, the failure indices and the knockdowns are
+  unchanged.
+- Failure report — **the laminate-level first-ply-failure report is
+  evaluated at the applied load.** `AnalysisResults.failure_report` feeds
+  the JSON export's `load_factor`, `first_ply_failure` and `per_ply` rows,
+  the per-ply CSV, and the app's per-ply failure-index chart. Its load was
+  a nominal `Nx = applied_strain × 1000` N/mm, marked "approximate" in the
+  code. For the default laminate that is −10 N/mm where 1% strain implies
+  −2833 N/mm. So the exported load factor was 198 and the per-ply indices
+  about 0.004, and neither referred to the applied strain. With
+  `load_state` set, the report ignored it.
+
+  The load is now the uniaxial resultant that strains the laminate's
+  mid-plane by `applied_strain` (`Nx = applied_strain / a11`, with `a11`
+  from the inverse ABD matrix), or the `load_state` when one is given. The
+  default analysis now reports a load factor of 0.70: the pristine
+  laminate's first ply fails, by fibre kinking, at 0.70% strain. For a
+  unidirectional laminate the factor equals `Xc / (E1 × strain)` to 1e-6.
+
+  The report describes the **flat (pristine) laminate**, by classical
+  lamination theory. It never included the wrinkle and still does not: the
+  same laminate gives the same report for any wrinkle. The docstrings, the
+  README and the app now say so, and `first_ply_failure` gains a `basis`
+  key (`"pristine_laminate_clt"`; JSON schema 1.8). The values of
+  `load_factor`, `first_ply_failure` and `per_ply` therefore change for
+  every FE run. The knockdowns, the retention factors and the validation
+  numbers do not. On a thermal run the cure residual stress used to
+  dominate the tiny nominal load, so every such run reported the
+  thermal-only result (matrix tension at 3.62); it now reports the
+  combined state (fibre kinking at 0.66 for the README example).
 - Plotting — **the `wrinklefe.viz` plotting functions no longer change the
   user's global matplotlib settings.** Every plotting function in
   `plots_2d` and `plots_3d` called `set_publication_style()`, which

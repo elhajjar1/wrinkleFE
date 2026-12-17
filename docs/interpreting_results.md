@@ -41,7 +41,7 @@ It does **not** mean:
   measurement on all nine multidirectional coupons, by up to about
   240%, and 94% to 98% below it on the UD ones. The structured results
   JSON (`wrinklefe.io.results`, or `--json-schema structured` on the
-  CLI; currently schema 1.7) flags it
+  CLI; currently schema 1.9) flags it
   (`analytical_onset_validated: false` and `analytical_onset_caveat`,
   since schema 1.7);
 - a UD compression prediction that is scale-aware. The angle-based
@@ -554,6 +554,59 @@ retained strength by up to +92% on Datasets A, C and D (see
 embedded wrinkle under flat surfaces no FE strength path is offered
 (issue #453). The app and the NCR summary print this warning next to the
 number.
+
+### `failure_report` — first-ply failure of the pristine laminate
+
+`AnalysisResults.failure_report` is a classical-lamination-theory check
+of the **flat (pristine) laminate** at the applied load. It feeds the
+structured JSON's `load_factor`, `first_ply_failure` and `per_ply` rows,
+the per-ply CSV, and the app's "Per-ply failure index, pristine laminate"
+chart.
+
+- The load is the uniaxial resultant that strains the laminate's
+  mid-plane by `applied_strain`, or the `load_state` when one is set.
+- `load_factor` is the factor on that load at which the first ply fails.
+  A value of 0.70 at the default 1% compression means the pristine
+  laminate's first ply fails at 0.70% strain.
+- `min_RF` in each per-ply row is that ply's own load factor. It is not
+  `1 / max_FI` when the governing index is not linear in the load, as for
+  LaRC05 fibre kinking.
+- With a thermal load (`delta_T`), the cure residual stress is superposed
+  and the factor scales the combined stress.
+
+It does **not** include the wrinkle: the same laminate gives the same
+report for any wrinkle. For the wrinkled laminate, read
+`fe_failure_report`, below. The report is absent (`None`, and
+`first_ply_failure` is `null`) on an analytical-only run without a
+thermal load; the JSON's top-level `load_factor` then carries the
+analytical knockdown instead, which is a different quantity.
+
+### `fe_failure_report` — first-ply failure of the wrinkled laminate
+
+`AnalysisResults.fe_failure_report` is the per-ply result for the part as
+modelled, from the FE stress field at the applied load.
+`fe_failure_report_pristine` is the same for the flat FE baseline. They
+feed the structured JSON's `fe_first_ply_failure` block (`wrinkled` and
+`pristine`), the `fe_` keys of each `per_ply` row, the `fe_` columns of
+the per-ply CSV, and the app's "Per-ply failure index, wrinkled laminate
+(FE)" chart.
+
+- The per-ply failure index is the largest element value in the ply,
+  where an element's value is the mean over its Gauss points. This is the
+  measure `retention_factors` uses: for each criterion, the pristine
+  maximum over the wrinkled maximum is the retention factor.
+- The per-ply load factor (`fe_min_RF`) is the factor on the applied load
+  at which that ply's first element fails. It is found by scaling the
+  stress field, not as `1 / FI`.
+- `fe_first_ply_failure.wrinkled.load_factor` is the smallest of those:
+  the factor on the applied strain at which the wrinkled laminate's first
+  ply fails. Compare it with `pristine.load_factor`, not with the
+  lamination-theory `load_factor`: the two FE values share the same mesh,
+  free edges and loaded ends.
+
+The caveats on FE strength above apply to these numbers too. They are
+first-ply quantities from a linear solve, and a first failure at a loaded
+end of the model reflects the boundary condition, not the wrinkle.
 
 ### `progressive_knockdown` — ultimate strength from load-stepping FE
 

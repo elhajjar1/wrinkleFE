@@ -278,6 +278,14 @@ class TestExportResultsCSV:
                 "min_RF",
                 "critical_mode",
                 "critical_criterion",
+                # Appended in schema 1.9: the wrinkled laminate and its
+                # flat baseline from the FE field.
+                "fe_max_FI",
+                "fe_min_RF",
+                "fe_critical_mode",
+                "fe_critical_criterion",
+                "fe_pristine_max_FI",
+                "fe_pristine_min_RF",
             ]
 
     def test_dictreader_parses_cleanly(self, fe_result, tmp_path):
@@ -447,6 +455,14 @@ INTENTIONALLY_UNEXPORTED = {
     "laminate": "Laminate object; layup captured under config.angles",
     "field_results": "heavy FE fields; summarised as fe.stress_field_summary",
     "failure_report": "LaminateFailureReport; flattened into per_ply/first_ply_failure",
+    "fe_failure_report": (
+        "LaminateFailureReport from the wrinkled FE field; flattened into "
+        "the per_ply fe_* keys and fe_first_ply_failure.wrinkled"
+    ),
+    "fe_failure_report_pristine": (
+        "the same for the flat FE baseline; flattened into the per_ply "
+        "fe_pristine_* keys and fe_first_ply_failure.pristine"
+    ),
     "failure_indices": "per-criterion FE failure-index arrays (large)",
     "failure_modes": "per-criterion failure-mode string arrays (large)",
     "baseline_fi": "pristine per-criterion max FI; retention-calc intermediate",

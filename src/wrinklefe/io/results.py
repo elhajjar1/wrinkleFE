@@ -44,7 +44,10 @@ will be removed in 2.0, leaving this as the one JSON export (see
 from __future__ import annotations
 
 import csv
+import io
 import json
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -88,8 +91,19 @@ if TYPE_CHECKING:
 #: margin on the analytical knockdown, its regime and the number of
 #: validation cases behind it (issue #455). 1.7 added the ``analytical``
 #: keys ``analytical_onset_validated`` and ``analytical_onset_caveat``:
-#: the onset estimate is unvalidated (issue #463).
-SCHEMA_VERSION = "1.7"
+#: the onset estimate is unvalidated (issue #463). 1.8 added
+#: ``first_ply_failure.basis``. From 1.8, ``load_factor``,
+#: ``first_ply_failure`` and the ``per_ply`` rows are evaluated at the
+#: applied load; before, they used a nominal load of
+#: ``applied_strain * 1000`` N/mm, so their values differ. 1.9 added the
+#: ``fe_first_ply_failure`` block and the per-ply ``fe_*`` keys: the
+#: wrinkled laminate and its flat baseline from the FE stress field. From
+#: 1.9 the per-ply ``critical_mode`` is given for every ply, not only the
+#: first- and last-failing ones.
+SCHEMA_VERSION = "1.9"
+
+#: What ``first_ply_failure`` and the ``per_ply`` rows describe.
+FIRST_PLY_FAILURE_BASIS = "pristine_laminate_clt"
 
 #: 1D arrays at or below this length are serialised in full; longer
 #: arrays are reduced to {min, max, mean, p95}.  A few-hundred-element
@@ -193,78 +207,326 @@ def _config_to_dict(cfg: AnalysisConfig) -> dict:
     return out
 
 
-def _per_ply_rows(results: AnalysisResults) -> list[dict]:
-    """Build the per-ply summary table.
+def ply_min_reserve_factor(
+    ply: int,
+    failure_indices: Mapping[str, Sequence[float] | np.ndarray],
+    reserve_factors: (
+        Mapping[str, Sequence[float | None] | np.ndarray] | None
+    ) = None,
+) -> float | None:
+    """Smallest reserve factor of one ply across the criteria.
 
-    One row per ply with:
-        index, angle_deg, max_FI, min_RF, critical_mode, critical_criterion
+    The reserve factor is the factor by which the load can be scaled
+    before the ply fails.  It is taken from *reserve_factors* (see
+    :attr:`~wrinklefe.failure.evaluator.LaminateFailureReport.ply_reserve_factors`).
+    ``1 / FI`` is used only for a criterion that has no entry there: it is
+    the reserve factor only when the index is linear in the load, which
+    LaRC05 fibre kinking, for one, is not.
 
-    If no failure_report is attached (e.g. ``analytical_only=True``) only
-    ``index`` and ``angle_deg`` are populated — the FI / mode columns are
-    written as ``None`` (JSON ``null``) so the schema is stable.
+    Parameters
+    ----------
+    ply : int
+        Ply index.
+    failure_indices, reserve_factors : mapping of str to sequence
+        Per-ply values for each criterion name.  A reserve factor may be
+        ``None`` (an infinite one stored JSON-safely); it is skipped.
+
+    Returns
+    -------
+    float or None
+        ``None`` when no criterion gives a finite positive value (an
+        unloaded ply has an infinite reserve factor), which keeps the JSON
+        and CSV exports free of ``inf``.
     """
-    cfg = results.config
-    angles = list(cfg.angles or [])
-    n_plies = len(angles)
+    reserve_factors = reserve_factors or {}
+    best = math.inf
+    for name, fi_values in failure_indices.items():
+        rf_values = reserve_factors.get(name)
+        if rf_values is not None and ply < len(rf_values):
+            value = rf_values[ply]
+            if value is None:
+                continue
+            rf = float(value)
+        elif ply < len(fi_values) and fi_values[ply] > 0:
+            rf = 1.0 / float(fi_values[ply])
+        else:
+            continue
+        if math.isfinite(rf) and 0.0 < rf < best:
+            best = rf
+    return best if math.isfinite(best) else None
 
+
+def _report_field(report: Any, name: str) -> Any:
+    """A failure report's field, from the dataclass or a plain mapping."""
+    if report is None:
+        return None
+    if isinstance(report, Mapping):
+        return report.get(name)
+    return getattr(report, name, None)
+
+
+def failure_report_plain(report: Any) -> dict | None:
+    """A failure report's per-ply content as plain, JSON-safe values.
+
+    For callers that cache or serialise a report without the dataclass
+    (the web app).  Lists replace arrays, and an infinite reserve factor
+    (an unloaded ply) becomes ``None``, because JSON has no infinity.
+    :func:`ply_failure_summary` and :func:`per_ply_rows` accept the result
+    wherever they accept a report.
+
+    Returns
+    -------
+    dict or None
+        ``ply_failure_indices``, ``ply_reserve_factors``,
+        ``ply_failure_modes``, ``critical_criterion``, ``critical_mode``,
+        ``critical_ply`` and ``load_factor`` (of the critical criterion's
+        first ply failure).  ``None`` for no report.
+    """
+    if report is None:
+        return None
+
+    def finite_or_none(value: Any) -> float | None:
+        return float(value) if value is not None and np.isfinite(value) else None
+
+    criterion = _report_field(report, "critical_criterion") or None
+    fpf = (_report_field(report, "fpf") or {}).get(criterion, {})
+    ply = _report_field(report, "critical_ply")
+    return {
+        "ply_failure_indices": {
+            name: [float(v) for v in np.asarray(arr, dtype=float).ravel()]
+            for name, arr in (
+                _report_field(report, "ply_failure_indices") or {}
+            ).items()
+        },
+        "ply_reserve_factors": {
+            name: [
+                finite_or_none(v)
+                for v in np.asarray(arr, dtype=float).ravel()
+            ]
+            for name, arr in (
+                _report_field(report, "ply_reserve_factors") or {}
+            ).items()
+        },
+        "ply_failure_modes": {
+            name: [str(m) for m in modes]
+            for name, modes in (
+                _report_field(report, "ply_failure_modes") or {}
+            ).items()
+        },
+        "critical_criterion": criterion,
+        "critical_mode": _report_field(report, "critical_mode") or None,
+        "critical_ply": int(ply) if criterion and ply is not None else None,
+        "load_factor": finite_or_none(fpf.get("load_factor")),
+    }
+
+
+def ply_failure_summary(report: Any, ply: int) -> dict:
+    """One ply's worst case in a failure report.
+
+    Parameters
+    ----------
+    report : LaminateFailureReport, mapping or None
+        A report, or a plain mapping with the same field names (the app
+        caches its results that way).
+    ply : int
+        Ply index.
+
+    Returns
+    -------
+    dict
+        ``max_FI`` (largest failure index across the criteria),
+        ``min_RF`` (smallest reserve factor, see
+        :func:`ply_min_reserve_factor`), ``critical_criterion`` (the
+        criterion with the largest index) and ``critical_mode`` (its
+        failure mode).  All ``None`` when the report has nothing for the
+        ply.  ``min_RF`` is not ``1 / max_FI`` unless the governing index
+        is linear in the load.
+    """
+    row: dict = {
+        "max_FI": None,
+        "min_RF": None,
+        "critical_mode": None,
+        "critical_criterion": None,
+    }
+    per_ply_fi = {
+        name: np.asarray(arr, dtype=np.float64).ravel()
+        for name, arr in (
+            _report_field(report, "ply_failure_indices") or {}
+        ).items()
+    }
+    if not per_ply_fi:
+        return row
+    crit_best = None
+    fi_best = -np.inf
+    for name, fi_arr in per_ply_fi.items():
+        if ply < fi_arr.size and fi_arr[ply] > fi_best:
+            fi_best = float(fi_arr[ply])
+            crit_best = name
+    if crit_best is None or not np.isfinite(fi_best):
+        return row
+
+    row["max_FI"] = fi_best
+    row["min_RF"] = ply_min_reserve_factor(
+        ply, per_ply_fi, _report_field(report, "ply_reserve_factors") or {},
+    )
+    row["critical_criterion"] = crit_best
+
+    modes = (_report_field(report, "ply_failure_modes") or {}).get(crit_best)
+    if modes is not None and ply < len(modes):
+        row["critical_mode"] = str(modes[ply]) or None
+        return row
+    # A report without per-ply modes records the mode only for its
+    # first- and last-ply-failure plies, and for its critical ply.
+    for block in ("fpf", "lpf"):
+        entry = (_report_field(report, block) or {}).get(crit_best, {})
+        if entry.get("ply") == ply:
+            row["critical_mode"] = entry.get("mode") or None
+            return row
+    if (
+        _report_field(report, "critical_criterion") == crit_best
+        and _report_field(report, "critical_ply") == ply
+    ):
+        row["critical_mode"] = _report_field(report, "critical_mode") or None
+    return row
+
+
+#: Per-ply keys describing the wrinkled laminate and its flat baseline,
+#: both from the FE stress field.
+_FE_PLY_KEYS = (
+    "fe_max_FI",
+    "fe_min_RF",
+    "fe_critical_mode",
+    "fe_critical_criterion",
+    "fe_pristine_max_FI",
+    "fe_pristine_min_RF",
+)
+
+
+def per_ply_rows(
+    angles: Sequence[float],
+    clt_report: Any = None,
+    fe_report: Any = None,
+    fe_pristine_report: Any = None,
+) -> list[dict]:
+    """Build the per-ply summary table from the failure reports.
+
+    One row per ply:
+
+    - ``index``, ``angle_deg``.
+    - ``max_FI``, ``min_RF``, ``critical_mode``, ``critical_criterion``:
+      the **flat (pristine) laminate** at the applied load, by classical
+      lamination theory (*clt_report*).  No wrinkle.
+    - ``fe_max_FI``, ``fe_min_RF``, ``fe_critical_mode``,
+      ``fe_critical_criterion``: the **wrinkled laminate**, from the FE
+      stress field (*fe_report*).  The index is the largest element mean
+      in the ply.
+    - ``fe_pristine_max_FI``, ``fe_pristine_min_RF``: the flat FE baseline
+      (*fe_pristine_report*), to compare the wrinkled values with like for
+      like.
+
+    A reserve factor is the factor on the applied load at which the ply
+    first fails.  A value is ``None`` (JSON ``null``) when its report is
+    missing, so the shape is stable: on an analytical-only run only
+    ``index`` and ``angle_deg`` are populated.
+    """
     rows: list[dict] = []
-    rep = results.failure_report
-
-    # Pre-collect per-criterion FI arrays so we can find the worst across
-    # all criteria for each ply.
-    per_ply_fi: dict[str, np.ndarray] = {}
-    if rep is not None and getattr(rep, "ply_failure_indices", None):
-        for crit_name, arr in rep.ply_failure_indices.items():
-            per_ply_fi[crit_name] = np.asarray(arr, dtype=np.float64).ravel()
-
-    for k in range(n_plies):
-        row: dict = {
-            "index": int(k),
-            "angle_deg": _f(angles[k]),
-            "max_FI": None,
-            "min_RF": None,
-            "critical_mode": None,
-            "critical_criterion": None,
-        }
-        if per_ply_fi:
-            # Worst (largest) FI across criteria for this ply.
-            crit_best = None
-            fi_best = -np.inf
-            for crit_name, fi_arr in per_ply_fi.items():
-                if k < fi_arr.size and fi_arr[k] > fi_best:
-                    fi_best = float(fi_arr[k])
-                    crit_best = crit_name
-            if crit_best is not None and np.isfinite(fi_best):
-                row["max_FI"] = fi_best
-                # Reserve factor = 1 / FI for linear criteria; fall back
-                # to None when FI is zero (infinite RF) to keep the CSV
-                # round-trippable through csv.DictReader.
-                row["min_RF"] = (1.0 / fi_best) if fi_best > 0 else None
-                row["critical_criterion"] = crit_best
-                # Mode: pull from the FPF/LPF dict if available; the
-                # LaminateFailureReport stores per-criterion FPF/LPF
-                # which is keyed by criterion, not by ply, so we only
-                # populate the mode when the ply happens to be the FPF
-                # ply for that criterion.
-                fpf = (getattr(rep, "fpf", {}) or {}).get(crit_best, {})
-                if fpf.get("ply") == k:
-                    row["critical_mode"] = fpf.get("mode") or None
-                else:
-                    lpf = (getattr(rep, "lpf", {}) or {}).get(crit_best, {})
-                    if lpf.get("ply") == k:
-                        row["critical_mode"] = lpf.get("mode") or None
+    for k, angle in enumerate(angles):
+        row: dict = {"index": int(k), "angle_deg": _f(angle)}
+        row.update(ply_failure_summary(clt_report, k))
+        wrinkled = ply_failure_summary(fe_report, k)
+        pristine = ply_failure_summary(fe_pristine_report, k)
+        row["fe_max_FI"] = wrinkled["max_FI"]
+        row["fe_min_RF"] = wrinkled["min_RF"]
+        row["fe_critical_mode"] = wrinkled["critical_mode"]
+        row["fe_critical_criterion"] = wrinkled["critical_criterion"]
+        row["fe_pristine_max_FI"] = pristine["max_FI"]
+        row["fe_pristine_min_RF"] = pristine["min_RF"]
         rows.append(row)
     return rows
 
 
+def _per_ply_rows(results: AnalysisResults) -> list[dict]:
+    """:func:`per_ply_rows` for an :class:`AnalysisResults`."""
+    return per_ply_rows(
+        list(results.config.angles or []),
+        results.failure_report,
+        results.fe_failure_report,
+        results.fe_failure_report_pristine,
+    )
+
+
+def per_ply_csv_text(rows: Sequence[Mapping[str, Any]]) -> str:
+    """The per-ply table as CSV text, in :data:`_CSV_COLUMNS` order."""
+    def cell(value: Any) -> Any:
+        if value is None:
+            return ""
+        if isinstance(value, float):
+            return f"{value:.10g}"
+        return value
+
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=_CSV_COLUMNS)
+    writer.writeheader()
+    for r in rows:
+        out = {"ply_index": r["index"], "angle_deg": r["angle_deg"]}
+        for key in _CSV_COLUMNS[2:]:
+            out[key] = cell(r.get(key))
+        writer.writerow(out)
+    return buf.getvalue()
+
+
+def _fe_first_ply_failure(results: AnalysisResults) -> dict | None:
+    """First-ply failure of the wrinkled laminate and its flat FE baseline.
+
+    ``None`` without an FE solve.  Each entry names its ``basis``.  The
+    ``load_factor`` is the factor on the applied load at which the first
+    ply fails; ``failure_index`` is that ply's largest element index at
+    the applied load.
+    """
+    def block(report: Any, basis: str) -> dict | None:
+        if report is None or not getattr(report, "fpf", None):
+            return None
+        crit = report.critical_criterion or next(iter(report.fpf))
+        data = report.fpf.get(crit, {})
+        factor = data.get("load_factor")
+        return {
+            "basis": basis,
+            "criterion": crit,
+            "ply_index": int(data.get("ply", report.critical_ply or 0)),
+            "mode": data.get("mode") or None,
+            "failure_index": _f(data.get("fi", 0.0)),
+            "load_factor": (
+                _f(factor) if factor is not None and np.isfinite(factor)
+                else None
+            ),
+        }
+
+    wrinkled = block(results.fe_failure_report, "wrinkled_laminate_fe")
+    if wrinkled is None:
+        return None
+    return {
+        "wrinkled": wrinkled,
+        "pristine": block(
+            results.fe_failure_report_pristine, "pristine_laminate_fe"
+        ),
+    }
+
+
 def _first_ply_failure(results: AnalysisResults) -> dict | None:
-    """First-ply failure summary across all criteria (lowest load factor)."""
+    """First-ply failure summary across all criteria (lowest load factor).
+
+    This is the **flat (pristine) laminate** at the applied load, by
+    classical lamination theory: ``basis`` says so in the document.  The
+    load factor is the factor on the applied strain (or ``load_state``) at
+    which the first ply fails.  It does not include the wrinkle.
+    """
     rep = results.failure_report
     if rep is None or not getattr(rep, "fpf", None):
         return None
     crit = rep.critical_criterion or next(iter(rep.fpf))
     data = rep.fpf.get(crit, {})
     return {
+        "basis": FIRST_PLY_FAILURE_BASIS,
         "criterion": crit,
         "ply_index": int(data.get("ply", rep.critical_ply or 0)),
         "mode": data.get("mode") or rep.critical_mode or None,
@@ -337,10 +599,15 @@ def _knockdown_factors(results: AnalysisResults) -> dict:
 def _load_factor(results: AnalysisResults) -> float:
     """Top-level "load factor" surfaced in the export.
 
-    For a wrinkled laminate the most useful single number is the FPF
-    load factor from the failure report.  When no FE/failure report is
-    available (analytical_only runs) we fall back to the analytical
-    knockdown so the field is always populated.
+    With a failure report, this is the first-ply-failure load factor of
+    the **pristine laminate** at the applied load (see
+    :func:`_first_ply_failure`): the factor on the applied strain at which
+    the flat laminate's first ply fails.  It does not include the wrinkle.
+
+    Without one (an analytical-only run with no thermal load) the field
+    falls back to the analytical knockdown so that it is always populated.
+    That is a different quantity, so read ``first_ply_failure``: it is
+    ``null`` exactly when this fallback is in use.
     """
     rep = results.failure_report
     if rep is not None and getattr(rep, "fpf", None):
@@ -466,6 +733,7 @@ def results_to_dict(results: AnalysisResults) -> dict:
         # knockdown and is read from the shipped, ledger-fitted table.
         "validation_margin": _validation_margin(results),
         "first_ply_failure": _first_ply_failure(results),
+        "fe_first_ply_failure": _fe_first_ply_failure(results),
         "per_ply": _per_ply_rows(results),
         "knockdown_factors": _knockdown_factors(results),
     }
@@ -558,6 +826,7 @@ def export_results_json(
 
 
 # CSV column order — kept stable so downstream consumers can pin to it.
+# New columns are appended, never inserted.
 _CSV_COLUMNS = (
     "ply_index",
     "angle_deg",
@@ -565,6 +834,7 @@ _CSV_COLUMNS = (
     "min_RF",
     "critical_mode",
     "critical_criterion",
+    *_FE_PLY_KEYS,
 )
 
 
@@ -576,12 +846,23 @@ def export_results_csv(
 
     Columns
     -------
-    ``ply_index, angle_deg, max_FI, min_RF, critical_mode, critical_criterion``
+    ``ply_index, angle_deg, max_FI, min_RF, critical_mode,
+    critical_criterion, fe_max_FI, fe_min_RF, fe_critical_mode,
+    fe_critical_criterion, fe_pristine_max_FI, fe_pristine_min_RF``
 
-    The row count equals ``len(results.config.angles)``.  When no
-    failure report is attached (e.g. ``analytical_only=True``) the FI /
-    mode columns are written as empty strings, but the table shape is
-    preserved.
+    See :func:`per_ply_rows` for what each means.  In short: the first
+    four result columns are the flat (pristine) laminate by lamination
+    theory, the ``fe_`` columns the wrinkled laminate from the FE field,
+    and the ``fe_pristine_`` columns the flat FE baseline.
+
+    The row count equals ``len(results.config.angles)``.  A column whose
+    report is missing (all result columns on an analytical-only run) is
+    written as empty strings, so the table shape is preserved.
+
+    A reserve factor (``min_RF``) is the factor on the applied load at
+    which the ply first fails.  It equals ``1 / max_FI`` only when the
+    governing index is linear in the load, which LaRC05 fibre kinking is
+    not.  It is empty for an unloaded ply.
 
     Parameters
     ----------
@@ -594,22 +875,7 @@ def export_results_csv(
     --------
     export_results_json : Structured JSON export with all numeric scalars.
     """
-    rows = _per_ply_rows(results)
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=_CSV_COLUMNS)
-        writer.writeheader()
-        for r in rows:
-            writer.writerow({
-                "ply_index": r["index"],
-                "angle_deg": r["angle_deg"],
-                "max_FI": (
-                    f"{r['max_FI']:.10g}" if r["max_FI"] is not None else ""
-                ),
-                "min_RF": (
-                    f"{r['min_RF']:.10g}" if r["min_RF"] is not None else ""
-                ),
-                "critical_mode": r["critical_mode"] or "",
-                "critical_criterion": r["critical_criterion"] or "",
-            })
+        fh.write(per_ply_csv_text(_per_ply_rows(results)))

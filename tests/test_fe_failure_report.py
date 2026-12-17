@@ -1,0 +1,346 @@
+"""Per-ply first-ply failure of the wrinkled laminate, from the FE field.
+
+``AnalysisResults.failure_report`` is the flat laminate by lamination
+theory: it gives the same per-ply table for any wrinkle.  The per-ply
+answer for the part as modelled is ``fe_failure_report``, built from the
+wrinkled FE stress field, with ``fe_failure_report_pristine`` the same for
+the flat FE baseline the retention factors are formed against.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import warnings
+
+import numpy as np
+import pytest
+
+from wrinklefe.analysis import (
+    _FE_REPORT_CANDIDATES,
+    AnalysisConfig,
+    WrinkleAnalysis,
+    _fe_failure_report,
+)
+from wrinklefe.core.laminate import Laminate, LoadState
+from wrinklefe.core.material import MaterialLibrary
+from wrinklefe.failure.evaluator import FailureEvaluator
+from wrinklefe.failure.larc05 import LaRC05Criterion
+from wrinklefe.failure.max_stress import MaxStressCriterion
+from wrinklefe.io.results import (
+    failure_report_plain,
+    per_ply_csv_text,
+    per_ply_rows,
+    ply_failure_summary,
+    results_to_dict,
+)
+
+QI = [0, 45, -45, 90, 90, -45, 45, 0]
+
+
+def _run(**kwargs):
+    base = dict(amplitude=0.366, wavelength=16.0, width=12.0, angles=QI,
+                material=MaterialLibrary().get("IM7_8552"),
+                ply_thickness=0.183, nx=24, ny=4)
+    base.update(kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        analysis = WrinkleAnalysis(AnalysisConfig(**base))
+        return analysis, analysis.run(analytical_only=False)
+
+
+@pytest.fixture(scope="module")
+def wrinkled():
+    return _run()
+
+
+@pytest.fixture(scope="module")
+def material():
+    return MaterialLibrary().get("IM7_8552")
+
+
+def _field(evaluator, stress, materials, ids):
+    fi, modes = evaluator.evaluate_field(stress, materials, ids)
+    return fi, modes
+
+
+# ----------------------------------------------------------------------
+# The helper, on small fields with known answers
+# ----------------------------------------------------------------------
+
+class TestHelper:
+    def test_linear_criterion_on_a_known_field(self, material):
+        """Max stress is linear: the ply index is the largest element mean
+        and the reserve factor its inverse."""
+        evaluator = FailureEvaluator([MaxStressCriterion()])
+        # 4 elements x 2 Gauss points; plies 0 and 1 have two elements each.
+        s11 = np.array([[0.2, 0.4], [0.6, 0.6], [0.1, 0.1], [0.5, 0.3]])
+        stress = np.zeros((4, 2, 6))
+        stress[..., 0] = s11 * material.Xt
+        ply_ids = np.array([0, 0, 1, 1])
+        fi, modes = _field(evaluator, stress, [material, material], ply_ids)
+        report = _fe_failure_report(
+            evaluator, stress, [material, material], ply_ids, ply_ids, 3,
+            fi, modes,
+        )
+        np.testing.assert_allclose(
+            report.ply_failure_indices["max_stress"], [0.6, 0.4, 0.0]
+        )
+        np.testing.assert_allclose(
+            report.ply_reserve_factors["max_stress"][:2], [1 / 0.6, 1 / 0.4],
+            rtol=1e-6,
+        )
+        # Ply 2 has no elements: unloaded.
+        assert report.ply_reserve_factors["max_stress"][2] == np.inf
+        assert report.ply_failure_modes["max_stress"][2] == ""
+        assert report.ply_failure_modes["max_stress"][0] == "fiber_tension"
+        assert report.fpf["max_stress"]["ply"] == 0
+        assert report.fpf["max_stress"]["load_factor"] == pytest.approx(1 / 0.6)
+        assert report.lpf["max_stress"]["ply"] == 0
+        assert (report.critical_criterion, report.critical_ply) == ("max_stress", 0)
+
+    def test_a_mode_with_a_lower_index_can_fail_first(self, material):
+        """LaRC05 kinking grows faster than the load.  Ten matrix-tension
+        elements at an index of 0.32 fail at 3.125; one kinking element at
+        0.30 fails at 2.86.  The kinking element is outside the highest
+        few by index, so it is found only as the first of its mode."""
+        criterion = LaRC05Criterion(ply_thickness=5.0)
+        evaluator = FailureEvaluator([criterion])
+        n_tension = _FE_REPORT_CANDIDATES + 2
+        stress = np.zeros((n_tension + 1, 2, 6))
+        stress[:n_tension, :, 1] = 0.32 * material.Yt
+        stress[n_tension, :, 0] = -0.35 * material.Xc
+        ply_ids = np.zeros(n_tension + 1, dtype=int)
+        fi, modes = _field(evaluator, stress, [material], ply_ids)
+        kink = criterion.evaluate(stress[n_tension, 0], material)
+        assert kink.mode == "fiber_kinking" and kink.index < 0.32
+
+        report = _fe_failure_report(
+            evaluator, stress, [material], ply_ids, ply_ids, 1, fi, modes,
+        )
+        assert report.ply_failure_indices["larc05"][0] == pytest.approx(0.32)
+        assert report.ply_failure_modes["larc05"][0] == "matrix_tension"
+        assert report.ply_reserve_factors["larc05"][0] == pytest.approx(
+            kink.reserve_factor, rel=1e-5
+        )
+        assert kink.reserve_factor < 1 / 0.32
+
+    def test_each_element_uses_its_own_material(self, material):
+        """A resin-pocket element is evaluated with its own, weaker card,
+        through the material index, while staying in its ply."""
+        from dataclasses import replace
+
+        weak = replace(material, Xt=material.Xt / 4.0, name="weak")
+        evaluator = FailureEvaluator([MaxStressCriterion()])
+        stress = np.zeros((2, 1, 6))
+        stress[..., 0] = 0.2 * material.Xt
+        material_ids = np.array([0, 1])
+        ply_ids = np.array([0, 0])
+        fi, modes = _field(evaluator, stress, [material, weak], material_ids)
+        report = _fe_failure_report(
+            evaluator, stress, [material, weak], material_ids, ply_ids, 1,
+            fi, modes,
+        )
+        assert report.ply_failure_indices["max_stress"][0] == pytest.approx(0.8)
+        assert report.ply_reserve_factors["max_stress"][0] == pytest.approx(
+            1.25, rel=1e-6
+        )
+
+
+# ----------------------------------------------------------------------
+# On a real analysis
+# ----------------------------------------------------------------------
+
+class TestOnAnAnalysis:
+    def test_reports_exist_only_with_an_fe_solve(self, wrinkled):
+        _, result = wrinkled
+        assert result.fe_failure_report is not None
+        assert result.fe_failure_report_pristine is not None
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            analytical = WrinkleAnalysis(
+                AnalysisConfig(analytical_only=True)
+            ).run()
+        assert analytical.fe_failure_report is None
+        assert analytical.fe_failure_report_pristine is None
+
+    def test_ratio_of_the_maxima_is_the_retention_factor(self, wrinkled):
+        _, result = wrinkled
+        w = result.fe_failure_report.ply_failure_indices["larc05"]
+        p = result.fe_failure_report_pristine.ply_failure_indices["larc05"]
+        assert p.max() / w.max() == pytest.approx(
+            result.retention_factors["larc05"], rel=1e-12
+        )
+        assert p.max() == pytest.approx(result.baseline_fi["larc05"], rel=1e-12)
+        # The wrinkle raises the index and lowers the load factor.
+        assert w.max() > 1.2 * p.max()
+        assert (
+            result.fe_failure_report.fpf["larc05"]["load_factor"]
+            < result.fe_failure_report_pristine.fpf["larc05"]["load_factor"]
+        )
+
+    def test_scaling_the_field_by_the_reserve_factor_fails_each_ply(
+        self, wrinkled
+    ):
+        """Checked over every element of the ply, not only the candidates
+        the helper searched."""
+        analysis, result = wrinkled
+        laminate = analysis._build_laminate()
+        evaluator, materials, ids, _ = analysis._failure_eval_inputs(
+            laminate, result.mesh
+        )
+        stress = result.field_results.stress_local
+        ply_ids = np.asarray(result.mesh.ply_ids)
+        rf = result.fe_failure_report.ply_reserve_factors["larc05"]
+        fi = result.fe_failure_report.ply_failure_indices["larc05"]
+        for k in range(len(QI)):
+            elements = np.flatnonzero(ply_ids == k)
+            scaled, _ = evaluator.evaluate_field(
+                rf[k] * stress[elements], materials, ids[elements]
+            )
+            assert scaled["larc05"].mean(axis=-1).max() == pytest.approx(
+                1.0, abs=2e-5
+            ), k
+        # Kinking and friction make the index non-linear in the load, so
+        # these are not 1 / FI.
+        assert not np.allclose(rf, 1.0 / fi, rtol=0.01)
+
+    def test_no_wrinkle_gives_the_baseline(self):
+        _, flat = _run(amplitude=0.0)
+        w, p = flat.fe_failure_report, flat.fe_failure_report_pristine
+        np.testing.assert_allclose(
+            w.ply_failure_indices["larc05"], p.ply_failure_indices["larc05"],
+            rtol=1e-9,
+        )
+        np.testing.assert_allclose(
+            w.ply_reserve_factors["larc05"], p.ply_reserve_factors["larc05"],
+            rtol=1e-6,
+        )
+        assert w.ply_failure_modes == p.ply_failure_modes
+
+    def test_flat_fe_baseline_is_close_to_lamination_theory(self, wrinkled):
+        """Two independent routes to the pristine laminate.  The FE has
+        free edges and loaded ends, so they agree to a few percent."""
+        _, result = wrinkled
+        fe = result.fe_failure_report_pristine.fpf["larc05"]["load_factor"]
+        clt = result.failure_report.fpf["larc05"]["load_factor"]
+        assert fe == pytest.approx(clt, rel=0.06)
+
+    def test_tension_fibre_failure_is_linear(self):
+        """A UD laminate in tension fails by fibre tension, which is linear:
+        there the reserve factor is 1 / FI."""
+        _, result = _run(angles=[0] * 8, loading="tension",
+                         applied_strain=0.004, amplitude=0.2)
+        report = result.fe_failure_report
+        assert set(report.ply_failure_modes["larc05"]) == {"fiber_tension"}
+        np.testing.assert_allclose(
+            report.ply_reserve_factors["larc05"],
+            1.0 / report.ply_failure_indices["larc05"],
+            rtol=1e-5,
+        )
+
+
+class TestLaminateReportModes:
+    def test_evaluate_laminate_records_the_mode_of_every_ply(self, material):
+        laminate = Laminate.from_angles(QI, material, 0.183)
+        report = FailureEvaluator.default_criteria().evaluate_laminate(
+            laminate, LoadState(Nx=-900.0)
+        )
+        modes = report.ply_failure_modes["larc05"]
+        assert len(modes) == len(QI) and all(modes)
+        assert modes[report.fpf["larc05"]["ply"]] == report.fpf["larc05"]["mode"]
+        assert modes[3] == "matrix_compression"  # the 90-degree plies
+
+
+# ----------------------------------------------------------------------
+# Export
+# ----------------------------------------------------------------------
+
+class TestExport:
+    def test_json_block_names_both_bases(self, wrinkled):
+        _, result = wrinkled
+        data = results_to_dict(result)
+        block = data["fe_first_ply_failure"]
+        assert block["wrinkled"]["basis"] == "wrinkled_laminate_fe"
+        assert block["pristine"]["basis"] == "pristine_laminate_fe"
+        for side, report in (("wrinkled", result.fe_failure_report),
+                             ("pristine", result.fe_failure_report_pristine)):
+            fpf = report.fpf["larc05"]
+            assert block[side]["criterion"] == "larc05"
+            assert block[side]["ply_index"] == fpf["ply"]
+            assert block[side]["mode"] == fpf["mode"]
+            assert block[side]["load_factor"] == pytest.approx(fpf["load_factor"])
+            assert block[side]["failure_index"] == pytest.approx(fpf["fi"])
+        # The lamination-theory block is still there, and still pristine.
+        assert data["first_ply_failure"]["basis"] == "pristine_laminate_clt"
+        json.dumps(data, allow_nan=False)
+
+    def test_per_ply_rows_carry_all_three_reports(self, wrinkled):
+        _, result = wrinkled
+        rows = results_to_dict(result)["per_ply"]
+        w = result.fe_failure_report
+        p = result.fe_failure_report_pristine
+        c = result.failure_report
+        for k, row in enumerate(rows):
+            assert row["max_FI"] == pytest.approx(c.ply_failure_indices["larc05"][k])
+            assert row["fe_max_FI"] == pytest.approx(w.ply_failure_indices["larc05"][k])
+            assert row["fe_min_RF"] == pytest.approx(w.ply_reserve_factors["larc05"][k])
+            assert row["fe_critical_mode"] == w.ply_failure_modes["larc05"][k]
+            assert row["fe_critical_criterion"] == "larc05"
+            assert row["fe_pristine_max_FI"] == pytest.approx(
+                p.ply_failure_indices["larc05"][k]
+            )
+            assert row["fe_pristine_min_RF"] == pytest.approx(
+                p.ply_reserve_factors["larc05"][k]
+            )
+            # Every ply now names its mode, not only the critical one.
+            assert row["critical_mode"] == c.ply_failure_modes["larc05"][k]
+
+    def test_analytical_run_has_empty_fe_values(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = WrinkleAnalysis(AnalysisConfig(analytical_only=True)).run()
+        data = results_to_dict(result)
+        assert data["fe_first_ply_failure"] is None
+        assert all(row["fe_max_FI"] is None for row in data["per_ply"])
+        text = per_ply_csv_text(data["per_ply"])
+        for row in csv.DictReader(io.StringIO(text)):
+            assert row["fe_max_FI"] == row["fe_min_RF"] == ""
+
+    def test_plain_copy_is_json_safe_and_gives_the_same_rows(self, wrinkled):
+        _, result = wrinkled
+        reports = (result.failure_report, result.fe_failure_report,
+                   result.fe_failure_report_pristine)
+        plain = [failure_report_plain(r) for r in reports]
+        json.dumps(plain, allow_nan=False)
+        assert per_ply_rows(QI, *plain) == per_ply_rows(QI, *reports)
+        assert plain[1]["load_factor"] == pytest.approx(
+            result.fe_failure_report.fpf["larc05"]["load_factor"]
+        )
+        assert failure_report_plain(None) is None
+
+    def test_plain_copy_turns_an_infinite_reserve_into_none(self):
+        plain = failure_report_plain({
+            "ply_failure_indices": {"a": [0.0, 0.5]},
+            "ply_reserve_factors": {"a": [np.inf, 2.0]},
+        })
+        assert plain["ply_reserve_factors"] == {"a": [None, 2.0]}
+        assert plain["critical_criterion"] is None
+        assert plain["critical_ply"] is None
+        summary = ply_failure_summary(plain, 0)
+        assert summary["max_FI"] == 0.0 and summary["min_RF"] is None
+
+    def test_summary_falls_back_for_a_report_without_ply_modes(self):
+        """Such a report names the mode only for its critical ply."""
+        old = {
+            "ply_failure_indices": {"a": [0.2, 0.9]},
+            "critical_criterion": "a", "critical_ply": 1,
+            "critical_mode": "fiber_kinking",
+        }
+        assert ply_failure_summary(old, 1)["critical_mode"] == "fiber_kinking"
+        assert ply_failure_summary(old, 0)["critical_mode"] is None
+        assert ply_failure_summary(None, 0) == {
+            "max_FI": None, "min_RF": None,
+            "critical_mode": None, "critical_criterion": None,
+        }

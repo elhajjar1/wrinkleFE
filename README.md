@@ -295,7 +295,9 @@ config = AnalysisConfig(
 )
 result = WrinkleAnalysis(config).run()
 print(result.summary())          # states the ΔT and its sense
-print(result.failure_report.critical_mode)   # -> matrix_tension
+# First-ply failure of the pristine laminate at the applied strain:
+print(result.failure_report.fpf["larc05"])
+# -> fibre kinking in a 0-degree ply at a load factor of 0.66 (0.70 without ΔT)
 ```
 
 ```bash
@@ -1008,9 +1010,25 @@ export_results_csv(result, "per_ply.csv")    # per-ply tabular CSV
 The JSON output is deterministic (`sort_keys=True`), pins a top-level
 `schema_version` field, and reduces large numpy arrays (e.g.
 per-Gauss-point stress fields) to summary statistics so the file stays
-compact. The CSV is one row per ply with columns `ply_index,
-angle_deg, max_FI, min_RF, critical_mode, critical_criterion`, suitable
-for `pandas.read_csv` or `csv.DictReader`.
+compact. The CSV is one row per ply, starting with the columns
+`ply_index, angle_deg, max_FI, min_RF, critical_mode,
+critical_criterion`, and is suitable for `pandas.read_csv` or
+`csv.DictReader`. `min_RF` is the ply's reserve
+factor: the factor by which the load can be scaled before the ply fails.
+It is not `1 / max_FI` when the governing failure index is not linear in
+the load, as for LaRC05 fibre kinking.
+
+`load_factor`, `first_ply_failure` and the first four result columns
+describe the **flat (pristine) laminate** at the applied strain, by
+classical lamination theory. A `load_factor` of 0.70 means the pristine
+laminate's first ply fails at 70% of the applied strain. They do not
+include the wrinkle.
+
+The **wrinkled laminate** is in `fe_first_ply_failure` and the `fe_`
+columns (`fe_max_FI`, `fe_min_RF`, `fe_critical_mode`,
+`fe_critical_criterion`), from the FE stress field. The
+`fe_pristine_max_FI` and `fe_pristine_min_RF` columns give the flat FE
+baseline to compare them with. They are empty on an analytical-only run.
 
 Every JSON export carries a `provenance` block recording the installed
 WrinkleFE version (never a hardcoded literal), the Python/numpy/scipy
