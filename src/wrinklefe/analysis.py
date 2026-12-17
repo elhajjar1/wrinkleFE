@@ -6039,9 +6039,9 @@ class WrinkleAnalysis:
 
         Solves the wrinkled mesh (with any resin pocket already attached)
         and a pristine flat baseline, then records the ultimate strengths
-        and their ratio as the progressive-damage knockdown.  The wrinkled
-        mesh's per-element material override is cleared afterwards so the
-        subsequent linear field/failure/retention pass is unaffected.
+        and their ratio as the progressive-damage knockdown.  The solver
+        leaves each mesh as it found it, so the subsequent linear
+        field/failure/retention pass is unaffected.
         """
         from wrinklefe.solver.progressive_damage import (
             ProgressiveDamageResult,
@@ -6071,11 +6071,9 @@ class WrinkleAnalysis:
                 delta_T=cfg.delta_T,
             ).solve()
 
-        # Wrinkled run — snapshot/restore the override so the later linear
-        # pass sees the undamaged mesh.
-        saved_override = mesh.element_material_override
+        # Wrinkled run. solve() leaves the mesh as it found it, so the later
+        # linear pass sees the undamaged mesh.
         wr = _run(mesh)
-        mesh.element_material_override = saved_override
 
         pristine = _run(self._build_flat_mesh(laminate))
 
@@ -6250,12 +6248,10 @@ class WrinkleAnalysis:
         Channel
         -------
         The materials go on ``mesh.resin_blend_materials``, **not**
-        ``mesh.element_material_override``.  The override dict is owned and
-        *mutated in place* by
-        :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`
-        as elements fail, so anything parked there would be overwritten by
-        the degraded cards (and the snapshot/restore in
-        :meth:`_run_progressive_path` restores the same mutated object).
+        ``mesh.element_material_override``.  That channel belongs to
+        :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`,
+        which degrades an element by replacing its entry there, so a card
+        parked there would be replaced by the degraded one during a solve.
         ``resin_blend_materials`` sits one step lower in
         :meth:`~wrinklefe.core.mesh.MeshData.element_material` precedence,
         which is exactly right: damage still wins over compaction, and the

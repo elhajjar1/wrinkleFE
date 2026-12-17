@@ -143,6 +143,17 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Progressive damage — **`ProgressiveDamageSolver.solve()` leaves the
+  caller's mesh as it found it** (issue #506). The solver degrades an
+  element by replacing its entry in `mesh.element_material_override`. It
+  wrote those entries into the caller's dict and left them there, so a
+  second solve on the same mesh started from the damaged state: 622.8 MPa,
+  then 262.2 MPa, on a four-ply test mesh. The damage now goes to a
+  working copy that is on the mesh only while the solve runs. The caller's
+  object is put back when the solve returns or raises, and the degraded
+  materials come back on the result as `degraded_materials`.
+  `WrinkleAnalysis` no longer saves and restores the attribute itself. Its
+  results, and the pinned progressive-damage predictions, are unchanged.
 - `AnalysisConfig` — **non-finite wrinkle geometry is rejected.** The
   amplitude, wavelength, width, domain length, domain width and ply
   thickness were checked only for sign, and `A < 0` is False for NaN. So

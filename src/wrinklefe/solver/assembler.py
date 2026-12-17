@@ -243,7 +243,7 @@ class GlobalAssembler:
         """Rebuild one element's cached object and stiffness after a material
         change.
 
-        The progressive-damage solver mutates
+        The progressive-damage solver changes entries of
         ``mesh.element_material_override`` as elements fail; calling this
         for each changed element refreshes the cached ``Hex8Element`` and
         its 24x24 stiffness so the next :meth:`assemble_stiffness` picks up
