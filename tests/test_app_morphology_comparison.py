@@ -163,6 +163,44 @@ class TestRowBuilder:
         assert rows[0]["critical_criterion"] == "hashin"
         assert rows[0]["analytical_only"] is False
 
+    def test_fe_run_reads_the_wrinkled_laminate_not_the_flat_one(
+        self, app_module
+    ):
+        """Issue #502.  The lamination-theory keys describe the flat
+        laminate, which is the same for every morphology, so every row
+        used to show one max FI, criterion and mode."""
+        flat = {
+            "ply_failure_indices": {"larc05": [1.51, 0.48]},
+            "critical_criterion": "larc05",
+            "critical_mode": "fiber_kinking",
+        }
+
+        def payload(fi, mode):
+            return {**flat, "fe_report": {
+                "ply_failure_indices": {"larc05": fi},
+                "critical_criterion": "larc05", "critical_mode": mode,
+            }}
+
+        rows = app_module._comparison_rows({
+            "stack": _stub_result(0.6, fe=payload([2.03, 0.60], "fiber_kinking")),
+            "concave": _stub_result(0.7, fe=payload([1.74, 1.90], "matrix_compression")),
+        })
+        assert [r["max_FI"] for r in rows] == [
+            pytest.approx(2.03), pytest.approx(1.90),
+        ]
+        assert [r["critical_mode"] for r in rows] == [
+            "fiber_kinking", "matrix_compression",
+        ]
+
+    def test_payload_without_an_fe_report_falls_back(self, app_module):
+        """A result cached before the FE report existed."""
+        fe = {"ply_failure_indices": {"larc05": [0.2, 0.9]},
+              "critical_criterion": "larc05", "critical_mode": "shear",
+              "fe_report": None}
+        rows = app_module._comparison_rows({"stack": _stub_result(0.6, fe=fe)})
+        assert rows[0]["max_FI"] == pytest.approx(0.9)
+        assert rows[0]["critical_mode"] == "shear"
+
     def test_max_fi_ignores_non_finite_entries(self, app_module):
         fe = {"ply_failure_indices": {"larc05": [0.4, float("inf"), 0.7]}}
         assert app_module._comparison_max_fi(fe) == pytest.approx(0.7)

@@ -143,6 +143,11 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- App — **the morphology comparison shows each morphology's own failure
+  index** (issue #502). The table's max FI, governing criterion and mode
+  came from the lamination-theory report of the flat laminate, which is
+  the same for every morphology, so all six rows showed one value. They
+  now come from the wrinkled laminate's FE report.
 - Progressive damage — **`ProgressiveDamageSolver.solve()` leaves the
   caller's mesh as it found it** (issue #506). The solver degrades an
   element by replacing its entry in `mesh.element_material_override`. It
