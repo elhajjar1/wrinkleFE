@@ -163,6 +163,17 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Analysis — **fallbacks catch numerical failures, not programming
+  errors** (issue #511). Four places caught every `Exception` and carried
+  on: the laminate-level failure report, the local and global
+  modulus-retention estimates, and the optimiser refinement in
+  `WrinkleProfile.max_angle`. A bug in the failure report logged one line
+  and left `failure_report` as `None`, which also changes what the JSON
+  export's `load_factor` means. Each now catches arithmetic errors,
+  `RuntimeError` and `ValueError` (which `LinAlgError` subclasses); a
+  `TypeError` or `AttributeError` propagates. The failure-report warning
+  now carries the traceback. The `modulus_retention_failed` flags and
+  their 1.0 fallbacks are unchanged.
 - App — **the morphology comparison shows each morphology's own failure
   index** (issue #502). The table's max FI, governing criterion and mode
   came from the lamination-theory report of the flat laminate, which is
