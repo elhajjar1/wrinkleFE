@@ -20,6 +20,7 @@ import math
 import sys
 import tempfile
 from collections.abc import Callable, MutableMapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -1063,1239 +1064,1374 @@ _HERO_INTRO_MD = (
 # Sidebar inputs
 # ---------------------------------------------------------------------------
 
-with st.sidebar:
-    # Apply a pending uploaded config BEFORE any widget is instantiated. The
-    # file_uploader (rendered lower down) stages the parsed AnalysisConfig in
-    # ``session_state["_pending_config"]`` and reruns; here — at the top of
-    # the sidebar, before the widgets exist — we seed their keys, which is
-    # the only point Streamlit allows a widget-backed key to be written.
-    # An inbound ``?cfg=`` permalink (issue #281) seeds through the same
-    # staging slot, so a shared link and an uploaded config file land in the
-    # sidebar by one path. Read here, before the pop below, because this is
-    # the last point before the widgets exist.
-    #
-    # The config-file uploader wins a tie: it is an action the visitor just
-    # took in this session, where the URL is where they arrived from.
-    (
-        _permalink_cfg,
-        _permalink_warnings,
-        _permalink_error,
-    ) = _consume_permalink(
-        cast("MutableMapping[str, Any]", st.query_params),
-        cast("MutableMapping[str, Any]", st.session_state),
-    )
-    # Feedback renders HERE, at the top of the sidebar, not in the
-    # config-file block at the bottom: someone arriving from a link lands at
-    # the top, and a message below the fold is a message they never see.
-    # Arriving at a silently defaulted sidebar from a shared link is the one
-    # outcome that most needs saying out loud.
-    if _permalink_error:
-        # The plain-English part leads; the decoder's reason (base64, zlib,
-        # validation, version) goes in a caption for whoever reports it.
-        st.error(
-            "That shared link could not be read, so the sidebar is showing "
-            "the defaults. It may have been cut short or changed when it was "
-            "copied, or made by a newer version of WrinkleFE — ask the sender "
-            "for the link again."
+@dataclass(frozen=True)
+class SidebarInputs:
+    """What the sidebar holds on one rerun of the page.
+
+    :func:`_render_sidebar` draws the widgets and returns one of these.
+    Everything below the sidebar reads the inputs from it instead of from
+    module-level names, so the code that turns inputs into an analysis
+    payload (:func:`_assemble_cfg_payload`) is a plain function of its
+    arguments and can be tested without running the app.
+
+    The values are the widgets' own: lengths in mm, the strain as a signed
+    percentage, the mesh counts as the FE path would use them.  The three
+    ``*_clicked`` flags are true only on the rerun in which that button was
+    pressed.
+    """
+
+    expert_mode: bool
+    material_dict: dict[str, Any]
+    manufacturing_process: str
+    ply_thickness: float
+    layup_str: str
+    amplitude: float
+    wavelength: float
+    width: float
+    morphology: str
+    decay_floor: float
+    amplitude_profile: str
+    amplitude_profile_decay_length: float | None
+    amplitude_profile_axis: str
+    transverse_mode: str
+    transverse_span: float | None
+    transverse_width: float | None
+    enable_surface_pockets: bool
+    surface_pocket_side: str
+    surface_transition_plies: int
+    loading: str
+    applied_strain_pct: float
+    delta_T: float
+    analytical_only: bool
+    nx: int
+    ny: int
+    nz_per_ply: int
+    enable_czm: bool
+    czm_GIc: float
+    czm_GIIc: float
+    czm_sigma_max: float
+    czm_tau_max: float
+    czm_interfaces_choice: str
+    czm_load_increments: int
+    czm_newton_tol: float
+    surface_pockets_active: bool
+    transverse_threaded: bool
+    run_clicked: bool
+    goalseek_clicked: bool
+    gs_parameter: str
+    gs_strength_mode: bool
+    gs_target: float
+    gs_target_strength: float
+    gs_bracket_lo: float
+    gs_bracket_hi: float
+    gs_scan_points: int
+    gs_rtol: float
+    compare_clicked: bool
+    compare_morphologies_selected: list[str]
+
+    @property
+    def effective_analytical_only(self) -> bool:
+        """Whether a run of the selected morphology skips the FE solve.
+
+        Cohesive zones, surface resin pockets and a non-uniform transverse
+        envelope exist only in the FE model, so any of them overrides the
+        *Analytical only* checkbox: the alternative is a run that silently
+        drops the feature or is rejected in validation.
+        """
+        return (
+            bool(self.analytical_only)
+            and not bool(self.enable_czm)
+            and not self.surface_pockets_active
+            and not self.transverse_threaded
         )
-        st.caption(f"Details: {_permalink_error}")
-    _permalink_applied = False
-    if _permalink_cfg is not None:
-        st.session_state.setdefault("_pending_config", _permalink_cfg)
-        # ``setdefault`` lost the tie if an upload was already staged; only
-        # announce the shared case if it is the one actually being applied.
-        _permalink_applied = (
-            st.session_state.get("_pending_config") is _permalink_cfg
+
+
+def _render_sidebar() -> SidebarInputs:
+    """Draw the sidebar and return the inputs it holds on this rerun."""
+    with st.sidebar:
+        # Apply a pending uploaded config BEFORE any widget is instantiated. The
+        # file_uploader (rendered lower down) stages the parsed AnalysisConfig in
+        # ``session_state["_pending_config"]`` and reruns; here — at the top of
+        # the sidebar, before the widgets exist — we seed their keys, which is
+        # the only point Streamlit allows a widget-backed key to be written.
+        # An inbound ``?cfg=`` permalink (issue #281) seeds through the same
+        # staging slot, so a shared link and an uploaded config file land in the
+        # sidebar by one path. Read here, before the pop below, because this is
+        # the last point before the widgets exist.
+        #
+        # The config-file uploader wins a tie: it is an action the visitor just
+        # took in this session, where the URL is where they arrived from.
+        (
+            _permalink_cfg,
+            _permalink_warnings,
+            _permalink_error,
+        ) = _consume_permalink(
+            cast("MutableMapping[str, Any]", st.query_params),
+            cast("MutableMapping[str, Any]", st.session_state),
         )
-
-    _pending_config = st.session_state.pop("_pending_config", None)
-    if _pending_config is not None:
-        _seed_state_from_config(
-            _pending_config, cast("MutableMapping[str, Any]", st.session_state)
-        )
-        # Drop any prior run so the Analyze tab doesn't show stale results
-        # under the freshly-loaded inputs (issue #374 semantics).
-        for _run_key in ("results", "cfg_payload"):
-            st.session_state.pop(_run_key, None)
-        st.session_state["_config_loaded_toast"] = True
-
-    if _permalink_applied:
-        # The generic "Config loaded" success lives in the bottom block,
-        # where it suits a file the visitor just uploaded from there. A
-        # link's visitor is up here.
-        st.session_state.pop("_config_loaded_toast", None)
-        st.info(
-            "Opened a shared case — the sidebar holds the inputs from the "
-            "link. Results are not part of a link: click **Run analysis**."
-        )
-    for _permalink_warning in _permalink_warnings:
-        st.warning(_permalink_warning)
-
-    # Same mechanism for "Apply this limit to the sidebar" (issue #280): the
-    # Analyze tab stages ``(parameter, value)`` and reruns, and the geometry
-    # widget key is seeded here, before the widget exists. Values are clamped
-    # to the widget's own range so a limit outside it cannot raise.
-    _pending_gs_apply = st.session_state.pop("_pending_gs_apply", None)
-    if _pending_gs_apply is not None:
-        _gs_apply_param, _gs_apply_value = _pending_gs_apply
-        if _gs_apply_param == "amplitude":
-            st.session_state["sb_amplitude"] = _clamp(
-                float(_gs_apply_value), 0.0, 5.0
+        # Feedback renders HERE, at the top of the sidebar, not in the
+        # config-file block at the bottom: someone arriving from a link lands at
+        # the top, and a message below the fold is a message they never see.
+        # Arriving at a silently defaulted sidebar from a shared link is the one
+        # outcome that most needs saying out loud.
+        if _permalink_error:
+            # The plain-English part leads; the decoder's reason (base64, zlib,
+            # validation, version) goes in a caption for whoever reports it.
+            st.error(
+                "That shared link could not be read, so the sidebar is showing "
+                "the defaults. It may have been cut short or changed when it was "
+                "copied, or made by a newer version of WrinkleFE — ask the sender "
+                "for the link again."
             )
-        elif _gs_apply_param == "wavelength":
-            st.session_state["sb_wavelength"] = _clamp(
-                float(_gs_apply_value), 1.0, 200.0
+            st.caption(f"Details: {_permalink_error}")
+        _permalink_applied = False
+        if _permalink_cfg is not None:
+            st.session_state.setdefault("_pending_config", _permalink_cfg)
+            # ``setdefault`` lost the tie if an upload was already staged; only
+            # announce the shared case if it is the one actually being applied.
+            _permalink_applied = (
+                st.session_state.get("_pending_config") is _permalink_cfg
             )
 
-    expert_mode = st.toggle(
-        "Expert mode", value=DEFAULT_EXPERT_MODE, key="expert_mode",
-        help=(
-            "**Off (default)** — simplified sidebar with the essentials: "
-            "material, layup, amplitude, wavelength, loading, strain.\n\n"
-            "**On** — full controls: ply thickness, envelope width, "
-            "morphology selector, custom-material editor, decay floor, "
-            "mesh density, and the full FE solve toggle."
-        ),
-    )
+        _pending_config = st.session_state.pop("_pending_config", None)
+        if _pending_config is not None:
+            _seed_state_from_config(
+                _pending_config, cast("MutableMapping[str, Any]", st.session_state)
+            )
+            # Drop any prior run so the Analyze tab doesn't show stale results
+            # under the freshly-loaded inputs (issue #374 semantics).
+            for _run_key in ("results", "cfg_payload"):
+                st.session_state.pop(_run_key, None)
+            st.session_state["_config_loaded_toast"] = True
 
-    st.markdown("**Material & layup**")
-    _material_options = (
-        MATERIAL_OPTIONS if expert_mode else MATERIAL_NAMES
-    )
-    default_idx = (
-        _material_options.index(DEFAULT_MATERIAL)
-        if DEFAULT_MATERIAL in _material_options else 0
-    )
-    material_choice = st.selectbox(
-        "Material", _material_options, index=default_idx,
-        key="sb_material",
-        help=(
-            "Pick a built-in carbon/epoxy or glass/epoxy system."
-            + (
-                f" Choose **{CUSTOM_MATERIAL_LABEL}** to enter your own "
-                "ply properties."
-                if expert_mode else
-                " Switch on **Expert mode** at the top of the sidebar to "
-                "enter custom ply properties."
+        if _permalink_applied:
+            # The generic "Config loaded" success lives in the bottom block,
+            # where it suits a file the visitor just uploaded from there. A
+            # link's visitor is up here.
+            st.session_state.pop("_config_loaded_toast", None)
+            st.info(
+                "Opened a shared case — the sidebar holds the inputs from the "
+                "link. Results are not part of a link: click **Run analysis**."
             )
-        ),
-    )
+        for _permalink_warning in _permalink_warnings:
+            st.warning(_permalink_warning)
 
-    if expert_mode and material_choice == CUSTOM_MATERIAL_LABEL:
-        # Seed the custom editor from a sensible default so users only have
-        # to override the values they care about.
-        _seed_name = (
-            "IM7_8552" if "IM7_8552" in MATERIAL_NAMES else MATERIAL_NAMES[0]
-        )
-        _seed = LIB.get(_seed_name)
-        with st.expander("Custom material properties", expanded=True):
-            st.caption(
-                "Defaults are seeded from "
-                f"**{_seed_name}**. Hygrothermal coefficients, gamma_Y and "
-                "LaRC parameters fall back to those defaults — only the "
-                "elastic constants and strength allowables below are "
-                "exposed here."
-            )
-            custom_name = st.text_input(
-                "Material name", value=DEFAULT_CUSTOM_NAME, max_chars=64,
-                key="sb_custom_name",
-                help="Free-text label used in exports and plots.",
-            )
-            st.markdown("*Elastic constants*")
-            elastic_vals: dict[str, float] = {}
-            elastic_cols = st.columns(3)
-            for i, (key, label, fmt) in enumerate(CUSTOM_MAT_ELASTIC_FIELDS):
-                col = elastic_cols[i % 3]
-                seed_val = float(getattr(_seed, key))
-                step = 0.01 if key.startswith("nu") else 100.0
-                elastic_vals[key] = col.number_input(
-                    label, min_value=0.0, value=seed_val,
-                    step=step, format=fmt, key=f"custom_{key}",
+        # Same mechanism for "Apply this limit to the sidebar" (issue #280): the
+        # Analyze tab stages ``(parameter, value)`` and reruns, and the geometry
+        # widget key is seeded here, before the widget exists. Values are clamped
+        # to the widget's own range so a limit outside it cannot raise.
+        _pending_gs_apply = st.session_state.pop("_pending_gs_apply", None)
+        if _pending_gs_apply is not None:
+            _gs_apply_param, _gs_apply_value = _pending_gs_apply
+            if _gs_apply_param == "amplitude":
+                st.session_state["sb_amplitude"] = _clamp(
+                    float(_gs_apply_value), 0.0, 5.0
                 )
-            st.markdown("*Strength allowables*")
-            strength_vals: dict[str, float] = {}
-            strength_cols = st.columns(3)
-            for i, (key, label, fmt) in enumerate(CUSTOM_MAT_STRENGTH_FIELDS):
-                col = strength_cols[i % 3]
-                seed_val = float(getattr(_seed, key))
-                strength_vals[key] = col.number_input(
-                    label, min_value=0.0, value=seed_val,
-                    step=1.0, format=fmt, key=f"custom_{key}",
+            elif _gs_apply_param == "wavelength":
+                st.session_state["sb_wavelength"] = _clamp(
+                    float(_gs_apply_value), 1.0, 200.0
                 )
 
-        # Inherit non-exposed fields from the seed material.
-        material_dict = _seed.to_dict()
-        material_dict.update(elastic_vals)
-        material_dict.update(strength_vals)
-        material_dict["name"] = custom_name.strip() or "custom"
-    else:
-        material_dict = LIB.get(material_choice).to_dict()
-
-    _process_values = [p.value for p in ManufacturingProcess]
-    manufacturing_process = st.selectbox(
-        "Manufacturing process", _process_values,
-        index=_process_values.index(DEFAULT_MANUFACTURING_PROCESS),
-        format_func=lambda v: ManufacturingProcess(v).label,
-        key="sb_manufacturing_process",
-        help=(
-            "How the laminate was made. The knockdown models have been "
-            "validated on prepreg laminates (autoclave, press and "
-            "vacuum-bag cures); any other process, wet lay-up included, "
-            "is flagged as outside the validated scope (issue #445). "
-            "Reporting only: no number changes."
-        ),
-    )
-
-    if expert_mode:
-        ply_thickness = st.number_input(
-            "Ply thickness [mm]",
-            min_value=0.05, max_value=1.0,
-            value=DEFAULT_PLY_THICKNESS, step=0.01,
-            key="sb_ply_thickness",
+        expert_mode = st.toggle(
+            "Expert mode", value=DEFAULT_EXPERT_MODE, key="expert_mode",
             help=(
-                "Thickness of one ply in mm. Default 0.183 mm matches "
-                "CYCOM X850/T800. Total laminate thickness = ply_thickness × "
-                "number of plies in the layup."
+                "**Off (default)** — simplified sidebar with the essentials: "
+                "material, layup, amplitude, wavelength, loading, strain.\n\n"
+                "**On** — full controls: ply thickness, envelope width, "
+                "morphology selector, custom-material editor, decay floor, "
+                "mesh density, and the full FE solve toggle."
             ),
         )
-    else:
-        ply_thickness = DEFAULT_PLY_THICKNESS
-    layup_str = st.text_area(
-        "Layup",
-        value=DEFAULT_LAYUP, height=80,
-        key="sb_layup",
-        help=(
-            "Accepts contracted notation like `[0/45/-45/90]_3s` "
-            "or an explicit comma-separated list of angles in degrees.\n\n"
-            "**Contracted notation** — sublaminate in square brackets, "
-            "plies separated by `/`, optional repeat count and trailing "
-            "`s` for symmetry:\n\n"
-            "| Input | Expanded plies |\n"
-            "|---|---|\n"
-            "| `[0/45/-45/90]_3s` | `0/45/-45/90` × 3 then mirrored — "
-            "**24 plies** (default quasi-isotropic) |\n"
-            "| `[0/±45/90]s` | `0,45,-45,90` mirrored — **8 plies** |\n"
-            "| `[0_2/90]_2` | `0,0,90` × 2 — **6 plies** |\n"
-            "| `[±30]_2` | `30,-30` × 2 — **4 plies** |\n\n"
-            "Modifiers:\n"
-            "- `±θ` expands to `θ, -θ` (two plies).\n"
-            "- `θ_n` repeats a single ply *n* times (e.g. `0_4` ⇒ four 0° plies).\n"
-            "- `_n` after the bracket repeats the whole sublaminate *n* times.\n"
-            "- Trailing `s` mirrors the stack to enforce symmetry.\n\n"
-            "**Explicit list** — comma-, semicolon-, or newline-separated "
-            "angles, e.g. `0, 45, -45, 90, 90, -45, 45, 0`. Both forms can be "
-            "edited freely in the textarea above."
-        ),
-    )
 
-    st.markdown("**Wrinkle geometry**")
-    amplitude = st.number_input(
-        "Amplitude A [mm]",
-        min_value=0.0, max_value=5.0,
-        value=DEFAULT_AMPLITUDE, step=0.01,
-        key="sb_amplitude",
-        help=(
-            "Half-amplitude A [mm]: peak displacement of the wrinkled "
-            "mid-surface from the flat reference, so "
-            "z(x) = A·cos(2π x / λ) and the peak-to-trough height is 2A. "
-            "Measure from a cross-section micrograph as "
-            "A = (z_max − z_min) / 2."
-        ),
-    )
-    wavelength = st.number_input(
-        "Wavelength λ [mm]",
-        min_value=1.0, max_value=200.0,
-        value=DEFAULT_WAVELENGTH, step=0.5,
-        key="sb_wavelength",
-        help=(
-            "Wavelength λ [mm]: spatial period of the "
-            "cos(2π(x − x₀)/λ) carrier (crest-to-crest distance). "
-            "Must be > 0. Larger λ at fixed A lowers the peak fibre "
-            "angle θ_max ≈ arctan(2πA/λ)."
-        ),
-    )
-    if expert_mode:
-        width = st.number_input(
-            "Envelope width w [mm]",
-            min_value=1.0, max_value=200.0,
-            value=DEFAULT_WIDTH, step=0.5,
-            key="sb_width",
+        st.markdown("**Material & layup**")
+        _material_options = (
+            MATERIAL_OPTIONS if expert_mode else MATERIAL_NAMES
+        )
+        default_idx = (
+            _material_options.index(DEFAULT_MATERIAL)
+            if DEFAULT_MATERIAL in _material_options else 0
+        )
+        material_choice = st.selectbox(
+            "Material", _material_options, index=default_idx,
+            key="sb_material",
             help=(
-                "Envelope decay length w [mm] about the centre x₀: "
-                "Gaussian 1/e scale in exp(−(x−x₀)²/w²) (also the "
-                "transverse y-extent in 3-D dual-wrinkle / graded "
-                "modes). Smaller w localises the wrinkle to a few "
-                "wavelengths near x₀. Must be > 0."
-            ),
-        )
-    else:
-        width = DEFAULT_WIDTH
-
-    st.markdown(
-        "**Morphology & loading**" if expert_mode else "**Loading**"
-    )
-    if expert_mode:
-        _morph_default_idx = (
-            MORPHOLOGIES.index(DEFAULT_MORPHOLOGY)
-            if DEFAULT_MORPHOLOGY in MORPHOLOGIES else 0
-        )
-        morphology = st.selectbox(
-            "Morphology", MORPHOLOGIES, index=_morph_default_idx,
-            key="sb_morphology",
-            help=(
-                "Wrinkle shape pattern through the laminate thickness. The cartoon "
-                "below the dropdown shows the active choice; switch values to see "
-                "the others.\n\n"
-                "**Dual-wrinkle modes** — *two* wrinkles offset by phase φ "
-                "between their centrelines (Jin et al. 2026). Through-thickness "
-                "amplitude decays linearly from the interface plies to zero at "
-                "the outer surfaces:\n"
-                "- *stack* (φ = 0): peaks aligned. M_f = 1.0 — dual-wrinkle "
-                "baseline.\n"
-                "- *convex* (φ = π/2): interface bulges outward. M_f < 1 — "
-                "*least* damaging in compression.\n"
-                "- *concave* (φ = −π/2): interface pinches inward. M_f > 1 — "
-                "*most* damaging in compression.\n\n"
-                "**Single-wrinkle modes** — *one* wrinkle, varying through-thickness "
-                "amplitude:\n"
-                "- *uniform*: full amplitude on *every* ply (no decay). M_f = 1.0 "
-                "but unlike *stack* the outer-surface plies are also displaced.\n"
-                "- *graded*: linear decay from wrinkle core to surfaces, controlled "
-                "by the **Decay floor** slider (0 = full decay, 1 = uniform).\n"
-                "- *tool_flat*: full-amplitude core with the outer face(s) pinned "
-                "exactly flat over a short transition, cured against rigid tooling "
-                "/ a caul sheet. Shares *uniform*'s M_f = 1.0 and analytical "
-                "knockdown, but the pinned-flat surface fills the wrinkle troughs "
-                "with *significant* surface resin pockets (auto-enabled). Its side "
-                "and transition-ply controls appear directly below.\n\n"
-                "Note: *stack* and *uniform* both report M_f = 1.0 but produce "
-                "different deformed meshes — *stack* is two wrinkles with the "
-                "envelope fading at the outer surfaces; *uniform* is one wrinkle "
-                "applied to every ply.\n\n"
-                "**Which to pick** — match what the outer surfaces do:\n"
-                "- both surfaces flat (an embedded wrinkle): *graded*, or "
-                "*stack* / *convex* / *concave*;\n"
-                "- both surfaces wavy (a wave through the whole thickness): "
-                "*uniform*;\n"
-                "- one surface follows the wrinkle and the other is flat on "
-                "the tool (a one-sided surface trough): *tool_flat*.\n\n"
-                + ONE_SIDED_TROUGH_ADVICE
-                + " On Shi et al.'s measured troughs modelled as *graded*, "
-                "the analytical knockdown was up to 115% unsafe with no "
-                "warning."
-            ),
-        )
-        decay_floor = DEFAULT_DECAY_FLOOR
-        if morphology == "graded":
-            decay_floor = st.slider(
-                "Decay floor", 0.0, 1.0, DEFAULT_DECAY_FLOOR, 0.05,
-                key="sb_decay_floor",
-                help=(
-                    "Decay floor (dimensionless, [0, 1]): graded "
-                    "morphology only. Minimum fraction of the wrinkle "
-                    "amplitude retained at the laminate outer "
-                    "surfaces. 0 = full decay to zero amplitude at the "
-                    "surfaces (pure graded); 1 = no decay (equivalent "
-                    "to uniform)."
-                ),
-            )
-            st.caption(
-                "*graded* models an embedded wrinkle under flat surfaces. "
-                "For a one-sided surface trough over a flat tool face "
-                "choose **tool_flat**: as *graded* it gets no bending "
-                "warning (see the **Morphology** help)."
-            )
-
-        # Thread the live Amplitude/Wavelength/Envelope-width/Decay-floor
-        # values through so the cartoon tracks the sliders. The function
-        # is uncached, so each rerun produces a fresh PNG matching the
-        # current geometry.
-        st.image(
-            _morphology_schematic(
-                morphology,
-                amplitude=amplitude,
-                wavelength=wavelength,
-                width=width,
-                decay_floor=decay_floor,
-            ),
-            caption=(
-                f"{morphology.capitalize()} morphology · "
-                f"A = {amplitude:g} mm, λ = {wavelength:g} mm, "
-                f"w = {width:g} mm"
-            ),
-            width="stretch",
-        )
-
-        # --- Surface resin pockets: part of the morphology definition ---
-        # (issue #371). For ``tool_flat`` the pockets ARE the morphology's
-        # physics — auto-enabled, with the pinned side and transition-ply
-        # controls rendered right here, plus a live inversion-bound hint so
-        # the config ValueError is never the user's first feedback. For the
-        # legacy tool-flat morphologies the pockets are inherently tiny, so
-        # they stay behind an advanced opt-in in the same visual group.
-        if morphology == "tool_flat":
-            surface_pocket_side = st.selectbox(
-                "Pinned tool-flat surface(s)",
-                ["top", "bottom", "both"],
-                index=["top", "bottom", "both"].index(
-                    DEFAULT_SURFACE_POCKET_SIDE
-                ),
-                key="sb_surface_pocket_side",
-                help=(
-                    "Which outer surface(s) the tooling / caul sheet pins "
-                    "exactly flat: *top* (+z), *bottom* (-z), or *both*. The "
-                    "wrinkle troughs just under each pinned face fill with "
-                    "neat resin."
-                ),
-            )
-            surface_transition_plies = int(
-                st.number_input(
-                    "Surface transition plies",
-                    min_value=1, max_value=12,
-                    value=int(DEFAULT_SURFACE_TRANSITION_PLIES), step=1,
-                    key="sb_surface_transition_plies",
-                    help=(
-                        "Number of plies over which the amplitude ramps from "
-                        "the full-amplitude core to the flat pinned surface. "
-                        "Fewer plies concentrate the mismatch into deeper "
-                        "pockets but tighten the amplitude bound (the "
-                        "transition elements must not invert: over the "
-                        "crest when the top is pinned, over the shallower "
-                        "trough lobe when only the bottom is)."
-                    ),
-                )
-            )
-            enable_surface_pockets = True  # implicit for tool_flat
-            _nz_hint = int(
-                st.session_state.get("sb_nz_per_ply", DEFAULT_NZ_PER_PLY)
-            )
-            # Side-aware (issue #469): a bottom-only pin squeezes the
-            # shallower trough lobe, not the crest.
-            _a_safe, _ = tool_flat_amplitude_bounds(
-                tool_side=surface_pocket_side,
-                surface_transition_plies=surface_transition_plies,
-                ply_thickness=ply_thickness,
-                nz_per_ply=max(_nz_hint, 1),
-                wavelength=wavelength,
-                width=width,
-            )
-            _squeezed = (
-                "trough-side" if surface_pocket_side == "bottom"
-                else "crest-side"
-            )
-            st.caption(
-                "Surface resin pockets are **auto-enabled** for tool_flat — "
-                "they are its defining physics. Max safe amplitude for the "
-                f"current settings ≈ **{_a_safe:.3g} mm** "
-                f"(0.8 · {surface_transition_plies} plies · "
-                f"{ply_thickness:g} mm / {max(_nz_hint, 1)} nz"
+                "Pick a built-in carbon/epoxy or glass/epoxy system."
                 + (
-                    ", over the trough depth fraction"
-                    if surface_pocket_side == "bottom" else ""
+                    f" Choose **{CUSTOM_MATERIAL_LABEL}** to enter your own "
+                    "ply properties."
+                    if expert_mode else
+                    " Switch on **Expert mode** at the top of the sidebar to "
+                    "enter custom ply properties."
                 )
-                + ")."
+            ),
+        )
+
+        if expert_mode and material_choice == CUSTOM_MATERIAL_LABEL:
+            # Seed the custom editor from a sensible default so users only have
+            # to override the values they care about.
+            _seed_name = (
+                "IM7_8552" if "IM7_8552" in MATERIAL_NAMES else MATERIAL_NAMES[0]
             )
-            if amplitude > _a_safe:
-                _need_plies = int(
-                    np.ceil(
-                        amplitude * surface_transition_plies / _a_safe
-                        - 1e-9
+            _seed = LIB.get(_seed_name)
+            with st.expander("Custom material properties", expanded=True):
+                st.caption(
+                    "Defaults are seeded from "
+                    f"**{_seed_name}**. Hygrothermal coefficients, gamma_Y and "
+                    "LaRC parameters fall back to those defaults — only the "
+                    "elastic constants and strength allowables below are "
+                    "exposed here."
+                )
+                custom_name = st.text_input(
+                    "Material name", value=DEFAULT_CUSTOM_NAME, max_chars=64,
+                    key="sb_custom_name",
+                    help="Free-text label used in exports and plots.",
+                )
+                st.markdown("*Elastic constants*")
+                elastic_vals: dict[str, float] = {}
+                elastic_cols = st.columns(3)
+                for i, (key, label, fmt) in enumerate(CUSTOM_MAT_ELASTIC_FIELDS):
+                    col = elastic_cols[i % 3]
+                    seed_val = float(getattr(_seed, key))
+                    step = 0.01 if key.startswith("nu") else 100.0
+                    elastic_vals[key] = col.number_input(
+                        label, min_value=0.0, value=seed_val,
+                        step=step, format=fmt, key=f"custom_{key}",
                     )
-                )
-                st.warning(
-                    f"Amplitude {amplitude:g} mm exceeds the tool_flat "
-                    f"inversion bound ≈ {_a_safe:.3g} mm — the {_squeezed} "
-                    "transition elements would invert. Increase **Surface "
-                    f"transition plies** to ≥ {_need_plies} or reduce the "
-                    f"amplitude below {_a_safe:.3g} mm before running."
-                )
+                st.markdown("*Strength allowables*")
+                strength_vals: dict[str, float] = {}
+                strength_cols = st.columns(3)
+                for i, (key, label, fmt) in enumerate(CUSTOM_MAT_STRENGTH_FIELDS):
+                    col = strength_cols[i % 3]
+                    seed_val = float(getattr(_seed, key))
+                    strength_vals[key] = col.number_input(
+                        label, min_value=0.0, value=seed_val,
+                        step=1.0, format=fmt, key=f"custom_{key}",
+                    )
+
+            # Inherit non-exposed fields from the seed material.
+            material_dict = _seed.to_dict()
+            material_dict.update(elastic_vals)
+            material_dict.update(strength_vals)
+            material_dict["name"] = custom_name.strip() or "custom"
         else:
-            with st.expander(
-                "Surface resin pockets (advanced)", expanded=False
-            ):
-                enable_surface_pockets = st.checkbox(
-                    "Model surface resin pockets",
-                    value=DEFAULT_ENABLE_SURFACE_POCKETS,
-                    key="sb_enable_surface_pockets",
+            material_dict = LIB.get(material_choice).to_dict()
+
+        _process_values = [p.value for p in ManufacturingProcess]
+        manufacturing_process = st.selectbox(
+            "Manufacturing process", _process_values,
+            index=_process_values.index(DEFAULT_MANUFACTURING_PROCESS),
+            format_func=lambda v: ManufacturingProcess(v).label,
+            key="sb_manufacturing_process",
+            help=(
+                "How the laminate was made. The knockdown models have been "
+                "validated on prepreg laminates (autoclave, press and "
+                "vacuum-bag cures); any other process, wet lay-up included, "
+                "is flagged as outside the validated scope (issue #445). "
+                "Reporting only: no number changes."
+            ),
+        )
+
+        if expert_mode:
+            ply_thickness = st.number_input(
+                "Ply thickness [mm]",
+                min_value=0.05, max_value=1.0,
+                value=DEFAULT_PLY_THICKNESS, step=0.01,
+                key="sb_ply_thickness",
+                help=(
+                    "Thickness of one ply in mm. Default 0.183 mm matches "
+                    "CYCOM X850/T800. Total laminate thickness = ply_thickness × "
+                    "number of plies in the layup."
+                ),
+            )
+        else:
+            ply_thickness = DEFAULT_PLY_THICKNESS
+        layup_str = st.text_area(
+            "Layup",
+            value=DEFAULT_LAYUP, height=80,
+            key="sb_layup",
+            help=(
+                "Accepts contracted notation like `[0/45/-45/90]_3s` "
+                "or an explicit comma-separated list of angles in degrees.\n\n"
+                "**Contracted notation** — sublaminate in square brackets, "
+                "plies separated by `/`, optional repeat count and trailing "
+                "`s` for symmetry:\n\n"
+                "| Input | Expanded plies |\n"
+                "|---|---|\n"
+                "| `[0/45/-45/90]_3s` | `0/45/-45/90` × 3 then mirrored — "
+                "**24 plies** (default quasi-isotropic) |\n"
+                "| `[0/±45/90]s` | `0,45,-45,90` mirrored — **8 plies** |\n"
+                "| `[0_2/90]_2` | `0,0,90` × 2 — **6 plies** |\n"
+                "| `[±30]_2` | `30,-30` × 2 — **4 plies** |\n\n"
+                "Modifiers:\n"
+                "- `±θ` expands to `θ, -θ` (two plies).\n"
+                "- `θ_n` repeats a single ply *n* times (e.g. `0_4` ⇒ four 0° plies).\n"
+                "- `_n` after the bracket repeats the whole sublaminate *n* times.\n"
+                "- Trailing `s` mirrors the stack to enforce symmetry.\n\n"
+                "**Explicit list** — comma-, semicolon-, or newline-separated "
+                "angles, e.g. `0, 45, -45, 90, 90, -45, 45, 0`. Both forms can be "
+                "edited freely in the textarea above."
+            ),
+        )
+
+        st.markdown("**Wrinkle geometry**")
+        amplitude = st.number_input(
+            "Amplitude A [mm]",
+            min_value=0.0, max_value=5.0,
+            value=DEFAULT_AMPLITUDE, step=0.01,
+            key="sb_amplitude",
+            help=(
+                "Half-amplitude A [mm]: peak displacement of the wrinkled "
+                "mid-surface from the flat reference, so "
+                "z(x) = A·cos(2π x / λ) and the peak-to-trough height is 2A. "
+                "Measure from a cross-section micrograph as "
+                "A = (z_max − z_min) / 2."
+            ),
+        )
+        wavelength = st.number_input(
+            "Wavelength λ [mm]",
+            min_value=1.0, max_value=200.0,
+            value=DEFAULT_WAVELENGTH, step=0.5,
+            key="sb_wavelength",
+            help=(
+                "Wavelength λ [mm]: spatial period of the "
+                "cos(2π(x − x₀)/λ) carrier (crest-to-crest distance). "
+                "Must be > 0. Larger λ at fixed A lowers the peak fibre "
+                "angle θ_max ≈ arctan(2πA/λ)."
+            ),
+        )
+        if expert_mode:
+            width = st.number_input(
+                "Envelope width w [mm]",
+                min_value=1.0, max_value=200.0,
+                value=DEFAULT_WIDTH, step=0.5,
+                key="sb_width",
+                help=(
+                    "Envelope decay length w [mm] about the centre x₀: "
+                    "Gaussian 1/e scale in exp(−(x−x₀)²/w²) (also the "
+                    "transverse y-extent in 3-D dual-wrinkle / graded "
+                    "modes). Smaller w localises the wrinkle to a few "
+                    "wavelengths near x₀. Must be > 0."
+                ),
+            )
+        else:
+            width = DEFAULT_WIDTH
+
+        st.markdown(
+            "**Morphology & loading**" if expert_mode else "**Loading**"
+        )
+        if expert_mode:
+            _morph_default_idx = (
+                MORPHOLOGIES.index(DEFAULT_MORPHOLOGY)
+                if DEFAULT_MORPHOLOGY in MORPHOLOGIES else 0
+            )
+            morphology = st.selectbox(
+                "Morphology", MORPHOLOGIES, index=_morph_default_idx,
+                key="sb_morphology",
+                help=(
+                    "Wrinkle shape pattern through the laminate thickness. The cartoon "
+                    "below the dropdown shows the active choice; switch values to see "
+                    "the others.\n\n"
+                    "**Dual-wrinkle modes** — *two* wrinkles offset by phase φ "
+                    "between their centrelines (Jin et al. 2026). Through-thickness "
+                    "amplitude decays linearly from the interface plies to zero at "
+                    "the outer surfaces:\n"
+                    "- *stack* (φ = 0): peaks aligned. M_f = 1.0 — dual-wrinkle "
+                    "baseline.\n"
+                    "- *convex* (φ = π/2): interface bulges outward. M_f < 1 — "
+                    "*least* damaging in compression.\n"
+                    "- *concave* (φ = −π/2): interface pinches inward. M_f > 1 — "
+                    "*most* damaging in compression.\n\n"
+                    "**Single-wrinkle modes** — *one* wrinkle, varying through-thickness "
+                    "amplitude:\n"
+                    "- *uniform*: full amplitude on *every* ply (no decay). M_f = 1.0 "
+                    "but unlike *stack* the outer-surface plies are also displaced.\n"
+                    "- *graded*: linear decay from wrinkle core to surfaces, controlled "
+                    "by the **Decay floor** slider (0 = full decay, 1 = uniform).\n"
+                    "- *tool_flat*: full-amplitude core with the outer face(s) pinned "
+                    "exactly flat over a short transition, cured against rigid tooling "
+                    "/ a caul sheet. Shares *uniform*'s M_f = 1.0 and analytical "
+                    "knockdown, but the pinned-flat surface fills the wrinkle troughs "
+                    "with *significant* surface resin pockets (auto-enabled). Its side "
+                    "and transition-ply controls appear directly below.\n\n"
+                    "Note: *stack* and *uniform* both report M_f = 1.0 but produce "
+                    "different deformed meshes — *stack* is two wrinkles with the "
+                    "envelope fading at the outer surfaces; *uniform* is one wrinkle "
+                    "applied to every ply.\n\n"
+                    "**Which to pick** — match what the outer surfaces do:\n"
+                    "- both surfaces flat (an embedded wrinkle): *graded*, or "
+                    "*stack* / *convex* / *concave*;\n"
+                    "- both surfaces wavy (a wave through the whole thickness): "
+                    "*uniform*;\n"
+                    "- one surface follows the wrinkle and the other is flat on "
+                    "the tool (a one-sided surface trough): *tool_flat*.\n\n"
+                    + ONE_SIDED_TROUGH_ADVICE
+                    + " On Shi et al.'s measured troughs modelled as *graded*, "
+                    "the analytical knockdown was up to 115% unsafe with no "
+                    "warning."
+                ),
+            )
+            decay_floor = DEFAULT_DECAY_FLOOR
+            if morphology == "graded":
+                decay_floor = st.slider(
+                    "Decay floor", 0.0, 1.0, DEFAULT_DECAY_FLOOR, 0.05,
+                    key="sb_decay_floor",
                     help=(
-                        "Legacy opt-in for the smooth-decay tool-flat "
-                        "morphologies (stack/convex/concave, or graded with "
-                        "decay floor 0). Their linear through-thickness decay "
-                        "spreads the wave across every ply, so the trough gap "
-                        "is only ~0.25 ply thickness — the pockets are "
-                        "inherently small and barely move the result. For "
-                        "*significant* pockets choose the **tool_flat** "
-                        "morphology above, where they are the defining "
-                        "physics. Requires the full FE solve."
+                        "Decay floor (dimensionless, [0, 1]): graded "
+                        "morphology only. Minimum fraction of the wrinkle "
+                        "amplitude retained at the laminate outer "
+                        "surfaces. 0 = full decay to zero amplitude at the "
+                        "surfaces (pure graded); 1 = no decay (equivalent "
+                        "to uniform)."
                     ),
                 )
+                st.caption(
+                    "*graded* models an embedded wrinkle under flat surfaces. "
+                    "For a one-sided surface trough over a flat tool face "
+                    "choose **tool_flat**: as *graded* it gets no bending "
+                    "warning (see the **Morphology** help)."
+                )
+
+            # Thread the live Amplitude/Wavelength/Envelope-width/Decay-floor
+            # values through so the cartoon tracks the sliders. The function
+            # is uncached, so each rerun produces a fresh PNG matching the
+            # current geometry.
+            st.image(
+                _morphology_schematic(
+                    morphology,
+                    amplitude=amplitude,
+                    wavelength=wavelength,
+                    width=width,
+                    decay_floor=decay_floor,
+                ),
+                caption=(
+                    f"{morphology.capitalize()} morphology · "
+                    f"A = {amplitude:g} mm, λ = {wavelength:g} mm, "
+                    f"w = {width:g} mm"
+                ),
+                width="stretch",
+            )
+
+            # --- Surface resin pockets: part of the morphology definition ---
+            # (issue #371). For ``tool_flat`` the pockets ARE the morphology's
+            # physics — auto-enabled, with the pinned side and transition-ply
+            # controls rendered right here, plus a live inversion-bound hint so
+            # the config ValueError is never the user's first feedback. For the
+            # legacy tool-flat morphologies the pockets are inherently tiny, so
+            # they stay behind an advanced opt-in in the same visual group.
+            if morphology == "tool_flat":
                 surface_pocket_side = st.selectbox(
-                    "Tool-flat surface(s)",
+                    "Pinned tool-flat surface(s)",
                     ["top", "bottom", "both"],
                     index=["top", "bottom", "both"].index(
                         DEFAULT_SURFACE_POCKET_SIDE
                     ),
                     key="sb_surface_pocket_side",
                     help=(
-                        "Which flat face(s) to tag: *top* (+z), *bottom* "
-                        "(-z), or *both*."
+                        "Which outer surface(s) the tooling / caul sheet pins "
+                        "exactly flat: *top* (+z), *bottom* (-z), or *both*. The "
+                        "wrinkle troughs just under each pinned face fill with "
+                        "neat resin."
                     ),
                 )
-                if enable_surface_pockets and not _is_tool_flat_morphology(
-                    morphology, decay_floor
-                ):
-                    st.warning(
-                        "Surface resin pockets need a tool-flat morphology — "
-                        "stack/convex/concave, graded with decay floor 0, or "
-                        "tool_flat. The current morphology (**"
-                        f"{morphology}**"
-                        + (
-                            f", decay floor {decay_floor:g}"
-                            if morphology == "graded" else ""
-                        )
-                        + ") leaves wavy outer surfaces, so pockets are "
-                        "disabled for this run and not drawn in the "
-                        "cross-section."
+                surface_transition_plies = int(
+                    st.number_input(
+                        "Surface transition plies",
+                        min_value=1, max_value=12,
+                        value=int(DEFAULT_SURFACE_TRANSITION_PLIES), step=1,
+                        key="sb_surface_transition_plies",
+                        help=(
+                            "Number of plies over which the amplitude ramps from "
+                            "the full-amplitude core to the flat pinned surface. "
+                            "Fewer plies concentrate the mismatch into deeper "
+                            "pockets but tighten the amplitude bound (the "
+                            "transition elements must not invert: over the "
+                            "crest when the top is pinned, over the shallower "
+                            "trough lobe when only the bottom is)."
+                        ),
                     )
+                )
+                enable_surface_pockets = True  # implicit for tool_flat
+                _nz_hint = int(
+                    st.session_state.get("sb_nz_per_ply", DEFAULT_NZ_PER_PLY)
+                )
+                # Side-aware (issue #469): a bottom-only pin squeezes the
+                # shallower trough lobe, not the crest.
+                _a_safe, _ = tool_flat_amplitude_bounds(
+                    tool_side=surface_pocket_side,
+                    surface_transition_plies=surface_transition_plies,
+                    ply_thickness=ply_thickness,
+                    nz_per_ply=max(_nz_hint, 1),
+                    wavelength=wavelength,
+                    width=width,
+                )
+                _squeezed = (
+                    "trough-side" if surface_pocket_side == "bottom"
+                    else "crest-side"
+                )
+                st.caption(
+                    "Surface resin pockets are **auto-enabled** for tool_flat — "
+                    "they are its defining physics. Max safe amplitude for the "
+                    f"current settings ≈ **{_a_safe:.3g} mm** "
+                    f"(0.8 · {surface_transition_plies} plies · "
+                    f"{ply_thickness:g} mm / {max(_nz_hint, 1)} nz"
+                    + (
+                        ", over the trough depth fraction"
+                        if surface_pocket_side == "bottom" else ""
+                    )
+                    + ")."
+                )
+                if amplitude > _a_safe:
+                    _need_plies = int(
+                        np.ceil(
+                            amplitude * surface_transition_plies / _a_safe
+                            - 1e-9
+                        )
+                    )
+                    st.warning(
+                        f"Amplitude {amplitude:g} mm exceeds the tool_flat "
+                        f"inversion bound ≈ {_a_safe:.3g} mm — the {_squeezed} "
+                        "transition elements would invert. Increase **Surface "
+                        f"transition plies** to ≥ {_need_plies} or reduce the "
+                        f"amplitude below {_a_safe:.3g} mm before running."
+                    )
+            else:
+                with st.expander(
+                    "Surface resin pockets (advanced)", expanded=False
+                ):
+                    enable_surface_pockets = st.checkbox(
+                        "Model surface resin pockets",
+                        value=DEFAULT_ENABLE_SURFACE_POCKETS,
+                        key="sb_enable_surface_pockets",
+                        help=(
+                            "Legacy opt-in for the smooth-decay tool-flat "
+                            "morphologies (stack/convex/concave, or graded with "
+                            "decay floor 0). Their linear through-thickness decay "
+                            "spreads the wave across every ply, so the trough gap "
+                            "is only ~0.25 ply thickness — the pockets are "
+                            "inherently small and barely move the result. For "
+                            "*significant* pockets choose the **tool_flat** "
+                            "morphology above, where they are the defining "
+                            "physics. Requires the full FE solve."
+                        ),
+                    )
+                    surface_pocket_side = st.selectbox(
+                        "Tool-flat surface(s)",
+                        ["top", "bottom", "both"],
+                        index=["top", "bottom", "both"].index(
+                            DEFAULT_SURFACE_POCKET_SIDE
+                        ),
+                        key="sb_surface_pocket_side",
+                        help=(
+                            "Which flat face(s) to tag: *top* (+z), *bottom* "
+                            "(-z), or *both*."
+                        ),
+                    )
+                    if enable_surface_pockets and not _is_tool_flat_morphology(
+                        morphology, decay_floor
+                    ):
+                        st.warning(
+                            "Surface resin pockets need a tool-flat morphology — "
+                            "stack/convex/concave, graded with decay floor 0, or "
+                            "tool_flat. The current morphology (**"
+                            f"{morphology}**"
+                            + (
+                                f", decay floor {decay_floor:g}"
+                                if morphology == "graded" else ""
+                            )
+                            + ") leaves wavy outer surfaces, so pockets are "
+                            "disabled for this run and not drawn in the "
+                            "cross-section."
+                        )
+                surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
+
+            st.markdown("**Amplitude profile**")
+            amplitude_profile = st.selectbox(
+                "Profile shape",
+                ["constant", "gaussian", "linear"],
+                index=["constant", "gaussian", "linear"].index(
+                    DEFAULT_AMPLITUDE_PROFILE
+                ),
+                key="sb_amplitude_profile",
+                help=(
+                    "Spatially varying in-plane modulation of the wrinkle "
+                    "amplitude A, applied on top of the wrinkle's own "
+                    "longitudinal envelope. 'constant' (default) keeps the "
+                    "legacy uniform A. 'gaussian' multiplies A by "
+                    "exp(−(s/d)²); 'linear' multiplies A by max(0, 1 − |s|/d) "
+                    "(clipped at zero). Here s is the coordinate from the "
+                    "wrinkle centre along the chosen axis and d is the "
+                    "decay length."
+                ),
+            )
+            _profile_active = amplitude_profile != "constant"
+            amplitude_profile_decay_length_ui = st.number_input(
+                "Decay length d [mm]",
+                min_value=0.0,
+                value=float(DEFAULT_AMPLITUDE_PROFILE_DECAY_LENGTH),
+                step=0.5,
+                disabled=not _profile_active,
+                key="sb_amplitude_profile_decay_length",
+                help=(
+                    "Decay length d (mm): Gaussian sigma or linear-decay "
+                    "extent. Must be > 0 when active. Ignored when "
+                    "Profile shape = constant."
+                ),
+            )
+            amplitude_profile_axis = st.selectbox(
+                "Profile axis",
+                ["x", "y"],
+                index=["x", "y"].index(DEFAULT_AMPLITUDE_PROFILE_AXIS),
+                disabled=not _profile_active,
+                key="sb_amplitude_profile_axis",
+                help=(
+                    "Axis along which the amplitude modulation runs. "
+                    "Choose 'y' (transverse) for an independent in-plane "
+                    "tapering of A that does not stack with the existing "
+                    "longitudinal envelope on x."
+                ),
+            )
+            # Hand ``None`` to AnalysisConfig when the profile is constant
+            # (the kwarg is then ignored) or when the user left the UI value
+            # at the wrinkle-width default — both paths preserve the
+            # back-compat behaviour where the wrinkle's own ``width`` is the
+            # effective decay length.
+            if not _profile_active:
+                amplitude_profile_decay_length: float | None = None
+            else:
+                amplitude_profile_decay_length = float(
+                    amplitude_profile_decay_length_ui
+                )
+
+            # --- Through-width (transverse / y) variation (#300 / #375) --------
+            # The x-only wrinkle is uniform across the specimen width; the
+            # non-uniform modes wrap the profile in a WrinkleSurface3D so the
+            # crest amplitude varies across y (localized real-world wrinkles).
+            # FE-only, single-wrinkle — the compatibility gate below refuses to
+            # thread it alongside CZM. ``span`` / ``width`` use 0 = auto.
+            st.markdown("**Through-width (transverse) variation**")
+            _transverse_modes = [
+                "uniform", "gaussian_decay", "sinusoidal_y", "elliptical",
+            ]
+            transverse_mode = st.selectbox(
+                "Transverse mode",
+                _transverse_modes,
+                index=_transverse_modes.index(DEFAULT_TRANSVERSE_MODE),
+                key="sb_transverse_mode",
+                help=(
+                    "Through-width envelope f(y) applied to the wrinkle crest "
+                    "amplitude. 'uniform' (default) is the bare x-only wrinkle "
+                    "(bit-identical to before). 'gaussian_decay' decays the "
+                    "amplitude toward the edges (localized mid-width defect), "
+                    "'sinusoidal_y' ripples it across the width, and 'elliptical' "
+                    "confines it to a mid-width patch. Non-uniform modes are "
+                    "**FE-only** (they force the full solve) and cannot combine "
+                    "with Cohesive Zone Modeling."
+                ),
+            )
+            _transverse_ui_active = transverse_mode != "uniform"
+            transverse_span_ui = st.number_input(
+                "Transverse span span_y [mm]  (0 = auto: mesh width)",
+                min_value=0.0, max_value=1000.0,
+                value=float(DEFAULT_TRANSVERSE_SPAN), step=1.0,
+                disabled=not _transverse_ui_active,
+                key="sb_transverse_span",
+                help=(
+                    "Specimen width the transverse envelope spans. 0 (auto) "
+                    "tracks the meshed y-extent (domain_width). Ignored when "
+                    "Transverse mode = uniform."
+                ),
+            )
+            transverse_width_ui = st.number_input(
+                "Transverse half-width width_y [mm]  (0 = auto: span/4)",
+                min_value=0.0, max_value=1000.0,
+                value=float(DEFAULT_TRANSVERSE_WIDTH), step=0.5,
+                disabled=not _transverse_ui_active,
+                key="sb_transverse_width",
+                help=(
+                    "Localization half-width: the Gaussian 1/e length for "
+                    "'gaussian_decay' and the ellipse half-width for "
+                    "'elliptical' (ignored by 'uniform'/'sinusoidal_y'). "
+                    "0 (auto) resolves to span_y / 4."
+                ),
+            )
+            # 0 is the "auto" sentinel -> hand None to AnalysisConfig.
+            transverse_span = (
+                float(transverse_span_ui) if transverse_span_ui > 0 else None
+            )
+            transverse_width = (
+                float(transverse_width_ui) if transverse_width_ui > 0 else None
+            )
+            if _transverse_ui_active:
+                st.caption(
+                    f"Through-width variation active (mode = {transverse_mode}) — "
+                    "forces the full FE path. The cross-section preview is an "
+                    "x–z slice, so this y-effect is not drawn there."
+                )
+        else:
+            # Sensible defaults; the cartoon and morphology selector are exposed
+            # in Expert mode for users who want to compare phase offsets.
+            morphology = DEFAULT_MORPHOLOGY
+            decay_floor = DEFAULT_DECAY_FLOOR
+            amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
+            amplitude_profile_decay_length = None
+            amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
+            transverse_mode = DEFAULT_TRANSVERSE_MODE
+            transverse_span = None
+            transverse_width = None
+            # Surface resin pockets depend on the expert-only FE solve, so the
+            # novice path leaves them off with the contract defaults.
+            enable_surface_pockets = DEFAULT_ENABLE_SURFACE_POCKETS
+            surface_pocket_side = DEFAULT_SURFACE_POCKET_SIDE
             surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
 
-        st.markdown("**Amplitude profile**")
-        amplitude_profile = st.selectbox(
-            "Profile shape",
-            ["constant", "gaussian", "linear"],
-            index=["constant", "gaussian", "linear"].index(
-                DEFAULT_AMPLITUDE_PROFILE
-            ),
-            key="sb_amplitude_profile",
+        _loading_options = ["compression", "tension"]
+        _loading_default_idx = (
+            _loading_options.index(DEFAULT_LOADING)
+            if DEFAULT_LOADING in _loading_options else 0
+        )
+        loading = st.radio(
+            "Loading mode", _loading_options, horizontal=True,
+            index=_loading_default_idx, key="sb_loading",
+        )
+        strain_mag_pct = st.number_input(
+            "Applied strain magnitude [%]",
+            min_value=0.0, max_value=5.0,
+            value=DEFAULT_STRAIN_MAG_PCT, step=0.1,
+            key="sb_strain_mag_pct",
             help=(
-                "Spatially varying in-plane modulation of the wrinkle "
-                "amplitude A, applied on top of the wrinkle's own "
-                "longitudinal envelope. 'constant' (default) keeps the "
-                "legacy uniform A. 'gaussian' multiplies A by "
-                "exp(−(s/d)²); 'linear' multiplies A by max(0, 1 − |s|/d) "
-                "(clipped at zero). Here s is the coordinate from the "
-                "wrinkle centre along the chosen axis and d is the "
-                "decay length."
+                "Magnitude only — the sign is taken from the loading mode "
+                "(compression → negative, tension → positive). Editing this "
+                "value is preserved when you toggle the loading mode."
             ),
         )
-        _profile_active = amplitude_profile != "constant"
-        amplitude_profile_decay_length_ui = st.number_input(
-            "Decay length d [mm]",
-            min_value=0.0,
-            value=float(DEFAULT_AMPLITUDE_PROFILE_DECAY_LENGTH),
-            step=0.5,
-            disabled=not _profile_active,
-            key="sb_amplitude_profile_decay_length",
-            help=(
-                "Decay length d (mm): Gaussian sigma or linear-decay "
-                "extent. Must be > 0 when active. Ignored when "
-                "Profile shape = constant."
-            ),
-        )
-        amplitude_profile_axis = st.selectbox(
-            "Profile axis",
-            ["x", "y"],
-            index=["x", "y"].index(DEFAULT_AMPLITUDE_PROFILE_AXIS),
-            disabled=not _profile_active,
-            key="sb_amplitude_profile_axis",
-            help=(
-                "Axis along which the amplitude modulation runs. "
-                "Choose 'y' (transverse) for an independent in-plane "
-                "tapering of A that does not stack with the existing "
-                "longitudinal envelope on x."
-            ),
-        )
-        # Hand ``None`` to AnalysisConfig when the profile is constant
-        # (the kwarg is then ignored) or when the user left the UI value
-        # at the wrinkle-width default — both paths preserve the
-        # back-compat behaviour where the wrinkle's own ``width`` is the
-        # effective decay length.
-        if not _profile_active:
-            amplitude_profile_decay_length: float | None = None
-        else:
-            amplitude_profile_decay_length = float(
-                amplitude_profile_decay_length_ui
-            )
+        applied_strain_pct = -strain_mag_pct if loading == "compression" else strain_mag_pct
 
-        # --- Through-width (transverse / y) variation (#300 / #375) --------
-        # The x-only wrinkle is uniform across the specimen width; the
-        # non-uniform modes wrap the profile in a WrinkleSurface3D so the
-        # crest amplitude varies across y (localized real-world wrinkles).
-        # FE-only, single-wrinkle — the compatibility gate below refuses to
-        # thread it alongside CZM. ``span`` / ``width`` use 0 = auto.
-        st.markdown("**Through-width (transverse) variation**")
-        _transverse_modes = [
-            "uniform", "gaussian_decay", "sinusoidal_y", "elliptical",
-        ]
-        transverse_mode = st.selectbox(
-            "Transverse mode",
-            _transverse_modes,
-            index=_transverse_modes.index(DEFAULT_TRANSVERSE_MODE),
-            key="sb_transverse_mode",
-            help=(
-                "Through-width envelope f(y) applied to the wrinkle crest "
-                "amplitude. 'uniform' (default) is the bare x-only wrinkle "
-                "(bit-identical to before). 'gaussian_decay' decays the "
-                "amplitude toward the edges (localized mid-width defect), "
-                "'sinusoidal_y' ripples it across the width, and 'elliptical' "
-                "confines it to a mid-width patch. Non-uniform modes are "
-                "**FE-only** (they force the full solve) and cannot combine "
-                "with Cohesive Zone Modeling."
-            ),
-        )
-        _transverse_ui_active = transverse_mode != "uniform"
-        transverse_span_ui = st.number_input(
-            "Transverse span span_y [mm]  (0 = auto: mesh width)",
-            min_value=0.0, max_value=1000.0,
-            value=float(DEFAULT_TRANSVERSE_SPAN), step=1.0,
-            disabled=not _transverse_ui_active,
-            key="sb_transverse_span",
-            help=(
-                "Specimen width the transverse envelope spans. 0 (auto) "
-                "tracks the meshed y-extent (domain_width). Ignored when "
-                "Transverse mode = uniform."
-            ),
-        )
-        transverse_width_ui = st.number_input(
-            "Transverse half-width width_y [mm]  (0 = auto: span/4)",
-            min_value=0.0, max_value=1000.0,
-            value=float(DEFAULT_TRANSVERSE_WIDTH), step=0.5,
-            disabled=not _transverse_ui_active,
-            key="sb_transverse_width",
-            help=(
-                "Localization half-width: the Gaussian 1/e length for "
-                "'gaussian_decay' and the ellipse half-width for "
-                "'elliptical' (ignored by 'uniform'/'sinusoidal_y'). "
-                "0 (auto) resolves to span_y / 4."
-            ),
-        )
-        # 0 is the "auto" sentinel -> hand None to AnalysisConfig.
-        transverse_span = (
-            float(transverse_span_ui) if transverse_span_ui > 0 else None
-        )
-        transverse_width = (
-            float(transverse_width_ui) if transverse_width_ui > 0 else None
-        )
-        if _transverse_ui_active:
-            st.caption(
-                f"Through-width variation active (mode = {transverse_mode}) — "
-                "forces the full FE path. The cross-section preview is an "
-                "x–z slice, so this y-effect is not drawn there."
-            )
-    else:
-        # Sensible defaults; the cartoon and morphology selector are exposed
-        # in Expert mode for users who want to compare phase offsets.
-        morphology = DEFAULT_MORPHOLOGY
-        decay_floor = DEFAULT_DECAY_FLOOR
-        amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
-        amplitude_profile_decay_length = None
-        amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
-        transverse_mode = DEFAULT_TRANSVERSE_MODE
-        transverse_span = None
-        transverse_width = None
-        # Surface resin pockets depend on the expert-only FE solve, so the
-        # novice path leaves them off with the contract defaults.
-        enable_surface_pockets = DEFAULT_ENABLE_SURFACE_POCKETS
-        surface_pocket_side = DEFAULT_SURFACE_POCKET_SIDE
-        surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
-
-    _loading_options = ["compression", "tension"]
-    _loading_default_idx = (
-        _loading_options.index(DEFAULT_LOADING)
-        if DEFAULT_LOADING in _loading_options else 0
-    )
-    loading = st.radio(
-        "Loading mode", _loading_options, horizontal=True,
-        index=_loading_default_idx, key="sb_loading",
-    )
-    strain_mag_pct = st.number_input(
-        "Applied strain magnitude [%]",
-        min_value=0.0, max_value=5.0,
-        value=DEFAULT_STRAIN_MAG_PCT, step=0.1,
-        key="sb_strain_mag_pct",
-        help=(
-            "Magnitude only — the sign is taken from the loading mode "
-            "(compression → negative, tension → positive). Editing this "
-            "value is preserved when you toggle the loading mode."
-        ),
-    )
-    applied_strain_pct = -strain_mag_pct if loading == "compression" else strain_mag_pct
-
-    # Thermal / cure-residual load (issue #273). Expert-mode only because
-    # the sign convention is a classic footgun, but both solution paths
-    # honour it since Stage 2 landed the FE initial-strain term.
-    if expert_mode:
-        delta_T = st.number_input(
-            "Temperature change from cure ΔT [°C]",
-            min_value=-1000.0, max_value=1000.0,
-            value=DEFAULT_DELTA_T, step=5.0,
-            key="sb_delta_T",
-            help=(
-                "Uniform temperature change **from the stress-free (cure) "
-                "state**: ΔT = T_service − T_stress_free. **A cure "
-                "cool-down is negative** — a 177 °C cure taken to 22 °C "
-                "service is ΔT = −155. A positive value means the laminate "
-                "is hotter than its stress-free state. Adds the CLT thermal "
-                "resultants to the ABD solve and, on the FE path, the "
-                "element thermal initial-strain load vector — so "
-                "cure-induced residual stress reaches the ply stresses, "
-                "the first-ply-failure report and the FE failure indices. "
-                "The strain is applied to the cooled, free laminate: it "
-                "cools with its ends free, then is loaded. "
-                "The pristine retention baseline is solved at the same ΔT; "
-                "the measured modulus is not (a residual load offset is "
-                "not a stiffness change). 0 = no thermal load."
-            ),
-        )
-    else:
-        delta_T = DEFAULT_DELTA_T
-
-    if expert_mode:
-        with st.expander("Advanced — mesh & solver", expanded=False):
-            analytical_only = st.checkbox(
-                "Analytical only (skip FE solve)",
-                value=DEFAULT_ANALYTICAL_ONLY,
-                key="sb_analytical_only",
-                help=(
-                    "Default off: the full FE solve runs (mesh, static "
-                    "displacement-controlled solve, multi-criterion failure "
-                    "evaluation) and yields stress fields, modulus retention, "
-                    "and per-criterion strength retention. Tick this to fall "
-                    "back to the closed-form analytical knockdown only — "
-                    "much faster but no FE outputs."
-                ),
-            )
-            nx = st.number_input(
-                "Mesh divisions in x", 4, 64, DEFAULT_NX, 2,
-                disabled=analytical_only,
-                key="sb_nx",
-                help=(
-                    "Hex elements along the wrinkle (x) direction across the "
-                    "domain length. More elements resolve the curvature but "
-                    "scale solve time roughly linearly."
-                ),
-            )
-            ny = st.number_input(
-                "Mesh divisions in y", 4, 32, DEFAULT_NY, 2,
-                disabled=analytical_only,
-                key="sb_ny",
-                help=(
-                    "Hex elements across the laminate width (y). Wrinkle is "
-                    "uniform in y, so a coarse mesh is usually adequate."
-                ),
-            )
-            nz_per_ply = st.number_input(
-                "Mesh divisions per ply (z)", 1, 4, DEFAULT_NZ_PER_PLY,
-                disabled=analytical_only,
-                key="sb_nz_per_ply",
-                help=(
-                    "Hex elements through the thickness of every individual "
-                    "ply. Increase to capture interlaminar stress gradients."
-                ),
-            )
-            # Pre-run feasibility check: the wrinkle's in-plane slope
-            # shears stacked hex8 elements in z; if the shear exceeds
-            # the z-layer height the FE mesh inverts and the solve
-            # aborts after 5–30 s of setup. Surface a warning here so
-            # the user can adjust before clicking Run analysis. See
-            # issue #244 and core/mesh.mesh_shear_diagnostics.
-            mesh_diag = (
-                mesh_shear_diagnostics(
-                    amplitude=float(amplitude),
-                    wavelength=float(wavelength),
-                    ply_thickness=float(ply_thickness),
-                    nx=int(nx),
-                    nz_per_ply=int(nz_per_ply),
-                    Lx=3.0 * float(wavelength),
-                )
-                if not analytical_only
-                else None
-            )
-            if mesh_diag is not None:
-                if mesh_diag.will_invert:
-                    st.error(
-                        f"⚠ FE mesh will invert at this nz_per_ply for the "
-                        f"current amplitude (nz·A/ply_t ≈ "
-                        f"{mesh_diag.decay_ratio:.1f}, must be < 5). "
-                        f"Reduce to **nz_per_ply ≤ "
-                        f"{mesh_diag.nz_per_ply_safe}** or set **amplitude ≤ "
-                        f"{mesh_diag.amplitude_safe:.3g} mm** before running."
-                    )
-                elif not mesh_diag.is_safe:
-                    st.warning(
-                        f"Through-thickness decay ratio is high "
-                        f"(nz·A/ply_t ≈ {mesh_diag.decay_ratio:.2f}; "
-                        f"target < 2.5). Solve usually still succeeds, but "
-                        f"nz_per_ply ≤ {mesh_diag.nz_per_ply_safe} or "
-                        f"amplitude ≤ {mesh_diag.amplitude_safe:.3g} mm "
-                        f"adds margin."
-                    )
-            if analytical_only:
-                st.caption(
-                    "Mesh inputs are inactive — the closed-form analytical "
-                    "knockdown skips the FE solve."
-                )
-            else:
-                st.caption(
-                    ":hourglass_flowing_sand: Full FE solve. On Streamlit "
-                    "Cloud's CPU this typically takes 30–90 s for the default "
-                    "mesh; reducing nx, ny, or nz_per_ply speeds it up."
-                )
-    else:
-        # Novice path: fast analytical-only run, no FE. Switch on Expert
-        # mode to expose mesh density and the FE toggle.
-        analytical_only = True
-        nx = DEFAULT_NX
-        ny = DEFAULT_NY
-        nz_per_ply = DEFAULT_NZ_PER_PLY
-        mesh_diag = None
-        st.caption(
-            "Quick analytical estimate. Switch on **Expert mode** above "
-            "for the full FE solve, stress fields, and per-ply failure indices."
-        )
-
-    # ------------------------------------------------------------------
-    # Cohesive zone modelling (delamination prediction). Expert-mode only:
-    # CZM requires the full nonlinear FE solve (Newton-Raphson), and the FE
-    # solve itself is gated behind Expert mode (novice mode forces
-    # ``analytical_only=True``), so the control belongs alongside the other
-    # expert FE settings rather than in the simplified novice sidebar.
-    # Collapsed by default so the expert flow is unchanged for users who
-    # don't want CZM. When the checkbox is ticked, the FE solve switches
-    # from the linear StaticSolver to Newton-Raphson and zero-thickness
-    # cohesive elements are inserted at the requested ply interfaces.
-    # ------------------------------------------------------------------
-    if expert_mode:
-        with st.expander(
-            "Cohesive Zone Modeling (delamination)", expanded=False,
-        ):
-            enable_czm = st.checkbox(
-                "Enable Cohesive Zone Modeling (delamination prediction)",
-                value=DEFAULT_ENABLE_CZM,
-                key="sb_enable_czm",
-                help=(
-                    "Adds zero-thickness cohesive interface elements at ply "
-                    "boundaries. When enabled, the FE solve switches from "
-                    "linear (StaticSolver) to nonlinear Newton-Raphson. "
-                    "Run time is ~5-20x longer; produces damage field "
-                    "output and energy dissipation per interface. Requires "
-                    "the full FE solve (untick *Analytical only* under "
-                    "Advanced — mesh & solver)."
-                ),
-            )
-
-            # Seed the toughness / strength inputs from the chosen material
-            # so users only have to override values they care about. When
-            # the material exposes no default for a quantity, fall back to
-            # 0.0 — AnalysisConfig will then refuse to run unless the user
-            # supplies a non-zero override (matching the API contract).
-            _mat_seed = OrthotropicMaterial.from_dict(material_dict)
-            _gic_seed = float(_mat_seed.GIc) if _mat_seed.GIc is not None else 0.30
-            _giic_seed = float(_mat_seed.GIIc) if _mat_seed.GIIc is not None else 0.80
-            _sigma_seed = float(_mat_seed.sigma_max)
-            _tau_seed = float(_mat_seed.tau_max)
-
-            if enable_czm:
-                czm_GIc = st.number_input(
-                    "Mode-I toughness G_Ic [N/mm]",
-                    min_value=0.0, value=_gic_seed, step=0.01,
-                    format="%.4f", key="sb_czm_GIc",
-                    help=(
-                        "Mode-I (opening) fracture toughness. Default seeded "
-                        "from the selected material's library value."
-                    ),
-                )
-                czm_GIIc = st.number_input(
-                    "Mode-II toughness G_IIc [N/mm]",
-                    min_value=0.0, value=_giic_seed, step=0.01,
-                    format="%.4f", key="sb_czm_GIIc",
-                    help=(
-                        "Mode-II (shear) fracture toughness. Default seeded "
-                        "from the selected material's library value."
-                    ),
-                )
-                czm_sigma_max = st.number_input(
-                    "Mode-I peak strength σ_max [MPa]",
-                    min_value=0.0, value=_sigma_seed, step=1.0,
-                    format="%.1f", key="sb_czm_sigma_max",
-                    help="Peak normal traction at which interface damage initiates.",
-                )
-                czm_tau_max = st.number_input(
-                    "Mode-II peak strength τ_max [MPa]",
-                    min_value=0.0, value=_tau_seed, step=1.0,
-                    format="%.1f", key="sb_czm_tau_max",
-                    help="Peak shear traction at which interface damage initiates.",
-                )
-                czm_interfaces_choice = st.selectbox(
-                    "Interface placement",
-                    ["near_crest", "all"],
-                    index=["near_crest", "all"].index(DEFAULT_CZM_INTERFACES),
-                    key="sb_czm_interfaces",
-                    help=(
-                        "*near_crest* (default) inserts cohesive elements at "
-                        "the single ply interface closest to the wrinkle "
-                        "peak. *all* inserts cohesive elements at every "
-                        "interior ply interface (slower)."
-                    ),
-                )
-                czm_load_increments = st.number_input(
-                    "Newton load increments",
-                    min_value=5, max_value=100,
-                    value=int(DEFAULT_CZM_LOAD_INCREMENTS), step=1,
-                    key="sb_czm_load_increments",
-                    help=(
-                        "Number of incremental load steps used by the "
-                        "Newton-Raphson solver. More increments improve "
-                        "robustness for stiff damage problems at the cost "
-                        "of run time."
-                    ),
-                )
-                czm_newton_tol = st.number_input(
-                    "Newton residual tolerance",
-                    min_value=1.0e-8, max_value=1.0e-2,
-                    value=float(DEFAULT_CZM_NEWTON_TOL),
-                    step=1.0e-5, format="%.1e",
-                    key="sb_czm_newton_tol",
-                    help=(
-                        "Relative residual tolerance for Newton convergence "
-                        "at each load increment."
-                    ),
-                )
-                st.caption(
-                    ":hourglass_flowing_sand: CZM run time is typically "
-                    "5–20x the linear FE path. Use a small mesh "
-                    "(nx ≤ 8) for first explorations."
-                )
-            else:
-                # Defaults still need to be defined so the run handler can
-                # reference them unconditionally.
-                czm_GIc = _gic_seed
-                czm_GIIc = _giic_seed
-                czm_sigma_max = _sigma_seed
-                czm_tau_max = _tau_seed
-                czm_interfaces_choice = DEFAULT_CZM_INTERFACES
-                czm_load_increments = DEFAULT_CZM_LOAD_INCREMENTS
-                czm_newton_tol = DEFAULT_CZM_NEWTON_TOL
-    else:
-        # Novice path: CZM is unavailable because the FE solve it depends
-        # on is expert-only. Define the variables the run handler
-        # references unconditionally so the analytical run still works.
-        enable_czm = False
-        _mat_seed = OrthotropicMaterial.from_dict(material_dict)
-        czm_GIc = float(_mat_seed.GIc) if _mat_seed.GIc is not None else 0.30
-        czm_GIIc = float(_mat_seed.GIIc) if _mat_seed.GIIc is not None else 0.80
-        czm_sigma_max = float(_mat_seed.sigma_max)
-        czm_tau_max = float(_mat_seed.tau_max)
-        czm_interfaces_choice = DEFAULT_CZM_INTERFACES
-        czm_load_increments = DEFAULT_CZM_LOAD_INCREMENTS
-        czm_newton_tol = DEFAULT_CZM_NEWTON_TOL
-
-    # ------------------------------------------------------------------
-    # Surface resin pockets now live in the morphology definition (issue
-    # #371): the tool_flat side/transition controls and the legacy advanced
-    # opt-in are rendered above, directly under the Morphology selector.
-    # Here we only resolve how they thread into the run.
-    #
-    #   - ``tool_flat``: pockets are the morphology's physics — the config
-    #     auto-enables them on the FE path.  We respect *Analytical only*
-    #     (tool_flat analytical == uniform), so it does NOT force the FE
-    #     path; the side + transition-plies just travel into the config.
-    #   - legacy morphologies: the advanced checkbox is an explicit FE-only
-    #     opt-in, wired in only when the morphology is genuinely tool-flat
-    #     (so an incompatible morphology can never build an invalid config).
-    # ------------------------------------------------------------------
-    _is_tool_flat_selected = morphology == "tool_flat"
-    _legacy_pockets_active = bool(
-        enable_surface_pockets
-        and not _is_tool_flat_selected
-        and _is_tool_flat_morphology(morphology, decay_floor)
-    )
-    # Only the explicit legacy opt-in forces the FE path (tool_flat honours
-    # the Analytical-only checkbox).
-    _surface_pockets_active = _legacy_pockets_active
-
-    # ------------------------------------------------------------------
-    # Through-width transverse envelope compatibility gate (#300 / #375).
-    # A non-uniform transverse mode is FE-only and cannot combine with CZM
-    # (rejected at AnalysisConfig construction). Mirror the tool_flat UX:
-    # when the combo is incompatible, warn and DON'T thread the flags (so a
-    # run can never build an invalid config); otherwise mark it threaded so
-    # ``_assemble_cfg_payload`` carries it and the effective analytical-only
-    # flag is forced off (a non-uniform mode requires the FE path).
-    # ------------------------------------------------------------------
-    _transverse_active = transverse_mode != "uniform"
-    _transverse_incompatible = _transverse_active and bool(enable_czm)
-    _transverse_threaded = _transverse_active and not _transverse_incompatible
-    if _transverse_incompatible:
-        st.warning(
-            "Through-width transverse modes are FE-only and cannot combine "
-            "with Cohesive Zone Modeling (rejected at config construction). "
-            "Disable CZM or set **Transverse mode** to *uniform*. The "
-            "transverse envelope is ignored for this run."
-        )
-
-    run_disabled = bool(mesh_diag is not None and mesh_diag.will_invert)
-    run_clicked = st.button(
-        "Run analysis",
-        type="primary",
-        width="stretch",
-        disabled=run_disabled,
-        help=(
-            "Fix the mesh-inversion warning above before running."
-            if run_disabled
-            else None
-        ),
-    )
-
-    # ------------------------------------------------------------------
-    # Inverse goal-seek — "Find acceptable limit" (issue #280).
-    #
-    # Run analysis answers "given this wrinkle, what is the knockdown?".
-    # A disposition is written around the inverse: "what is the largest
-    # wrinkle we can accept?". The button sits directly under Run
-    # analysis because it consumes exactly the same sidebar inputs — only
-    # the target and the searched parameter are extra, and those live in
-    # the settings expander below so the common case stays one click.
-    #
-    # The engine resolves the solve path itself (analytical unless the
-    # config enables an FE-only feature), so the cost note below is
-    # driven by the same flags the run handler uses and is shown BEFORE
-    # anything is spent.
-    # ------------------------------------------------------------------
-    goalseek_clicked = st.button(
-        "Find acceptable limit",
-        width="stretch",
-        disabled=run_disabled,
-        help=(
-            "Fix the mesh-inversion warning above before searching."
-            if run_disabled
-            else (
-                "Inverse search: the largest wrinkle these inputs can carry "
-                "while still meeting a target knockdown (or an absolute "
-                "MPa allowable). The answer is verified by a real forward "
-                "run on the safe side. Settings are in the expander below."
-            )
-        ),
-    )
-    with st.expander("Acceptable-limit settings", expanded=False):
-        gs_parameter = st.selectbox(
-            "Search parameter",
-            GS_PARAMETERS,
-            key="sb_gs_parameter",
-            help=(
-                "Which wrinkle dimension to solve for. **amplitude** is the "
-                "headline case — the number an inspection criterion is "
-                "written around. Knockdown is monotonic in amplitude but "
-                "*not* in wavelength for every morphology; the search "
-                "measures that and refuses rather than guessing."
-            ),
-        )
-        gs_target_mode = st.radio(
-            "Express the target as",
-            (GS_TARGET_KNOCKDOWN, GS_TARGET_STRENGTH),
-            key="sb_gs_target_mode",
-            horizontal=True,
-            help=(
-                "A knockdown factor (residual fraction of pristine "
-                "strength) or an absolute allowable in MPa. Both drive the "
-                "same search; the MPa form root-finds on strength directly."
-            ),
-        )
-        _gs_strength_mode = gs_target_mode == GS_TARGET_STRENGTH
-        gs_target = st.number_input(
-            "Target knockdown",
-            min_value=0.01, max_value=0.99,
-            value=DEFAULT_GS_TARGET, step=0.01, format="%.2f",
-            key="sb_gs_target",
-            disabled=_gs_strength_mode,
-            help=(
-                "Acceptance threshold as a residual-strength fraction: "
-                "0.85 means 'still carries 85 % of pristine strength'."
-            ),
-        )
-        gs_target_strength = st.number_input(
-            "Target strength [MPa]",
-            min_value=1.0, max_value=10000.0,
-            value=DEFAULT_GS_TARGET_STRENGTH, step=10.0,
-            key="sb_gs_target_strength",
-            disabled=not _gs_strength_mode,
-            help=(
-                "Acceptance threshold as an absolute predicted strength — "
-                "the design allowable for the affected location."
-            ),
-        )
+        # Thermal / cure-residual load (issue #273). Expert-mode only because
+        # the sign convention is a classic footgun, but both solution paths
+        # honour it since Stage 2 landed the FE initial-strain term.
         if expert_mode:
-            st.markdown("**Advanced**")
-            gs_bracket_lo = st.number_input(
-                "Bracket lower bound (0 = auto)",
-                min_value=0.0, value=DEFAULT_GS_BRACKET_LO, step=0.01,
-                key="sb_gs_bracket_lo",
+            delta_T = st.number_input(
+                "Temperature change from cure ΔT [°C]",
+                min_value=-1000.0, max_value=1000.0,
+                value=DEFAULT_DELTA_T, step=5.0,
+                key="sb_delta_T",
                 help=(
-                    "Leave both bounds at 0 to let the search derive the "
-                    "range (for amplitude: 0 to the laminate thickness, "
-                    "clamped by the tool_flat and mesh-inversion limits). "
-                    "A bracket is applied only when the upper bound is "
-                    "greater than 0."
-                ),
-            )
-            gs_bracket_hi = st.number_input(
-                "Bracket upper bound (0 = auto)",
-                min_value=0.0, value=DEFAULT_GS_BRACKET_HI, step=0.01,
-                key="sb_gs_bracket_hi",
-                help=(
-                    "Upper end of an explicit search range. Still clamped "
-                    "by the validation limits that would otherwise make a "
-                    "probe fail mid-search."
-                ),
-            )
-            gs_scan_points = st.number_input(
-                "Scan points", min_value=3, max_value=33,
-                value=DEFAULT_GS_SCAN_POINTS, step=2,
-                key="sb_gs_scan_points",
-                help=(
-                    "Points in the bounded scan that measures the search "
-                    "direction and monotonicity before any root-finding. "
-                    "Fewer points is cheaper but can walk past an interior "
-                    "minimum."
-                ),
-            )
-            gs_rtol = st.number_input(
-                "Root tolerance (rtol)",
-                min_value=1e-8, max_value=1e-2,
-                value=DEFAULT_GS_RTOL, step=1e-4, format="%.1e",
-                key="sb_gs_rtol",
-                help=(
-                    "Relative tolerance on the searched parameter, passed "
-                    "to scipy's brentq. The reported limit is then backed "
-                    "off to the safe side and re-verified, so this sets "
-                    "precision, not conservatism."
+                    "Uniform temperature change **from the stress-free (cure) "
+                    "state**: ΔT = T_service − T_stress_free. **A cure "
+                    "cool-down is negative** — a 177 °C cure taken to 22 °C "
+                    "service is ΔT = −155. A positive value means the laminate "
+                    "is hotter than its stress-free state. Adds the CLT thermal "
+                    "resultants to the ABD solve and, on the FE path, the "
+                    "element thermal initial-strain load vector — so "
+                    "cure-induced residual stress reaches the ply stresses, "
+                    "the first-ply-failure report and the FE failure indices. "
+                    "The strain is applied to the cooled, free laminate: it "
+                    "cools with its ends free, then is loaded. "
+                    "The pristine retention baseline is solved at the same ΔT; "
+                    "the measured modulus is not (a residual load offset is "
+                    "not a stiffness change). 0 = no thermal load."
                 ),
             )
         else:
-            gs_bracket_lo = DEFAULT_GS_BRACKET_LO
-            gs_bracket_hi = DEFAULT_GS_BRACKET_HI
-            gs_scan_points = DEFAULT_GS_SCAN_POINTS
-            gs_rtol = DEFAULT_GS_RTOL
+            delta_T = DEFAULT_DELTA_T
 
-        # Cost note, before the click. The search runs analytical unless
-        # the config enables an FE-only feature — the same flags the run
-        # handler resolves ``analytical_only`` from.
-        _gs_forces_fe = bool(
-            enable_czm
-            or _surface_pockets_active
-            or _transverse_threaded
-            or _is_tool_flat_selected
-        )
-        if _gs_forces_fe:
-            st.warning(
-                ":hourglass_flowing_sand: This configuration enables an "
-                "FE-only feature, so the search runs on the **full FE "
-                "path**: about 25 forward solves — minutes, not seconds. "
-                "Turn the FE-only feature off for a sub-second analytical "
-                "search."
-            )
+        if expert_mode:
+            with st.expander("Advanced — mesh & solver", expanded=False):
+                analytical_only = st.checkbox(
+                    "Analytical only (skip FE solve)",
+                    value=DEFAULT_ANALYTICAL_ONLY,
+                    key="sb_analytical_only",
+                    help=(
+                        "Default off: the full FE solve runs (mesh, static "
+                        "displacement-controlled solve, multi-criterion failure "
+                        "evaluation) and yields stress fields, modulus retention, "
+                        "and per-criterion strength retention. Tick this to fall "
+                        "back to the closed-form analytical knockdown only — "
+                        "much faster but no FE outputs."
+                    ),
+                )
+                nx = st.number_input(
+                    "Mesh divisions in x", 4, 64, DEFAULT_NX, 2,
+                    disabled=analytical_only,
+                    key="sb_nx",
+                    help=(
+                        "Hex elements along the wrinkle (x) direction across the "
+                        "domain length. More elements resolve the curvature but "
+                        "scale solve time roughly linearly."
+                    ),
+                )
+                ny = st.number_input(
+                    "Mesh divisions in y", 4, 32, DEFAULT_NY, 2,
+                    disabled=analytical_only,
+                    key="sb_ny",
+                    help=(
+                        "Hex elements across the laminate width (y). Wrinkle is "
+                        "uniform in y, so a coarse mesh is usually adequate."
+                    ),
+                )
+                nz_per_ply = st.number_input(
+                    "Mesh divisions per ply (z)", 1, 4, DEFAULT_NZ_PER_PLY,
+                    disabled=analytical_only,
+                    key="sb_nz_per_ply",
+                    help=(
+                        "Hex elements through the thickness of every individual "
+                        "ply. Increase to capture interlaminar stress gradients."
+                    ),
+                )
+                # Pre-run feasibility check: the wrinkle's in-plane slope
+                # shears stacked hex8 elements in z; if the shear exceeds
+                # the z-layer height the FE mesh inverts and the solve
+                # aborts after 5–30 s of setup. Surface a warning here so
+                # the user can adjust before clicking Run analysis. See
+                # issue #244 and core/mesh.mesh_shear_diagnostics.
+                mesh_diag = (
+                    mesh_shear_diagnostics(
+                        amplitude=float(amplitude),
+                        wavelength=float(wavelength),
+                        ply_thickness=float(ply_thickness),
+                        nx=int(nx),
+                        nz_per_ply=int(nz_per_ply),
+                        Lx=3.0 * float(wavelength),
+                    )
+                    if not analytical_only
+                    else None
+                )
+                if mesh_diag is not None:
+                    if mesh_diag.will_invert:
+                        st.error(
+                            f"⚠ FE mesh will invert at this nz_per_ply for the "
+                            f"current amplitude (nz·A/ply_t ≈ "
+                            f"{mesh_diag.decay_ratio:.1f}, must be < 5). "
+                            f"Reduce to **nz_per_ply ≤ "
+                            f"{mesh_diag.nz_per_ply_safe}** or set **amplitude ≤ "
+                            f"{mesh_diag.amplitude_safe:.3g} mm** before running."
+                        )
+                    elif not mesh_diag.is_safe:
+                        st.warning(
+                            f"Through-thickness decay ratio is high "
+                            f"(nz·A/ply_t ≈ {mesh_diag.decay_ratio:.2f}; "
+                            f"target < 2.5). Solve usually still succeeds, but "
+                            f"nz_per_ply ≤ {mesh_diag.nz_per_ply_safe} or "
+                            f"amplitude ≤ {mesh_diag.amplitude_safe:.3g} mm "
+                            f"adds margin."
+                        )
+                if analytical_only:
+                    st.caption(
+                        "Mesh inputs are inactive — the closed-form analytical "
+                        "knockdown skips the FE solve."
+                    )
+                else:
+                    st.caption(
+                        ":hourglass_flowing_sand: Full FE solve. On Streamlit "
+                        "Cloud's CPU this typically takes 30–90 s for the default "
+                        "mesh; reducing nx, ny, or nz_per_ply speeds it up."
+                    )
         else:
+            # Novice path: fast analytical-only run, no FE. Switch on Expert
+            # mode to expose mesh density and the FE toggle.
+            analytical_only = True
+            nx = DEFAULT_NX
+            ny = DEFAULT_NY
+            nz_per_ply = DEFAULT_NZ_PER_PLY
+            mesh_diag = None
             st.caption(
-                "About 25 forward evaluations on the analytical path — "
-                "well under a second. Enabling CZM, surface resin pockets "
-                "or a non-uniform transverse mode switches the search to "
-                "the FE path (minutes)."
+                "Quick analytical estimate. Switch on **Expert mode** above "
+                "for the full FE solve, stress fields, and per-ply failure indices."
             )
 
-    # ------------------------------------------------------------------
-    # Morphology comparison — "how sensitive is this to the morphology
-    # assumption?" (issue #263).
-    #
-    # The morphology is usually the least-known input: amplitude and
-    # wavelength come off a micrograph, the through-thickness form is
-    # partly judgement. The CLI answered this with one command while the
-    # app forced a run-per-morphology with the numbers copied out by
-    # hand, because session state holds exactly one result.
-    #
-    # Opt-in, so the default single-run path costs nothing.
-    # ------------------------------------------------------------------
-    compare_clicked = st.button(
-        "Compare morphologies",
-        width="stretch",
-        disabled=run_disabled,
-        help=(
-            "Fix the mesh-inversion warning above before comparing."
-            if run_disabled
-            else (
-                "Run the same laminate and wrinkle geometry across several "
-                "morphologies and show them side by side. Everything else "
-                "comes from the sidebar; pick the morphologies in the "
-                "expander below."
+        # ------------------------------------------------------------------
+        # Cohesive zone modelling (delamination prediction). Expert-mode only:
+        # CZM requires the full nonlinear FE solve (Newton-Raphson), and the FE
+        # solve itself is gated behind Expert mode (novice mode forces
+        # ``analytical_only=True``), so the control belongs alongside the other
+        # expert FE settings rather than in the simplified novice sidebar.
+        # Collapsed by default so the expert flow is unchanged for users who
+        # don't want CZM. When the checkbox is ticked, the FE solve switches
+        # from the linear StaticSolver to Newton-Raphson and zero-thickness
+        # cohesive elements are inserted at the requested ply interfaces.
+        # ------------------------------------------------------------------
+        if expert_mode:
+            with st.expander(
+                "Cohesive Zone Modeling (delamination)", expanded=False,
+            ):
+                enable_czm = st.checkbox(
+                    "Enable Cohesive Zone Modeling (delamination prediction)",
+                    value=DEFAULT_ENABLE_CZM,
+                    key="sb_enable_czm",
+                    help=(
+                        "Adds zero-thickness cohesive interface elements at ply "
+                        "boundaries. When enabled, the FE solve switches from "
+                        "linear (StaticSolver) to nonlinear Newton-Raphson. "
+                        "Run time is ~5-20x longer; produces damage field "
+                        "output and energy dissipation per interface. Requires "
+                        "the full FE solve (untick *Analytical only* under "
+                        "Advanced — mesh & solver)."
+                    ),
+                )
+
+                # Seed the toughness / strength inputs from the chosen material
+                # so users only have to override values they care about. When
+                # the material exposes no default for a quantity, fall back to
+                # 0.0 — AnalysisConfig will then refuse to run unless the user
+                # supplies a non-zero override (matching the API contract).
+                _mat_seed = OrthotropicMaterial.from_dict(material_dict)
+                _gic_seed = float(_mat_seed.GIc) if _mat_seed.GIc is not None else 0.30
+                _giic_seed = float(_mat_seed.GIIc) if _mat_seed.GIIc is not None else 0.80
+                _sigma_seed = float(_mat_seed.sigma_max)
+                _tau_seed = float(_mat_seed.tau_max)
+
+                if enable_czm:
+                    czm_GIc = st.number_input(
+                        "Mode-I toughness G_Ic [N/mm]",
+                        min_value=0.0, value=_gic_seed, step=0.01,
+                        format="%.4f", key="sb_czm_GIc",
+                        help=(
+                            "Mode-I (opening) fracture toughness. Default seeded "
+                            "from the selected material's library value."
+                        ),
+                    )
+                    czm_GIIc = st.number_input(
+                        "Mode-II toughness G_IIc [N/mm]",
+                        min_value=0.0, value=_giic_seed, step=0.01,
+                        format="%.4f", key="sb_czm_GIIc",
+                        help=(
+                            "Mode-II (shear) fracture toughness. Default seeded "
+                            "from the selected material's library value."
+                        ),
+                    )
+                    czm_sigma_max = st.number_input(
+                        "Mode-I peak strength σ_max [MPa]",
+                        min_value=0.0, value=_sigma_seed, step=1.0,
+                        format="%.1f", key="sb_czm_sigma_max",
+                        help="Peak normal traction at which interface damage initiates.",
+                    )
+                    czm_tau_max = st.number_input(
+                        "Mode-II peak strength τ_max [MPa]",
+                        min_value=0.0, value=_tau_seed, step=1.0,
+                        format="%.1f", key="sb_czm_tau_max",
+                        help="Peak shear traction at which interface damage initiates.",
+                    )
+                    czm_interfaces_choice = st.selectbox(
+                        "Interface placement",
+                        ["near_crest", "all"],
+                        index=["near_crest", "all"].index(DEFAULT_CZM_INTERFACES),
+                        key="sb_czm_interfaces",
+                        help=(
+                            "*near_crest* (default) inserts cohesive elements at "
+                            "the single ply interface closest to the wrinkle "
+                            "peak. *all* inserts cohesive elements at every "
+                            "interior ply interface (slower)."
+                        ),
+                    )
+                    czm_load_increments = st.number_input(
+                        "Newton load increments",
+                        min_value=5, max_value=100,
+                        value=int(DEFAULT_CZM_LOAD_INCREMENTS), step=1,
+                        key="sb_czm_load_increments",
+                        help=(
+                            "Number of incremental load steps used by the "
+                            "Newton-Raphson solver. More increments improve "
+                            "robustness for stiff damage problems at the cost "
+                            "of run time."
+                        ),
+                    )
+                    czm_newton_tol = st.number_input(
+                        "Newton residual tolerance",
+                        min_value=1.0e-8, max_value=1.0e-2,
+                        value=float(DEFAULT_CZM_NEWTON_TOL),
+                        step=1.0e-5, format="%.1e",
+                        key="sb_czm_newton_tol",
+                        help=(
+                            "Relative residual tolerance for Newton convergence "
+                            "at each load increment."
+                        ),
+                    )
+                    st.caption(
+                        ":hourglass_flowing_sand: CZM run time is typically "
+                        "5–20x the linear FE path. Use a small mesh "
+                        "(nx ≤ 8) for first explorations."
+                    )
+                else:
+                    # Defaults still need to be defined so the run handler can
+                    # reference them unconditionally.
+                    czm_GIc = _gic_seed
+                    czm_GIIc = _giic_seed
+                    czm_sigma_max = _sigma_seed
+                    czm_tau_max = _tau_seed
+                    czm_interfaces_choice = DEFAULT_CZM_INTERFACES
+                    czm_load_increments = DEFAULT_CZM_LOAD_INCREMENTS
+                    czm_newton_tol = DEFAULT_CZM_NEWTON_TOL
+        else:
+            # Novice path: CZM is unavailable because the FE solve it depends
+            # on is expert-only. Define the variables the run handler
+            # references unconditionally so the analytical run still works.
+            enable_czm = False
+            _mat_seed = OrthotropicMaterial.from_dict(material_dict)
+            czm_GIc = float(_mat_seed.GIc) if _mat_seed.GIc is not None else 0.30
+            czm_GIIc = float(_mat_seed.GIIc) if _mat_seed.GIIc is not None else 0.80
+            czm_sigma_max = float(_mat_seed.sigma_max)
+            czm_tau_max = float(_mat_seed.tau_max)
+            czm_interfaces_choice = DEFAULT_CZM_INTERFACES
+            czm_load_increments = DEFAULT_CZM_LOAD_INCREMENTS
+            czm_newton_tol = DEFAULT_CZM_NEWTON_TOL
+
+        # ------------------------------------------------------------------
+        # Surface resin pockets now live in the morphology definition (issue
+        # #371): the tool_flat side/transition controls and the legacy advanced
+        # opt-in are rendered above, directly under the Morphology selector.
+        # Here we only resolve how they thread into the run.
+        #
+        #   - ``tool_flat``: pockets are the morphology's physics — the config
+        #     auto-enables them on the FE path.  We respect *Analytical only*
+        #     (tool_flat analytical == uniform), so it does NOT force the FE
+        #     path; the side + transition-plies just travel into the config.
+        #   - legacy morphologies: the advanced checkbox is an explicit FE-only
+        #     opt-in, wired in only when the morphology is genuinely tool-flat
+        #     (so an incompatible morphology can never build an invalid config).
+        # ------------------------------------------------------------------
+        _is_tool_flat_selected = morphology == "tool_flat"
+        _legacy_pockets_active = bool(
+            enable_surface_pockets
+            and not _is_tool_flat_selected
+            and _is_tool_flat_morphology(morphology, decay_floor)
+        )
+        # Only the explicit legacy opt-in forces the FE path (tool_flat honours
+        # the Analytical-only checkbox).
+        _surface_pockets_active = _legacy_pockets_active
+
+        # ------------------------------------------------------------------
+        # Through-width transverse envelope compatibility gate (#300 / #375).
+        # A non-uniform transverse mode is FE-only and cannot combine with CZM
+        # (rejected at AnalysisConfig construction). Mirror the tool_flat UX:
+        # when the combo is incompatible, warn and DON'T thread the flags (so a
+        # run can never build an invalid config); otherwise mark it threaded so
+        # ``_assemble_cfg_payload`` carries it and the effective analytical-only
+        # flag is forced off (a non-uniform mode requires the FE path).
+        # ------------------------------------------------------------------
+        _transverse_active = transverse_mode != "uniform"
+        _transverse_incompatible = _transverse_active and bool(enable_czm)
+        _transverse_threaded = _transverse_active and not _transverse_incompatible
+        if _transverse_incompatible:
+            st.warning(
+                "Through-width transverse modes are FE-only and cannot combine "
+                "with Cohesive Zone Modeling (rejected at config construction). "
+                "Disable CZM or set **Transverse mode** to *uniform*. The "
+                "transverse envelope is ignored for this run."
             )
-        ),
-    )
-    with st.expander("Comparison settings", expanded=False):
-        compare_morphologies_selected = st.multiselect(
-            "Morphologies to compare",
-            MORPHOLOGIES,
-            default=list(COMPARE_DEFAULT_MORPHOLOGIES),
-            key="sb_compare_morphologies",
+
+        run_disabled = bool(mesh_diag is not None and mesh_diag.will_invert)
+        run_clicked = st.button(
+            "Run analysis",
+            type="primary",
+            width="stretch",
+            disabled=run_disabled,
             help=(
-                "At least two. The sidebar **Morphology** is ignored for "
-                "the comparison — it stays the one a single *Run analysis* "
-                "uses."
+                "Fix the mesh-inversion warning above before running."
+                if run_disabled
+                else None
             ),
         )
-        _n_compare = len(compare_morphologies_selected)
-        if _n_compare < COMPARE_MIN_MORPHOLOGIES:
-            st.caption(
-                f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
-                "to enable the comparison."
-            )
-        elif analytical_only and not enable_czm:
-            st.caption(
-                f"{_n_compare} analytical runs — well under a second."
-            )
-        else:
-            st.warning(
-                f"This is **{_n_compare} FE solves**, one per morphology, "
-                "run one after another. Tick *Analytical only* for a "
-                "quick sensitivity check first."
-            )
 
-    st.divider()
-    # Reset via an on_click callback (not an inline handler): the callback
-    # fires at the start of the next rerun, BEFORE the sidebar widgets are
-    # re-instantiated, so writing their defaults back into session_state is
-    # allowed. Handling the click inline instead raises a StreamlitAPI
-    # exception ("cannot be modified after the widget ... is instantiated")
-    # because the widgets already exist by the time the button is read.
-    st.button(
-        "↻ Reset to defaults",
-        width="stretch",
-        on_click=reset_inputs,
-        help=(
-            "Restore every sidebar input (material, layup, wrinkle geometry, "
-            "loading, mesh) to its original default value. Modified entries "
-            "are discarded; the page reruns immediately."
-        ),
+        # ------------------------------------------------------------------
+        # Inverse goal-seek — "Find acceptable limit" (issue #280).
+        #
+        # Run analysis answers "given this wrinkle, what is the knockdown?".
+        # A disposition is written around the inverse: "what is the largest
+        # wrinkle we can accept?". The button sits directly under Run
+        # analysis because it consumes exactly the same sidebar inputs — only
+        # the target and the searched parameter are extra, and those live in
+        # the settings expander below so the common case stays one click.
+        #
+        # The engine resolves the solve path itself (analytical unless the
+        # config enables an FE-only feature), so the cost note below is
+        # driven by the same flags the run handler uses and is shown BEFORE
+        # anything is spent.
+        # ------------------------------------------------------------------
+        goalseek_clicked = st.button(
+            "Find acceptable limit",
+            width="stretch",
+            disabled=run_disabled,
+            help=(
+                "Fix the mesh-inversion warning above before searching."
+                if run_disabled
+                else (
+                    "Inverse search: the largest wrinkle these inputs can carry "
+                    "while still meeting a target knockdown (or an absolute "
+                    "MPa allowable). The answer is verified by a real forward "
+                    "run on the safe side. Settings are in the expander below."
+                )
+            ),
+        )
+        with st.expander("Acceptable-limit settings", expanded=False):
+            gs_parameter = st.selectbox(
+                "Search parameter",
+                GS_PARAMETERS,
+                key="sb_gs_parameter",
+                help=(
+                    "Which wrinkle dimension to solve for. **amplitude** is the "
+                    "headline case — the number an inspection criterion is "
+                    "written around. Knockdown is monotonic in amplitude but "
+                    "*not* in wavelength for every morphology; the search "
+                    "measures that and refuses rather than guessing."
+                ),
+            )
+            gs_target_mode = st.radio(
+                "Express the target as",
+                (GS_TARGET_KNOCKDOWN, GS_TARGET_STRENGTH),
+                key="sb_gs_target_mode",
+                horizontal=True,
+                help=(
+                    "A knockdown factor (residual fraction of pristine "
+                    "strength) or an absolute allowable in MPa. Both drive the "
+                    "same search; the MPa form root-finds on strength directly."
+                ),
+            )
+            _gs_strength_mode = gs_target_mode == GS_TARGET_STRENGTH
+            gs_target = st.number_input(
+                "Target knockdown",
+                min_value=0.01, max_value=0.99,
+                value=DEFAULT_GS_TARGET, step=0.01, format="%.2f",
+                key="sb_gs_target",
+                disabled=_gs_strength_mode,
+                help=(
+                    "Acceptance threshold as a residual-strength fraction: "
+                    "0.85 means 'still carries 85 % of pristine strength'."
+                ),
+            )
+            gs_target_strength = st.number_input(
+                "Target strength [MPa]",
+                min_value=1.0, max_value=10000.0,
+                value=DEFAULT_GS_TARGET_STRENGTH, step=10.0,
+                key="sb_gs_target_strength",
+                disabled=not _gs_strength_mode,
+                help=(
+                    "Acceptance threshold as an absolute predicted strength — "
+                    "the design allowable for the affected location."
+                ),
+            )
+            if expert_mode:
+                st.markdown("**Advanced**")
+                gs_bracket_lo = st.number_input(
+                    "Bracket lower bound (0 = auto)",
+                    min_value=0.0, value=DEFAULT_GS_BRACKET_LO, step=0.01,
+                    key="sb_gs_bracket_lo",
+                    help=(
+                        "Leave both bounds at 0 to let the search derive the "
+                        "range (for amplitude: 0 to the laminate thickness, "
+                        "clamped by the tool_flat and mesh-inversion limits). "
+                        "A bracket is applied only when the upper bound is "
+                        "greater than 0."
+                    ),
+                )
+                gs_bracket_hi = st.number_input(
+                    "Bracket upper bound (0 = auto)",
+                    min_value=0.0, value=DEFAULT_GS_BRACKET_HI, step=0.01,
+                    key="sb_gs_bracket_hi",
+                    help=(
+                        "Upper end of an explicit search range. Still clamped "
+                        "by the validation limits that would otherwise make a "
+                        "probe fail mid-search."
+                    ),
+                )
+                gs_scan_points = st.number_input(
+                    "Scan points", min_value=3, max_value=33,
+                    value=DEFAULT_GS_SCAN_POINTS, step=2,
+                    key="sb_gs_scan_points",
+                    help=(
+                        "Points in the bounded scan that measures the search "
+                        "direction and monotonicity before any root-finding. "
+                        "Fewer points is cheaper but can walk past an interior "
+                        "minimum."
+                    ),
+                )
+                gs_rtol = st.number_input(
+                    "Root tolerance (rtol)",
+                    min_value=1e-8, max_value=1e-2,
+                    value=DEFAULT_GS_RTOL, step=1e-4, format="%.1e",
+                    key="sb_gs_rtol",
+                    help=(
+                        "Relative tolerance on the searched parameter, passed "
+                        "to scipy's brentq. The reported limit is then backed "
+                        "off to the safe side and re-verified, so this sets "
+                        "precision, not conservatism."
+                    ),
+                )
+            else:
+                gs_bracket_lo = DEFAULT_GS_BRACKET_LO
+                gs_bracket_hi = DEFAULT_GS_BRACKET_HI
+                gs_scan_points = DEFAULT_GS_SCAN_POINTS
+                gs_rtol = DEFAULT_GS_RTOL
+
+            # Cost note, before the click. The search runs analytical unless
+            # the config enables an FE-only feature — the same flags the run
+            # handler resolves ``analytical_only`` from.
+            _gs_forces_fe = bool(
+                enable_czm
+                or _surface_pockets_active
+                or _transverse_threaded
+                or _is_tool_flat_selected
+            )
+            if _gs_forces_fe:
+                st.warning(
+                    ":hourglass_flowing_sand: This configuration enables an "
+                    "FE-only feature, so the search runs on the **full FE "
+                    "path**: about 25 forward solves — minutes, not seconds. "
+                    "Turn the FE-only feature off for a sub-second analytical "
+                    "search."
+                )
+            else:
+                st.caption(
+                    "About 25 forward evaluations on the analytical path — "
+                    "well under a second. Enabling CZM, surface resin pockets "
+                    "or a non-uniform transverse mode switches the search to "
+                    "the FE path (minutes)."
+                )
+
+        # ------------------------------------------------------------------
+        # Morphology comparison — "how sensitive is this to the morphology
+        # assumption?" (issue #263).
+        #
+        # The morphology is usually the least-known input: amplitude and
+        # wavelength come off a micrograph, the through-thickness form is
+        # partly judgement. The CLI answered this with one command while the
+        # app forced a run-per-morphology with the numbers copied out by
+        # hand, because session state holds exactly one result.
+        #
+        # Opt-in, so the default single-run path costs nothing.
+        # ------------------------------------------------------------------
+        compare_clicked = st.button(
+            "Compare morphologies",
+            width="stretch",
+            disabled=run_disabled,
+            help=(
+                "Fix the mesh-inversion warning above before comparing."
+                if run_disabled
+                else (
+                    "Run the same laminate and wrinkle geometry across several "
+                    "morphologies and show them side by side. Everything else "
+                    "comes from the sidebar; pick the morphologies in the "
+                    "expander below."
+                )
+            ),
+        )
+        with st.expander("Comparison settings", expanded=False):
+            compare_morphologies_selected = st.multiselect(
+                "Morphologies to compare",
+                MORPHOLOGIES,
+                default=list(COMPARE_DEFAULT_MORPHOLOGIES),
+                key="sb_compare_morphologies",
+                help=(
+                    "At least two. The sidebar **Morphology** is ignored for "
+                    "the comparison — it stays the one a single *Run analysis* "
+                    "uses."
+                ),
+            )
+            _n_compare = len(compare_morphologies_selected)
+            if _n_compare < COMPARE_MIN_MORPHOLOGIES:
+                st.caption(
+                    f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
+                    "to enable the comparison."
+                )
+            elif analytical_only and not enable_czm:
+                st.caption(
+                    f"{_n_compare} analytical runs — well under a second."
+                )
+            else:
+                st.warning(
+                    f"This is **{_n_compare} FE solves**, one per morphology, "
+                    "run one after another. Tick *Analytical only* for a "
+                    "quick sensitivity check first."
+                )
+
+        st.divider()
+        # Reset via an on_click callback (not an inline handler): the callback
+        # fires at the start of the next rerun, BEFORE the sidebar widgets are
+        # re-instantiated, so writing their defaults back into session_state is
+        # allowed. Handling the click inline instead raises a StreamlitAPI
+        # exception ("cannot be modified after the widget ... is instantiated")
+        # because the widgets already exist by the time the button is read.
+        st.button(
+            "↻ Reset to defaults",
+            width="stretch",
+            on_click=reset_inputs,
+            help=(
+                "Restore every sidebar input (material, layup, wrinkle geometry, "
+                "loading, mesh) to its original default value. Modified entries "
+                "are discarded; the page reruns immediately."
+            ),
+        )
+
+        with st.expander("What do these terms mean?", expanded=False):
+            st.markdown(
+                "**Wrinkle** — a ripple in the otherwise flat plies of a "
+                "composite part, introduced during layup or cure.\n\n"
+                "**Layup** — the stacking sequence of plies (e.g. 0°/45°/-45°/90°) "
+                "that gives the laminate its directional stiffness.\n\n"
+                "**Morphology** — how the wrinkle is shaped through the "
+                "thickness: aligned (stack), bulging (convex), pinched "
+                "(concave), uniform, fading to flat surfaces (graded), or "
+                "flat on the tool side only (tool_flat, a one-sided surface "
+                "trough).\n\n"
+                "**FE solve** — a 3-D finite-element calculation of the actual "
+                "stresses inside the wrinkled region. Slower than the analytical "
+                "estimate but gives stress fields and per-ply failure.\n\n"
+                "**Knockdown** — the fraction of pristine strength the part "
+                "still has. `0.62` means the wrinkle reduces strength to 62 % "
+                "of the pristine value.\n\n"
+                "**Damage index D** — a 0-to-1 score; `0` means no damage from "
+                "the wrinkle, `1` means complete loss of load-carrying capacity."
+            )
+    return SidebarInputs(
+        expert_mode=expert_mode,
+        material_dict=material_dict,
+        manufacturing_process=manufacturing_process,
+        ply_thickness=ply_thickness,
+        layup_str=layup_str,
+        amplitude=amplitude,
+        wavelength=wavelength,
+        width=width,
+        morphology=morphology,
+        decay_floor=decay_floor,
+        amplitude_profile=amplitude_profile,
+        amplitude_profile_decay_length=amplitude_profile_decay_length,
+        amplitude_profile_axis=amplitude_profile_axis,
+        transverse_mode=transverse_mode,
+        transverse_span=transverse_span,
+        transverse_width=transverse_width,
+        enable_surface_pockets=enable_surface_pockets,
+        surface_pocket_side=surface_pocket_side,
+        surface_transition_plies=surface_transition_plies,
+        loading=loading,
+        applied_strain_pct=applied_strain_pct,
+        delta_T=delta_T,
+        analytical_only=analytical_only,
+        nx=nx,
+        ny=ny,
+        nz_per_ply=nz_per_ply,
+        enable_czm=enable_czm,
+        czm_GIc=czm_GIc,
+        czm_GIIc=czm_GIIc,
+        czm_sigma_max=czm_sigma_max,
+        czm_tau_max=czm_tau_max,
+        czm_interfaces_choice=czm_interfaces_choice,
+        czm_load_increments=czm_load_increments,
+        czm_newton_tol=czm_newton_tol,
+        surface_pockets_active=_surface_pockets_active,
+        transverse_threaded=_transverse_threaded,
+        run_clicked=run_clicked,
+        goalseek_clicked=goalseek_clicked,
+        gs_parameter=gs_parameter,
+        gs_strength_mode=_gs_strength_mode,
+        gs_target=gs_target,
+        gs_target_strength=gs_target_strength,
+        gs_bracket_lo=gs_bracket_lo,
+        gs_bracket_hi=gs_bracket_hi,
+        gs_scan_points=gs_scan_points,
+        gs_rtol=gs_rtol,
+        compare_clicked=compare_clicked,
+        compare_morphologies_selected=compare_morphologies_selected,
     )
 
-    with st.expander("What do these terms mean?", expanded=False):
-        st.markdown(
-            "**Wrinkle** — a ripple in the otherwise flat plies of a "
-            "composite part, introduced during layup or cure.\n\n"
-            "**Layup** — the stacking sequence of plies (e.g. 0°/45°/-45°/90°) "
-            "that gives the laminate its directional stiffness.\n\n"
-            "**Morphology** — how the wrinkle is shaped through the "
-            "thickness: aligned (stack), bulging (convex), pinched "
-            "(concave), uniform, fading to flat surfaces (graded), or "
-            "flat on the tool side only (tool_flat, a one-sided surface "
-            "trough).\n\n"
-            "**FE solve** — a 3-D finite-element calculation of the actual "
-            "stresses inside the wrinkled region. Slower than the analytical "
-            "estimate but gives stress fields and per-ply failure.\n\n"
-            "**Knockdown** — the fraction of pristine strength the part "
-            "still has. `0.62` means the wrinkle reduces strength to 62 % "
-            "of the pristine value.\n\n"
-            "**Damage index D** — a 0-to-1 score; `0` means no damage from "
-            "the wrinkle, `1` means complete loss of load-carrying capacity."
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -2882,26 +3018,25 @@ def _render_czm_results(czm: dict) -> None:
 # Main area
 # ---------------------------------------------------------------------------
 
-profile = GaussianSinusoidal(amplitude=amplitude, wavelength=wavelength, width=width)
-
-
 def _assemble_cfg_payload(
+    inputs: SidebarInputs,
     layup: list,
     effective_analytical_only: bool,
     *,
     morphology_override: str | None = None,
 ) -> tuple:
-    """Build the immutable, hashable analysis payload from the current
-    sidebar inputs.
+    """Build the immutable, hashable analysis payload from the sidebar
+    inputs.
 
     Single source of truth for both the run handler (which solves on it and
     stores it) and the staleness check (which rebuilds the live sidebar
-    payload each rerun and compares it against the stored one). Reads the
-    module-level sidebar variables; ``layup`` and
-    ``effective_analytical_only`` are passed in because the caller validates
-    them first. Mesh / CZM / surface-pocket keys are added only when they
-    affect the result, so the payload stays a faithful fingerprint of the
-    run (issue #374).
+    payload each rerun and compares it against the stored one). A plain
+    function of its arguments: ``inputs`` is what the sidebar holds, and
+    ``layup`` and ``effective_analytical_only`` are passed separately
+    because the caller validates the first and the comparison re-derives
+    the second per morphology. Mesh / CZM / surface-pocket keys are added
+    only when they affect the result, so the payload stays a faithful
+    fingerprint of the run (issue #374).
 
     ``morphology_override`` builds the payload for a morphology other than
     the selected one — the morphology-comparison view (issue #263) needs
@@ -2915,56 +3050,56 @@ def _assemble_cfg_payload(
     key is computed exactly as before, so the payload — and the run-cache
     key and staleness comparison that depend on it — are unchanged.
     """
-    _morph = morphology if morphology_override is None else morphology_override
+    _morph = inputs.morphology if morphology_override is None else morphology_override
     # Re-derive the morphology-dependent surface-pocket gate (mirrors the
     # sidebar block that sets ``_is_tool_flat_selected`` /
     # ``_legacy_pockets_active``).
     _tool_flat_sel = _morph == "tool_flat"
     _legacy_pockets = bool(
-        enable_surface_pockets
+        inputs.enable_surface_pockets
         and not _tool_flat_sel
-        and _is_tool_flat_morphology(_morph, decay_floor)
+        and _is_tool_flat_morphology(_morph, inputs.decay_floor)
     )
 
     cfg_items: dict = {
-        "amplitude": amplitude,
-        "wavelength": wavelength,
-        "width": width,
+        "amplitude": inputs.amplitude,
+        "wavelength": inputs.wavelength,
+        "width": inputs.width,
         "morphology": _morph,
-        "decay_floor": decay_floor,
-        "amplitude_profile": amplitude_profile,
-        "amplitude_profile_decay_length": amplitude_profile_decay_length,
-        "amplitude_profile_axis": amplitude_profile_axis,
-        "loading": loading,
-        "ply_thickness": ply_thickness,
+        "decay_floor": inputs.decay_floor,
+        "amplitude_profile": inputs.amplitude_profile,
+        "amplitude_profile_decay_length": inputs.amplitude_profile_decay_length,
+        "amplitude_profile_axis": inputs.amplitude_profile_axis,
+        "loading": inputs.loading,
+        "ply_thickness": inputs.ply_thickness,
         "angles_tuple": tuple(layup),
-        "applied_strain": applied_strain_pct / 100.0,
-        "delta_T": float(delta_T),
-        "material_tuple": tuple(sorted(material_dict.items())),
+        "applied_strain": inputs.applied_strain_pct / 100.0,
+        "delta_T": float(inputs.delta_T),
+        "material_tuple": tuple(sorted(inputs.material_dict.items())),
         "analytical_only": effective_analytical_only,
     }
     # Issue #445. Only a specified process enters the payload, so the
     # default run's cache key is unchanged.
-    if manufacturing_process != DEFAULT_MANUFACTURING_PROCESS:
-        cfg_items["manufacturing_process"] = manufacturing_process
+    if inputs.manufacturing_process != DEFAULT_MANUFACTURING_PROCESS:
+        cfg_items["manufacturing_process"] = inputs.manufacturing_process
     # Mesh keys only matter for the FE path; omitting them in
     # analytical-only mode means the cache key doesn't churn when the
     # user tweaks nx/ny/nz.
     if not effective_analytical_only:
-        cfg_items["nx"] = int(nx)
-        cfg_items["ny"] = int(ny)
-        cfg_items["nz_per_ply"] = int(nz_per_ply)
+        cfg_items["nx"] = int(inputs.nx)
+        cfg_items["ny"] = int(inputs.ny)
+        cfg_items["nz_per_ply"] = int(inputs.nz_per_ply)
     # CZM keys — only added when CZM is enabled so the cache key
     # for non-CZM runs is bit-identical to the pre-CZM behaviour.
-    if enable_czm:
+    if inputs.enable_czm:
         cfg_items["enable_czm"] = True
-        cfg_items["czm_interfaces"] = czm_interfaces_choice
-        cfg_items["czm_GIc"] = float(czm_GIc)
-        cfg_items["czm_GIIc"] = float(czm_GIIc)
-        cfg_items["czm_sigma_max"] = float(czm_sigma_max)
-        cfg_items["czm_tau_max"] = float(czm_tau_max)
-        cfg_items["czm_n_load_increments"] = int(czm_load_increments)
-        cfg_items["czm_newton_tol"] = float(czm_newton_tol)
+        cfg_items["czm_interfaces"] = inputs.czm_interfaces_choice
+        cfg_items["czm_GIc"] = float(inputs.czm_GIc)
+        cfg_items["czm_GIIc"] = float(inputs.czm_GIIc)
+        cfg_items["czm_sigma_max"] = float(inputs.czm_sigma_max)
+        cfg_items["czm_tau_max"] = float(inputs.czm_tau_max)
+        cfg_items["czm_n_load_increments"] = int(inputs.czm_load_increments)
+        cfg_items["czm_newton_tol"] = float(inputs.czm_newton_tol)
     # Surface resin pockets (issues #361 / #371).
     #   - tool_flat: thread the pinned side + transition-ply width; the
     #     config auto-enables the pockets on the FE path.
@@ -2972,22 +3107,22 @@ def _assemble_cfg_payload(
     #     tool-flat, so the config never sees the flag with an
     #     incompatible morphology (bit-identical cache key when off).
     if _tool_flat_sel:
-        cfg_items["surface_pocket_side"] = surface_pocket_side
-        cfg_items["surface_transition_plies"] = int(surface_transition_plies)
+        cfg_items["surface_pocket_side"] = inputs.surface_pocket_side
+        cfg_items["surface_transition_plies"] = int(inputs.surface_transition_plies)
     elif _legacy_pockets:
         cfg_items["enable_surface_resin_pockets"] = True
-        cfg_items["surface_pocket_side"] = surface_pocket_side
+        cfg_items["surface_pocket_side"] = inputs.surface_pocket_side
     # Through-width transverse envelope (#300 / #375). Only threaded for a
     # compatible non-uniform mode (the gate above clears ``_transverse_threaded``
     # for the CZM combo), so a payload carrying ``transverse_mode`` is always a
     # valid FE-path config. ``span`` / ``width`` travel only when pinned (a 0
     # sentinel resolved to ``None``), keeping the default cache key untouched.
-    if _transverse_threaded:
-        cfg_items["transverse_mode"] = transverse_mode
-        if transverse_span is not None:
-            cfg_items["transverse_span"] = float(transverse_span)
-        if transverse_width is not None:
-            cfg_items["transverse_width"] = float(transverse_width)
+    if inputs.transverse_threaded:
+        cfg_items["transverse_mode"] = inputs.transverse_mode
+        if inputs.transverse_span is not None:
+            cfg_items["transverse_span"] = float(inputs.transverse_span)
+        if inputs.transverse_width is not None:
+            cfg_items["transverse_width"] = float(inputs.transverse_width)
     return tuple(sorted(cfg_items.items()))
 
 
@@ -3003,7 +3138,7 @@ def _app_wrinklefe_version() -> str:
         return "0.0.0+unknown"
 
 
-def _comparison_analytical_only(morph: str) -> bool:
+def _comparison_analytical_only(inputs: SidebarInputs, morph: str) -> bool:
     """Resolve *Analytical only* for one compared morphology.
 
     The run handler's ladder, re-derived per morphology because the
@@ -3015,20 +3150,20 @@ def _comparison_analytical_only(morph: str) -> bool:
     """
     _tool_flat = morph == "tool_flat"
     _legacy_pockets = bool(
-        enable_surface_pockets
+        inputs.enable_surface_pockets
         and not _tool_flat
-        and _is_tool_flat_morphology(morph, decay_floor)
+        and _is_tool_flat_morphology(morph, inputs.decay_floor)
     )
     return (
-        bool(analytical_only)
-        and not bool(enable_czm)
+        bool(inputs.analytical_only)
+        and not bool(inputs.enable_czm)
         and not _legacy_pockets
-        and not _transverse_threaded
+        and not inputs.transverse_threaded
     )
 
 
 def _comparison_payloads(
-    layup: list, morphs: Sequence[str]
+    inputs: SidebarInputs, layup: list, morphs: Sequence[str]
 ) -> list[tuple[str, tuple]]:
     """One ``(morphology, cfg_payload)`` per compared morphology.
 
@@ -3041,8 +3176,9 @@ def _comparison_payloads(
         (
             morph,
             _assemble_cfg_payload(
+                inputs,
                 layup,
-                _comparison_analytical_only(morph),
+                _comparison_analytical_only(inputs, morph),
                 morphology_override=morph,
             ),
         )
@@ -3265,25 +3401,22 @@ def _comparison_figure(rows: Sequence[dict]):
     return fig
 
 
-def _live_cfg_payload() -> tuple | None:
+def _live_cfg_payload(inputs: SidebarInputs) -> tuple | None:
     """Best-effort rebuild of the live sidebar payload for the staleness
     check. Returns ``None`` when the current inputs can't be assembled
     (e.g. a half-typed layup) so a transient invalid state never
     false-flags stale results."""
     try:
-        _live_layup = parse_layup(layup_str)
-        _live_effective_ao = (
-            bool(analytical_only)
-            and not bool(enable_czm)
-            and not _surface_pockets_active
-            and not _transverse_threaded
+        return _assemble_cfg_payload(
+            inputs,
+            parse_layup(inputs.layup_str),
+            inputs.effective_analytical_only,
         )
-        return _assemble_cfg_payload(_live_layup, _live_effective_ao)
     except Exception:
         return None
 
 
-def _current_config() -> AnalysisConfig | None:
+def _current_config(inputs: SidebarInputs) -> AnalysisConfig | None:
     """The effective :class:`AnalysisConfig` the live sidebar state describes.
 
     Builds the same payload a run would use (:func:`_live_cfg_payload`) and
@@ -3296,7 +3429,7 @@ def _current_config() -> AnalysisConfig | None:
     Shared by the config-file download and the permalink (issue #281): one
     link and one file off the same inputs must describe the same case.
     """
-    payload = _live_cfg_payload()
+    payload = _live_cfg_payload(inputs)
     if payload is None:
         return None
     try:
@@ -3305,9 +3438,9 @@ def _current_config() -> AnalysisConfig | None:
         return None
 
 
-def _current_config_json() -> str | None:
+def _current_config_json(inputs: SidebarInputs) -> str | None:
     """Serialise the current effective config, or ``None`` if there isn't one."""
-    config = _current_config()
+    config = _current_config(inputs)
     return None if config is None else config.to_json()
 
 
@@ -3371,7 +3504,7 @@ def _critical_limit_block(
     }
 
 
-def _comparison_is_stale() -> bool:
+def _comparison_is_stale(inputs: SidebarInputs) -> bool:
     """Have the sidebar inputs moved since the stored comparison ran?
 
     Compares the live payload against the stored one with the morphology
@@ -3381,7 +3514,7 @@ def _comparison_is_stale() -> bool:
     material, loading, mesh — is.
     """
     stored = st.session_state.get("morph_comparison_payload")
-    live = _live_cfg_payload()
+    live = _live_cfg_payload(inputs)
     if stored is None or live is None:
         return False
 
@@ -4358,7 +4491,7 @@ def _render_no_results() -> None:
     )
 
 
-def _render_staleness_banner() -> None:
+def _render_staleness_banner(inputs: SidebarInputs) -> None:
     """Warn when the sidebar no longer matches the run on display."""
     # ------------------------------------------------------------------
     # Staleness banner (issue #374): the displayed results were computed
@@ -4368,7 +4501,7 @@ def _render_staleness_banner() -> None:
     # PREVIOUS configuration — say so prominently rather than silently.
     # ------------------------------------------------------------------
     _stored_payload = st.session_state.get("cfg_payload")
-    _current_payload = _live_cfg_payload()
+    _current_payload = _live_cfg_payload(inputs)
     if (
         _stored_payload is not None
         and _current_payload is not None
@@ -4935,9 +5068,9 @@ def _render_fe_results(fe: dict) -> None:
         )
 
 
-def _render_results(r: dict) -> None:
+def _render_results(r: dict, inputs: SidebarInputs) -> None:
     """One run's results, top to bottom, on the Analyze tab."""
-    _render_staleness_banner()
+    _render_staleness_banner(inputs)
     _render_before_after(r)
     _render_analytical_predictions(r)
 
@@ -4966,88 +5099,93 @@ def _render_results(r: dict) -> None:
 # the download can serialise the live effective config. Appears at the bottom
 # of the sidebar (below Reset).
 # ---------------------------------------------------------------------------
-with st.sidebar:
-    if st.session_state.pop("_config_loaded_toast", False):
-        st.success("Config loaded into the sidebar.")
-    with st.expander("Share this case (link)", expanded=False):
-        _share_cfg = _current_config()
-        if _share_cfg is None:
-            st.caption(
-                "Finish the sidebar inputs — the link is built from a valid "
-                "configuration, and one of them is currently incomplete."
-            )
-        else:
-            try:
-                _share_url = permalink_url(_share_cfg, _app_base_url())
-            except Exception as _share_exc:  # noqa: BLE001 — report it
-                st.caption(f"Could not build a link: {_share_exc}")
-            else:
-                st.code(_share_url, language=None)
+def _render_config_sharing(inputs: SidebarInputs) -> None:
+    """The permalink and the config-file save / load, at the bottom of
+    the sidebar."""
+    with st.sidebar:
+        if st.session_state.pop("_config_loaded_toast", False):
+            st.success("Config loaded into the sidebar.")
+        with st.expander("Share this case (link)", expanded=False):
+            _share_cfg = _current_config(inputs)
+            if _share_cfg is None:
                 st.caption(
-                    f"{len(_share_url)} characters. Opening it loads this "
-                    "exact case — layup, material (including a custom one), "
-                    "geometry, morphology, loading, mesh and CZM settings — "
-                    "into a fresh sidebar. Results are not in the link; "
-                    "re-run, or share the full-result archive from the "
-                    "Export tab. The link reflects the inputs as they are "
-                    "now, so re-copy it after changing them."
+                    "Finish the sidebar inputs — the link is built from a valid "
+                    "configuration, and one of them is currently incomplete."
                 )
-
-    with st.expander("Config file (save / load)", expanded=False):
-        _cfg_json = _current_config_json()
-        # Stash the serialised effective config so the download reflects the
-        # exact bytes and the round-trip is inspectable (also used by tests).
-        st.session_state["_effective_config_json"] = _cfg_json
-        st.download_button(
-            "Download config (JSON)",
-            data=(_cfg_json or "{}").encode("utf-8"),
-            file_name="wrinklefe_config.json",
-            mime="application/json",
-            disabled=_cfg_json is None,
-            width="stretch",
-            help=(
-                "Save the current sidebar settings as a portable "
-                "AnalysisConfig JSON. Round-trips with the CLI "
-                "`--config` / `--save-config` flags and can be re-loaded "
-                "below. Works before running an analysis."
-            ),
-        )
-        _uploaded_cfg = st.file_uploader(
-            "Load config (JSON / YAML)",
-            type=["json", "yaml", "yml"],
-            help=(
-                "Load a saved AnalysisConfig (from this app or the CLI "
-                "`--save-config`) back into the sidebar. Expert mode is "
-                "switched on so every loaded control is visible."
-            ),
-        )
-        if _uploaded_cfg is not None and _uploaded_cfg.file_id != (
-            st.session_state.get("_config_upload_id")
-        ):
-            # Mark this upload processed up front so a parse error doesn't
-            # re-fire the error on every rerun.
-            st.session_state["_config_upload_id"] = _uploaded_cfg.file_id
-            try:
-                _loaded_cfg = _parse_uploaded_config(
-                    _uploaded_cfg.name, _uploaded_cfg.getvalue()
-                )
-            except Exception as _exc:
-                st.error(f"Could not load config: {_exc}")
             else:
-                # Stage for the top-of-sidebar seeding block, then rerun so
-                # the widgets pick up the loaded values before they render
-                # (avoids the set-after-instantiate error).
-                st.session_state["_pending_config"] = _loaded_cfg
-                st.rerun()
+                try:
+                    _share_url = permalink_url(_share_cfg, _app_base_url())
+                except Exception as _share_exc:  # noqa: BLE001 — report it
+                    st.caption(f"Could not build a link: {_share_exc}")
+                else:
+                    st.code(_share_url, language=None)
+                    st.caption(
+                        f"{len(_share_url)} characters. Opening it loads this "
+                        "exact case — layup, material (including a custom one), "
+                        "geometry, morphology, loading, mesh and CZM settings — "
+                        "into a fresh sidebar. Results are not in the link; "
+                        "re-run, or share the full-result archive from the "
+                        "Export tab. The link reflects the inputs as they are "
+                        "now, so re-copy it after changing them."
+                    )
+
+        with st.expander("Config file (save / load)", expanded=False):
+            _cfg_json = _current_config_json(inputs)
+            # Stash the serialised effective config so the download reflects the
+            # exact bytes and the round-trip is inspectable (also used by tests).
+            st.session_state["_effective_config_json"] = _cfg_json
+            st.download_button(
+                "Download config (JSON)",
+                data=(_cfg_json or "{}").encode("utf-8"),
+                file_name="wrinklefe_config.json",
+                mime="application/json",
+                disabled=_cfg_json is None,
+                width="stretch",
+                help=(
+                    "Save the current sidebar settings as a portable "
+                    "AnalysisConfig JSON. Round-trips with the CLI "
+                    "`--config` / `--save-config` flags and can be re-loaded "
+                    "below. Works before running an analysis."
+                ),
+            )
+            _uploaded_cfg = st.file_uploader(
+                "Load config (JSON / YAML)",
+                type=["json", "yaml", "yml"],
+                help=(
+                    "Load a saved AnalysisConfig (from this app or the CLI "
+                    "`--save-config`) back into the sidebar. Expert mode is "
+                    "switched on so every loaded control is visible."
+                ),
+            )
+            if _uploaded_cfg is not None and _uploaded_cfg.file_id != (
+                st.session_state.get("_config_upload_id")
+            ):
+                # Mark this upload processed up front so a parse error doesn't
+                # re-fire the error on every rerun.
+                st.session_state["_config_upload_id"] = _uploaded_cfg.file_id
+                try:
+                    _loaded_cfg = _parse_uploaded_config(
+                        _uploaded_cfg.name, _uploaded_cfg.getvalue()
+                    )
+                except Exception as _exc:
+                    st.error(f"Could not load config: {_exc}")
+                else:
+                    # Stage for the top-of-sidebar seeding block, then rerun so
+                    # the widgets pick up the loaded values before they render
+                    # (avoids the set-after-instantiate error).
+                    st.session_state["_pending_config"] = _loaded_cfg
+                    st.rerun()
 
 
-# Run handler — execute BEFORE tabs render so the Analyze tab's results
-# section sees the
-# updated session_state and the empty-state placeholder doesn't render
-# alongside the running indicator.
-_demo_pending = st.session_state.pop("_demo_pending", False)
-if run_clicked or _demo_pending:
-    if _demo_pending:
+def _handle_run(inputs: SidebarInputs, *, demo: bool) -> None:
+    """Solve the case the sidebar describes, or the built-in demo, and
+    store the result for the tabs.
+
+    Called before the tabs render, so the Analyze tab's results section
+    sees the updated session state and the empty-state placeholder
+    doesn't render alongside the running indicator.
+    """
+    if demo:
         # Hardcoded analytical-only demo so a first-time visitor sees results
         # in the Analyze tab in ~2 s without touching the sidebar.
         _demo_seed_name = (
@@ -5073,7 +5211,7 @@ if run_clicked or _demo_pending:
         }.items()))
     else:
         try:
-            layup = parse_layup(layup_str)
+            layup = parse_layup(inputs.layup_str)
         except ValueError as e:
             st.error(f"Could not parse layup: {e}")
             st.stop()
@@ -5082,28 +5220,20 @@ if run_clicked or _demo_pending:
             # Validate the custom material up front so the cache isn't keyed
             # on an invalid OrthotropicMaterial that will only blow up inside
             # AnalysisConfig.
-            OrthotropicMaterial.from_dict(material_dict)
+            OrthotropicMaterial.from_dict(inputs.material_dict)
         except ValueError as e:
             st.error(f"Invalid custom material: {e}")
             st.stop()
 
-        # CZM, surface resin pockets, and a non-uniform transverse envelope
-        # are all FE-only effects; force analytical_only off when any is
-        # enabled regardless of the *Analytical only* checkbox so the user
-        # can't accidentally request a run that would silently drop (CZM) or
-        # reject in validation (surface pockets / transverse) the feature.
-        _effective_analytical_only = (
-            bool(analytical_only)
-            and not bool(enable_czm)
-            and not _surface_pockets_active
-            and not _transverse_threaded
+        # An FE-only feature overrides the *Analytical only* checkbox;
+        # see ``SidebarInputs.effective_analytical_only``.
+        cfg_payload = _assemble_cfg_payload(
+            inputs, layup, inputs.effective_analytical_only
         )
-
-        cfg_payload = _assemble_cfg_payload(layup, _effective_analytical_only)
 
     with st.status("Running analysis…", expanded=True) as status:
         st.write("Building laminate, wrinkle geometry, and mesh…")
-        if not analytical_only:
+        if not inputs.analytical_only:
             st.caption(
                 "Use the **Stop** button in the top-right toolbar to "
                 "cancel a long FE solve."
@@ -5117,9 +5247,8 @@ if run_clicked or _demo_pending:
         # runs of an identical payload come back from the manual session
         # cache without re-solving.
         progress_bar = st.progress(0.0, text="Starting…")
-        # One-element list rather than a flag: this handler is defined at
-        # module scope, so it has no enclosing function to declare nonlocal
-        # against.
+        # One-element list rather than a flag, so the callback can set it
+        # without a nonlocal declaration.
         _progress_widget_warned: list[bool] = [False]
 
         def _on_progress(label: str, fraction: float) -> None:
@@ -5200,11 +5329,11 @@ if run_clicked or _demo_pending:
             "loading": _cfg_logged.get("loading"),
             "analytical_only": _cfg_logged.get("analytical_only"),
             "n_plies": len(_angles_logged) if isinstance(_angles_logged, (tuple, list)) else 0,
-            "demo": bool(_demo_pending),
+            "demo": bool(demo),
         },
     )
 
-    if _demo_pending:
+    if demo:
         st.success(
             "✓ Demo analysis complete with sensible defaults "
             "(IM7/8552, quasi-isotropic 24-ply, 1 % compression). "
@@ -5214,17 +5343,20 @@ if run_clicked or _demo_pending:
         )
 
 
-# Goal-seek handler (issue #280) — like the run handler above, it executes
-# BEFORE the tabs render so the search status appears above the tab strip and
-# the Analyze tab sees the finished result on the same rerun.
-if goalseek_clicked:
+def _handle_goal_seek(inputs: SidebarInputs) -> None:
+    """Search for the acceptable limit and store it (issue #280).
+
+    Like the run handler, it is called before the tabs render, so the
+    search status appears above the tab strip and the Analyze tab sees
+    the finished result on the same rerun.
+    """
     try:
-        _gs_layup = parse_layup(layup_str)
+        _gs_layup = parse_layup(inputs.layup_str)
     except ValueError as _gs_exc:
         st.error(f"Could not parse layup: {_gs_exc}")
         st.stop()
     try:
-        OrthotropicMaterial.from_dict(material_dict)
+        OrthotropicMaterial.from_dict(inputs.material_dict)
     except ValueError as _gs_exc:
         st.error(f"Invalid custom material: {_gs_exc}")
         st.stop()
@@ -5234,19 +5366,13 @@ if goalseek_clicked:
     # is then passed to the engine as None: its own ladder decides, and an
     # FE-forcing feature can neither be silently dropped nor silently cost
     # the user a 25-solve FE search without the warning shown in the sidebar.
-    _gs_effective_analytical_only = (
-        bool(analytical_only)
-        and not bool(enable_czm)
-        and not _surface_pockets_active
-        and not _transverse_threaded
-    )
     _gs_payload = _assemble_cfg_payload(
-        _gs_layup, _gs_effective_analytical_only
+        inputs, _gs_layup, inputs.effective_analytical_only
     )
 
     _gs_bracket: tuple[float, float] | None = None
-    if float(gs_bracket_hi) > 0.0:
-        _gs_bracket = (float(gs_bracket_lo), float(gs_bracket_hi))
+    if float(inputs.gs_bracket_hi) > 0.0:
+        _gs_bracket = (float(inputs.gs_bracket_lo), float(inputs.gs_bracket_hi))
         if _gs_bracket[0] >= _gs_bracket[1]:
             st.error(
                 "Bracket lower bound must be less than the upper bound "
@@ -5259,7 +5385,7 @@ if goalseek_clicked:
         "Searching for the acceptable limit…", expanded=True
     ) as _gs_status:
         st.write(
-            f"Scanning **{gs_parameter}** over the resolved range, then "
+            f"Scanning **{inputs.gs_parameter}** over the resolved range, then "
             f"root-finding on the target…"
         )
         st.caption(
@@ -5269,16 +5395,16 @@ if goalseek_clicked:
         try:
             _gs_result = find_critical_value(
                 _config_from_payload(_gs_payload),
-                parameter=str(gs_parameter),
+                parameter=str(inputs.gs_parameter),
                 target_knockdown=(
-                    None if _gs_strength_mode else float(gs_target)
+                    None if inputs.gs_strength_mode else float(inputs.gs_target)
                 ),
                 target_strength_MPa=(
-                    float(gs_target_strength) if _gs_strength_mode else None
+                    float(inputs.gs_target_strength) if inputs.gs_strength_mode else None
                 ),
                 bracket=_gs_bracket,
-                scan_points=int(gs_scan_points),
-                rtol=float(gs_rtol),
+                scan_points=int(inputs.gs_scan_points),
+                rtol=float(inputs.gs_rtol),
                 analytical_only=None,
             )
         except ValueError as _gs_exc:
@@ -5345,8 +5471,10 @@ if goalseek_clicked:
 # progress hook. ``compare_morphologies`` would re-solve inside the
 # engine with none of that.
 # ---------------------------------------------------------------------------
-if compare_clicked:
-    _cmp_selected = list(compare_morphologies_selected)
+def _handle_comparison(inputs: SidebarInputs) -> None:
+    """Run the selected morphologies on the sidebar's case and store the
+    results for the Analyze tab."""
+    _cmp_selected = list(inputs.compare_morphologies_selected)
     if len(_cmp_selected) < COMPARE_MIN_MORPHOLOGIES:
         st.error(
             f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies in "
@@ -5355,17 +5483,17 @@ if compare_clicked:
         st.stop()
 
     try:
-        _cmp_layup = parse_layup(layup_str)
+        _cmp_layup = parse_layup(inputs.layup_str)
     except ValueError as _cmp_exc:
         st.error(f"Could not parse layup: {_cmp_exc}")
         st.stop()
     try:
-        OrthotropicMaterial.from_dict(material_dict)
+        OrthotropicMaterial.from_dict(inputs.material_dict)
     except ValueError as _cmp_exc:
         st.error(f"Invalid custom material: {_cmp_exc}")
         st.stop()
 
-    _cmp_jobs = _comparison_payloads(_cmp_layup, _cmp_selected)
+    _cmp_jobs = _comparison_payloads(inputs, _cmp_layup, _cmp_selected)
     _cmp_results: dict[str, dict] = {}
     _cmp_failures: dict[str, str] = {}
 
@@ -5467,7 +5595,7 @@ if compare_clicked:
         props={
             "n_morphologies": _cmp_total,
             "morphologies": ",".join(_cmp_selected),
-            "loading": loading,
+            "loading": inputs.loading,
             "analytical_only": all(
                 _cmp_results[m].get("fe") is None for m in _cmp_results
             ),
@@ -5475,29 +5603,8 @@ if compare_clicked:
     )
 
 
-tab_analyze, tab_export, tab_help = st.tabs(
-    ["Analyze", "Export", "Help"]
-)
-
-with tab_analyze:
-    _render_preview(
-        profile=profile,
-        expert_mode=expert_mode,
-        layup_str=layup_str,
-        morphology=morphology,
-        amplitude=amplitude,
-        wavelength=wavelength,
-        width=width,
-        ply_thickness=ply_thickness,
-        decay_floor=decay_floor,
-        amplitude_profile=amplitude_profile,
-        amplitude_profile_decay_length=amplitude_profile_decay_length,
-        amplitude_profile_axis=amplitude_profile_axis,
-        enable_surface_pockets=enable_surface_pockets,
-        surface_pocket_side=surface_pocket_side,
-        surface_transition_plies=surface_transition_plies,
-    )
-
+def _render_stored_goalseek(inputs: SidebarInputs) -> None:
+    """Show the stored acceptable-limit result, if there is one."""
     # ----------------------------------------------------------------------
     # Acceptable limit (issue #280). Rendered above the run results and
     # independently of them: the search is its own answer and is useful
@@ -5508,7 +5615,7 @@ with tab_analyze:
     _gs_stored = st.session_state.get("goalseek_result")
     if _gs_stored is not None:
         _gs_stored_payload = st.session_state.get("goalseek_payload")
-        _gs_live_payload = _live_cfg_payload()
+        _gs_live_payload = _live_cfg_payload(inputs)
         _render_goalseek_result(
             _gs_stored,
             stale=bool(
@@ -5519,6 +5626,9 @@ with tab_analyze:
         )
         st.divider()
 
+
+def _render_stored_comparison(inputs: SidebarInputs) -> None:
+    """Show the stored morphology comparison, if there is one."""
     # ----------------------------------------------------------------------
     # Morphology comparison (issue #263). Like the acceptable limit above,
     # it is its own answer and renders independently of a single run —
@@ -5531,21 +5641,15 @@ with tab_analyze:
         _render_morphology_comparison(
             _cmp_stored,
             st.session_state.get("morph_comparison_payload"),
-            stale=_comparison_is_stale(),
+            stale=_comparison_is_stale(inputs),
             failures=st.session_state.get("morph_comparison_failures"),
         )
         st.divider()
 
-    if "results" not in st.session_state:
-        _render_no_results()
-    else:
-        _render_results(st.session_state["results"])
 
-with tab_export:
-    _render_export_tab()
-
-
-with tab_help:
+def _render_help_tab() -> None:
+    """The Help tab: what the tool is for, the one-click demo, and
+    what to do next."""
     st.markdown(_HERO_INTRO_MD)
     st.image(_hero_schematic(), width="stretch")
 
@@ -5582,3 +5686,65 @@ with tab_help:
         "morphology selector, custom-material editor, decay floor, mesh "
         "density, and the full FE solve."
     )
+
+
+# ---------------------------------------------------------------------------
+# The page
+#
+# Everything above defines; this is what runs on each rerun.  The handlers
+# come before the tabs so a finished run, search or comparison is already in
+# the session state when the Analyze tab renders.
+# ---------------------------------------------------------------------------
+_sidebar = _render_sidebar()
+_render_config_sharing(_sidebar)
+
+_demo_pending = st.session_state.pop("_demo_pending", False)
+if _sidebar.run_clicked or _demo_pending:
+    _handle_run(_sidebar, demo=_demo_pending)
+if _sidebar.goalseek_clicked:
+    _handle_goal_seek(_sidebar)
+if _sidebar.compare_clicked:
+    _handle_comparison(_sidebar)
+
+tab_analyze, tab_export, tab_help = st.tabs(
+    ["Analyze", "Export", "Help"]
+)
+
+with tab_analyze:
+    _render_preview(
+        profile=GaussianSinusoidal(
+            amplitude=_sidebar.amplitude,
+            wavelength=_sidebar.wavelength,
+            width=_sidebar.width,
+        ),
+        expert_mode=_sidebar.expert_mode,
+        layup_str=_sidebar.layup_str,
+        morphology=_sidebar.morphology,
+        amplitude=_sidebar.amplitude,
+        wavelength=_sidebar.wavelength,
+        width=_sidebar.width,
+        ply_thickness=_sidebar.ply_thickness,
+        decay_floor=_sidebar.decay_floor,
+        amplitude_profile=_sidebar.amplitude_profile,
+        amplitude_profile_decay_length=_sidebar.amplitude_profile_decay_length,
+        amplitude_profile_axis=_sidebar.amplitude_profile_axis,
+        enable_surface_pockets=_sidebar.enable_surface_pockets,
+        surface_pocket_side=_sidebar.surface_pocket_side,
+        surface_transition_plies=_sidebar.surface_transition_plies,
+    )
+    # The acceptable limit and the morphology comparison render above the
+    # run results and independently of them: each is its own answer, and
+    # is useful before any single run has been made.
+    _render_stored_goalseek(_sidebar)
+    _render_stored_comparison(_sidebar)
+
+    if "results" not in st.session_state:
+        _render_no_results()
+    else:
+        _render_results(st.session_state["results"], _sidebar)
+
+with tab_export:
+    _render_export_tab()
+
+with tab_help:
+    _render_help_tab()

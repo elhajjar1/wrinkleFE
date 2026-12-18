@@ -66,19 +66,29 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _zero_ply_fraction,
     estimate_wavelength_from_amplitude,
 )
+from wrinklefe.analysis._analytical_path import _AnalyticalPathMixin  # noqa: F401
+from wrinklefe.analysis._common import (  # noqa: F401
+    _AnalysisPart,
+    _end_strain,
+    _free_thermal_strain,
+    _iterative_solver_kwargs,
+    _mechanical_bcs,
+    _reaction_solve_duplicates_mechanical,
+)
 from wrinklefe.analysis._config import (  # noqa: F401
     _DEFAULT_STRAIN_MAGNITUDE,
-    _DELTA_T_MAX,
-    _FE_ONLY_FEATURES,
     CONFIG_VERSION,
     AnalysisConfig,
-    WrinkleSpec,
     _gate_from_jsonable,
     _gate_to_jsonable,
     _material_from_jsonable,
     _material_to_jsonable,
-    _reject_fe_only_under_analytical,
     _UnsetStrain,
+)
+from wrinklefe.analysis._czm_path import _CzmPathMixin  # noqa: F401
+from wrinklefe.analysis._evaluation import (  # noqa: F401
+    _RETENTION_DEGENERATE_RATIO,
+    _EvaluationMixin,
 )
 from wrinklefe.analysis._fe_report import (  # noqa: F401
     _FE_REPORT_CANDIDATES,
@@ -90,14 +100,9 @@ from wrinklefe.analysis._fe_report import (  # noqa: F401
     _ply_load_factors,
     _proportional_load_factor,
 )
+from wrinklefe.analysis._mesh_zones import _MeshZonesMixin  # noqa: F401
 from wrinklefe.analysis._pipeline import (  # noqa: F401
-    _RETENTION_DEGENERATE_RATIO,
     WrinkleAnalysis,
-    _end_strain,
-    _free_thermal_strain,
-    _iterative_solver_kwargs,
-    _mechanical_bcs,
-    _reaction_solve_duplicates_mechanical,
     _replace_swept,
     _resolve_sweep_workers,
     _sweep_run_one,
@@ -105,6 +110,25 @@ from wrinklefe.analysis._pipeline import (  # noqa: F401
 from wrinklefe.analysis._results import (  # noqa: F401
     AnalysisResults,
 )
+from wrinklefe.analysis._validation import (  # noqa: F401
+    _DELTA_T_MAX,
+    _FE_ONLY_FEATURES,
+    _reject_fe_only_under_analytical,
+    _validate_analytical_model,
+    _validate_czm,
+    _validate_laminate,
+    _validate_loading,
+    _validate_mesh_and_solver,
+    _validate_placement,
+    _validate_progressive_damage,
+    _validate_resin_pockets,
+    _validate_tool_flat,
+    _validate_vf_gradient,
+    _validate_wrinkle_geometry,
+    _validate_wrinkle_list,
+    validate_config,
+)
+from wrinklefe.analysis._wrinkle_spec import WrinkleSpec  # noqa: F401
 
 # What the single module imported from the rest of the package was
 # reachable as ``wrinklefe.analysis.<name>`` too (``LoadState``,

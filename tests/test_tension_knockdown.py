@@ -18,7 +18,7 @@ import math
 
 import pytest
 
-import wrinklefe.analysis._pipeline as pipeline
+import wrinklefe.analysis._analytical_path as analytical_path
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
 from wrinklefe.core.material import MaterialLibrary
 
@@ -118,7 +118,9 @@ def test_tension_does_not_depend_on_the_compression_strain_budget(
     compression_before = knockdown(in_compression)
 
     # Patched where the pipeline looks the function up.
-    monkeypatch.setattr(pipeline, "_effective_gamma_Y", lambda angles: 0.5)
+    monkeypatch.setattr(
+        analytical_path, "_effective_gamma_Y", lambda angles: 0.5
+    )
     assert [knockdown(c) for c in cfgs] == before
     # The patch has to reach the model, or the line above proves nothing:
     # the same change does move a compression prediction.

@@ -125,6 +125,41 @@ version produced a given file.
     `wrinklefe.analysis._config.AnalysisConfig` in a `repr`;
   - the standard-library and NumPy names the old module happened to
     import (`wrinklefe.analysis.np`, `.json`, `.math`...) are gone.
+- Internals — **the configuration's 940-line validator is twelve functions
+  in a module of its own** (issue #509, second step).
+  `AnalysisConfig._validate` held every check in one method. They are now
+  in `wrinklefe.analysis._validation`, one function per concern (laminate,
+  wrinkle geometry, loading, placement, mesh and solver, the closed-form
+  model's parameters, resin pockets, `tool_flat`, the fibre-volume
+  gradient, progressive damage, cohesive zones, the multi-wrinkle list),
+  and `validate_config` calls them in the order the method ran them.
+  - It is a pure move: the 77 statements are the same statements in the
+    same order, compared as syntax trees, with `self` renamed. Every error
+    message is unchanged, and so is which error is reported when several
+    fields are wrong. The full suite, `validate.py` and `fit_margins.py`
+    pass as before.
+  - `_config.py` falls from 2,170 lines to 1,113. `WrinkleSpec` moves to
+    `wrinklefe.analysis._wrinkle_spec` so the configuration and its checks
+    can both import it; `from wrinklefe.analysis import WrinkleSpec` is
+    unchanged, and its `repr` now names that module.
+  - New tests pin the order of the checks and that each field is refused by
+    the check named for its concern and by no other.
+- Internals — **the 3,000-line pipeline module is five** (issue #509, last
+  step). `WrinkleAnalysis` keeps `run`, `compare_morphologies` and
+  `parametric_sweep`, and inherits its other methods from one class per
+  concern: the cohesive path, failure evaluation and retention, meshes
+  and material zones, and the closed-form results of a run. Each class
+  inherits the one it calls into, so the modules depend on each other in
+  one direction.
+  - It is a pure move: all 30 methods and the module's functions and
+    constants are identical, compared as syntax trees. The full suite,
+    `validate.py` and `fit_margins.py` pass as before.
+  - No module in the package is longer than 1,200 lines; the single
+    module it started as was 6,845.
+  - `WrinkleAnalysis` is still `wrinklefe.analysis.WrinkleAnalysis`, and
+    patching a method on it works as before. A test that patched a name
+    inside `wrinklefe.analysis._pipeline` has to patch it in the module
+    that now uses it.
 - Performance — **cohesive (delamination) solves take about a quarter
   less time, with bit-for-bit the same results.** Each Newton iteration
   rebuilt three things that never change: the displacement-jump matrix at
@@ -153,6 +188,37 @@ version produced a given file.
   compared by image content. Now unit-tested: the numbers on the *Before /
   after* card (`_before_after`), the graded morphology's amplitude
   fractions, and the preview's three figures.
+- App — **the sidebar and the three button handlers are functions, and
+  the sidebar's inputs are a value** (issue #510, last step). The sidebar
+  was 1,233 lines of page script that left about a hundred module-level
+  names behind; the function that builds the analysis payload, which is the
+  run cache key and the fingerprint the "inputs have changed" warning
+  compares, read 30 of them as globals, so it could only be exercised by a
+  full app run.
+  - `_render_sidebar()` returns a frozen `SidebarInputs`, and
+    `_assemble_cfg_payload`, `_live_cfg_payload`, `_current_config` and the
+    comparison payloads take it as an argument.
+  - The rule that an FE-only feature (cohesive zones, surface resin
+    pockets, a transverse envelope) overrides *Analytical only* was written
+    out three times; it is now `SidebarInputs.effective_analytical_only`.
+  - *Run analysis*, *Find acceptable limit* and *Compare morphologies* are
+    `_handle_run`, `_handle_goal_seek` and `_handle_comparison`; the
+    config-sharing block and the Help tab are functions too.
+  - Code outside any function falls from 2,427 lines to 664: imports,
+    constants, and a page script of about 50 lines that only calls.
+
+  The page renders exactly as before. Two recordings were compared before
+  and after: the 25 result cases of the earlier steps (2,632 elements), and
+  82 new cases that walk the sidebar's branches (7,490 elements): every
+  material including an edited custom one, each process, cohesive zones,
+  the transverse envelope with and without them, the through-thickness
+  profile, both tool-flat sides, tension with a cool-down and a custom
+  mesh, every goal-seek parameter and both target modes, a bad bracket, the
+  comparison with too few and with three morphologies, the demo, Reset, a
+  layup that does not parse at each button, and an opened permalink. Each
+  case also compares the payloads the page stored. 70 new unit tests cover
+  the payload: which keys it carries and when, and that a click or a
+  search setting never makes a run stale.
 - Packaging — **the dependency floors are raised to versions that work,
   and CI now tests them** (issue #507). `pyproject.toml` declared
   numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed
