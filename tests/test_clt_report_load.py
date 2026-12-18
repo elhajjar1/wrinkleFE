@@ -145,20 +145,32 @@ class TestTheExport:
     def test_values_are_at_the_applied_load(self, payload):
         data, report = payload
         expected = report.fpf["larc05"]["load_factor"]
-        assert data["load_factor"] == pytest.approx(expected, rel=1e-12)
         assert data["first_ply_failure"]["load_factor"] == pytest.approx(
             expected, rel=1e-12
         )
         # Order one, not the ~200 the nominal load gave.
-        assert 0.3 < data["load_factor"] < 3.0
+        assert 0.3 < data["first_ply_failure"]["load_factor"] < 3.0
         assert max(row["max_FI"] for row in data["per_ply"]) > 0.3
 
     def test_analytical_run_has_no_first_ply_failure(self):
-        """There the top-level load_factor is the analytical knockdown, a
-        different quantity; first_ply_failure being null is how to tell."""
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = _analysis(analytical_only=True).run()
         data = results_to_dict(result)
         assert data["first_ply_failure"] is None
-        assert data["load_factor"] == pytest.approx(result.analytical_knockdown)
+        assert data["analytical"]["analytical_knockdown"] == pytest.approx(
+            result.analytical_knockdown
+        )
+
+    @pytest.mark.parametrize("analytical_only", [True, False])
+    def test_there_is_no_top_level_load_factor(self, analytical_only):
+        """Until schema 2.0 one key held the pristine laminate's first-ply
+        load factor on an FE run and the analytical knockdown on an
+        analytical one.  Both are of order one, so the number did not say
+        which it was.  Each is read by its own name now (issue #512)."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = _analysis(analytical_only=analytical_only).run()
+        data = results_to_dict(result)
+        assert "load_factor" not in data
+        assert int(data["schema_version"].split(".")[0]) >= 2

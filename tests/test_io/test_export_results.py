@@ -108,7 +108,6 @@ class TestExportResultsJSON:
         for key in (
             "schema_version",
             "config",
-            "load_factor",
             "first_ply_failure",
             "per_ply",
             "knockdown_factors",
@@ -163,7 +162,7 @@ class TestExportResultsJSON:
     def test_load_factor_is_finite_float(self, fe_result, tmp_path):
         out = tmp_path / "r.json"
         export_results_json(fe_result, out)
-        lf = json.loads(out.read_text())["load_factor"]
+        lf = json.loads(out.read_text())["first_ply_failure"]["load_factor"]
         assert isinstance(lf, float)
         assert np.isfinite(lf)
 

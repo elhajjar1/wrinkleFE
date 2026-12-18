@@ -85,6 +85,26 @@ version produced a given file.
   artifact).
 
 ### Changed
+- **Breaking** — three names that said something other than what they
+  held are fixed (issue #512). Nothing is deprecated first: the old names
+  are gone.
+
+  | Was | Now | Why |
+  |---|---|---|
+  | Top-level `load_factor` in the structured JSON | removed; read `first_ply_failure.load_factor` and `analytical.analytical_knockdown` | One key held the pristine laminate's first-ply load factor on an FE run and the analytical knockdown on an analytical one. Both are of order one, so the number did not say which it was. |
+  | `LaminateFailureReport.lpf` | `LaminateFailureReport.max_index` | It was documented as last-ply failure. It is the ply with the highest failure index at the applied load; a last-ply failure needs a progressive analysis. Its text summary says so too. |
+  | `LaRC05Criterion(max_phi_c_iter=..., phi_c_tol=...)` | removed | Accepted, stored and never read: the kinking misalignment is a closed-form evaluation. Passing one now raises `TypeError`. |
+
+  - The structured JSON's `schema_version` is **2.0**. Every other key
+    is where it was.
+  - The result archive format is 1.5. Archives written with `lpf` (up to
+    format 1.4) still load, into `max_index`.
+  - To migrate a script: replace `data["load_factor"]` with
+    `data["first_ply_failure"]["load_factor"]` (check for `None` first:
+    there is no report on an analytical run without a thermal load) or
+    `data["analytical"]["analytical_knockdown"]`, whichever it meant;
+    replace `report.lpf` with `report.max_index`; and drop the two
+    LaRC05 arguments.
 - Docs — **`ArcLengthSolver` and `ContinuumDamage` are labelled
   experimental** (issue #513). Both are in the API reference, but no
   analysis path uses either: no `AnalysisConfig` option selects the

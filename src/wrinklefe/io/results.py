@@ -100,7 +100,15 @@ if TYPE_CHECKING:
 #: wrinkled laminate and its flat baseline from the FE stress field. From
 #: 1.9 the per-ply ``critical_mode`` is given for every ply, not only the
 #: first- and last-failing ones.
-SCHEMA_VERSION = "1.9"
+#:
+#: 2.0 removed the top-level ``load_factor`` (issue #512).  It held two
+#: different quantities under one key: the pristine laminate's first-ply
+#: load factor when there was a failure report, and the analytical
+#: knockdown when there was not.  Both are of order one, so nothing in
+#: the number said which it was.  Read them by name instead:
+#: ``first_ply_failure.load_factor`` (``first_ply_failure`` is ``null``
+#: without a report) and ``analytical.analytical_knockdown``.
+SCHEMA_VERSION = "2.0"
 
 #: What ``first_ply_failure`` and the ``per_ply`` rows describe.
 FIRST_PLY_FAILURE_BASIS = "pristine_laminate_clt"
@@ -376,8 +384,8 @@ def ply_failure_summary(report: Any, ply: int) -> dict:
         row["critical_mode"] = str(modes[ply]) or None
         return row
     # A report without per-ply modes records the mode only for its
-    # first- and last-ply-failure plies, and for its critical ply.
-    for block in ("fpf", "lpf"):
+    # first-ply-failure and highest-index plies, and for its critical ply.
+    for block in ("fpf", "max_index"):
         entry = (_report_field(report, block) or {}).get(crit_best, {})
         if entry.get("ply") == ply:
             row["critical_mode"] = entry.get("mode") or None
@@ -596,28 +604,6 @@ def _knockdown_factors(results: AnalysisResults) -> dict:
     return out
 
 
-def _load_factor(results: AnalysisResults) -> float:
-    """Top-level "load factor" surfaced in the export.
-
-    With a failure report, this is the first-ply-failure load factor of
-    the **pristine laminate** at the applied load (see
-    :func:`_first_ply_failure`): the factor on the applied strain at which
-    the flat laminate's first ply fails.  It does not include the wrinkle.
-
-    Without one (an analytical-only run with no thermal load) the field
-    falls back to the analytical knockdown so that it is always populated.
-    That is a different quantity, so read ``first_ply_failure``: it is
-    ``null`` exactly when this fallback is in use.
-    """
-    rep = results.failure_report
-    if rep is not None and getattr(rep, "fpf", None):
-        crit = rep.critical_criterion or next(iter(rep.fpf))
-        lf = rep.fpf.get(crit, {}).get("load_factor")
-        if lf is not None and np.isfinite(lf):
-            return _f(lf)
-    return _f(results.analytical_knockdown)
-
-
 def _stress_field_summary(results: AnalysisResults) -> dict | None:
     """Reduce the (n_elem, n_gauss, 6) stress tensor to summary stats."""
     fr = results.field_results
@@ -674,7 +660,6 @@ def results_to_dict(results: AnalysisResults) -> dict:
             solver={"type": cfg.solver}, include_timestamp=False,
         ),
         "config": _config_to_dict(cfg),
-        "load_factor": _load_factor(results),
         "analytical": {
             "morphology_factor": _f(results.morphology_factor),
             "max_angle_rad": _f(results.max_angle_rad),

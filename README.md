@@ -1024,11 +1024,13 @@ factor: the factor by which the load can be scaled before the ply fails.
 It is not `1 / max_FI` when the governing failure index is not linear in
 the load, as for LaRC05 fibre kinking.
 
-`load_factor`, `first_ply_failure` and the first four result columns
+`first_ply_failure` and the first four result columns
 describe the **flat (pristine) laminate** at the applied strain, by
-classical lamination theory. A `load_factor` of 0.70 means the pristine
-laminate's first ply fails at 70% of the applied strain. They do not
-include the wrinkle.
+classical lamination theory. A `first_ply_failure.load_factor` of 0.70
+means the pristine laminate's first ply fails at 70% of the applied
+strain. They do not include the wrinkle. (Schema 2.0 removed the
+top-level `load_factor`, which held this value on an FE run and the
+analytical knockdown on an analytical one.)
 
 The **wrinkled laminate** is in `fe_first_ply_failure` and the `fe_`
 columns (`fe_max_FI`, `fe_min_RF`, `fe_critical_mode`,

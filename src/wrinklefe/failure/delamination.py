@@ -20,7 +20,7 @@ coarse:
 * The *load factor* is ``1 / max(FI, eps)`` (the standard
   reserve-factor inverse), capped to a sentinel ``inf`` when no damage
   has accumulated.
-* The "ply" reported by FPF / LPF is the ply-interface index of the
+* The "ply" reported by ``fpf`` / ``max_index`` is the ply-interface index of the
   most-damaged interface (one row per inserted cohesive layer).
 
 This module performs **no physics**; it only repackages results.  The
@@ -54,10 +54,10 @@ def build_delamination_report(
         or any shape with a meaningful maximum.
     energy_per_interface : Mapping[int, float], optional
         Per-interface dissipated energy in N*mm.  Stored on the report's
-        FPF/LPF ``detail`` dicts for downstream introspection.
+        ``fpf`` / ``max_index`` ``detail`` dicts for downstream introspection.
     crack_length_per_interface : Mapping[int, float], optional
         Per-interface crack length proxy in mm.  Stored on the report's
-        FPF/LPF ``detail`` dicts.
+        ``fpf`` / ``max_index`` ``detail`` dicts.
 
     Returns
     -------
@@ -81,7 +81,7 @@ def build_delamination_report(
     report.ply_failure_indices = {"delamination": fi_array}
 
     # Identify the most-damaged interface.  When multiple interfaces tie
-    # at zero, default to the first listed one — the report's FPF/LPF
+    # at zero, default to the first listed one — the report's fpf/max_index
     # then reflects "no delamination yet" with FI = 0.
     crit_pos = int(np.argmax(fi_array)) if fi_array.size else 0
     crit_iface = iface_indices[crit_pos]
@@ -116,7 +116,7 @@ def build_delamination_report(
         "detail": detail,
     }
     report.fpf = {"delamination": dict(common)}
-    report.lpf = {"delamination": dict(common)}
+    report.max_index = {"delamination": dict(common)}
     report.critical_ply = int(crit_iface)
     report.critical_mode = "delamination"
     # Only mark delamination as the critical criterion when damage is

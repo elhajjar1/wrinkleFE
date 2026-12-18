@@ -101,10 +101,15 @@ class TestLaRC05:
         with pytest.raises(TypeError, match=f"{name} must be an integer"):
             LaRC05Criterion(**{name: 36.0})
 
-    def test_unused_reserved_parameters_are_still_accepted(self):
-        """``max_phi_c_iter`` and ``phi_c_tol`` are documented as unused,
-        kept for API compatibility, so they are not validated."""
-        LaRC05Criterion(max_phi_c_iter=0, phi_c_tol=-1.0)
+    @pytest.mark.parametrize("name", ["max_phi_c_iter", "phi_c_tol"])
+    def test_the_two_parameters_that_did_nothing_are_gone(self, name):
+        """They were accepted, stored and never read: the kinking
+        misalignment is a closed-form evaluation with nothing to iterate.
+        Passing one now fails, where it used to look like a setting that
+        had taken effect (issue #512)."""
+        with pytest.raises(TypeError, match=name):
+            LaRC05Criterion(**{name: 1})
+        assert not hasattr(LaRC05Criterion(), name)
 
     def test_smallest_valid_search_still_evaluates(self):
         from wrinklefe.core.material import OrthotropicMaterial
