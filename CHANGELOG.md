@@ -324,6 +324,16 @@ version produced a given file.
   where the index is a matrix index, it falls by 49% in compression and
   rises by 56% in tension, as the text says; the laminate-wide maximum
   rises under both. The library was right and is unchanged.
+- Examples — **two more examples did not show what they said.**
+  - `04_czm_delamination.py` promised non-zero interface damage and
+    printed `Max interface damage: 0.0000`. Cohesive damage starts at
+    about 2.75% strain on its coupon and it applied 2.5%. It now applies
+    3.5% (maximum damage 0.42) and says that this strain is past first
+    ply failure: it exercises the interface, it is not a design load.
+  - `07_mesh_convergence.py` said the study would report a mesh that
+    still needs refining. It recommends the coarsest level (the peak
+    index moves 1.2% and then 0.1%), and takes about 35 s, not 90 s.
+    The text now matches.
 - Tests — **the example scripts are run.** Nothing executed the 18
   scripts in `examples/`, so an API change could break one unnoticed.
   Each now runs in the slow suite, in an empty working directory, and

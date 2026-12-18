@@ -6,9 +6,17 @@ Newton-Raphson solver is driven to the applied strain, tracking
 interface damage. A concave tension wrinkle concentrates peel stress at
 the crest and develops meaningful (but sub-critical) cohesive damage.
 
+The strain is chosen to exercise the interface, not as a design load: on
+this coupon cohesive damage starts at about 2.75 % strain, well past the
+strain at which the summary's first-ply-failure line says a ply has
+already failed. A delamination that leads the ply failure needs a
+steeper wrinkle or a weaker interface than this one.
+
 Expected runtime: ~10 s (small mesh, 20 load increments).
-Expected output:  printed CZM summary with converged=True, non-zero
-                  max interface damage, and crack length per interface.
+Expected output:  printed CZM summary with converged=True, a maximum
+                  interface damage of about 0.4, the stress and strain
+                  at which damage started, and the crack length per
+                  interface (zero: no point has fully failed).
 """
 
 import numpy as np
@@ -24,10 +32,11 @@ config = AnalysisConfig(
     morphology="concave", loading="tension",
     material=mat, angles=layup, ply_thickness=0.183,
     nx=12, ny=4, nz_per_ply=1,          # coarse mesh keeps this fast
-    # 2.5% strain sits just past cohesive damage initiation for the
-    # corrected dual-wrinkle amplitude contract (issue #305); the older
-    # 0.015 no longer opens the crest interface past the threshold.
-    applied_strain=0.025,
+    # Damage starts at about 2.75 % strain on this coupon, so 3.5 % takes
+    # the crest interface to a damage of about 0.4 without failing it.
+    # (2.5 % used to be past initiation and no longer is: the run then
+    # reported zero damage under a docstring that promised some.)
+    applied_strain=0.035,
     enable_czm=True,
     czm_n_load_increments=20,
 )

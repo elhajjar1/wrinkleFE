@@ -6,12 +6,13 @@ count, and runtime per level, then recommends the coarsest mesh whose
 QoI agrees with the finest level within tolerance. The same study is
 available from the command line: ``wrinklefe converge --tolerance 0.02``.
 
-Expected runtime: ~90 s (three FE solves at increasing density).
+Expected runtime: ~35 s (three FE solves at increasing density).
 Expected output:  a 3-level convergence table with shrinking d% and
-                  ``07_convergence.png`` (QoI vs DOF, log-x). At these
-                  coarse densities the study correctly reports that the
-                  peak FI is still mesh-sensitive ("refine further") —
-                  exactly the situation the helper exists to expose.
+                  ``07_convergence.png`` (QoI vs DOF, log-x). The peak
+                  failure index moves by about 1.2 % and then 0.1 %
+                  between levels, so the study recommends the coarsest
+                  mesh, which is within the 2 % tolerance of the finest.
+                  Tighten ``tolerance`` to see it ask for more.
 """
 
 import matplotlib
