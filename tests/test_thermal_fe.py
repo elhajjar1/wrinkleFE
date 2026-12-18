@@ -397,14 +397,19 @@ class TestPipeline:
     """``AnalysisConfig.delta_T`` reaches the FE fields — and only there.
 
     Measured on this ``[0/90]s`` IM7/8552 coupon, a ΔT = −155 cool-down
-    adds ``+35.3 MPa`` of matrix (σ₂) tension, and it adds the *same*
+    adds ``+34.2 MPa`` of matrix (σ₂) tension (lamination theory gives
+    34.3 for the flat laminate cooling freely), and it adds the *same*
     amount whether the coupon is loaded in tension or compression — which
     is exactly what a load-independent residual stress should do.  The
     consequence for failure is therefore **signed**: under tension the
     residual adds to the mechanically-driven matrix tension and the
-    LaRC05 index rises (0.497 → 0.754); under compression it relieves the
-    matrix compression and the index falls (0.348 → 0.214).  Asserting
+    LaRC05 index rises (0.469 → 0.734); under compression it relieves the
+    matrix compression and the index falls (0.347 → 0.177).  Asserting
     only "cooling makes things worse" would have been wrong.
+
+    The strain is applied to the cooled, free coupon (issue #505).  While
+    the ends were instead held during the cool-down, the shift was 35.3
+    MPa and the laminate carried an end reaction no test applies.
     """
 
     @pytest.fixture(scope="class")
@@ -496,7 +501,18 @@ class TestNonlinearRoutes:
     *stress shift*, not just convergence.
     """
 
-    EXPECTED_SIGMA2_SHIFT = 35.3  # MPa, measured on the linear path
+    @staticmethod
+    def _clt_residual_sigma2() -> float:
+        """Matrix-direction residual stress of the flat laminate cooling
+        freely, by lamination theory: +34.3 MPa in every ply of this
+        ``[0/90]s`` coupon."""
+        cfg = _fe_config(CURE_COOLDOWN_DT)
+        laminate = Laminate.from_angles(
+            cfg.angles, cfg.material, cfg.ply_thickness
+        )
+        return float(laminate.ply_stresses_local(
+            LoadState(delta_T=CURE_COOLDOWN_DT), 1
+        )[1])
 
     def test_czm_route_carries_the_residual_stress(self):
         import dataclasses
@@ -510,17 +526,23 @@ class TestNonlinearRoutes:
             result = WrinkleAnalysis(cfg).run(analytical_only=False)
             assert result.czm_converged
             shifts.append(result.field_results.stress_local[:, :, 1].mean())
-        npt.assert_allclose(
-            shifts[1] - shifts[0], self.EXPECTED_SIGMA2_SHIFT, rtol=0.02
-        )
+        expected = self._clt_residual_sigma2()
+        assert expected == pytest.approx(34.3, abs=0.1)
+        npt.assert_allclose(shifts[1] - shifts[0], expected, rtol=0.02)
 
     def test_progressive_damage_route_carries_the_residual_stress(self):
         """Both the wrinkled run and its pristine baseline see ΔT.
 
-        The load stepping prescribes displacement, so the thermal term is
-        present from the first increment.  Under compression the residual
-        matrix tension delays matrix failure, so both ultimate strengths
-        rise — and because both sides move, the *knockdown* barely does.
+        The ramp starts from the freely cooled coupon (issue #505), where
+        the 0 deg plies already carry about 34 MPa of fibre compression
+        and every ply as much matrix tension.  Under compression that
+        brings fibre failure forward, so both ultimate strengths fall by
+        a few percent — and because both sides move, the *knockdown*
+        barely does.
+
+        (While the ends were held during the cool-down and the carried
+        stress was read without the thermal load taken out, both
+        strengths appeared to rise.)
         """
         import dataclasses
 
@@ -533,15 +555,134 @@ class TestNonlinearRoutes:
             out[delta_T] = WrinkleAnalysis(cfg).run(analytical_only=False)
 
         cold, warm = out[CURE_COOLDOWN_DT], out[0.0]
-        assert cold.progressive_strength_MPa > warm.progressive_strength_MPa
-        assert (
-            cold.progressive_pristine_strength_MPa
-            > warm.progressive_pristine_strength_MPa
-        )
+        for name in (
+            "progressive_strength_MPa", "progressive_pristine_strength_MPa"
+        ):
+            ratio = getattr(cold, name) / getattr(warm, name)
+            # Lower, by a few percent (measured: 0.937 and 0.948).
+            assert 0.88 < ratio < 0.99, (name, ratio)
         # Both sides shift together, so the ratio is nearly unchanged.
         npt.assert_allclose(
             cold.progressive_knockdown, warm.progressive_knockdown, rtol=0.05
         )
+
+
+class TestStrainIsAppliedToTheCooledFreeCoupon:
+    """``applied_strain`` is applied after a free cool-down (issue #505).
+
+    The FE prescribes the displacement of the loaded end.  It used to
+    prescribe ``applied_strain * length`` whatever the temperature, which
+    holds the ends at their stress-free length while the laminate cools:
+    the contraction is restrained, and the residual fibre stress that a
+    freely cooled laminate carries never develops.  Lamination theory
+    applies a force and lets the laminate contract, so with ``delta_T``
+    set the two paths modelled different tests.  On a flat
+    quasi-isotropic IM7/8552 laminate at -155 deg C the 0 deg plies
+    differed by 32 MPa (-2.4 by FE against -34.3 with no load).
+
+    The loaded end is now displaced by the applied strain on top of the
+    laminate's free thermal strain.
+    """
+
+    QI = [0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0]
+
+    @classmethod
+    def _flat(cls, delta_T: float, applied_strain: float):
+        """A flat laminate through the FE path: a wrinkle one nanometre
+        high."""
+        cfg = AnalysisConfig(
+            amplitude=1.0e-6, wavelength=16.0, width=12.0,
+            angles=cls.QI, ply_thickness=0.183,
+            material=MaterialLibrary().get("IM7_8552"),
+            loading="compression", applied_strain=applied_strain,
+            delta_T=delta_T, nx=12, ny=2, analytical_only=False,
+        )
+        analysis = WrinkleAnalysis(cfg)
+        return analysis, analysis.run(analytical_only=False)
+
+    @staticmethod
+    def _fibre_stress(analysis, result) -> tuple[np.ndarray, np.ndarray]:
+        """Mean fibre-direction stress in each ply: FE, lamination theory."""
+        stress = result.field_results.stress_local
+        ply = result.mesh.ply_ids
+        n_plies = result.laminate.n_plies
+        fe = np.array([stress[ply == k][..., 0].mean() for k in range(n_plies)])
+        load = analysis._clt_load_state(result.laminate)
+        clt = np.array([
+            result.laminate.ply_stresses_local(load, k)[0]
+            for k in range(n_plies)
+        ])
+        return fe, clt
+
+    def test_a_cooled_laminate_under_no_load_carries_the_free_residual(self):
+        """With (almost) no strain applied, every ply holds lamination
+        theory's residual stress, and the section carries no net force:
+        nothing is holding the ends."""
+        analysis, result = self._flat(CURE_COOLDOWN_DT, -1.0e-9)
+        fe, clt = self._fibre_stress(analysis, result)
+        npt.assert_allclose(clt, -34.3, atol=0.1)
+        npt.assert_allclose(fe, clt, rtol=0.01)
+        axial = result.field_results.stress_global[..., 0].mean()
+        assert abs(axial) < 0.5
+
+    def test_fe_matches_lamination_theory_under_a_cooldown_and_a_load(self):
+        analysis, result = self._flat(CURE_COOLDOWN_DT, -0.01)
+        fe, clt = self._fibre_stress(analysis, result)
+        zero_deg = [0, 7]
+        npt.assert_allclose(clt[zero_deg], -1748.8, atol=0.5)
+        npt.assert_allclose(fe[zero_deg], clt[zero_deg], rtol=2.0e-3)
+
+    def test_the_cooldown_adds_no_disagreement_of_its_own(self):
+        """FE and lamination theory differ by about 1% in the off-axis
+        plies with or without a thermal load.  The cool-down must not add
+        to that: the gap is the same either way."""
+        gaps = []
+        for delta_T in (0.0, CURE_COOLDOWN_DT):
+            fe, clt = self._fibre_stress(*self._flat(delta_T, -0.01))
+            gaps.append(fe - clt)
+        npt.assert_allclose(gaps[1], gaps[0], atol=1.0)
+
+    def test_the_free_thermal_strain_is_lamination_theorys(self):
+        from wrinklefe.analysis import _end_strain, _free_thermal_strain
+
+        analysis, result = self._flat(CURE_COOLDOWN_DT, -0.01)
+        laminate = result.laminate
+        free = _free_thermal_strain(analysis.config, laminate)
+        assert free == pytest.approx(
+            laminate.midplane_strains(LoadState(delta_T=CURE_COOLDOWN_DT))[0]
+        )
+        # A cool-down shortens this laminate, by a few hundred microstrain.
+        assert -1.0e-3 < free < -1.0e-4
+        assert _end_strain(analysis.config, laminate) == -0.01 + free
+
+    def test_without_a_thermal_load_the_end_strain_is_the_applied_strain(self):
+        from dataclasses import replace
+
+        from wrinklefe.analysis import _end_strain, _free_thermal_strain
+
+        analysis, result = self._flat(CURE_COOLDOWN_DT, -0.01)
+        cfg = replace(analysis.config, delta_T=0.0)
+        assert _free_thermal_strain(cfg, result.laminate) == 0.0
+        assert _end_strain(cfg, result.laminate) == -0.01
+
+    @pytest.mark.slow
+    def test_the_progressive_ramp_starts_from_zero_stress(self):
+        """A cooled, free coupon carries no load before the ramp starts,
+        so the first increment's stress over its strain is the laminate's
+        modulus, cool-down or not.  With the ends held during the
+        cool-down the curve started from the restraint force instead."""
+        import dataclasses
+
+        secant = {}
+        for delta_T in (0.0, CURE_COOLDOWN_DT):
+            cfg = dataclasses.replace(
+                _fe_config(delta_T), enable_progressive_damage=True,
+                progressive_n_increments=6,
+            )
+            result = WrinkleAnalysis(cfg).run(analytical_only=False)
+            strain, stress = result.progressive_history[0]
+            secant[delta_T] = abs(stress) / abs(strain)
+        npt.assert_allclose(secant[CURE_COOLDOWN_DT], secant[0.0], rtol=0.02)
 
 
 class TestZeroDeltaTIsBitIdentical:

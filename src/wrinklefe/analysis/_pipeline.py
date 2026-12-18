@@ -72,7 +72,7 @@ from wrinklefe.elements.cohesive8 import (
 from wrinklefe.failure.delamination import build_delamination_report
 from wrinklefe.failure.evaluator import FailureEvaluator
 from wrinklefe.solver.assembler import GlobalAssembler
-from wrinklefe.solver.boundary import BoundaryHandler
+from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler
 from wrinklefe.solver.czm_history import CzmDamageRecorder
 from wrinklefe.solver.nonlinear import NewtonRaphsonSolver
 from wrinklefe.solver.results import FieldResults
@@ -114,15 +114,51 @@ def _iterative_solver_kwargs(cfg: AnalysisConfig) -> dict:
     }
 
 
-def _mechanical_bcs(cfg: AnalysisConfig, mesh: MeshData) -> list:
+def _free_thermal_strain(cfg: AnalysisConfig, laminate: Laminate) -> float:
+    """Axial strain the flat laminate takes when it cools freely.
+
+    Its mid-plane ``eps_x`` by lamination theory under ``delta_T`` and no
+    load: the strain a coupon with free ends has before any load is
+    applied.  Zero without a thermal load.
+
+    ``applied_strain`` is the strain applied to that cooled, free coupon
+    (issue #505), so a displacement-controlled solve holds its loaded end
+    at ``(applied_strain + this) * length``.  Holding it at
+    ``applied_strain * length`` instead restrains the contraction and
+    leaves out the residual stress it sets up: about 32 MPa in the
+    0-degree plies of a quasi-isotropic IM7/8552 laminate at -155 deg C.
+
+    The wrinkled coupon is given the same end displacement as its flat
+    baseline.  Its own free contraction differs from the flat laminate's
+    only through the fibre angle over the wrinkle, a second-order effect.
+    """
+    if cfg.delta_T == 0.0:
+        return 0.0
+    return float(
+        laminate.midplane_strains(LoadState(delta_T=cfg.delta_T))[0]
+    )
+
+
+def _end_strain(cfg: AnalysisConfig, laminate: Laminate) -> float:
+    """Strain the loaded end is displaced by, from the stress-free length:
+    ``applied_strain`` on top of the free thermal strain."""
+    return float(cfg.applied_strain) + _free_thermal_strain(cfg, laminate)
+
+
+def _mechanical_bcs(
+    cfg: AnalysisConfig, mesh: MeshData, laminate: Laminate
+) -> list:
     """Boundary conditions for the mechanical load the config asks for.
 
     ``AnalysisConfig.load_state`` (issue #275), when set, is the whole
     mechanical load: its resultants become the self-equilibrated traction
     set of
     :meth:`~wrinklefe.solver.boundary.BoundaryHandler.load_state_to_bcs`.
-    Otherwise the legacy uniaxial displacement BCs from
-    ``applied_strain`` are used, unchanged and bit-identical.
+    Otherwise the uniaxial displacement BCs from ``applied_strain`` are
+    used.  With a thermal load the loaded end is displaced by
+    :func:`_end_strain`, so the strain is applied to the cooled, free
+    coupon; without one this is ``applied_strain``, bit-identical to
+    before.
 
     Shared by the wrinkled run and its pristine retention baseline so the
     two are always solved under the same load.
@@ -130,7 +166,7 @@ def _mechanical_bcs(cfg: AnalysisConfig, mesh: MeshData) -> list:
     if cfg.load_state is not None:
         return BoundaryHandler.load_state_to_bcs(cfg.load_state, mesh)
     return BoundaryHandler.compression_bcs(
-        mesh, applied_strain=cfg.applied_strain
+        mesh, applied_strain=_end_strain(cfg, laminate)
     )
 
 
@@ -568,7 +604,7 @@ class WrinkleAnalysis:
         )
         # A general load state (issue #275) replaces the uniaxial
         # displacement BCs with the traction set its resultants define.
-        bcs = _mechanical_bcs(cfg, mesh)
+        bcs = _mechanical_bcs(cfg, mesh, laminate)
         # Retain K only when the retention step can reuse this solve;
         # otherwise the copy is pure memory cost (see ``keep_stiffness``).
         reuse = _reaction_solve_duplicates_mechanical(cfg)
@@ -1089,6 +1125,17 @@ class WrinkleAnalysis:
         bcs = BoundaryHandler.compression_bcs(
             mesh, applied_strain=cfg.applied_strain
         )
+        # With a thermal load the coupon has cooled freely before the
+        # ramp starts (issue #505): its loaded end sits at the free
+        # thermal displacement throughout, and the mechanical strain
+        # ramps on top of that.
+        free_thermal = _free_thermal_strain(cfg, laminate)
+        constant_bcs = [
+            BoundaryCondition(
+                bc_type="displacement", face="x_max", dofs=[0],
+                value=free_thermal * mesh.domain_size[0],
+            )
+        ] if free_thermal != 0.0 else []
         bc_handler = BoundaryHandler(mesh)
         assembler = GlobalAssembler(
             mesh, laminate, cohesive_elements=cohesive_elements,
@@ -1112,6 +1159,7 @@ class WrinkleAnalysis:
             n_increments=int(cfg.czm_n_load_increments),
             tol_residual=float(cfg.czm_newton_tol),
             increment_callback=recorder,
+            constant_boundary_conditions=constant_bcs,
         )
         outcome = solver.solve(verbose=cfg.verbose)
         results.czm_damage_history = recorder.finish(
@@ -2211,6 +2259,7 @@ class WrinkleAnalysis:
                 solver=cfg.solver,
                 verbose=cfg.verbose,
                 delta_T=cfg.delta_T,
+                thermal_end_strain=_free_thermal_strain(cfg, laminate),
             ).solve()
 
         # Wrinkled run. solve() leaves the mesh as it found it, so the later
@@ -2730,7 +2779,7 @@ class WrinkleAnalysis:
             flat_mesh, laminate, delta_T=cfg.delta_T,
             **_iterative_solver_kwargs(cfg)
         )
-        flat_bcs = _mechanical_bcs(cfg, flat_mesh)
+        flat_bcs = _mechanical_bcs(cfg, flat_mesh, laminate)
         reuse = _reaction_solve_duplicates_mechanical(cfg)
         flat_field = flat_solver.solve(
             flat_bcs, solver=cfg.solver, verbose=False, keep_stiffness=reuse,
