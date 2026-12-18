@@ -315,6 +315,29 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Examples — **`15_cure_residual_stress.py` printed a number that
+  contradicted its own text.** It says a cure cool-down relieves the
+  matrix under compression, so the failure index falls, and then printed
+  the laminate-wide maximum, which rises (+8.5%): that maximum is fibre
+  kinking in the 0° plies, which the residual transverse tension makes a
+  little worse. The example now prints the two apart. In the 90° plies,
+  where the index is a matrix index, it falls by 49% in compression and
+  rises by 56% in tension, as the text says; the laminate-wide maximum
+  rises under both. The library was right and is unchanged.
+- Examples — **two more examples did not show what they said.**
+  - `04_czm_delamination.py` promised non-zero interface damage and
+    printed `Max interface damage: 0.0000`. Cohesive damage starts at
+    about 2.75% strain on its coupon and it applied 2.5%. It now applies
+    3.5% (maximum damage 0.42) and says that this strain is past first
+    ply failure: it exercises the interface, it is not a design load.
+  - `07_mesh_convergence.py` said the study would report a mesh that
+    still needs refining. It recommends the coarsest level (the peak
+    index moves 1.2% and then 0.1%), and takes about 35 s, not 90 s.
+    The text now matches.
+- Tests — **the example scripts are run.** Nothing executed the 18
+  scripts in `examples/`, so an API change could break one unnoticed.
+  Each now runs in the slow suite, in an empty working directory, and
+  has to exit cleanly; all 18 did after this cycle's breaking changes.
 - CLI — **an unknown `--material` is an error message, not a traceback.**
   `wrinklefe analyze`, `critical` and `converge` each looked the name up
   in the library directly, so a mistyped one ended in a `KeyError`

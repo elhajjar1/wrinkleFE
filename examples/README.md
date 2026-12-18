@@ -13,7 +13,7 @@ so they cannot rot.
 | [`04_czm_delamination.py`](04_czm_delamination.py) | Cohesive-zone delamination run (`enable_czm`) with damage summary | ~10 s |
 | [`05_export_roundtrip.py`](05_export_roundtrip.py) | JSON / Abaqus `.inp` / VTK export; open the `.vtk` in ParaView | ~10 s |
 | [`06_custom_material.py`](06_custom_material.py) | Defining an `OrthotropicMaterial` not in the preset library | ~1 s |
-| [`07_mesh_convergence.py`](07_mesh_convergence.py) | Mesh-convergence study (`mesh_convergence_study` / `wrinklefe converge`) | ~90 s |
+| [`07_mesh_convergence.py`](07_mesh_convergence.py) | Mesh-convergence study (`mesh_convergence_study` / `wrinklefe converge`) | ~35 s |
 | [`08_multi_wrinkle_czm_linkup.py`](08_multi_wrinkle_czm_linkup.py) | Crest-to-crest delamination link-up between adjacent wrinkles (`wrinkles` + `enable_czm`) | ~5 s |
 | [`09_acceptance_limit.py`](09_acceptance_limit.py) | Maximum acceptable wrinkle amplitude for a target knockdown (`find_critical_value` / `wrinklefe critical`) | ~5 s |
 | [`10_vf_gradient_compaction.py`](10_vf_gradient_compaction.py) | Compaction Vf / ply-thickness gradient between two caul plates (`enable_vf_gradient`) vs the binary surface pockets | ~30 s |
@@ -21,7 +21,7 @@ so they cannot rot.
 | [`12_progressive_damage.py`](12_progressive_damage.py) | Load-stepping ply-discount FE to ultimate strength (`enable_progressive_damage` / `--progressive`), with the load-increment table | ~15 s |
 | [`13_crest_resin_pocket.py`](13_crest_resin_pocket.py) | Machined crest resin lens on/off, graded vs binary, and a lens-height sweep (`enable_resin_pocket`) | ~20 s |
 | [`14_stochastic_knockdown.py`](14_stochastic_knockdown.py) | Measurement uncertainty propagated to percentile knockdowns (`probabilistic_analysis` / `wrinklefe stochastic`) | ~15 s |
-| [`15_cure_residual_stress.py`](15_cure_residual_stress.py) | Cure cool-down residual stress on both paths (`delta_T` / `--delta-T`), and why its effect on failure is signed | ~15 s |
+| [`15_cure_residual_stress.py`](15_cure_residual_stress.py) | Cure cool-down residual stress on both paths (`delta_T` / `--delta-T`), why its effect on the matrix is signed, and what it does to the laminate-wide maximum | ~15 s |
 | [`16_fit_measured_trace.py`](16_fit_measured_trace.py) | Micrograph CSV trace -> profile fit -> knockdown (`load_trace` / `rank_families` / `fit_profile`) | ~2 s |
 | [`17_archive_reload_results.py`](17_archive_reload_results.py) | Archive a full FE result and reload it without re-solving (`save_results` / `load_results` / `--save-results`) | ~15 s |
 | [`transverse_wrinkle_knockdown.py`](transverse_wrinkle_knockdown.py) | Localized (through-width) vs uniform wrinkle knockdown (`transverse_mode`) | ~20 s |
