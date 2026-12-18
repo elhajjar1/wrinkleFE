@@ -235,6 +235,39 @@ class WrinklePlacement:
     ply_interface: int
     phase_offset: float = 0.0
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.profile, (WrinkleProfile, WrinkleSurface3D)):
+            raise TypeError(
+                "WrinklePlacement.profile must be a WrinkleProfile or a "
+                f"WrinkleSurface3D, got {type(self.profile).__name__}"
+            )
+        if isinstance(self.ply_interface, bool) or not isinstance(
+            self.ply_interface, (int, np.integer)
+        ):
+            raise TypeError(
+                "WrinklePlacement.ply_interface must be an int, got "
+                f"{type(self.ply_interface).__name__}"
+            )
+        # The upper limit (N - 2) depends on the laminate, which is not
+        # known here; a negative index is wrong for any laminate.
+        if self.ply_interface < 0:
+            raise ValueError(
+                "WrinklePlacement.ply_interface must be >= 0, got "
+                f"{self.ply_interface}"
+            )
+        if isinstance(self.phase_offset, bool) or not isinstance(
+            self.phase_offset, (int, float, np.integer, np.floating)
+        ):
+            raise TypeError(
+                "WrinklePlacement.phase_offset must be a real number, got "
+                f"{type(self.phase_offset).__name__}"
+            )
+        if not math.isfinite(self.phase_offset):
+            raise ValueError(
+                "WrinklePlacement.phase_offset must be finite, got "
+                f"{self.phase_offset}"
+            )
+
 
 # ======================================================================
 # WrinkleConfiguration

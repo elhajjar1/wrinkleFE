@@ -20,7 +20,7 @@ References
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from functools import cached_property
 from typing import Literal
 
@@ -46,6 +46,13 @@ class LoadState:
     - delta_T : uniform temperature change from stress-free state (deg C)
     - delta_C : uniform moisture concentration change (%)
 
+    Raises
+    ------
+    TypeError
+        If a value is not a real number.
+    ValueError
+        If a value is NaN or infinite.
+
     Examples
     --------
     >>> load = LoadState(Nx=-1000.0)  # uniaxial compression
@@ -66,6 +73,23 @@ class LoadState:
     # Environmental
     delta_T: float = 0.0
     delta_C: float = 0.0
+
+    def __post_init__(self) -> None:
+        # A NaN resultant used to come back as NaN strains and stresses
+        # with no error.
+        for f in fields(self):
+            value = getattr(self, f.name)
+            if isinstance(value, bool) or not isinstance(
+                value, (int, float, np.integer, np.floating)
+            ):
+                raise TypeError(
+                    f"LoadState.{f.name} must be a real number, got "
+                    f"{type(value).__name__}"
+                )
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"LoadState.{f.name} must be finite, got {value}"
+                )
 
     def to_vector(self) -> np.ndarray:
         """Return the 6-component CLT load vector [Nx, Ny, Nxy, Mx, My, Mxy].

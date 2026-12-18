@@ -329,6 +329,30 @@ version produced a given file.
   `Laminate` raises `TypeError` for an item that is not a `Ply`. Any finite
   angle is still a ply: the ±90° limit is the layup notation's rule, and
   `Ply(material, 135, t)` equals the −45° ply. No valid laminate changes.
+- Inputs — **load states, cohesive laws, wrinkle placements and boundary
+  conditions refuse values they cannot hold.** A sweep of every dataclass
+  a model is built from found four more that passed a bad value on.
+  `AnalysisConfig` checks its own fields, so the pipeline was covered;
+  these are the types used directly with the laminate and the solvers.
+  - `LoadState(Nx=nan)` gave NaN strains with no error. Every field must
+    now be a finite real number.
+  - `CohesiveProperties` took a NaN, a negative toughness and a zero
+    strength. It now requires finite positive values (`beta` may be zero),
+    and a penalty stiffness high enough for the law to soften:
+    `K > max(sigma_max² / (2 GIc), tau_max² / (2 GIIc))`. Below that,
+    damage would start after the interface had already failed, and the
+    element dissipated more than the stated toughness. Every library card
+    passes at the default `K = 1e5`.
+  - `WrinklePlacement` took a negative or fractional interface, a NaN
+    phase and a profile that was not a profile.
+  - `BoundaryCondition(dofs=[7])` loaded another node's DOF, because
+    `3 * node + dof` does not refuse it. `dofs` must now hold 0, 1 or 2
+    without repeats, `value` must be finite, an unknown `face` is refused
+    when the condition is built, and giving both `face` and `node_ids` is
+    an error (the node list was silently ignored).
+  - `ResinPocketSpec` took a NaN centre.
+
+  No existing test, example or validation case used any of these.
 - FE first ply failure — **the load factor could be too high when the
   applied strain was far from the failure strain.** The per-ply search
   looked only at each ply's eight most loaded elements at the applied

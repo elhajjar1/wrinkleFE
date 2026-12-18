@@ -79,7 +79,8 @@ Benzeggagh, M.L. & Kenane, M. (1996). Measurement of mixed-mode
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, fields
 from functools import cache
 
 import numpy as np
@@ -110,6 +111,27 @@ class CohesiveProperties:
         Benzeggagh-Kenane exponent (default 1.45 for epoxy composites).
     beta : float
         Shear weighting in the effective opening (default 1).
+
+    Raises
+    ------
+    TypeError
+        If a value is not a real number.
+    ValueError
+        If a value is NaN or infinite; if ``K``, a strength, a toughness
+        or ``eta_BK`` is not positive; if ``beta`` is negative; or if
+        ``K`` is too low for the law to soften (see Notes).
+
+    Notes
+    -----
+    The law is bilinear only if damage starts before the interface has
+    failed: ``delta_0 = sigma / K`` has to be smaller than
+    ``delta_f = 2 G / sigma``, so the penalty stiffness must exceed
+    ``sigma**2 / (2 G)`` in both pure modes. That covers every mixed mode
+    as well, because the Benzeggagh-Kenane interpolation makes
+    ``sigma_m**2 / (2 G_m)`` a ratio of two linear functions of
+    ``mode_ratio**eta_BK``, whose extremes are at the pure modes. Below
+    that stiffness the element would jump from undamaged to failed and
+    dissipate more than the stated toughness.
     """
 
     K: float = 1.0e5
@@ -119,6 +141,43 @@ class CohesiveProperties:
     GIIc: float = 1.5
     eta_BK: float = 1.45
     beta: float = 1.0
+
+    def __post_init__(self) -> None:
+        for f in fields(self):
+            value = getattr(self, f.name)
+            if isinstance(value, bool) or not isinstance(
+                value, (int, float, np.integer, np.floating)
+            ):
+                raise TypeError(
+                    f"CohesiveProperties.{f.name} must be a real number, "
+                    f"got {type(value).__name__}"
+                )
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"CohesiveProperties.{f.name} must be finite, got {value}"
+                )
+        for name in ("K", "sigma_max", "tau_max", "GIc", "GIIc", "eta_BK"):
+            value = getattr(self, name)
+            if value <= 0:
+                raise ValueError(
+                    f"CohesiveProperties.{name} must be > 0, got {value}"
+                )
+        if self.beta < 0:
+            raise ValueError(
+                f"CohesiveProperties.beta must be >= 0, got {self.beta}"
+            )
+        k_min = max(
+            self.sigma_max**2 / (2.0 * self.GIc),
+            self.tau_max**2 / (2.0 * self.GIIc),
+        )
+        if not self.K > k_min:
+            raise ValueError(
+                f"CohesiveProperties.K = {self.K:g} is too low for a "
+                "bilinear law with these strengths and toughnesses: damage "
+                "would start after the interface has already failed. K "
+                f"must exceed max(sigma_max**2 / (2 GIc), tau_max**2 / "
+                f"(2 GIIc)) = {k_min:g}."
+            )
 
 
 # ----------------------------------------------------------------------

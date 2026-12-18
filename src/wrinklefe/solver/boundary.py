@@ -20,6 +20,7 @@ Cook, R.D. et al. (2002). Concepts and Applications of Finite Element
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -212,6 +213,18 @@ class BoundaryCondition:
         For ``"pressure"`` BCs, this is the total force (N) applied to
         the face, distributed equally among face nodes.
 
+    Raises
+    ------
+    ValueError
+        If ``bc_type`` or ``face`` is not a recognised name; if neither
+        or both of ``face`` and ``node_ids`` are given; if ``dofs`` is
+        empty, repeats a DOF or holds anything but 0, 1 and 2; if
+        ``node_ids`` is empty or holds a negative index; or if ``value``
+        is NaN or infinite.
+    TypeError
+        If ``value`` is not a real number, or ``node_ids`` is not an
+        array of integers.
+
     Examples
     --------
     >>> bc = BoundaryCondition(bc_type="fixed", face="x_min", dofs=[0])
@@ -229,6 +242,9 @@ class BoundaryCondition:
         "fixed", "displacement", "force", "pressure",
         "symmetry_x", "symmetry_y", "symmetry_z",
     })
+    _VALID_FACES = frozenset({
+        "x_min", "x_max", "y_min", "y_max", "z_min", "z_max",
+    })
 
     def __post_init__(self) -> None:
         if self.bc_type not in self._VALID_TYPES:
@@ -240,6 +256,56 @@ class BoundaryCondition:
             raise ValueError(
                 "Either 'face' or 'node_ids' must be specified."
             )
+        if self.face is not None and self.node_ids is not None:
+            # ``resolve_nodes`` uses the face and drops the node list.
+            raise ValueError(
+                "Specify 'face' or 'node_ids', not both: the face would "
+                "be used and the node list ignored."
+            )
+        if self.face is not None and self.face not in self._VALID_FACES:
+            raise ValueError(
+                f"Unknown face '{self.face}'. "
+                f"Must be one of {sorted(self._VALID_FACES)}."
+            )
+        if self.node_ids is not None:
+            ids = np.asarray(self.node_ids)
+            if ids.size == 0:
+                raise ValueError("'node_ids' must name at least one node.")
+            if ids.dtype == bool or not np.issubdtype(ids.dtype, np.integer):
+                raise TypeError(
+                    f"'node_ids' must be an array of integers, got dtype "
+                    f"{ids.dtype}"
+                )
+            if int(ids.min()) < 0:
+                raise ValueError(
+                    f"'node_ids' must be >= 0, got {int(ids.min())}"
+                )
+        # A DOF outside 0..2 is not refused by the arithmetic that uses
+        # it: ``3 * node + dof`` lands on another node's DOF.
+        dofs = list(self.dofs)
+        if not dofs:
+            raise ValueError("'dofs' must name at least one of 0, 1, 2.")
+        for dof in dofs:
+            if (
+                isinstance(dof, bool)
+                or not isinstance(dof, (int, np.integer))
+                or dof not in (0, 1, 2)
+            ):
+                raise ValueError(
+                    f"'dofs' entries must be 0, 1 or 2 (ux, uy, uz), got "
+                    f"{dof!r}"
+                )
+        if len(set(dofs)) != len(dofs):
+            raise ValueError(f"'dofs' repeats a DOF: {dofs}")
+        if isinstance(self.value, bool) or not isinstance(
+            self.value, (int, float, np.integer, np.floating)
+        ):
+            raise TypeError(
+                f"'value' must be a real number, got "
+                f"{type(self.value).__name__}"
+            )
+        if not math.isfinite(self.value):
+            raise ValueError(f"'value' must be finite, got {self.value}")
 
     def resolve_nodes(self, mesh: MeshData) -> np.ndarray:
         """Return the node indices affected by this BC.
