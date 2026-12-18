@@ -123,14 +123,16 @@ class AnalysisResults:
     fe_failure_report : LaminateFailureReport or None
         First-ply failure of the **wrinkled laminate** from the FE stress
         field at the applied load: for each ply, the largest element
-        failure index (the element mean over its Gauss points, the measure
-        ``retention_factors`` uses), its mode, and the factor on the
-        applied load at which that ply first fails.  This is the per-ply
+        failure index (the element mean over its Gauss points), its mode,
+        and the factor on the applied load at which that ply first fails.
+        The smallest of those factors is the laminate's first-ply load
+        factor, which ``retention_factors`` is formed from.  This is the per-ply
         answer for the part as modelled.  ``None`` without an FE solve.
     fe_failure_report_pristine : LaminateFailureReport or None
         The same for the flat FE baseline the retention factors are formed
         against, so the two compare like with like: for each criterion the
-        ratio of their largest indices is ``retention_factors``.
+        ratio of their first-ply load factors, wrinkled over flat, is
+        ``retention_factors``.
     failure_indices : dict or None
         Per-criterion FE failure index fields.
     """
@@ -193,12 +195,18 @@ class AnalysisResults:
     failure_indices: dict | None = None
     failure_modes: dict | None = None  # {criterion: (n_elem, n_gauss) str array}
 
-    # Retention factor (wrinkled / pristine)
+    #: FE strength retention per criterion: the wrinkled laminate's
+    #: first-ply load factor over the flat baseline's, capped at 1.  It
+    #: does not depend on the applied strain (issue #503).  Under
+    #: displacement control it is a ratio of failure strains; times the
+    #: modulus retention it is a ratio of failure stresses.
     retention_factors: dict | None = None  # {criterion_name: float}
+    #: The flat baseline's maximum failure index at the applied load.
     baseline_fi: dict | None = None  # {criterion_name: float} pristine max FI
     #: Criteria whose retention factor is **not meaningful** because the
-    #: pristine baseline cannot fail under this criterion: its max FI is
-    #: ~0, so the ratio ``pristine / wrinkled`` collapses to ~0 -- reading
+    #: pristine baseline cannot fail under this criterion: its first-ply
+    #: load factor is infinite or enormous, so the ratio ``wrinkled /
+    #: pristine`` collapses to ~0 -- reading
     #: as "no strength retained" when the truth is "this comparison is
     #: undefined here". The numeric value is still reported (nothing
     #: silently changes shape), but consumers should check this first.

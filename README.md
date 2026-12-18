@@ -1253,7 +1253,7 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 18 of its 31 points fall
+Mukhopadhyay's analytical onset estimate. 19 of its 31 points fall
 inside the band. The 7 more than 20% unsafe are all first-ply FE onset
 estimates on Dataset M, +26% to +156% against the measured damage
 onset, as the FE warning and the guidance state.
@@ -1263,7 +1263,7 @@ Dataset H's one-sided troughs, scored on the specimens' `tool_flat`
 geometry (issue #461), the analytical path is conservative except +5%
 on the deepest multidirectional trough, which it flags as
 bending-dominated (run FE: on that half the FE retention, on the
-specimen's own geometry, is within −8% to −1%). A one-sided trough is
+specimen's own geometry, is within −13% to −5%). A one-sided trough is
 nonetheless outside the closed-form scope: one laboratory's six cases
 support no model or bound for it yet, so the guidance is FE on the
 measured profile (issue #461). The most severe
@@ -1285,13 +1285,13 @@ embedded (mid-plane) wrinkles by up to +100%.
 > `progressive_knockdown` — were first checked on six UD glass/epoxy
 > specimens, and there they missed on the unsafe side exactly where it
 > matters most: FE LaRC05 over-predicted retained strength
-> on the two most severe wrinkles, by up to +39% (while under-predicting
+> on the two most severe wrinkles, by up to +40% (while under-predicting
 > the four milder ones), and the progressive-damage model over-predicted
 > the most severe wrinkle by +31% (+40% on a refined mesh). On
 > multidirectional laminates in compression FE LaRC05 has erred both
-> ways: conservative (−9% to −1%) on Shi et al. 2025 and Thor et al.
+> ways: conservative (−13% to −1%) on Shi et al. 2025 and Thor et al.
 > 2021 (Datasets H and J), but unsafe on Datasets A, C and D, by up to
-> +92% (the head-to-head in
+> +100% (the head-to-head in
 > `validation/strength_error_summary.py`, section 4). In tension the
 > first-ply FE is an onset estimate: against Dataset M's measured damage
 > onset it was unsafe on 10 of 12 coupons, by up to +156%. For an

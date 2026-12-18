@@ -8,7 +8,7 @@ offset (the eccentricity e, over the far-field thickness t), the
 deployed model is never more than 15% unsafe below e/t = 0.10 (39
 cases). Above e/t = 0.15 it is unsafe on 7 of 8 cases (6 of 8 since
 issue #461; see the update below). There, first-ply FE run on the
-specimen's own geometry is never unsafe (−40% to −1%).
+specimen's own geometry is never unsafe (−34% to −5%).
 
 Regenerate everything here with `python validation/bending_mode_study.py`
 (per-case table: `validation/bending_mode_cases.csv`).
@@ -41,6 +41,24 @@ gives, with the kink-band alone as in the tables below:
   to −1%), while the deployed model is unsafe on 6 of 8, by up to +15%.
 - With one case left more than 15% unsafe, the transition-metric
   splits the script prints have little to separate.
+
+**Update (issue #503).** FE strength retention is now the ratio of the
+two laminates' first-ply load factors, where it was the ratio of their
+maximum failure indices at the applied strain. Every FE figure moves by
+a few points:
+
+- The FE column of the table above becomes 23 (17), 4 (2), 1 (1) and
+  0 (0).
+- The borderline Elhajjar case (A = 0.24 mm, e/t = 0.102) is FE +26.1%,
+  so the regime selector's worst miss is +26% against the deployed
+  model's +15%, and its MAE is 12.7% against 13.4%. The conclusion of
+  the previous update stands: the selector no longer improves on the
+  deployed model.
+- Above e/t = 0.15 FE is still never unsafe: −34% to −5%.
+
+The FE figures in the #461 update above and in the sections below were
+measured with the earlier definition and are left as recorded.
+`validation/bending_mode_cases.csv` carries the current values.
 
 ## Method
 

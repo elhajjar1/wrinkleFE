@@ -272,7 +272,7 @@ def test_the_fe_larc05_claims_still_hold():
 @pytest.mark.slow
 def test_the_multidirectional_claim_still_holds():
     """Six FE solves (Dataset H, Shi 2025). The caveat says FE ran
-    conservative on this multidirectional study, about -8% to -1%; the
+    conservative on this multidirectional study (-12.9% to -5.3%); the
     UD half of the same dataset is all-conservative context in the docs.
     If the FE path changes, this fails and the caveat is rewritten to
     match (exactly like the Li test above)."""
@@ -287,9 +287,9 @@ def test_the_multidirectional_claim_still_holds():
     # Conservative to near-exact, with headroom for platform noise and
     # small re-pins; a real regression (double-digit unsafe, or the
     # conservative floor collapsing) escapes these bands.
-    assert -15.0 <= min(md.values()) <= -3.0, rows
-    assert -6.0 <= max(md.values()) <= 4.0, rows
-    assert "about -9% to -1% (conservative) on two CFRP" in FE_STRENGTH_CAVEAT
+    assert -18.0 <= min(md.values()) <= -8.0, rows
+    assert -10.0 <= max(md.values()) <= 0.0, rows
+    assert "about -13% to -1% (conservative) on two CFRP" in FE_STRENGTH_CAVEAT
     # The UD half stays conservative (the FE sees the steep local
     # stress concentration this short-span wrinkle produces).
     assert all(e < 0.0 for e in ud.values()), rows
@@ -300,7 +300,7 @@ def test_the_multidirectional_overprediction_claim_still_holds():
     """Twenty FE solves (Datasets A, C and D in compression, the
     head-to-head of issue #433). The caveat says FE over-predicts
     retained strength on three multidirectional studies "by up to about
-    90%"; when the FE path changes, this fails and the caveat is
+    100%"; when the FE path changes, this fails and the caveat is
     rewritten to match."""
     sys.path.insert(0, str(_ROOT / "validation"))
     sys.path.insert(0, str(_ROOT / "scripts"))
@@ -316,16 +316,16 @@ def test_the_multidirectional_overprediction_claim_still_holds():
     assert len(worst) == 3, worst
     # Each of the three studies has at least one unsafe miss ...
     assert all(e > 0.5 for e in worst.values()), worst
-    # ... and the worst sits near the quoted ~90% (measured +92.3%).
-    assert 80.0 <= max(worst.values()) <= 100.0, worst
-    assert "by up to about 90%" in FE_STRENGTH_CAVEAT
+    # ... and the worst sits near the quoted ~100% (measured +99.7%).
+    assert 88.0 <= max(worst.values()) <= 112.0, worst
+    assert "by up to about 100%. On a low-quality" in FE_STRENGTH_CAVEAT
 
 
 @pytest.mark.slow
 def test_the_second_conservative_multidirectional_study_still_holds():
     """Two FE solves (Dataset J, Thor 2021, quasi-isotropic). The caveat
     says the FE ran conservative on TWO multidirectional studies, about
-    -9% to -1%: Shi (above) and Thor. If the FE path changes, this fails
+    -13% to -1%: Shi (above) and Thor. If the FE path changes, this fails
     and the caveat is rewritten to match."""
     sys.path.insert(0, str(_ROOT / "validation"))
     sys.path.insert(0, str(_ROOT / "scripts"))
@@ -334,8 +334,8 @@ def test_the_second_conservative_multidirectional_study_still_holds():
     rows = ses.fe_larc05_errors_ledger("thor_2021_qi")
     errs = [e for _kd, _m, e in rows.values()]
     assert len(errs) == 2
-    # Measured -8.8 % and -3.6 %, with headroom for platform noise.
-    assert -15.0 <= min(errs) <= -3.0, rows
+    # Measured -11.9 % and -1.0 %, with headroom for platform noise.
+    assert -17.0 <= min(errs) <= -7.0, rows
     assert max(errs) <= 0.5, rows
 
 

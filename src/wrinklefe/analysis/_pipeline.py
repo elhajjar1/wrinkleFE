@@ -2686,9 +2686,21 @@ class WrinkleAnalysis:
     ) -> None:
         """Compute retention factors by running a pristine (no-wrinkle) baseline.
 
-        Retention = max_FI_pristine / max_FI_wrinkled
+        Retention = wrinkled first-ply load factor / pristine first-ply
+        load factor, per criterion, capped at 1.
 
-        A retention of 1.0 means no knockdown; 0.5 means 50% strength retained.
+        Each load factor is the factor on the applied load at which the
+        first ply fails (:func:`_fe_failure_report`), so their ratio is
+        the ratio of the two laminates' first-ply failure loads.  It does
+        not depend on the applied strain.  The ratio of the two maximum
+        failure indices, which this used to be, does: an index such as
+        LaRC05 fibre kinking is not linear in the load (issue #503).
+
+        A retention of 1.0 means no knockdown; 0.5 means the wrinkled
+        laminate's first ply fails at half the load the pristine one's
+        does.  Under displacement control that is a ratio of failure
+        *strains*; the ratio of failure stresses is this times the modulus
+        retention.
 
         Parameters
         ----------
@@ -2752,36 +2764,41 @@ class WrinkleAnalysis:
         retention = {}
         baseline = {}
         degenerate = {}
+        wrinkled_factor = {}
+
+        # _evaluate_failure fills both together with failure_indices.
+        assert results.fe_failure_report is not None
+        wrinkled_fpf = results.fe_failure_report.fpf
+        pristine_fpf = results.fe_failure_report_pristine.fpf
 
         for crit_name in results.failure_indices:
-            # Wrinkled max FI (interior elements)
-            fi_w = results.failure_indices[crit_name]
-            fi_w_mean = fi_w.mean(axis=-1)  # avg over Gauss pts
-            finite_w = fi_w_mean[np.isfinite(fi_w_mean)]
-            max_fi_w = float(finite_w.max()) if finite_w.size > 0 else 0.0
-
-            # Pristine max FI
+            # Pristine max FI at the applied load, reported as the baseline
             fi_p = flat_fi_fields[crit_name]
-            fi_p_mean = fi_p.mean(axis=-1)
+            fi_p_mean = fi_p.mean(axis=-1)  # avg over Gauss pts
             finite_p = fi_p_mean[np.isfinite(fi_p_mean)]
-            max_fi_p = float(finite_p.max()) if finite_p.size > 0 else 0.0
+            baseline[crit_name] = (
+                float(finite_p.max()) if finite_p.size > 0 else 0.0
+            )
 
-            baseline[crit_name] = max_fi_p
+            # Factor on the applied load at which each laminate's first
+            # ply fails; ``inf`` for a laminate that cannot fail.
+            lf_w = float(wrinkled_fpf[crit_name]["load_factor"])
+            lf_p = float(pristine_fpf[crit_name]["load_factor"])
+            wrinkled_factor[crit_name] = lf_w
 
-            if max_fi_w > 0:
-                # Retention = pristine_FI / wrinkled_FI
-                # (how much of the pristine strength is retained)
-                retention[crit_name] = min(max_fi_p / max_fi_w, 1.0)
+            if not math.isfinite(lf_w):
+                # The wrinkled laminate cannot fail: nothing is lost.
+                ratio = 1.0
+            elif not math.isfinite(lf_p):
+                ratio = 0.0
             else:
-                retention[crit_name] = 1.0
+                ratio = lf_w / lf_p
+            retention[crit_name] = min(ratio, 1.0)
 
             # A pristine baseline that cannot fail makes the ratio
             # meaningless rather than small.  See
             # ``AnalysisResults.retention_degenerate``.
-            degenerate[crit_name] = (
-                max_fi_w > 0.0
-                and max_fi_p < _RETENTION_DEGENERATE_RATIO * max_fi_w
-            )
+            degenerate[crit_name] = ratio < _RETENTION_DEGENERATE_RATIO
 
         results.retention_factors = retention
         results.baseline_fi = baseline
@@ -2790,14 +2807,16 @@ class WrinkleAnalysis:
         bad = sorted(name for name, flag in degenerate.items() if flag)
         if bad:
             logger.warning(
-                "Pristine baseline cannot fail under %s (max FI %.3g vs "
-                "%.3g wrinkled), so retention_factors %s is not a strength "
-                "retention — it is an undefined ratio reported as ~0. Use "
-                "the analytical knockdown (or the penetration gate for UD) "
-                "instead; see AnalysisResults.retention_degenerate.",
+                "Pristine baseline cannot fail under %s (max FI %.3g at "
+                "the applied load; the wrinkled laminate's first ply "
+                "fails at a load factor of %.3g), so retention_factors %s "
+                "is not a strength retention — it is an undefined ratio "
+                "reported as ~0. Use the analytical knockdown (or the "
+                "penetration gate for UD) instead; see "
+                "AnalysisResults.retention_degenerate.",
                 ", ".join(bad),
                 min(baseline[n] for n in bad),
-                max_fi_w,
+                min(wrinkled_factor[n] for n in bad),
                 {n: retention[n] for n in bad},
             )
 

@@ -291,16 +291,42 @@ class TestOnAnAnalysis:
             )
             assert failure_strain[key][0] == pytest.approx(expected, rel=1e-3)
 
-    def test_ratio_of_the_maxima_is_the_retention_factor(self, wrinkled):
+    def test_ratio_of_the_load_factors_is_the_retention_factor(self, wrinkled):
+        """Retention is the wrinkled laminate's first-ply load factor over
+        the flat baseline's (issue #503), not the ratio of the two maximum
+        indices: those differ here because LaRC05 kinking is not linear in
+        the load."""
         _, result = wrinkled
-        w = result.fe_failure_report.ply_failure_indices["larc05"]
-        p = result.fe_failure_report_pristine.ply_failure_indices["larc05"]
-        assert p.max() / w.max() == pytest.approx(
+        w = result.fe_failure_report.fpf["larc05"]["load_factor"]
+        p = result.fe_failure_report_pristine.fpf["larc05"]["load_factor"]
+        assert w / p == pytest.approx(
             result.retention_factors["larc05"], rel=1e-12
         )
-        assert p.max() == pytest.approx(result.baseline_fi["larc05"], rel=1e-12)
+        assert 0.5 < result.retention_factors["larc05"] < 1.0
+
+        fi_w = result.fe_failure_report.ply_failure_indices["larc05"].max()
+        fi_p = result.fe_failure_report_pristine.ply_failure_indices["larc05"].max()
+        assert fi_p == pytest.approx(result.baseline_fi["larc05"], rel=1e-12)
         # The wrinkle raises the index and lowers the load factor.
-        assert w.max() > 1.2 * p.max()
+        assert fi_w > 1.2 * fi_p
+        assert fi_p / fi_w != pytest.approx(
+            result.retention_factors["larc05"], rel=1e-3
+        )
+
+    def test_the_retention_does_not_depend_on_the_applied_strain(self):
+        """A strength retention is a property of the laminate and its
+        wrinkle.  The ratio of maximum indices moved by about 3% between
+        0.2% and 2% applied strain; the ratio of load factors does not."""
+        retention, index_ratio = [], []
+        for applied in (0.002, 0.005, 0.01, 0.02):
+            _, result = _run(loading="compression", applied_strain=-applied)
+            retention.append(result.retention_factors["larc05"])
+            fi_w = result.fe_failure_report.ply_failure_indices["larc05"].max()
+            index_ratio.append(result.baseline_fi["larc05"] / fi_w)
+        # To 1e-4: the index is good to about 1e-5 (see the test above).
+        np.testing.assert_allclose(retention, retention[0], rtol=1e-4)
+        # The old definition, on the same runs, does move.
+        assert max(index_ratio) - min(index_ratio) > 0.01
         assert (
             result.fe_failure_report.fpf["larc05"]["load_factor"]
             < result.fe_failure_report_pristine.fpf["larc05"]["load_factor"]

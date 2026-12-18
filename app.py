@@ -3704,26 +3704,62 @@ def _results_json_payload(
     }
 
 
-def _retention_csv(fe: dict) -> str:
-    """FE strength-retention factors as CSV text, one row per criterion.
+def _first_ply_load_factor(report: dict | None, criterion: str) -> float | None:
+    """A criterion's first-ply load factor from a cached FE report: the
+    smallest per-ply reserve factor.  ``None`` without a report, or when
+    no ply can fail."""
+    factors = ((report or {}).get("ply_reserve_factors") or {}).get(criterion)
+    finite = [float(f) for f in (factors or []) if f is not None]
+    return min(finite) if finite else None
 
-    The wrinkled laminate's maximum failure index is recovered from the
-    flat baseline's and the retention factor, which is their ratio.
+
+def _retention_details(fe: dict) -> dict[str, dict[str, float | None]]:
+    """What each criterion's retention factor is formed from.
+
+    The retention is the wrinkled laminate's first-ply load factor over
+    the flat baseline's.  The maximum failure indices at the applied
+    strain are listed next to them; their ratio is close to the retention
+    but is not it, because an index need not be linear in the load.
     """
+    wrinkled_report = fe.get("fe_report")
+    pristine_report = fe.get("fe_report_pristine")
+    wrinkled_indices = (wrinkled_report or {}).get("ply_failure_indices") or {}
+    details: dict[str, dict[str, float | None]] = {}
+    for crit, ret in fe["retention_factors"].items():
+        indices = wrinkled_indices.get(crit) or []
+        details[crit] = {
+            "retention": ret,
+            "pristine_load_factor": _first_ply_load_factor(pristine_report, crit),
+            "wrinkled_load_factor": _first_ply_load_factor(wrinkled_report, crit),
+            "pristine_max_fi": (fe.get("baseline_fi") or {}).get(crit),
+            "wrinkled_max_fi": max(indices) if indices else None,
+        }
+    return details
+
+
+def _retention_csv(fe: dict) -> str:
+    """FE strength-retention factors as CSV text, one row per criterion,
+    with the load factors each is the ratio of and the maximum failure
+    indices at the applied strain (:func:`_retention_details`)."""
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
         ["criterion", "retention_factor",
-         "pristine_max_fi", "wrinkled_max_fi"]
+         "pristine_max_fi", "wrinkled_max_fi",
+         "pristine_load_factor", "wrinkled_load_factor"]
     )
-    for crit, ret in fe["retention_factors"].items():
-        base = fe.get("baseline_fi", {}).get(crit)
-        wrinkled = (base / ret) if (base is not None and ret) else None
+
+    def cell(value: float | None) -> str:
+        return f"{value:.6g}" if value is not None else ""
+
+    for crit, row in _retention_details(fe).items():
         writer.writerow([
             crit,
-            f"{ret:.6g}",
-            f"{base:.6g}" if base is not None else "",
-            f"{wrinkled:.6g}" if wrinkled is not None else "",
+            cell(row["retention"]),
+            cell(row["pristine_max_fi"]),
+            cell(row["wrinkled_max_fi"]),
+            cell(row["pristine_load_factor"]),
+            cell(row["wrinkled_load_factor"]),
         ])
     return buf.getvalue()
 
@@ -4560,11 +4596,13 @@ def _render_fe_results(fe: dict) -> None:
         "Strength retention (worst criterion)",
         f"{worst:.3f}" if worst is not None else "—",
         help=(
-            "Fraction of strength remaining under the *worst* of "
-            "all failure criteria evaluated. `1.0` = no loss; the "
-            "controlling criterion is shown below. Indicative only "
-            "— see the caveat above: against measured strength it "
-            "over-predicted the most severe wrinkles."
+            "The load at which the wrinkled laminate's first ply "
+            "fails, as a fraction of the flat laminate's, under the "
+            "*worst* of the failure criteria evaluated. `1.0` = no "
+            "loss. It does not depend on the applied strain. "
+            "Indicative only — see the caveat above: against "
+            "measured strength it over-predicted the most severe "
+            "wrinkles."
         ),
     )
     f3.metric(
@@ -4580,7 +4618,6 @@ def _render_fe_results(fe: dict) -> None:
         st.markdown("**Strength retention by failure criterion**")
         crits = list(fe["retention_factors"].keys())
         ret_vals = [fe["retention_factors"][c] for c in crits]
-        base_vals = [fe["baseline_fi"].get(c) for c in crits]
         fig_ret, ax_ret = plt.subplots(
             figsize=(7, max(1.6, 0.55 * len(crits) + 1.0))
         )
@@ -4595,16 +4632,25 @@ def _render_fe_results(fe: dict) -> None:
         ax_ret.grid(axis="x", alpha=0.3)
         fig_ret.tight_layout()
         st.pyplot(fig_ret, clear_figure=True)
-        if any(b is not None for b in base_vals):
+        details = _retention_details(fe)
+        if any(row["pristine_max_fi"] is not None for row in details.values()):
             base_table = {
                 c: {
-                    "retention": ret_vals[i],
-                    "pristine max FI": base_vals[i],
+                    "retention": row["retention"],
+                    "first-ply load factor, flat": row["pristine_load_factor"],
+                    "first-ply load factor, wrinkled": row["wrinkled_load_factor"],
+                    "max FI at the applied strain, flat": row["pristine_max_fi"],
                 }
-                for i, c in enumerate(crits)
+                for c, row in details.items()
             }
             with st.expander("Per-criterion details", expanded=False):
                 st.table(base_table)
+                st.caption(
+                    "Retention is the wrinkled laminate's first-ply load "
+                    "factor over the flat laminate's. A load factor is "
+                    "the factor on the applied strain at which the first "
+                    "ply fails."
+                )
 
     _fig_fe_ply = _per_ply_fe_figure(fe)
     if _fig_fe_ply is not None:

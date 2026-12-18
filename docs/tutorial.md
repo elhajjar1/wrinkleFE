@@ -148,6 +148,14 @@ solve is the rest):
     Max displacement: 5.443704e-01 mm
     Modulus retention (local σ₁₁):  0.9992
     Modulus retention (global E_x): 0.9991
+
+  First ply failure (factor on the applied load):
+    Wrinkled laminate (FE):  0.661  (larc05, ply 15, fiber_kinking)
+    Flat baseline (FE):      0.677  (larc05, ply 23, fiber_kinking)
+    Pristine laminate (CLT): 0.700  (larc05, ply 0, fiber_kinking)
+    FE strength retention:   larc05 0.9765
+    FE strength is indicative, not an allowable: it has over-predicted
+    retained strength on severe wrinkles. See docs/interpreting_results.md.
 =================================================================
 ```
 
@@ -322,7 +330,7 @@ provenance, geometry, laminate and cited criteria):
 
 - Modulus retention (local σ₁₁ proxy): 0.9992
 - Modulus retention (global coupon E_x/E_x0): 0.9991
-- Min strength retention: 0.9813
+- Min strength retention: 0.9765
 - Governing criterion: — (mode: —, ply: —)
 
 **Acceptance limit (goal-seek)**
