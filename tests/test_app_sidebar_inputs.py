@@ -351,7 +351,7 @@ class TestPayload:
     ):
         chosen = dataclasses.replace(
             defaults,
-            transverse_mode="gaussian",
+            transverse_mode="gaussian_decay",
             transverse_span=6.0,
             transverse_width=3.0,
             transverse_threaded=False,
@@ -361,20 +361,20 @@ class TestPayload:
 
         threaded = dataclasses.replace(chosen, transverse_threaded=True)
         payload = _payload(app_module, threaded, analytical_only=False)
-        assert payload["transverse_mode"] == "gaussian"
+        assert payload["transverse_mode"] == "gaussian_decay"
         assert payload["transverse_span"] == 6.0
         assert payload["transverse_width"] == 3.0
 
     def test_an_unpinned_span_and_width_stay_out(self, app_module, defaults):
         inputs = dataclasses.replace(
             defaults,
-            transverse_mode="gaussian",
+            transverse_mode="gaussian_decay",
             transverse_span=None,
             transverse_width=None,
             transverse_threaded=True,
         )
         payload = _payload(app_module, inputs, analytical_only=False)
-        assert payload["transverse_mode"] == "gaussian"
+        assert payload["transverse_mode"] == "gaussian_decay"
         assert "transverse_span" not in payload
         assert "transverse_width" not in payload
 

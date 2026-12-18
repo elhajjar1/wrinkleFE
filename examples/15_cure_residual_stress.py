@@ -19,11 +19,17 @@ frame, the CTE mismatch concentrates in exactly the elements where the
 failure criteria are evaluated — which is the reason to carry the term
 into the FE path at all rather than leaving it at laminate level.
 
-The residual is a *load-independent* offset, so its effect on failure is
-signed, and this script shows both signs: in tension the residual adds to
-the mechanically-driven matrix tension and the failure index rises; in
-compression it relieves the matrix compression and the index falls.
-Treating cure residual stress as a blanket penalty would be wrong.
+The residual is a *load-independent* offset, so its effect on the matrix
+is signed, and this script shows both signs in the 90 degree plies, where
+the LaRC05 index is a matrix index: in tension the residual adds to the
+mechanically-driven matrix tension and the index rises; in compression it
+relieves the matrix compression and the index falls. Treating cure
+residual stress as a blanket penalty on the matrix would be wrong.
+
+The laminate-wide maximum is a different question, and the script prints
+it too. In compression it is fibre kinking in the 0 degree plies, which
+the residual transverse tension makes a little worse, so the relief in
+the 90 degree plies does not reach the ply that governs.
 
 SIGN CONVENTION: ``delta_T = T_service - T_stress_free``. A cure
 cool-down is NEGATIVE. Inverting it flips the residual matrix stress
@@ -31,8 +37,9 @@ from tension to compression, which is the difference between predicting
 cure microcracking and missing it.
 
 Expected runtime: ~15 s (four FE solves on a small mesh).
-Expected output:  a residual-stress table and a signed failure-index
-                  comparison for tension and compression.
+Expected output:  a residual-stress table, a signed matrix failure-index
+                  comparison for tension and compression, and the
+                  laminate-wide maximum for both.
 """
 
 import numpy as np
@@ -109,19 +116,38 @@ for strain in (-0.005, +0.005):
 print("  The shift is the SAME under both load signs: a thermal initial")
 print("  strain is a constant right-hand-side term, not a stiffness change.")
 
-print()
-print("FE LaRC05 maximum failure index:")
-print(f"  {'loading':<14}{'delta_T=0':>12}{'cooled':>12}{'change':>12}")
-for strain in (-0.005, +0.005):
-    label = "tension" if strain > 0 else "compression"
-    neutral = float(np.max(runs[strain, 0.0].failure_indices["larc05"]))
-    cooled = float(
-        np.max(runs[strain, CURE_COOLDOWN_DT].failure_indices["larc05"])
-    )
-    print(f"  {label:<14}{neutral:>12.4f}{cooled:>12.4f}"
-          f"{100.0 * (cooled / neutral - 1.0):>+11.1f}%")
+
+
+def max_index(result, plies=None) -> float:
+    """Largest LaRC05 index, over the whole laminate or the given plies."""
+    index = result.failure_indices["larc05"]
+    if plies is not None:
+        index = index[np.isin(result.mesh.ply_ids, plies)]
+    return float(np.max(index))
+
+
+def index_table(title: str, plies=None) -> None:
+    print()
+    print(title)
+    print(f"  {'loading':<14}{'delta_T=0':>12}{'cooled':>12}{'change':>12}")
+    for strain in (-0.005, +0.005):
+        label = "tension" if strain > 0 else "compression"
+        neutral = max_index(runs[strain, 0.0], plies)
+        cooled = max_index(runs[strain, CURE_COOLDOWN_DT], plies)
+        print(f"  {label:<14}{neutral:>12.4f}{cooled:>12.4f}"
+              f"{100.0 * (cooled / neutral - 1.0):>+11.1f}%")
+
+
+# The two 90 degree plies (1 and 2) are loaded across their fibres, so
+# their index is a matrix index.
+index_table("FE LaRC05 failure index in the 90 deg plies (matrix):", [1, 2])
 print("  Signed, not a blanket penalty: residual matrix TENSION adds to a")
 print("  tensile matrix state and relieves a compressive one.")
+
+index_table("FE LaRC05 maximum failure index, whole laminate:")
+print("  In compression the maximum is fibre kinking in the 0 deg plies,")
+print("  which the residual transverse tension makes a little worse: the")
+print("  relief in the 90 deg plies does not reach the ply that governs.")
 
 # ---------------------------------------------------------------------- #
 # 3. The deliberate asymmetry in the reported metrics.
