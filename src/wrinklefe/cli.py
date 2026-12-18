@@ -1586,6 +1586,17 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     )
     if fe_feature_eff:
         analytical_only = False
+        if given("analytical_only") or (given("fe") and args.fe is False):
+            # The request is overridden, not refused (issue #346); say so,
+            # or the user waits on an FE solve they asked not to run.
+            print(
+                "note: the analytical-only request (--analytical-only / "
+                "--no-fe) is ignored because an FE-only feature is on "
+                "(cohesive zones, a resin pocket, a fibre-volume gradient, "
+                "progressive damage or a transverse envelope); running "
+                "the FE path.",
+                file=sys.stderr,
+            )
     elif given("analytical_only"):
         analytical_only = True
     elif given("fe") and args.fe is True:

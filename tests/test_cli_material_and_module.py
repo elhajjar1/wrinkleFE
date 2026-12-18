@@ -1,5 +1,6 @@
-"""An unknown ``--material`` is an error message, and ``python -m wrinklefe``
-runs the CLI.
+"""An unknown ``--material`` is an error message, an overridden
+analytical-only request is announced, and ``python -m wrinklefe`` runs the
+CLI.
 
 Every other bad argument printed ``error: ...`` and exited with status 2.
 An unknown material name reached the user as a ``KeyError`` traceback from
@@ -71,6 +72,61 @@ def test_the_helper_passes_none_through():
 
     assert _material_by_name(None) is None
     assert _material_by_name("IM7_8552").name == "IM7_8552"
+
+
+# ----------------------------------------------------------------------
+# An analytical-only request that an FE-only feature overrides
+# ----------------------------------------------------------------------
+
+def _run_stubbed(argv: list[str]) -> dict:
+    """Run the CLI with ``WrinkleAnalysis.run`` stubbed; return what it
+    was called with."""
+    from unittest.mock import MagicMock, patch
+
+    captured: dict = {}
+
+    def fake_run(self, analytical_only=None):
+        captured["analytical_only"] = analytical_only
+        result = MagicMock()
+        result.summary.return_value = "<stubbed summary>"
+        return result
+
+    with patch("wrinklefe.analysis.WrinkleAnalysis.run", new=fake_run):
+        cli_main(argv)
+    return captured
+
+
+@pytest.mark.parametrize("request_flag", ["--analytical-only", "--no-fe"])
+@pytest.mark.parametrize(
+    "feature",
+    [["--enable-czm"], ["--transverse-mode", "gaussian_decay"]],
+    ids=["czm", "transverse"],
+)
+def test_the_cli_says_when_it_overrides_an_analytical_request(
+    request_flag, feature, capsys
+):
+    """The FE-only feature wins (issue #346). Without a note the user
+    waits on an FE solve they asked not to run."""
+    captured = _run_stubbed(["analyze", request_flag, *feature])
+    assert captured["analytical_only"] is False
+    err = capsys.readouterr().err
+    assert "note: the analytical-only request" in err
+    assert "running the FE path" in err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["analyze", "--analytical-only"],
+        ["analyze", "--enable-czm"],
+        ["analyze"],
+        ["analyze", "--no-fe"],
+    ],
+    ids=["analytical", "czm-alone", "default", "no-fe"],
+)
+def test_no_note_when_nothing_is_overridden(argv, capsys):
+    _run_stubbed(argv)
+    assert "note: the analytical-only request" not in capsys.readouterr().err
 
 
 # ----------------------------------------------------------------------

@@ -321,6 +321,13 @@ version produced a given file.
   traceback with exit status 1. They now print `error: unknown material
   'NAME'` with the names the library has and exit with status 2, like
   every other bad argument.
+- CLI — **`wrinklefe analyze` says when it overrides an analytical-only
+  request.** `--analytical-only` or `--no-fe` together with an FE-only
+  feature (`--enable-czm`, a resin pocket, a fibre-volume gradient,
+  progressive damage, a transverse envelope) runs the FE path, by
+  design. It did so silently, so the user waited on an FE solve they
+  had asked not to run. A `note:` on stderr now says the request was
+  ignored and why.
 - Laminate — **a ply refuses values no ply can have.** `Ply` checked
   nothing, and `AnalysisConfig` let a NaN ply angle through:
   - `AnalysisConfig(angles=[0, nan, ...])` was accepted. The shared angle
