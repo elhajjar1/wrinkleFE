@@ -147,7 +147,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `convergence.py` | `mesh_convergence_study` -- refines `nx`/`ny`/`nz_per_ply` until the FE numbers settle |
 | `goalseek.py` | `find_critical_value`, `CriticalValueResult` -- inverse goal-seek for the largest defect meeting a target, backed off to the safe side and forward-verified |
 | `stochastic.py` | `probabilistic_analysis`, `ProbabilisticResults` -- LHS / Monte-Carlo propagation of input distributions to percentile knockdowns (explicitly *not* A-/B-basis values) |
-| `analysis.py` | Top-level orchestrator: `WrinkleAnalysis` (with its `compare_morphologies` and `parametric_sweep` methods), `AnalysisConfig`, `AnalysisResults`, `WrinkleSpec` |
+| `analysis/` | Top-level orchestrator, a package imported as `wrinklefe.analysis`: `WrinkleAnalysis` (with its `compare_morphologies` and `parametric_sweep` methods) in `_pipeline.py`, `AnalysisConfig` and `WrinkleSpec` in `_config.py`, `AnalysisResults` in `_results.py`, the closed-form models in `_analytical.py`, and the FE per-ply failure report in `_fe_report.py`. The submodules are private; everything is re-exported from the package |
 | `cli.py` | Entry point referenced by `[project.scripts]` (the `wrinklefe` command) |
 | `io/export.py` | Legacy JSON (deprecated since 1.3; `io/results.py` replaces it), Abaqus `.inp`, and legacy VTK export (no extra dependencies); the NCR validation summary (`build_analysis_summary`, `recommend_disposition`, `_SEVERITY_BANDS`, `export_summary`) |
 | `io/results.py` | Schema-versioned JSON (`SCHEMA_VERSION` 1.7) and per-ply CSV export, complementing `io/export.py` |
@@ -246,7 +246,7 @@ wrinkled-mesh FE path. Each is opt-in and composes with the others through
 
 ## Logging
 
-Library modules report progress through standard `logging` with one module-level logger each (`logging.getLogger(__name__)`), all under the `wrinklefe` hierarchy (e.g. `wrinklefe.analysis`, `wrinklefe.solver.static`, `wrinklefe.failure.evaluator`). Conventions:
+Library modules report progress through standard `logging` with one module-level logger each (`logging.getLogger(__name__)`), all under the `wrinklefe` hierarchy (e.g. `wrinklefe.analysis`, `wrinklefe.solver.static`, `wrinklefe.failure.evaluator`). The `wrinklefe.analysis` package is the one exception to "each": its submodules share the package's logger, so a record's name did not change when the module was split. Conventions:
 
 - **DEBUG** — per-element/per-iteration detail (assembly progress, Newton residuals, preconditioner setup).
 - **INFO** — one-line milestones (mesh built, solve timings, failure-criteria peaks, analysis complete with knockdown).

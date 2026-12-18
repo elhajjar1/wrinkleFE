@@ -1,0 +1,166 @@
+"""``wrinklefe.analysis`` is a package (issue #509).
+
+The 6,800-line ``analysis.py`` was split into private submodules as a pure
+move: the closed-form models, the configuration, the results, the FE
+failure report and the pipeline.  ``wrinklefe.analysis`` is still the one
+place to import from.  This module pins that:
+
+1. every name the single module defined is still importable from the
+   package, and so is everything it imported from the rest of wrinklefe;
+2. the submodules depend on each other in one direction only;
+3. the whole package logs under the name it always had.
+"""
+
+from __future__ import annotations
+
+import ast
+import importlib
+from pathlib import Path
+
+import pytest
+
+import wrinklefe.analysis as analysis
+
+_PACKAGE_DIR = Path(analysis.__file__).parent
+
+#: Functions, classes and constants ``analysis.py`` defined.
+_DEFINED = """
+    AnalysisConfig AnalysisResults CONFIG_VERSION ONSET_ESTIMATE_CAVEAT
+    WrinkleAnalysis WrinkleSpec _ALPHA_CONF _A_REF _BETA_ANGLE
+    _BETA_BLOCK _D0 _DEFAULT_STRAIN_MAGNITUDE _DELTA_T_MAX
+    _FE_ONLY_FEATURES _FE_REPORT_CANDIDATES _GAMMA_Y_FLOOR _GAMMA_Y_UD
+    _NUMERICAL_ERRORS _N_PROFILE_PTS _RETENTION_DEGENERATE_RATIO
+    _THETA_CRIT _UD_DOMINATED_FRACTION _UnsetStrain _confined_fraction
+    _effective_gamma_Y _fe_failure_report _gate_from_jsonable
+    _gate_to_jsonable _is_ud_dominated _is_unidirectional
+    _iterative_solver_kwargs _laminate_modulus_knockdown
+    _material_from_jsonable _material_to_jsonable
+    _max_consecutive_zero_plies _mechanical_bcs
+    _plane_stress_qbar_tilted _ply_load_factors
+    _profile_modulus_knockdown _profile_proportional_kd
+    _proportional_load_factor _reaction_solve_duplicates_mechanical
+    _reject_fe_only_under_analytical _replace_swept
+    _resolve_sweep_workers _sweep_run_one _ud_kink_strain_budget
+    _zero_ply_fraction estimate_wavelength_from_amplitude
+""".split()
+
+#: What ``analysis.py`` imported from the rest of the package, and which
+#: was therefore importable from ``wrinklefe.analysis`` as well.
+_IMPORTED_FROM_WRINKLEFE = """
+    BoundaryHandler Cohesive8Element CohesiveProperties CzmDamageHistory
+    CzmDamageRecorder FailureCriterion FailureEvaluator FieldResults
+    GATE_PRESETS GateParameters GaussianSinusoidal GlobalAssembler
+    Laminate LaminateFailureReport LoadState MORPHOLOGY_PHASES
+    MaterialLibrary MeshData NewtonRaphsonSolver OrthotropicMaterial
+    SINGLE_WRINKLE_MODES StaticSolver WrinkleConfiguration WrinkleMesh
+    WrinklePlacement WrinkleProfile WrinkleSurface3D
+    build_delamination_report insert_cohesive_interface
+    make_initial_state parse_process penetration_gate_kd
+    rotate_stiffness_3d tool_flat_amplitude_bounds validate_ply_angle
+""".split()
+
+#: Which sibling submodules each submodule may import from.
+_MAY_IMPORT = {
+    "_analytical": set(),
+    "_config": set(),
+    "_results": {"_config"},
+    "_fe_report": set(),
+    "_pipeline": {"_analytical", "_config", "_results", "_fe_report"},
+}
+
+
+def test_the_public_api_is_where_it_was():
+    from wrinklefe.analysis import (  # noqa: F401
+        AnalysisConfig,
+        AnalysisResults,
+        WrinkleAnalysis,
+        WrinkleSpec,
+        estimate_wavelength_from_amplitude,
+    )
+
+    assert analysis.CONFIG_VERSION == 1
+    assert "unvalidated" in analysis.ONSET_ESTIMATE_CAVEAT
+
+
+@pytest.mark.parametrize("name", _DEFINED)
+def test_everything_the_single_module_defined_is_importable(name):
+    assert hasattr(analysis, name), name
+
+
+@pytest.mark.parametrize("name", _IMPORTED_FROM_WRINKLEFE)
+def test_what_the_single_module_imported_is_still_reachable(name):
+    """``from wrinklefe.analysis import LoadState`` worked before the
+    split, so it has to work after it."""
+    assert hasattr(analysis, name), name
+
+
+def test_the_lists_above_are_not_stale():
+    """A name added to a submodule has to be re-exported, or it exists
+    only under a private path."""
+    defined = set()
+    for path in _PACKAGE_DIR.glob("_*.py"):
+        if path.name == "__init__.py":
+            continue
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                defined.add(node.name)
+            elif isinstance(node, ast.Assign):
+                defined.update(
+                    t.id for t in node.targets if isinstance(t, ast.Name)
+                )
+            elif isinstance(node, ast.AnnAssign) and isinstance(
+                node.target, ast.Name
+            ):
+                defined.add(node.target.id)
+    defined.discard("logger")
+    assert defined == set(_DEFINED)
+
+
+def test_a_name_is_one_object_by_either_path():
+    for module, name in [
+        ("_config", "AnalysisConfig"),
+        ("_config", "WrinkleSpec"),
+        ("_results", "AnalysisResults"),
+        ("_pipeline", "WrinkleAnalysis"),
+        ("_analytical", "estimate_wavelength_from_amplitude"),
+        ("_fe_report", "_fe_failure_report"),
+    ]:
+        submodule = importlib.import_module(f"wrinklefe.analysis.{module}")
+        assert getattr(analysis, name) is getattr(submodule, name)
+
+
+@pytest.mark.parametrize("module", sorted(_MAY_IMPORT))
+def test_the_submodules_depend_on_each_other_one_way(module):
+    """The configuration and the closed-form models stand alone; only the
+    pipeline sees everything.  An import the other way is how a cycle
+    starts."""
+    tree = ast.parse((_PACKAGE_DIR / f"{module}.py").read_text())
+    siblings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == "wrinklefe.analysis":
+                siblings.add("the package itself")
+            elif node.module.startswith("wrinklefe.analysis."):
+                siblings.add(node.module.rsplit(".", 1)[1])
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("wrinklefe.analysis"):
+                    siblings.add(alias.name)
+    assert siblings <= _MAY_IMPORT[module]
+
+
+def test_no_submodule_was_left_out_of_the_dependency_table():
+    found = {p.stem for p in _PACKAGE_DIR.glob("_*.py")} - {"__init__"}
+    assert found == set(_MAY_IMPORT)
+
+
+def test_the_package_logs_under_one_name():
+    """Log filters and tests address ``wrinklefe.analysis``; a submodule
+    logging as ``wrinklefe.analysis._pipeline`` would still propagate,
+    but a record's name would change."""
+    assert analysis.logger.name == "wrinklefe.analysis"
+    for module in _MAY_IMPORT:
+        submodule = importlib.import_module(f"wrinklefe.analysis.{module}")
+        logger = getattr(submodule, "logger", None)
+        if logger is not None:
+            assert logger is analysis.logger

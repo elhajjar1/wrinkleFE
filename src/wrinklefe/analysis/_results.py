@@ -1,0 +1,640 @@
+"""The analysis results: ``AnalysisResults`` and its text summary.
+
+Import from :mod:`wrinklefe.analysis`, not from this module.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from wrinklefe.analysis._config import (
+    AnalysisConfig,
+)
+from wrinklefe.core.laminate import Laminate
+from wrinklefe.core.mesh import MeshData
+from wrinklefe.core.morphology import (
+    WrinkleConfiguration,
+)
+from wrinklefe.failure.evaluator import LaminateFailureReport
+from wrinklefe.solver.czm_history import CzmDamageHistory
+from wrinklefe.solver.results import FieldResults
+
+# ======================================================================
+# Results
+# ======================================================================
+
+@dataclass
+class AnalysisResults:
+    """Aggregated results from a complete wrinkle analysis.
+
+    Attributes
+    ----------
+    config : AnalysisConfig
+        The configuration used for this analysis.
+    mesh : MeshData
+        The generated finite element mesh.
+    wrinkle_config : WrinkleConfiguration
+        The wrinkle configuration object.
+    laminate : Laminate
+        The laminate definition.
+    morphology_factor : float
+        Aggregate morphology factor M_f.
+    max_angle_rad : float
+        Maximum fibre misalignment angle (radians).
+    effective_angle_rad : float
+        Effective fibre angle theta_eff (radians).
+    damage_index : float
+        Interlaminar damage index D.
+    analytical_knockdown : float
+        Analytical combined knockdown factor (the *ultimate* fibre-failure
+        KD for tension; the kink-band KD for compression, lowered to the
+        eccentric-column bending bound on a bending-dominated
+        whole-thickness wave: see ``governing_bound``).
+    analytical_onset_knockdown : float or None
+        Delamination-onset (first-load-drop) knockdown for tension
+        loading, computed from a curved-beam mode I energy criterion
+        using ``material.GIc``.  ``None`` when the material does not
+        provide both fracture toughnesses or when the loading is
+        compression.  Always strictly below
+        ``analytical_knockdown``.  **Unvalidated** (issue #463): see
+        ``analytical_onset_caveat``.
+    analytical_onset_caveat : str or None
+        :data:`ONSET_ESTIMATE_CAVEAT` whenever
+        ``analytical_onset_knockdown`` is set, else ``None``.
+    analytical_strength_MPa : float
+        Analytical predicted failure stress (MPa).
+    load_path_eccentricity_mm, load_path_eccentricity_ratio : float
+        How far the wrinkle moves the laminate's load path: the largest
+        offset of the section's axial-stiffness-weighted centroid from the
+        far-field load line (mm), and that offset over the laminate
+        thickness (``e / t``). See :mod:`wrinklefe.core.eccentricity`.
+    bending_dominated : bool
+        ``True`` for a compression analysis whose ``e / t`` is at or above
+        :data:`~wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD`:
+        outside the regime where the kink-band knockdown was validated
+        (issue #439).
+    whole_thickness_wave : bool
+        Whether both outer surfaces follow the load path, i.e. the
+        wrinkle is a whole-thickness wave rather than a one-sided trough
+        or an embedded wrinkle
+        (:attr:`~wrinklefe.core.eccentricity.LoadPathEccentricity.whole_thickness`).
+        Geometry, loading-independent (issue #452).
+    bending_bound_applied : bool
+        ``True`` when the eccentric-column bending bound was applied: a
+        compression analysis that is ``bending_dominated`` on a
+        ``whole_thickness_wave``. ``analytical_knockdown`` is then
+        ``min(kink_band_knockdown, bending_knockdown)``. A
+        bending-dominated result without it (a one-sided trough) keeps
+        the advice to run FE on the measured profile (issue #452).
+    bending_knockdown : float or None
+        The bound, :func:`~wrinklefe.core.eccentricity.bending_knockdown`
+        ``= (t_c / t_0) / (1 + 6 e / t_c)``, when it was applied; else
+        ``None``.
+    kink_band_knockdown : float or None
+        The compression knockdown before the bound: the kink-band value,
+        or the penetration-gate value when a gate is configured. ``None``
+        for tension.
+    governing_bound : str or None
+        Which compression bound sets ``analytical_knockdown``:
+        ``"kink_band"`` or ``"bending"``. ``None`` for tension, which the
+        bound does not touch.
+    manufacturing_process : str
+        The config's ``manufacturing_process`` (issue #445).
+    process_out_of_scope, process_scope_caveat : bool, str or None
+        Whether that process is outside the validated scope
+        (:func:`wrinklefe.core.process.process_in_scope`), and the warning
+        that goes with it. Reporting only.
+    gate_out_of_scope, gate_scope_caveat : bool, str or None
+        Whether a penetration-gate preset is applied outside the material
+        system or process it was fitted to, and the warning. Reporting
+        only.
+    field_results : FieldResults or None
+        FE solution fields (displacement, stress, strain).
+    failure_report : LaminateFailureReport or None
+        First-ply failure of the **flat (pristine) laminate** at the
+        applied load, by classical lamination theory.  Its failure
+        indices and load factors refer to the applied strain (or
+        ``load_state``), but not to the wrinkle: the same laminate gives
+        the same report for any wrinkle.  ``None`` on an analytical-only
+        run without a thermal load.
+    fe_failure_report : LaminateFailureReport or None
+        First-ply failure of the **wrinkled laminate** from the FE stress
+        field at the applied load: for each ply, the largest element
+        failure index (the element mean over its Gauss points, the measure
+        ``retention_factors`` uses), its mode, and the factor on the
+        applied load at which that ply first fails.  This is the per-ply
+        answer for the part as modelled.  ``None`` without an FE solve.
+    fe_failure_report_pristine : LaminateFailureReport or None
+        The same for the flat FE baseline the retention factors are formed
+        against, so the two compare like with like: for each criterion the
+        ratio of their largest indices is ``retention_factors``.
+    failure_indices : dict or None
+        Per-criterion FE failure index fields.
+    """
+
+    config: AnalysisConfig
+    mesh: MeshData | None = None
+    wrinkle_config: WrinkleConfiguration | None = None
+    laminate: Laminate | None = None
+
+    # Analytical predictions
+    morphology_factor: float = 1.0
+    max_angle_rad: float = 0.0
+    effective_angle_rad: float = 0.0
+    mesh_max_angle_rad: float = 0.0  # max fiber angle from FE mesh (accounts for decay)
+    damage_index: float = 0.0
+    analytical_knockdown: float = 1.0
+    analytical_modulus_knockdown: float = 1.0
+    """Analytical axial Young's-modulus (stiffness) knockdown
+    ``E_x / E_x0`` — a closed-form CLT membrane series-average of the
+    off-axis lamina modulus over the wrinkle profile. Populated for
+    arbitrary layups and multi-wrinkle layouts: the unidirectional
+    single-wrinkle case uses the scalar :func:`_profile_modulus_knockdown`,
+    everything else the laminate generalization
+    :func:`_laminate_modulus_knockdown` (which reduces to the UD result for
+    ``[0]_n``). Stays ``1.0`` only for a degenerate (zero-amplitude)
+    wrinkle. Loading-independent; the closed-form companion to the FE
+    :attr:`modulus_retention`."""
+    analytical_onset_knockdown: float | None = None
+    # Issue #463: the onset estimate is unvalidated; this travels with it.
+    analytical_onset_caveat: str | None = None
+    analytical_strength_MPa: float = 0.0
+    # Kink-band strain budget the analytical path used: the layup
+    # confinement model, ``S12 / Xc`` for a UD-dominated laminate on the
+    # peak-angle path (issue #451), or the gate's ``gamma_Y``.
+    gamma_Y_eff: float = 0.02
+    # Load-path eccentricity (issue #439): geometry, loading-independent.
+    load_path_eccentricity_mm: float = 0.0
+    load_path_eccentricity_ratio: float = 0.0
+    bending_dominated: bool = False
+    # Eccentric-column bending bound (issue #452).
+    whole_thickness_wave: bool = False
+    bending_bound_applied: bool = False
+    bending_knockdown: float | None = None
+    kink_band_knockdown: float | None = None
+    governing_bound: str | None = None
+    # Manufacturing-process scope (issue #445): reporting only.
+    manufacturing_process: str = "unspecified"
+    process_out_of_scope: bool = False
+    process_scope_caveat: str | None = None
+    gate_out_of_scope: bool = False
+    gate_scope_caveat: str | None = None
+    # Tension mechanism decomposition (only for tension loading)
+    tension_mechanisms: dict | None = None  # {kd_fiber, kd_matrix, kd_oop, mode, ...}
+
+    # FE results
+    field_results: FieldResults | None = None
+    failure_report: LaminateFailureReport | None = None
+    fe_failure_report: LaminateFailureReport | None = None
+    fe_failure_report_pristine: LaminateFailureReport | None = None
+    failure_indices: dict | None = None
+    failure_modes: dict | None = None  # {criterion: (n_elem, n_gauss) str array}
+
+    # Retention factor (wrinkled / pristine)
+    retention_factors: dict | None = None  # {criterion_name: float}
+    baseline_fi: dict | None = None  # {criterion_name: float} pristine max FI
+    #: Criteria whose retention factor is **not meaningful** because the
+    #: pristine baseline cannot fail under this criterion: its max FI is
+    #: ~0, so the ratio ``pristine / wrinkled`` collapses to ~0 -- reading
+    #: as "no strength retained" when the truth is "this comparison is
+    #: undefined here". The numeric value is still reported (nothing
+    #: silently changes shape), but consumers should check this first.
+    #: (LaRC05 used to trigger this on unidirectional layups, when its
+    #: kinking mode lacked the Xc-calibrated intrinsic misalignment and a
+    #: flat UD coupon could not kink; it no longer does.)
+    retention_degenerate: dict | None = None  # {criterion_name: bool}
+
+    # Proportional load factor (issue #275).  Populated only when
+    # ``AnalysisConfig.load_state`` is set — the general-load-state
+    # answer to "how much strength is left".
+    load_state_factor: float | None = None
+    """Scalar the whole :attr:`AnalysisConfig.load_state` is multiplied by
+    to reach first failure on the **wrinkled** coupon: ``max FI(lambda
+    sigma) = 1``.  ``lambda > 1`` means the applied state is survivable
+    with that much margin; ``lambda < 1`` means it already fails.
+
+    This is the combined-load generalisation of a strength: scaling the
+    whole state proportionally is what "how much of this load can it
+    take" means when the load is not a single number.  For a uniaxial
+    state it reduces to the usual definition.  ``None`` when no load
+    state was given, or when the root could not be bracketed.
+
+    NOTE the name: ``load_factor`` alone is already taken in this package
+    for the **CLT first-ply-failure** factor (``1 / FI``, see
+    ``failure/evaluator.py`` and the top-level ``load_factor`` key of
+    ``results_to_dict``).  That is a different quantity computed on a
+    different path, so this one is named for what it scales.  Do not
+    shorten it back."""
+
+    load_state_factor_pristine: float | None = None
+    """The same factor for the flat (no-wrinkle) baseline, solved under
+    the identical load state."""
+
+    load_state_factor_knockdown: float | None = None
+    """``load_factor / load_state_factor_pristine`` — the strength knockdown
+    under the general load state.  Reduces to the uniaxial strength
+    knockdown when the state is uniaxial."""
+
+    # Modulus retention (E_wrinkled / E_pristine from FE)
+    modulus_retention_failed: bool = False
+    """``True`` when the local-σ₁₁ modulus-retention computation raised and
+    :attr:`modulus_retention` was forced to the ``1.0`` fallback. Lets callers
+    distinguish a genuine no-knockdown ``1.0`` from a failed computation (see
+    also the WARNING logged with ``exc_info`` when this fires)."""
+
+    modulus_retention: float = 1.0
+    """FE axial-modulus retention from the **local** fibre-direction-stress
+    proxy: ``E_eff = <σ₁₁> / ε_applied`` (mean element-frame σ₁₁ over the
+    coupon), wrinkled vs pristine.  Because it averages the *local* fibre
+    stress rather than the coupon's global axial response, it over-predicts
+    the modulus retention (flatter on the amplitude / penetration / position
+    axes) than the measured ``E_x / E_x0``.  Kept for backward
+    compatibility; prefer :attr:`modulus_retention_global` for the
+    coupon-level stiffness knockdown.
+
+    Unlike :attr:`modulus_retention_global` — which is solved at
+    ``delta_T = 0`` on purpose — this proxy is derived from the single
+    thermally loaded stress field, so with ``AnalysisConfig.delta_T != 0``
+    both sides of its wrinkled/pristine ratio carry the cure residual
+    stress (issue #273 Stage 2).  The offset largely cancels in the ratio
+    but not exactly, so the two modulus numbers can move apart under a
+    thermal load; the reaction-based one is the stiffness measurement."""
+
+    modulus_retention_global_failed: bool = False
+    """``True`` when the global reaction-based modulus-retention computation
+    raised and :attr:`modulus_retention_global` was forced to the ``1.0``
+    fallback (a WARNING is logged with ``exc_info`` when this fires)."""
+
+    modulus_retention_global: float = 1.0
+    """FE axial-modulus retention from the **global** reaction response:
+    ``E_eff = σ_nominal / ε_applied`` with
+    ``σ_nominal = R / A`` — the total axial reaction on the loaded
+    (``x_max``) face over the cross-section area ``Ly·Lz`` — computed
+    wrinkled vs pristine to give a true coupon-level ``E_x / E_x0``.
+
+    This reuses the same reaction-based nominal-stress pattern as the
+    progressive-damage solver (``reaction = sum((K @ u)[xmax_dofs])`` over
+    the loaded-face x-DOFs).  Unlike the local σ₁₁ proxy in
+    :attr:`modulus_retention`, it captures load redistribution around the
+    wrinkle, so it matches the measured modulus knockdown more closely (and
+    is correspondingly lower for a wrinkled coupon)."""
+
+    # ------------------------------------------------------------------
+    # Progressive-damage results — populated when
+    # AnalysisConfig.enable_progressive_damage = True.
+    # ------------------------------------------------------------------
+    progressive_strength_MPa: float = 0.0
+    """Predicted ultimate compressive strength of the wrinkled coupon
+    (peak carried nominal stress over the load history, MPa)."""
+
+    progressive_pristine_strength_MPa: float = 0.0
+    """Predicted ultimate strength of the pristine (flat) baseline, MPa."""
+
+    progressive_knockdown: float = 1.0
+    """Progressive-damage strength knockdown
+    ``progressive_strength_MPa / progressive_pristine_strength_MPa``."""
+
+    progressive_history: list | None = None
+    """``(applied_strain, nominal_stress)`` samples for the wrinkled run."""
+
+    # ------------------------------------------------------------------
+    # CZM results — only populated when AnalysisConfig.enable_czm = True.
+    # ------------------------------------------------------------------
+    czm_damage: np.ndarray | None = None
+    """Cohesive damage variable per (interface element, Gauss point).
+    Shape ``(n_iface_elems, n_gauss)``."""
+
+    czm_separation: np.ndarray | None = None
+    """Displacement jump in the local cohesive frame per (interface
+    element, Gauss point, component).  Shape ``(n_iface_elems, n_gauss,
+    3)`` with components ``(delta_n, delta_s, delta_t)``."""
+
+    czm_traction: np.ndarray | None = None
+    """Cohesive traction in the local frame at each Gauss point.  Shape
+    ``(n_iface_elems, n_gauss, 3)``."""
+
+    czm_energy_dissipated: float | None = None
+    """Total cohesive energy dissipated across all interfaces (N*mm)."""
+
+    czm_energy_per_interface: dict[int, float] | None = None
+    """Per-interface dissipated energy keyed by ply-interface index."""
+
+    czm_crack_length_per_interface: dict[int, float] | None = None
+    """Per-interface crack length (in mm) keyed by ply-interface index.
+    Computed as the in-plane area of elements with ``damage > 0.99``,
+    divided by the mesh width (so the reported quantity has units of
+    length along the wrinkle/crack direction)."""
+
+    czm_load_displacement: np.ndarray | None = None
+    """``(n_inc, 2)`` array of ``(lambda, ||u||)`` samples from the
+    incremental Newton-Raphson run."""
+
+    czm_converged: bool | None = None
+    """Whether every load increment converged."""
+
+    czm_failure_diagnostics: dict | None = None
+    """Diagnostics record for the first load increment that failed to
+    converge (``None`` when the CZM solve converged or was not run).  Carries
+    the increment index / load fraction, iteration count, final residual /
+    BC-violation / step norms, the tail of the residual history, line-search
+    status, and a classified ``failure_reason``.  See
+    :meth:`wrinklefe.solver.nonlinear.NewtonRaphsonSolver._record_increment_diag`."""
+
+    czm_failure_hint: str | None = None
+    """A single actionable tuning hint derived from
+    :attr:`czm_failure_diagnostics` (``None`` when converged).  Names the knob
+    to reach for — ``czm_n_load_increments``, ``czm_newton_tol``, the applied
+    strain, or the Newton iteration cap."""
+
+    czm_interfaces_used: list[int] | None = None
+    """Ply-interface indices that actually received cohesive elements."""
+
+    czm_delamination_report: LaminateFailureReport | None = None
+    """Delamination failure report shaped like the other failure
+    criteria, populated by :mod:`wrinklefe.failure.delamination`."""
+
+    czm_element_centroids: np.ndarray | None = None
+    """``(n_iface_elems, 2)`` array of in-plane ``(x, y)`` centroids of the
+    cohesive interface elements, in the reference (undeformed) configuration.
+
+    Populated alongside the other ``czm_*`` fields by ``_run_czm_path`` so
+    that visualization wrappers (e.g.
+    :func:`wrinklefe.viz.czm_overview_figure`) can colour the interface
+    plane without needing access to the assembler / cohesive-element list.
+    Same row order as ``czm_damage``."""
+
+    czm_damage_history: CzmDamageHistory | None = None
+    """Per-load-increment record of the interface damage (issue #453): the
+    carried nominal stress, maximum / mean damage, damaged and fully
+    separated interface area and the initiation index after every converged
+    increment. Its :meth:`~wrinklefe.solver.czm_history.CzmDamageHistory.initiation`
+    and :meth:`~wrinklefe.solver.czm_history.CzmDamageHistory.separation`
+    give the load at delamination onset. ``None`` unless the CZM path ran."""
+
+    def _first_ply_failure_lines(self) -> list[str]:
+        """The summary's first-ply-failure block, or ``[]`` with no report.
+
+        One line per report that exists: the wrinkled laminate and its
+        flat baseline from the FE field, then the pristine laminate by
+        lamination theory.  Each gives the factor on the applied load at
+        which the first ply fails, with the criterion, ply and mode.
+        """
+        def entry(report: LaminateFailureReport | None) -> str | None:
+            if report is None or not report.fpf:
+                return None
+            criterion = report.critical_criterion or next(iter(report.fpf))
+            data = report.fpf.get(criterion, {})
+            factor = data.get("load_factor")
+            shown = (
+                f"{factor:.3f}"
+                if factor is not None and math.isfinite(factor)
+                else "not reached"
+            )
+            where = f"{criterion}, ply {data.get('ply', 0)}"
+            if data.get("mode"):
+                where += f", {data['mode']}"
+            return f"{shown}  ({where})"
+
+        rows = [
+            (label, text)
+            for label, text in (
+                ("Wrinkled laminate (FE):", entry(self.fe_failure_report)),
+                ("Flat baseline (FE):",
+                 entry(self.fe_failure_report_pristine)),
+                ("Pristine laminate (CLT):", entry(self.failure_report)),
+            )
+            if text is not None
+        ]
+        if not rows:
+            return []
+        out = ["  First ply failure (factor on the applied load):"]
+        out.extend(f"    {label:<25s}{text}" for label, text in rows)
+        if self.retention_factors:
+            ratios = ", ".join(
+                f"{name} {value:.4f}"
+                for name, value in self.retention_factors.items()
+            )
+            out.append(f"    {'FE strength retention:':<25s}{ratios}")
+        if self.fe_failure_report is not None:
+            out.extend([
+                "    FE strength is indicative, not an allowable: it has "
+                "over-predicted",
+                "    retained strength on severe wrinkles. See "
+                "docs/interpreting_results.md.",
+            ])
+        return out
+
+    def summary(self) -> str:
+        """Generate a comprehensive text summary.
+
+        Returns
+        -------
+        str
+            Multi-line summary of all analysis results.
+        """
+        cfg = self.config
+        lines = [
+            "=" * 65,
+            "  WrinkleFE Analysis Results",
+            "=" * 65,
+            "",
+            "  Configuration:",
+            f"    Morphology:      {cfg.morphology}",
+            f"    Amplitude:       {cfg.amplitude:.3f} mm",
+            f"    Wavelength:      {cfg.wavelength:.1f} mm",
+            f"    Width:           {cfg.width:.1f} mm",
+            f"    Amplitude profile: {cfg.amplitude_profile} "
+            f"(d={cfg.amplitude_profile_decay_length}, "
+            f"axis={cfg.amplitude_profile_axis})",
+            f"    Loading:         {cfg.loading}",
+            f"    Applied strain:  {cfg.applied_strain:.4f}",
+            "",
+            "  Analytical Predictions:",
+            f"    Morphology factor M_f:  {self.morphology_factor:.4f}",
+            f"    Max angle theta_max:    {np.degrees(self.max_angle_rad):.2f} deg "
+            f"({self.max_angle_rad:.4f} rad)",
+            f"    Effective angle:        {np.degrees(self.effective_angle_rad):.2f} deg "
+            f"({self.effective_angle_rad:.4f} rad)",
+            f"    Damage index D:         {self.damage_index:.4f}",
+            f"    Combined knockdown:     {self.analytical_knockdown:.4f}",
+            f"    Modulus knockdown:      {self.analytical_modulus_knockdown:.4f}",
+            f"    Predicted strength:     {self.analytical_strength_MPa:.1f} MPa",
+            f"    Load-path eccentricity: e/t = "
+            f"{self.load_path_eccentricity_ratio:.3f} "
+            f"(e = {self.load_path_eccentricity_mm:.3f} mm)",
+        ]
+        if self.governing_bound is not None:
+            # Issue #452: which compression bound set the knockdown.
+            bound = f"    Governing bound:        {self.governing_bound}"
+            if self.bending_knockdown is not None:
+                bound += (
+                    f" (kink-band {self.kink_band_knockdown:.4f}, "
+                    f"bending {self.bending_knockdown:.4f})"
+                )
+            lines.append(bound)
+        if self.bending_dominated:
+            import textwrap
+
+            from wrinklefe.core.eccentricity import bending_caveat
+
+            caveat = bending_caveat(True, self.bending_bound_applied)
+            label = (
+                "WARNING (bending-dominated, bending bound applied): "
+                if self.bending_bound_applied
+                else "WARNING (bending-dominated): "
+            )
+            lines.extend(textwrap.wrap(
+                label + str(caveat),
+                width=61, initial_indent="    ", subsequent_indent="    ",
+            ))
+        if self.manufacturing_process != "unspecified":
+            from wrinklefe.core.process import parse_process
+
+            lines.append(
+                "    Manufacturing process:  "
+                + parse_process(self.manufacturing_process).label
+            )
+        if self.process_scope_caveat or self.gate_scope_caveat:
+            from wrinklefe.core.process import wrap_warning
+
+            if self.process_scope_caveat:
+                lines.extend(wrap_warning(
+                    "process out of scope", self.process_scope_caveat,
+                ))
+            if self.gate_scope_caveat:
+                lines.extend(wrap_warning(
+                    "gate out of scope", self.gate_scope_caveat,
+                ))
+
+        # Thermal / cure-residual load (issue #273). Emitted only
+        # when a temperature change is set, so the default summary is
+        # unchanged. The sign convention is restated inline because a
+        # reader who mistakes it flips the residual matrix stress from
+        # tension to compression.
+        if cfg.delta_T != 0.0:
+            sense = "cool-down from" if cfg.delta_T < 0 else "heat-up above"
+            lines.extend([
+                "",
+                "  Thermal / cure-residual load:",
+                f"    delta_T: {cfg.delta_T:+.1f} deg C "
+                f"({sense} the stress-free/cure state)",
+                "    Applied to the CLT ply stresses and first-ply-failure "
+                "report,",
+                "    and to the FE fields via the element thermal "
+                "initial-strain",
+                "    load vector (issue #273).  The measured modulus is "
+                "solved at",
+                "    delta_T = 0 — a residual load offset is not a "
+                "stiffness change.",
+            ])
+
+        if self.mesh is not None:
+            lines.extend([
+                "",
+                "  Mesh:",
+                f"    Nodes:    {self.mesh.n_nodes}",
+                f"    Elements: {self.mesh.n_elements}",
+                f"    DOFs:     {self.mesh.n_dof}",
+            ])
+
+        if self.field_results is not None:
+            max_disp, _ = self.field_results.max_displacement()
+            lines.extend([
+                "",
+                "  FE Results:",
+                f"    Max displacement: {max_disp:.6e} mm",
+                f"    Modulus retention (local σ₁₁):  "
+                f"{self.modulus_retention:.4f}"
+                + (
+                    "  (computation failed — fallback)"
+                    if self.modulus_retention_failed
+                    else ""
+                ),
+                f"    Modulus retention (global E_x): "
+                f"{self.modulus_retention_global:.4f}"
+                + (
+                    "  (computation failed — fallback)"
+                    if self.modulus_retention_global_failed
+                    else ""
+                ),
+            ])
+
+        fpf_lines = self._first_ply_failure_lines()
+        if fpf_lines:
+            lines.extend(["", *fpf_lines])
+
+        if self.progressive_history is not None:
+            lines.extend([
+                "",
+                "  Progressive Damage (ultimate strength):",
+                f"    Wrinkled strength:  {self.progressive_strength_MPa:.1f} MPa",
+                f"    Pristine strength:  "
+                f"{self.progressive_pristine_strength_MPa:.1f} MPa",
+                f"    Strength knockdown: {self.progressive_knockdown:.4f}",
+            ])
+
+        if self.czm_damage is not None:
+            max_d = float(np.max(self.czm_damage)) if self.czm_damage.size else 0.0
+            mean_d = float(np.mean(self.czm_damage)) if self.czm_damage.size else 0.0
+            energy = (
+                self.czm_energy_dissipated
+                if self.czm_energy_dissipated is not None
+                else 0.0
+            )
+            iface_str = (
+                ",".join(str(i) for i in self.czm_interfaces_used)
+                if self.czm_interfaces_used else "(none)"
+            )
+            lines.extend([
+                "",
+                "  Cohesive Zone Modeling (delamination):",
+                f"    Interfaces:        {iface_str}",
+                f"    Max damage:        {max_d:.4f}",
+                f"    Mean damage:       {mean_d:.4f}",
+                f"    Energy dissipated: {energy:.4e} N*mm",
+                f"    Converged:         {self.czm_converged}",
+            ])
+            hist = self.czm_damage_history
+            onset = hist.initiation() if hist is not None else None
+            if hist is not None and onset is not None:
+                tag = " (extrapolated past the ramp)" if onset.extrapolated else ""
+                lines.append(
+                    f"    Damage onset:      {onset.nominal_stress:.1f} MPa "
+                    f"at strain {onset.applied_strain:+.5f}{tag}"
+                )
+                if onset.location is not None:
+                    x_rel = (
+                        (onset.location[0] - hist.x_min)
+                        / (hist.x_max - hist.x_min)
+                        if hist.x_max > hist.x_min else float("nan")
+                    )
+                    lines.append(
+                        f"    Onset location:    x/L = {x_rel:.2f}, "
+                        f"z = {onset.location[2]:+.3f} mm"
+                    )
+                if onset.at_loaded_end:
+                    # The first point to initiate sits at a loaded end of
+                    # the model coupon: the uniform end displacement, not
+                    # the wrinkle, set this load (issue #465).
+                    gauge = hist.gauge_initiation()
+                    gauge_txt = (
+                        f"{gauge.nominal_stress:.1f} MPa"
+                        if gauge is not None else "not available"
+                    )
+                    lines.append(
+                        "    Note:              the onset is at a loaded end "
+                        "of the model (within one laminate thickness), set by "
+                        "the end boundary condition, not the wrinkle. "
+                        f"Gauge-section onset: {gauge_txt}."
+                    )
+            # When the solve did not converge, surface the actionable
+            # tuning hint right below the convergence flag so a CLI /
+            # summary reader learns which knob to turn.
+            if self.czm_converged is False and self.czm_failure_hint:
+                lines.append(f"    Hint:              {self.czm_failure_hint}")
+
+        lines.append("=" * 65)
+        return "\n".join(lines)
