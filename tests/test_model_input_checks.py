@@ -172,6 +172,58 @@ class TestCohesiveProperties:
         assert checked >= 1
 
 
+class TestConfigCohesiveStiffness:
+    """The same rule, applied when the config is built, in its own field
+    names: a sweep fails at construction and not inside its first solve."""
+
+    def test_the_default_config_passes_with_czm_on(self):
+        from wrinklefe.analysis import AnalysisConfig
+
+        config = AnalysisConfig(enable_czm=True)
+        mat = config.material
+        k_min = max(
+            mat.sigma_max**2 / (2 * mat.GIc), mat.tau_max**2 / (2 * mat.GIIc)
+        )
+        assert config.czm_penalty > 10 * k_min
+
+    def test_a_penalty_below_the_limit_is_refused(self):
+        from wrinklefe.analysis import AnalysisConfig
+
+        with pytest.raises(ValueError, match="AnalysisConfig.czm_penalty") as exc:
+            AnalysisConfig(enable_czm=True, czm_penalty=1.0e3)
+        message = str(exc.value)
+        assert "too low for a bilinear cohesive law" in message
+        assert "czm_penalty must exceed" in message
+
+    def test_the_overrides_are_what_is_checked(self):
+        from wrinklefe.analysis import AnalysisConfig
+
+        # 60**2 / (2 * 0.05) = 36000 from the overrides, whatever the card says
+        kwargs = {
+            "enable_czm": True, "czm_sigma_max": 60.0, "czm_tau_max": 60.0,
+            "czm_GIc": 0.05, "czm_GIIc": 0.5,
+        }
+        with pytest.raises(ValueError, match="36000"):
+            AnalysisConfig(czm_penalty=3.0e4, **kwargs)
+        assert AnalysisConfig(czm_penalty=4.0e4, **kwargs).czm_penalty == 4.0e4
+
+    def test_it_is_not_applied_while_czm_is_off(self):
+        from wrinklefe.analysis import AnalysisConfig
+
+        assert AnalysisConfig(enable_czm=False, czm_penalty=1.0e3).czm_penalty == 1.0e3
+
+    def test_the_config_and_the_law_agree_on_the_limit(self):
+        """What the config accepts, the run can build."""
+        from wrinklefe.analysis import AnalysisConfig
+
+        config = AnalysisConfig(enable_czm=True, czm_penalty=2.5e4)
+        mat = config.material
+        CohesiveProperties(
+            K=config.czm_penalty, sigma_max=mat.sigma_max, tau_max=mat.tau_max,
+            GIc=mat.GIc, GIIc=mat.GIIc, eta_BK=config.czm_BK_eta,
+        )
+
+
 # ----------------------------------------------------------------------
 # WrinklePlacement
 # ----------------------------------------------------------------------

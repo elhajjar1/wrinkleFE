@@ -1057,6 +1057,35 @@ def _validate_czm(cfg: AnalysisConfig) -> None:
             f"AnalysisConfig.czm_newton_tol must be a finite positive "
             f"float, got {cfg.czm_newton_tol!r}"
         )
+    # The penalty stiffness has to be high enough for the law to soften:
+    # ``CohesiveProperties`` refuses one that is not.  The same rule is
+    # applied here, in the config's own field names, so a sweep or a
+    # search fails when the config is built and not inside its first
+    # solve.  Only with CZM on, and only when all four law values are
+    # known: a card without cohesive values is reported by the run.
+    mat = cfg.material
+    if cfg.enable_czm and mat is not None:
+        sigma = cfg.czm_sigma_max if cfg.czm_sigma_max is not None else mat.sigma_max
+        tau = cfg.czm_tau_max if cfg.czm_tau_max is not None else mat.tau_max
+        g_i = cfg.czm_GIc if cfg.czm_GIc is not None else mat.GIc
+        g_ii = cfg.czm_GIIc if cfg.czm_GIIc is not None else mat.GIIc
+        if (
+            sigma is not None
+            and tau is not None
+            and g_i is not None
+            and g_ii is not None
+        ):
+            k_min = max(sigma**2 / (2.0 * g_i), tau**2 / (2.0 * g_ii))
+            if not cfg.czm_penalty > k_min:
+                raise ValueError(
+                    f"AnalysisConfig.czm_penalty = {cfg.czm_penalty:g} is "
+                    "too low for a bilinear cohesive law with sigma_max = "
+                    f"{sigma:g}, tau_max = {tau:g}, GIc = {g_i:g}, GIIc = "
+                    f"{g_ii:g}: damage would start after the interface has "
+                    "already failed. czm_penalty must exceed "
+                    "max(sigma_max**2 / (2 GIc), tau_max**2 / (2 GIIc)) = "
+                    f"{k_min:g}."
+                )
 
 
 def _validate_wrinkle_list(cfg: AnalysisConfig) -> None:

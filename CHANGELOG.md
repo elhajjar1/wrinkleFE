@@ -341,8 +341,11 @@ version produced a given file.
     and a penalty stiffness high enough for the law to soften:
     `K > max(sigma_max² / (2 GIc), tau_max² / (2 GIIc))`. Below that,
     damage would start after the interface had already failed, and the
-    element dissipated more than the stated toughness. Every library card
-    passes at the default `K = 1e5`.
+    element dissipated more than the stated toughness. `AnalysisConfig`
+    applies the same rule to `czm_penalty` when cohesive zones are on, so a
+    sweep fails when the config is built. The largest minimum over the
+    material library is 18,000 N/mm³ against the default `czm_penalty` of
+    1e6, so no default run is affected.
   - `WrinklePlacement` took a negative or fractional interface, a NaN
     phase and a profile that was not a profile.
   - `BoundaryCondition(dofs=[7])` loaded another node's DOF, because
