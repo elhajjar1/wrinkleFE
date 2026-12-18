@@ -153,6 +153,37 @@ version produced a given file.
   compared by image content. Now unit-tested: the numbers on the *Before /
   after* card (`_before_after`), the graded morphology's amplitude
   fractions, and the preview's three figures.
+- App — **the sidebar and the three button handlers are functions, and
+  the sidebar's inputs are a value** (issue #510, last step). The sidebar
+  was 1,233 lines of page script that left about a hundred module-level
+  names behind; the function that builds the analysis payload, which is the
+  run cache key and the fingerprint the "inputs have changed" warning
+  compares, read 30 of them as globals, so it could only be exercised by a
+  full app run.
+  - `_render_sidebar()` returns a frozen `SidebarInputs`, and
+    `_assemble_cfg_payload`, `_live_cfg_payload`, `_current_config` and the
+    comparison payloads take it as an argument.
+  - The rule that an FE-only feature (cohesive zones, surface resin
+    pockets, a transverse envelope) overrides *Analytical only* was written
+    out three times; it is now `SidebarInputs.effective_analytical_only`.
+  - *Run analysis*, *Find acceptable limit* and *Compare morphologies* are
+    `_handle_run`, `_handle_goal_seek` and `_handle_comparison`; the
+    config-sharing block and the Help tab are functions too.
+  - Code outside any function falls from 2,427 lines to 664: imports,
+    constants, and a page script of about 50 lines that only calls.
+
+  The page renders exactly as before. Two recordings were compared before
+  and after: the 25 result cases of the earlier steps (2,632 elements), and
+  82 new cases that walk the sidebar's branches (7,490 elements): every
+  material including an edited custom one, each process, cohesive zones,
+  the transverse envelope with and without them, the through-thickness
+  profile, both tool-flat sides, tension with a cool-down and a custom
+  mesh, every goal-seek parameter and both target modes, a bad bracket, the
+  comparison with too few and with three morphologies, the demo, Reset, a
+  layup that does not parse at each button, and an opened permalink. Each
+  case also compares the payloads the page stored. 70 new unit tests cover
+  the payload: which keys it carries and when, and that a click or a
+  search setting never makes a run stale.
 - Packaging — **the dependency floors are raised to versions that work,
   and CI now tests them** (issue #507). `pyproject.toml` declared
   numpy>=1.24, scipy>=1.10 and matplotlib>=3.7, and CI only ever installed
