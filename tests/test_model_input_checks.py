@@ -341,23 +341,25 @@ class TestBoundaryCondition:
 # LinearBucklingSolver
 # ----------------------------------------------------------------------
 
+@pytest.fixture(scope="module")
+def model():
+    """A small flat cross-ply mesh and its laminate."""
+    from wrinklefe.core.mesh import WrinkleMesh
+
+    mat = MaterialLibrary().get("IM7_8552")
+    laminate = Laminate.from_angles([0.0, 90.0, 90.0, 0.0], mat, 0.183)
+    mesh = WrinkleMesh(
+        laminate=laminate, wrinkle_config=None,
+        Lx=10.0, Ly=2.0, nx=6, ny=2, nz_per_ply=1,
+    ).generate()
+    return mesh, laminate
+
+
 class TestBucklingSolverSettings:
     """The settings are checked when the solver is built, before the
     reference solve: a zero or NaN strain used to fail inside ARPACK, a
     tensile one returned a load factor in the hundreds, and a fractional
     mode count was truncated."""
-
-    @pytest.fixture(scope="class")
-    def model(self):
-        from wrinklefe.core.mesh import WrinkleMesh
-
-        mat = MaterialLibrary().get("IM7_8552")
-        laminate = Laminate.from_angles([0.0, 90.0, 90.0, 0.0], mat, 0.183)
-        mesh = WrinkleMesh(
-            laminate=laminate, wrinkle_config=None,
-            Lx=10.0, Ly=2.0, nx=6, ny=2, nz_per_ply=1,
-        ).generate()
-        return mesh, laminate
 
     @pytest.mark.parametrize("strain", [0.0, 0.01, NAN, INF, -INF])
     def test_the_reference_strain_has_to_be_compressive(self, model, strain):
