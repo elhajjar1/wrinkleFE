@@ -68,16 +68,12 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
 )
 from wrinklefe.analysis._config import (  # noqa: F401
     _DEFAULT_STRAIN_MAGNITUDE,
-    _DELTA_T_MAX,
-    _FE_ONLY_FEATURES,
     CONFIG_VERSION,
     AnalysisConfig,
-    WrinkleSpec,
     _gate_from_jsonable,
     _gate_to_jsonable,
     _material_from_jsonable,
     _material_to_jsonable,
-    _reject_fe_only_under_analytical,
     _UnsetStrain,
 )
 from wrinklefe.analysis._fe_report import (  # noqa: F401
@@ -105,6 +101,25 @@ from wrinklefe.analysis._pipeline import (  # noqa: F401
 from wrinklefe.analysis._results import (  # noqa: F401
     AnalysisResults,
 )
+from wrinklefe.analysis._validation import (  # noqa: F401
+    _DELTA_T_MAX,
+    _FE_ONLY_FEATURES,
+    _reject_fe_only_under_analytical,
+    _validate_analytical_model,
+    _validate_czm,
+    _validate_laminate,
+    _validate_loading,
+    _validate_mesh_and_solver,
+    _validate_placement,
+    _validate_progressive_damage,
+    _validate_resin_pockets,
+    _validate_tool_flat,
+    _validate_vf_gradient,
+    _validate_wrinkle_geometry,
+    _validate_wrinkle_list,
+    validate_config,
+)
+from wrinklefe.analysis._wrinkle_spec import WrinkleSpec  # noqa: F401
 
 # What the single module imported from the rest of the package was
 # reachable as ``wrinklefe.analysis.<name>`` too (``LoadState``,

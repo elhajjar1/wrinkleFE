@@ -1,9 +1,10 @@
 """``wrinklefe.analysis`` is a package (issue #509).
 
 The 6,800-line ``analysis.py`` was split into private submodules as a pure
-move: the closed-form models, the configuration, the results, the FE
-failure report and the pipeline.  ``wrinklefe.analysis`` is still the one
-place to import from.  This module pins that:
+move: the closed-form models, the configuration, the checks it runs on
+itself, the results, the FE failure report and the pipeline.
+``wrinklefe.analysis`` is still the one place to import from.  This module
+pins that:
 
 1. every name the single module defined is still importable from the
    package, and so is everything it imported from the rest of wrinklefe;
@@ -46,6 +47,16 @@ _DEFINED = """
     _zero_ply_fraction estimate_wavelength_from_amplitude
 """.split()
 
+#: The configuration's checks, one function per concern since the
+#: 940-line ``AnalysisConfig._validate`` was split.
+_VALIDATORS = """
+    _validate_laminate _validate_wrinkle_geometry _validate_loading
+    _validate_placement _validate_mesh_and_solver
+    _validate_analytical_model _validate_resin_pockets
+    _validate_tool_flat _validate_vf_gradient
+    _validate_progressive_damage _validate_czm _validate_wrinkle_list
+""".split()
+
 #: What ``analysis.py`` imported from the rest of the package, and which
 #: was therefore importable from ``wrinklefe.analysis`` as well.
 _IMPORTED_FROM_WRINKLEFE = """
@@ -64,10 +75,14 @@ _IMPORTED_FROM_WRINKLEFE = """
 #: Which sibling submodules each submodule may import from.
 _MAY_IMPORT = {
     "_analytical": set(),
-    "_config": set(),
+    "_wrinkle_spec": set(),
+    "_validation": {"_wrinkle_spec"},
+    "_config": {"_validation", "_wrinkle_spec"},
     "_results": {"_config"},
     "_fe_report": set(),
-    "_pipeline": {"_analytical", "_config", "_results", "_fe_report"},
+    "_pipeline": {
+        "_analytical", "_config", "_results", "_fe_report", "_validation",
+    },
 }
 
 
@@ -115,13 +130,16 @@ def test_the_lists_above_are_not_stale():
             ):
                 defined.add(node.target.id)
     defined.discard("logger")
-    assert defined == set(_DEFINED)
+    assert defined == set(_DEFINED) | set(_VALIDATORS) | {"validate_config"}
 
 
 def test_a_name_is_one_object_by_either_path():
     for module, name in [
         ("_config", "AnalysisConfig"),
+        ("_wrinkle_spec", "WrinkleSpec"),
         ("_config", "WrinkleSpec"),
+        ("_validation", "validate_config"),
+        ("_validation", "_reject_fe_only_under_analytical"),
         ("_results", "AnalysisResults"),
         ("_pipeline", "WrinkleAnalysis"),
         ("_analytical", "estimate_wavelength_from_amplitude"),
@@ -137,6 +155,12 @@ def test_the_submodules_depend_on_each_other_one_way(module):
     pipeline sees everything.  An import the other way is how a cycle
     starts."""
     tree = ast.parse((_PACKAGE_DIR / f"{module}.py").read_text())
+    # An import under ``if TYPE_CHECKING:`` never runs, so it cannot start
+    # a cycle: the checks annotate their argument as ``AnalysisConfig``
+    # without importing the module that calls them.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING":
+            node.body = []
     siblings = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module:

@@ -37,7 +37,6 @@ from wrinklefe.analysis._analytical import (
 )
 from wrinklefe.analysis._config import (
     AnalysisConfig,
-    _reject_fe_only_under_analytical,
 )
 from wrinklefe.analysis._fe_report import (
     _NUMERICAL_ERRORS,
@@ -47,6 +46,7 @@ from wrinklefe.analysis._fe_report import (
 from wrinklefe.analysis._results import (
     AnalysisResults,
 )
+from wrinklefe.analysis._validation import _reject_fe_only_under_analytical
 from wrinklefe.core.cohesive_mesh import insert_cohesive_interface
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial

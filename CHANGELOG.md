@@ -125,6 +125,25 @@ version produced a given file.
     `wrinklefe.analysis._config.AnalysisConfig` in a `repr`;
   - the standard-library and NumPy names the old module happened to
     import (`wrinklefe.analysis.np`, `.json`, `.math`...) are gone.
+- Internals — **the configuration's 940-line validator is twelve functions
+  in a module of its own** (issue #509, second step).
+  `AnalysisConfig._validate` held every check in one method. They are now
+  in `wrinklefe.analysis._validation`, one function per concern (laminate,
+  wrinkle geometry, loading, placement, mesh and solver, the closed-form
+  model's parameters, resin pockets, `tool_flat`, the fibre-volume
+  gradient, progressive damage, cohesive zones, the multi-wrinkle list),
+  and `validate_config` calls them in the order the method ran them.
+  - It is a pure move: the 77 statements are the same statements in the
+    same order, compared as syntax trees, with `self` renamed. Every error
+    message is unchanged, and so is which error is reported when several
+    fields are wrong. The full suite, `validate.py` and `fit_margins.py`
+    pass as before.
+  - `_config.py` falls from 2,170 lines to 1,113. `WrinkleSpec` moves to
+    `wrinklefe.analysis._wrinkle_spec` so the configuration and its checks
+    can both import it; `from wrinklefe.analysis import WrinkleSpec` is
+    unchanged, and its `repr` now names that module.
+  - New tests pin the order of the checks and that each field is refused by
+    the check named for its concern and by no other.
 - Performance — **cohesive (delamination) solves take about a quarter
   less time, with bit-for-bit the same results.** Each Newton iteration
   rebuilt three things that never change: the displacement-jump matrix at
