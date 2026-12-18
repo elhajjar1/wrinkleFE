@@ -4,8 +4,10 @@ This module provides two material degradation strategies that can be applied
 after a failure criterion detects damage at a material point:
 
 - :class:`PlyDiscount` : Instantaneous stiffness reduction (ply discount method).
+  This is the model the progressive-damage solver uses.
 - :class:`ContinuumDamage` : Gradual degradation using the
   Matzenmiller--Lubliner--Taylor (MLT) continuum damage mechanics framework.
+  **Experimental:** no analysis path uses it.
 
 Both models implement the :class:`ProgressiveDamageModel` abstract interface,
 returning a new :class:`~wrinklefe.core.material.OrthotropicMaterial` with
@@ -219,6 +221,13 @@ class PlyDiscount(ProgressiveDamageModel):
 
 class ContinuumDamage(ProgressiveDamageModel):
     """Matzenmiller--Lubliner--Taylor continuum damage mechanics model.
+
+    .. note::
+        **Experimental.**  No analysis path uses this model:
+        :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`
+        degrades with :class:`PlyDiscount`.  It is unit-tested on its own
+        but has not been run through a solve or compared with test data,
+        and its interface may change without a deprecation period.
 
     Uses three scalar damage variables:
 

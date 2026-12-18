@@ -13,12 +13,14 @@ import csv
 import io
 import json
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from wrinklefe.analysis import (
     _FE_REPORT_CANDIDATES,
+    _FE_REPORT_WIDENINGS,
     AnalysisConfig,
     WrinkleAnalysis,
     _fe_failure_report,
@@ -44,6 +46,8 @@ def _run(**kwargs):
                 material=MaterialLibrary().get("IM7_8552"),
                 ply_thickness=0.183, nx=24, ny=4)
     base.update(kwargs)
+    # ``nx=None`` / ``ny=None`` ask for the default mesh.
+    base = {k: v for k, v in base.items() if v is not None}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         analysis = WrinkleAnalysis(AnalysisConfig(**base))
@@ -63,6 +67,44 @@ def material():
 def _field(evaluator, stress, materials, ids):
     fi, modes = evaluator.evaluate_field(stress, materials, ids)
     return fi, modes
+
+
+class _PowerLaw:
+    """A criterion whose index is ``|s11| ** p``, with ``p = s22 / s11``.
+
+    Scaling the stress leaves ``p`` alone, so an element with ``s11 = c``
+    has the index ``(factor * c) ** p`` and fails at ``factor = 1 / c``
+    exactly.  Each element can be given its own growth rate, which is what
+    LaRC05 fibre kinking does in a real field, but here the answer is
+    known in closed form.  Every element reports the same mode.
+    """
+
+    name = "power_law"
+
+    def evaluate_field_indices(self, stress, material, fiber_angles=None):
+        stress = np.asarray(stress, dtype=float)
+        s11 = stress[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            power = np.where(s11 != 0.0, stress[:, 1] / s11, 1.0)
+        return np.abs(s11) ** power, np.full(stress.shape[0], "power")
+
+
+def _power_law_report(levels, powers, material):
+    """The report for one ply of elements with index ``level ** power``."""
+    levels = np.asarray(levels, dtype=float)
+    powers = np.asarray(powers, dtype=float)
+    stress = np.zeros((levels.size, 2, 6))
+    stress[..., 0] = levels[:, None]
+    stress[..., 1] = (levels * powers)[:, None]
+    criterion = _PowerLaw()
+    index, mode = criterion.evaluate_field_indices(stress.reshape(-1, 6), material)
+    ply_ids = np.zeros(levels.size, dtype=int)
+    return _fe_failure_report(
+        SimpleNamespace(criteria=[criterion]), stress, [material], ply_ids,
+        ply_ids, 1,
+        {"power_law": index.reshape(levels.size, 2)},
+        {"power_law": mode.reshape(levels.size, 2)},
+    )
 
 
 # ----------------------------------------------------------------------
@@ -126,6 +168,59 @@ class TestHelper:
         )
         assert kink.reserve_factor < 1 / 0.32
 
+    @pytest.mark.parametrize(
+        ("crowd", "first", "factor"),
+        [
+            # Overloaded: ten elements at an index of 4 fail at 0.5; one
+            # at 3 grows more slowly and has already failed at 1/3.
+            ((2.0, 2.0), (3.0, 1.0), 1.0 / 3.0),
+            # Underloaded: ten at 0.5 fail at 2.0; one at 0.36 grows
+            # faster and gets there at 1/0.6.
+            ((0.5, 1.0), (0.6, 2.0), 1.0 / 0.6),
+        ],
+    )
+    def test_the_first_to_fail_need_not_rank_high_at_the_applied_load(
+        self, material, crowd, first, factor
+    ):
+        """Within one mode, indices that are not linear in the load grow
+        at different rates, so the order at the applied load is not the
+        order of failure.  The element that fails first here is outside
+        the highest few and shares their mode, so only checking the answer
+        against every element finds it."""
+        n_crowd = _FE_REPORT_CANDIDATES + 2
+        levels = [crowd[0]] * n_crowd + [first[0]]
+        powers = [crowd[1]] * n_crowd + [first[1]]
+        assert first[0] ** first[1] < crowd[0] ** crowd[1]  # ranks below
+
+        report = _power_law_report(levels, powers, material)
+        assert report.ply_failure_indices["power_law"][0] == pytest.approx(
+            crowd[0] ** crowd[1]
+        )
+        assert report.ply_reserve_factors["power_law"][0] == pytest.approx(
+            factor, rel=1e-6
+        )
+        assert report.fpf["power_law"]["load_factor"] == pytest.approx(
+            factor, rel=1e-6
+        )
+
+    def test_a_field_ranked_backwards_still_gets_the_first_failure(
+        self, material
+    ):
+        """The worst case for a search that starts from the highest
+        indices: the higher an element ranks at the applied load, the
+        later it fails.  More elements fail early than the search may add
+        by widening, so it has to fall back to the whole ply."""
+        n = _FE_REPORT_CANDIDATES * (_FE_REPORT_WIDENINGS + 4)
+        levels = np.linspace(2.0, 3.0, n)            # fails at 1 / level
+        index_at_load = np.linspace(16.0, 3.5, n)    # falls as level rises
+        powers = np.log(index_at_load) / np.log(levels)
+
+        report = _power_law_report(levels, powers, material)
+        assert report.ply_failure_indices["power_law"][0] == pytest.approx(16.0)
+        assert report.ply_reserve_factors["power_law"][0] == pytest.approx(
+            1.0 / 3.0, rel=1e-6
+        )
+
     def test_each_element_uses_its_own_material(self, material):
         """A resin-pocket element is evaluated with its own, weaker card,
         through the material index, while staying in its ply."""
@@ -164,6 +259,37 @@ class TestOnAnAnalysis:
             ).run()
         assert analytical.fe_failure_report is None
         assert analytical.fe_failure_report_pristine is None
+
+    def test_the_first_ply_failure_strain_does_not_depend_on_the_applied_strain(
+        self,
+    ):
+        """The laminate's first ply fails at one strain, whatever strain
+        the run was made at.  The load factor is that strain over the
+        applied one.
+
+        At 2% the most loaded elements are not the first to fail: the
+        search used to return 0.679% for the wrinkled laminate here and
+        0.693% for the flat one, against 0.604% and 0.688% at every other
+        applied strain."""
+        failure_strain = {"wrinkled": [], "flat": []}
+        for applied in (0.002, 0.01, 0.02, 0.05):
+            _, result = _run(
+                nx=None, ny=None, loading="compression", applied_strain=-applied,
+            )
+            for key, report in (
+                ("wrinkled", result.fe_failure_report),
+                ("flat", result.fe_failure_report_pristine),
+            ):
+                failure_strain[key].append(
+                    100.0 * applied * report.fpf["larc05"]["load_factor"]
+                )
+        # To 1e-4, not tighter: LaRC05 finds its kink plane numerically,
+        # which leaves the index, and so the root, good to about 1e-5.
+        for key, expected in (("wrinkled", 0.60397), ("flat", 0.68800)):
+            np.testing.assert_allclose(
+                failure_strain[key], failure_strain[key][0], rtol=1e-4
+            )
+            assert failure_strain[key][0] == pytest.approx(expected, rel=1e-3)
 
     def test_ratio_of_the_maxima_is_the_retention_factor(self, wrinkled):
         _, result = wrinkled

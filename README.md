@@ -1395,7 +1395,9 @@ through `FailureEvaluator` or used independently:
   `analytical_knockdown` field of `AnalysisResults`.
 - **Progressive damage** (`progressive.py`) — `PlyDiscount` and
   `ContinuumDamage` post-failure stiffness reduction models that wrap
-  any of the criteria above.
+  any of the criteria above. The progressive-damage solver uses
+  `PlyDiscount`; `ContinuumDamage` is experimental and no analysis path
+  uses it.
 
 ## How It Works
 

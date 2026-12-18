@@ -99,9 +99,20 @@ def _proportional_load_factor(
         return None
 
 
-#: Elements per ply whose load factor is root-found for the FE per-ply
-#: report: the highest-index ones, plus the highest of each failure mode.
+#: Elements per ply whose load factor is root-found first for the FE
+#: per-ply report: the highest-index ones at the applied load, plus the
+#: highest of each failure mode.  A starting set only: the result is
+#: checked against every element (:func:`_fe_failure_report`).
 _FE_REPORT_CANDIDATES = 8
+
+#: How many times the candidate set may be widened before the search
+#: falls back to every element of the plies still in question.
+_FE_REPORT_WIDENINGS = 4
+
+#: An element counts as failing before its ply's load factor when its
+#: index there exceeds 1 by more than this.  The factor itself is found to
+#: about 1e-7, so the candidates sit at 1 to well within it.
+_FE_REPORT_FAILED_TOL = 1.0e-6
 
 
 def _ply_load_factors(
@@ -231,6 +242,57 @@ def _ply_load_factors(
     return factors
 
 
+def _elements_failed_at(
+    criterion: FailureCriterion,
+    stress_local: np.ndarray,
+    materials: list[OrthotropicMaterial],
+    material_ids: np.ndarray,
+    ply_ids: np.ndarray,
+    ply_factors: np.ndarray,
+    consider: np.ndarray,
+) -> np.ndarray:
+    """Element-mean index of the elements in question at their own ply's
+    load factor.
+
+    Parameters
+    ----------
+    criterion : FailureCriterion
+        The criterion to evaluate.
+    stress_local : np.ndarray
+        Shape ``(n_elements, n_gauss, 6)`` local stresses at the applied
+        load.
+    materials, material_ids
+        As for :func:`_fe_failure_report`.
+    ply_ids : np.ndarray
+        Shape ``(n_elements,)``: the ply each element belongs to.
+    ply_factors : np.ndarray
+        Shape ``(n_plies,)``: the factor each ply's stresses are scaled
+        by.  A non-finite factor (an unloaded ply) is treated as zero.
+    consider : np.ndarray
+        Shape ``(n_elements,)`` of bool: the elements to evaluate.  The
+        criterion is the expensive part, so the caller leaves out those
+        that cannot have failed.
+
+    Returns
+    -------
+    np.ndarray
+        Shape ``(n_elements,)``; 0 for an element left out, and for a
+        non-finite index.
+    """
+    n_elements, n_gauss = stress_local.shape[:2]
+    scale = np.where(np.isfinite(ply_factors), ply_factors, 0.0)[ply_ids]
+    means = np.zeros(n_elements)
+    for material_id in np.unique(material_ids[consider]):
+        members = np.flatnonzero((material_ids == material_id) & consider)
+        indices, _ = criterion.evaluate_field_indices(
+            (scale[members, None, None] * stress_local[members]).reshape(-1, 6),
+            materials[int(material_id)], None,
+        )
+        member_means = indices.reshape(members.size, n_gauss).mean(axis=1)
+        means[members] = np.where(np.isfinite(member_means), member_means, 0.0)
+    return means
+
+
 def _fe_failure_report(
     evaluator: FailureEvaluator,
     stress_local: np.ndarray,
@@ -255,10 +317,19 @@ def _fe_failure_report(
     - ``ply_reserve_factors``: the factor on the stored stress field at
       which the ply's first element reaches an index of 1.  It is found by
       scaling the field (:func:`_ply_load_factors`), not as ``1 / FI``,
-      because LaRC05 fibre kinking is not linear in the load.  The search
-      covers the ply's :data:`_FE_REPORT_CANDIDATES` highest elements plus
-      the highest element of each failure mode present, so a mode that
-      overtakes under scaling is included.  ``inf`` for an unloaded ply.
+      because LaRC05 fibre kinking is not linear in the load.  ``inf`` for
+      an unloaded ply.
+
+    The element that fails first is not always among the most loaded at
+    the applied load: indices that are not linear in the load grow at
+    different rates, so the ranking changes with the load.  The search
+    therefore starts from the ply's :data:`_FE_REPORT_CANDIDATES` highest
+    elements plus the highest of each failure mode, then evaluates every
+    element at the factor found.  Any element already past an index of 1
+    there fails earlier, so it joins the candidates and the search
+    repeats, until none is.  The factor is then the load at which the
+    ply's first element fails, whatever the applied load was, provided
+    each element's index rises with the load.
 
     With a thermal load the stored field includes the residual stress, so
     the factor scales the combined state, as the laminate-level report's
@@ -327,13 +398,45 @@ def _fe_failure_report(
             np.concatenate(candidates) if candidates
             else np.empty(0, dtype=int)
         )
-        ply_rf = _ply_load_factors(
-            criterion,
-            stress_local[chosen],
-            [materials[int(m)] for m in material_ids[chosen]],
-            ply_ids[chosen],
-            ply_fi,
-        )
+        for widening in range(_FE_REPORT_WIDENINGS + 2):
+            ply_rf = _ply_load_factors(
+                criterion,
+                stress_local[chosen],
+                [materials[int(m)] for m in material_ids[chosen]],
+                ply_ids[chosen],
+                ply_fi,
+            )
+            if chosen.size == 0:
+                break
+            # Does any element fail before its ply's factor?  Then the
+            # candidates missed the one that fails first.  Where the factor
+            # is below 1 the load is being scaled down, so an element at
+            # or below an index of 1 at the applied load cannot have
+            # failed and need not be evaluated.
+            scaled_down = np.where(np.isfinite(ply_rf), ply_rf, 1.0)[ply_ids] < 1.0
+            consider = ~(scaled_down & (elem_fi <= 1.0))
+            at_factor = _elements_failed_at(
+                criterion, stress_local, materials, material_ids, ply_ids,
+                ply_rf, consider,
+            )
+            early = np.flatnonzero(at_factor > 1.0 + _FE_REPORT_FAILED_TOL)
+            early = np.setdiff1d(early, chosen)
+            if early.size == 0:
+                break
+            if widening < _FE_REPORT_WIDENINGS:
+                # The worst few of each ply still in question.
+                added = []
+                for k in np.unique(ply_ids[early]):
+                    members = early[ply_ids[early] == k]
+                    worst = members[np.argsort(-at_factor[members], kind="stable")]
+                    added.append(worst[:_FE_REPORT_CANDIDATES])
+                chosen = np.union1d(chosen, np.concatenate(added)).astype(int)
+            else:
+                # Still not settled: take every element of those plies.
+                everything = np.flatnonzero(
+                    np.isin(ply_ids, np.unique(ply_ids[early]))
+                )
+                chosen = np.union1d(chosen, everything).astype(int)
 
         report.ply_failure_indices[name] = ply_fi
         report.ply_reserve_factors[name] = ply_rf

@@ -28,10 +28,11 @@ _DEFINED = """
     AnalysisConfig AnalysisResults CONFIG_VERSION ONSET_ESTIMATE_CAVEAT
     WrinkleAnalysis WrinkleSpec _ALPHA_CONF _A_REF _BETA_ANGLE
     _BETA_BLOCK _D0 _DEFAULT_STRAIN_MAGNITUDE _DELTA_T_MAX
-    _FE_ONLY_FEATURES _FE_REPORT_CANDIDATES _GAMMA_Y_FLOOR _GAMMA_Y_UD
+    _FE_ONLY_FEATURES _FE_REPORT_CANDIDATES _FE_REPORT_FAILED_TOL
+    _FE_REPORT_WIDENINGS _GAMMA_Y_FLOOR _GAMMA_Y_UD
     _NUMERICAL_ERRORS _N_PROFILE_PTS _RETENTION_DEGENERATE_RATIO
     _THETA_CRIT _UD_DOMINATED_FRACTION _UnsetStrain _confined_fraction
-    _effective_gamma_Y _fe_failure_report _gate_from_jsonable
+    _effective_gamma_Y _elements_failed_at _fe_failure_report _gate_from_jsonable
     _gate_to_jsonable _is_ud_dominated _is_unidirectional
     _iterative_solver_kwargs _laminate_modulus_knockdown
     _material_from_jsonable _material_to_jsonable

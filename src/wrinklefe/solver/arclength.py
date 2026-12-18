@@ -1,5 +1,14 @@
 """Crisfield-style cylindrical arc-length continuation solver.
 
+.. note::
+    **Experimental.**  No analysis path uses this solver.  No
+    ``AnalysisConfig`` option selects it, ``wrinklefe.solver`` does not
+    export it, and the cohesive-zone path runs on
+    :class:`~wrinklefe.solver.nonlinear.NewtonRaphsonSolver`.  It is tested
+    on a one-degree-of-freedom snap-through problem only, and it does not
+    yet trace the snap-back of a delamination coupon (see the warning
+    below).  Its interface may change without a deprecation period.
+
 Solves the nonlinear equilibrium equation
 
 .. math::
@@ -84,6 +93,10 @@ logger = logging.getLogger(__name__)
 
 class ArcLengthSolver:
     """Cylindrical arc-length continuation solver.
+
+    .. note::
+        **Experimental.**  Not used by any analysis path; see the module
+        notes for what it has and has not been tested on.
 
     Parameters
     ----------
