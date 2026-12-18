@@ -225,6 +225,21 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- FE first ply failure — **the load factor could be too high when the
+  applied strain was far from the failure strain.** The per-ply search
+  looked only at each ply's eight most loaded elements at the applied
+  load. Failure indices that are not linear in the load (LaRC05 fibre
+  kinking) grow at different rates from element to element, so the
+  element that fails first is not always among them. Quasi-isotropic
+  IM7/8552, A = 0.366 mm, at 2% applied strain: the wrinkled laminate's
+  first-ply failure strain was reported as 0.679% and the flat baseline's
+  as 0.693%, against 0.604% and 0.688% at 0.2%, 1%, 3% and 5%. The search
+  now checks its answer against every element and widens until none
+  fails earlier, so the failure strain is the same at any applied strain
+  (tested from 0.05% to 5%). This affects `fe_failure_report`, the
+  `fe_first_ply_failure` block of the JSON export, the per-ply `fe_`
+  columns and the text summary. At the default 1% strain the reported
+  values do not change. The check adds about 0.7 s to a default FE run.
 - Imports — **`import wrinklefe.elements.hex8` failed when it was the
   first wrinklefe import.** A script that began with `from
   wrinklefe.elements.hex8 import Hex8Element` raised `ImportError: cannot

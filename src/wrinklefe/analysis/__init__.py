@@ -82,7 +82,10 @@ from wrinklefe.analysis._config import (  # noqa: F401
 )
 from wrinklefe.analysis._fe_report import (  # noqa: F401
     _FE_REPORT_CANDIDATES,
+    _FE_REPORT_FAILED_TOL,
+    _FE_REPORT_WIDENINGS,
     _NUMERICAL_ERRORS,
+    _elements_failed_at,
     _fe_failure_report,
     _ply_load_factors,
     _proportional_load_factor,
