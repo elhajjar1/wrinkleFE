@@ -47,6 +47,7 @@ the linear stress analysis misses.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -92,6 +93,15 @@ class LinearBucklingSolver:
     solver : str
         Linear backend for the reference static solve.  Default
         ``"direct"``.
+
+    Raises
+    ------
+    TypeError
+        If ``applied_strain`` is not a real number.
+    ValueError
+        If ``applied_strain`` is not finite and negative, ``n_modes`` is
+        not an int >= 1, or ``solver`` is not ``"direct"`` or
+        ``"iterative"``.
     """
 
     def __init__(
@@ -103,6 +113,33 @@ class LinearBucklingSolver:
         n_modes: int = 6,
         solver: str = "direct",
     ) -> None:
+        # None of these was checked. A zero or NaN strain failed inside
+        # ARPACK after the reference solve, a tensile one returned a load
+        # factor in the hundreds, and a fractional mode count was
+        # truncated.
+        if isinstance(applied_strain, bool) or not isinstance(
+            applied_strain, (int, float, np.integer, np.floating)
+        ):
+            raise TypeError(
+                "applied_strain must be a real number, got "
+                f"{type(applied_strain).__name__}"
+            )
+        if not math.isfinite(applied_strain) or applied_strain >= 0:
+            raise ValueError(
+                "applied_strain must be a finite negative (compressive) "
+                f"strain, got {applied_strain}. The load factor scales this "
+                "reference state, and microbuckling is a compression mode."
+            )
+        if (
+            isinstance(n_modes, bool)
+            or not isinstance(n_modes, (int, np.integer))
+            or n_modes < 1
+        ):
+            raise ValueError(f"n_modes must be an int >= 1, got {n_modes!r}")
+        if solver not in ("direct", "iterative"):
+            raise ValueError(
+                f"Unknown solver {solver!r}. Use 'direct' or 'iterative'."
+            )
         self.mesh = mesh
         self.laminate = laminate
         self.applied_strain = float(applied_strain)

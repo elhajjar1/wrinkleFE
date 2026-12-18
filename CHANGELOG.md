@@ -15,6 +15,10 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- CLI — **`python -m wrinklefe` runs the command-line interface.** It is
+  the same entry point as the `wrinklefe` script, for when the script
+  directory is not on `PATH`. It used to fail with "No module named
+  wrinklefe.__main__".
 - Summary — **`AnalysisResults.summary()` states the first-ply-failure
   results.** The text summary, which `wrinklefe analyze` prints, showed an
   FE run's displacement and modulus retention but no strength result. It
@@ -311,6 +315,70 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- CLI — **an unknown `--material` is an error message, not a traceback.**
+  `wrinklefe analyze`, `critical` and `converge` each looked the name up
+  in the library directly, so a mistyped one ended in a `KeyError`
+  traceback with exit status 1. They now print `error: unknown material
+  'NAME'` with the names the library has and exit with status 2, like
+  every other bad argument.
+- CLI — **`wrinklefe analyze` says when it overrides an analytical-only
+  request.** `--analytical-only` or `--no-fe` together with an FE-only
+  feature (`--enable-czm`, a resin pocket, a fibre-volume gradient,
+  progressive damage, a transverse envelope) runs the FE path, by
+  design. It did so silently, so the user waited on an FE solve they
+  had asked not to run. A `note:` on stderr now says the request was
+  ignored and why.
+- Laminate — **a ply refuses values no ply can have.** `Ply` checked
+  nothing, and `AnalysisConfig` let a NaN ply angle through:
+  - `AnalysisConfig(angles=[0, nan, ...])` was accepted. The shared angle
+    rule compared `abs(angle) > 90`, which is false for NaN. It now raises,
+    naming the ply's index.
+  - `Laminate.from_angles([0, 90], material, -0.183)` returned a laminate
+    with a total thickness of -0.366 mm and a modulus that looked right
+    (90.6 GPa). A NaN angle or thickness returned one whose every
+    stiffness was NaN.
+  - A material given by name (`Ply("IM7_8552", ...)`) failed later, inside
+    the stiffness assembly.
+
+  `Ply` now raises `ValueError` for a non-finite angle or thickness and
+  for a thickness that is not positive, and `TypeError` for a value that
+  is not a real number or a material that is not an `OrthotropicMaterial`.
+  `Laminate` raises `TypeError` for an item that is not a `Ply`. Any finite
+  angle is still a ply: the ±90° limit is the layup notation's rule, and
+  `Ply(material, 135, t)` equals the −45° ply. No valid laminate changes.
+- Inputs — **load states, cohesive laws, wrinkle placements and boundary
+  conditions refuse values they cannot hold.** A sweep of every dataclass
+  a model is built from found four more that passed a bad value on.
+  `AnalysisConfig` checks its own fields, so the pipeline was covered;
+  these are the types used directly with the laminate and the solvers.
+  - `LoadState(Nx=nan)` gave NaN strains with no error. Every field must
+    now be a finite real number.
+  - `CohesiveProperties` took a NaN, a negative toughness and a zero
+    strength. It now requires finite positive values (`beta` may be zero),
+    and a penalty stiffness high enough for the law to soften:
+    `K > max(sigma_max² / (2 GIc), tau_max² / (2 GIIc))`. Below that,
+    damage would start after the interface had already failed, and the
+    element dissipated more than the stated toughness. `AnalysisConfig`
+    applies the same rule to `czm_penalty` when cohesive zones are on, so a
+    sweep fails when the config is built. The largest minimum over the
+    material library is 18,000 N/mm³ against the default `czm_penalty` of
+    1e6, so no default run is affected.
+  - `WrinklePlacement` took a negative or fractional interface, a NaN
+    phase and a profile that was not a profile.
+  - `BoundaryCondition(dofs=[7])` loaded another node's DOF, because
+    `3 * node + dof` does not refuse it. `dofs` must now hold 0, 1 or 2
+    without repeats, `value` must be finite, an unknown `face` is refused
+    when the condition is built, and giving both `face` and `node_ids` is
+    an error (the node list was silently ignored).
+  - `ResinPocketSpec` took a NaN centre.
+  - `LinearBucklingSolver` took any reference strain and mode count. A
+    zero or NaN strain failed inside ARPACK after the reference solve, a
+    tensile one returned a load factor in the hundreds (861 on a small
+    cross-ply), and `n_modes=2.7` was truncated to 2. The strain must
+    now be finite and negative and `n_modes` an int >= 1, and an
+    unknown `solver` is refused before the solve.
+
+  No existing test, example or validation case used any of these.
 - FE first ply failure — **the load factor could be too high when the
   applied strain was far from the failure strain.** The per-ply search
   looked only at each ply's eight most loaded elements at the applied

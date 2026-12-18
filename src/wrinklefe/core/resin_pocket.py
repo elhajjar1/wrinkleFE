@@ -124,6 +124,12 @@ class ResinPocketSpec:
     h_center: float
 
     def __post_init__(self) -> None:
+        for name in ("center_x", "z_center"):
+            value = getattr(self, name)
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"ResinPocketSpec.{name} must be finite, got {value}"
+                )
         if not (self.half_length > 0 and math.isfinite(self.half_length)):
             raise ValueError(
                 f"ResinPocketSpec.half_length must be a positive finite "

@@ -30,6 +30,7 @@ import numpy as np
 
 if TYPE_CHECKING:
     from wrinklefe.analysis import AnalysisConfig, AnalysisResults
+    from wrinklefe.core.material import OrthotropicMaterial
 
 from wrinklefe.core.eccentricity import ONE_SIDED_TROUGH_ADVICE
 from wrinklefe.core.layup import parse_layup
@@ -1412,6 +1413,30 @@ def _parse_angles(angles_str: str | None) -> list[float] | None:
         sys.exit(2)
 
 
+def _material_by_name(name: str | None) -> OrthotropicMaterial | None:
+    """The library card for ``--material``, or ``None`` when it is unset.
+
+    An unknown name prints the names the library has and exits with
+    status 2, like every other bad argument; ``MaterialLibrary.get``
+    raises ``KeyError``, which used to reach the user as a traceback.
+    """
+    from wrinklefe.core.material import MaterialLibrary
+
+    if name is None:
+        return None
+    library = MaterialLibrary()
+    try:
+        return library.get(name)
+    except KeyError:
+        available = ", ".join(library.list_names())
+        print(
+            f"error: unknown material {name!r}. Available: {available}. "
+            "Run 'wrinklefe materials' for their properties.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+
 def _cmd_analyze(args: argparse.Namespace) -> None:
     """Handle the ``analyze`` subcommand.
 
@@ -1425,7 +1450,6 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     import dataclasses
 
     from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
-    from wrinklefe.core.material import MaterialLibrary
 
     present = vars(args)
 
@@ -1457,10 +1481,7 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     if given("strain"):
         overrides["applied_strain"] = args.strain
     if given("material"):
-        overrides["material"] = (
-            MaterialLibrary().get(args.material)
-            if args.material is not None else None
-        )
+        overrides["material"] = _material_by_name(args.material)
     if given("angles"):
         overrides["angles"] = _parse_angles(args.angles)
 
@@ -1565,6 +1586,17 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     )
     if fe_feature_eff:
         analytical_only = False
+        if given("analytical_only") or (given("fe") and args.fe is False):
+            # The request is overridden, not refused (issue #346); say so,
+            # or the user waits on an FE solve they asked not to run.
+            print(
+                "note: the analytical-only request (--analytical-only / "
+                "--no-fe) is ignored because an FE-only feature is on "
+                "(cohesive zones, a resin pocket, a fibre-volume gradient, "
+                "progressive damage or a transverse envelope); running "
+                "the FE path.",
+                file=sys.stderr,
+            )
     elif given("analytical_only"):
         analytical_only = True
     elif given("fe") and args.fe is True:
@@ -2045,11 +2077,8 @@ def _cmd_converge(args: argparse.Namespace) -> None:
     """Handle the ``converge`` subcommand."""
     from wrinklefe.analysis import AnalysisConfig
     from wrinklefe.convergence import mesh_convergence_study
-    from wrinklefe.core.material import MaterialLibrary
 
-    material = None
-    if args.material is not None:
-        material = MaterialLibrary().get(args.material)
+    material = _material_by_name(args.material)
 
     config = AnalysisConfig(
         amplitude=args.amplitude,
@@ -2262,7 +2291,6 @@ def _cmd_critical(args: argparse.Namespace) -> None:
     import dataclasses
 
     from wrinklefe.analysis import AnalysisConfig
-    from wrinklefe.core.material import MaterialLibrary
     from wrinklefe.goalseek import find_critical_value
 
     # Pre-flight the search flags before burning any compute (#298).
@@ -2293,9 +2321,7 @@ def _cmd_critical(args: argparse.Namespace) -> None:
             continue
         value = getattr(args, name)
         if name == "material":
-            geometry["material"] = (
-                None if value is None else MaterialLibrary().get(value)
-            )
+            geometry["material"] = _material_by_name(value)
         elif name == "angles":
             geometry["angles"] = _parse_angles(value)
         else:
