@@ -23,6 +23,7 @@ intended ``0_2`` / ``90_2`` spelling rather than silently parsed.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Sequence
 
@@ -43,7 +44,9 @@ def validate_ply_angle(angle: float, *, context: str = "") -> float:
     (``|angle| <= 90``) shared by the layup parser
     (:func:`parse_layup` / :func:`to_contracted_layup`) and downstream
     validators such as ``AnalysisConfig``. ``0``, ``±90``, decimals, and
-    negatives are all valid.
+    negatives are all valid. NaN is refused as well: it is not inside the
+    range, and ``abs(nan) > 90`` is false, so the comparison alone let it
+    through.
 
     Parameters
     ----------
@@ -53,7 +56,7 @@ def validate_ply_angle(angle: float, *, context: str = "") -> float:
         Optional prefix for the error message (e.g. ``"AnalysisConfig.angles[0] = "``)
         so callers can name the offending field or index.
     """
-    if abs(angle) > _MAX_PLY_ANGLE:
+    if not math.isfinite(angle) or abs(angle) > _MAX_PLY_ANGLE:
         raise ValueError(context + _CANONICAL_RANGE_MSG.format(angle=angle))
     return angle
 

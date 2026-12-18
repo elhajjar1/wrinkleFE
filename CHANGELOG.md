@@ -311,6 +311,24 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Laminate — **a ply refuses values no ply can have.** `Ply` checked
+  nothing, and `AnalysisConfig` let a NaN ply angle through:
+  - `AnalysisConfig(angles=[0, nan, ...])` was accepted. The shared angle
+    rule compared `abs(angle) > 90`, which is false for NaN. It now raises,
+    naming the ply's index.
+  - `Laminate.from_angles([0, 90], material, -0.183)` returned a laminate
+    with a total thickness of -0.366 mm and a modulus that looked right
+    (90.6 GPa). A NaN angle or thickness returned one whose every
+    stiffness was NaN.
+  - A material given by name (`Ply("IM7_8552", ...)`) failed later, inside
+    the stiffness assembly.
+
+  `Ply` now raises `ValueError` for a non-finite angle or thickness and
+  for a thickness that is not positive, and `TypeError` for a value that
+  is not a real number or a material that is not an `OrthotropicMaterial`.
+  `Laminate` raises `TypeError` for an item that is not a `Ply`. Any finite
+  angle is still a ply: the ±90° limit is the layup notation's rule, and
+  `Ply(material, 135, t)` equals the −45° ply. No valid laminate changes.
 - FE first ply failure — **the load factor could be too high when the
   applied strain was far from the failure strain.** The per-ply search
   looked only at each ply's eight most loaded elements at the applied

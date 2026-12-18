@@ -19,6 +19,7 @@ References
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal
@@ -126,7 +127,22 @@ class Ply:
         Fiber orientation angle in degrees, measured from the laminate
         x-axis (positive counter-clockwise).
     thickness : float
-        Ply thickness in mm.
+        Ply thickness in mm. Strictly positive.
+
+    Raises
+    ------
+    TypeError
+        If ``material`` is not an :class:`OrthotropicMaterial`, or
+        ``angle`` or ``thickness`` is not a real number.
+    ValueError
+        If ``angle`` or ``thickness`` is NaN or infinite, or ``thickness``
+        is not positive.
+
+    Notes
+    -----
+    Any finite angle is accepted. The ``|angle| <= 90`` rule belongs to
+    the layup notation (:func:`wrinklefe.core.layup.validate_ply_angle`),
+    not to the mechanics: 135 and -45 describe the same ply.
 
     Examples
     --------
@@ -141,6 +157,33 @@ class Ply:
     material: OrthotropicMaterial
     angle: float
     thickness: float
+
+    def __post_init__(self) -> None:
+        # A ply is where a laminate's numbers enter. None of these used to
+        # be checked: a NaN angle or thickness gave a laminate whose every
+        # stiffness is NaN, and a negative thickness gave one with a
+        # negative total thickness and a plausible-looking modulus.
+        if not isinstance(self.material, OrthotropicMaterial):
+            raise TypeError(
+                "Ply.material must be an OrthotropicMaterial, got "
+                f"{type(self.material).__name__}; for a library preset use "
+                "MaterialLibrary().get(name)"
+            )
+        for name in ("angle", "thickness"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(
+                value, (int, float, np.integer, np.floating)
+            ):
+                raise TypeError(
+                    f"Ply.{name} must be a real number, got "
+                    f"{type(value).__name__}"
+                )
+            if not math.isfinite(value):
+                raise ValueError(f"Ply.{name} must be finite, got {value}")
+        if self.thickness <= 0:
+            raise ValueError(
+                f"Ply.thickness must be > 0 mm, got {self.thickness}"
+            )
 
     @property
     def angle_rad(self) -> float:
@@ -239,6 +282,12 @@ class Laminate:
     def __init__(self, plies: list[Ply]):
         if not plies:
             raise ValueError("Laminate must contain at least one ply.")
+        for i, ply in enumerate(plies):
+            if not isinstance(ply, Ply):
+                raise TypeError(
+                    f"Laminate plies[{i}] must be a Ply, got "
+                    f"{type(ply).__name__}"
+                )
         self.plies = list(plies)
         self._compute_abd()
 
