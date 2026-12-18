@@ -10,7 +10,8 @@ passed it on:
   stiffness too low for the law to soften at all;
 - ``WrinklePlacement`` took a negative or fractional interface and a
   profile that was not a profile;
-- ``BoundaryCondition(dofs=[7])`` loaded another node's DOF.
+- ``BoundaryCondition(dofs=[7])`` loaded another node's DOF;
+- ``LinearBucklingSolver`` took a zero, NaN or tensile reference strain.
 
 ``AnalysisConfig`` checks its own fields, so the pipeline was covered;
 these are the types used directly with the solvers and the laminate.
@@ -334,6 +335,65 @@ class TestBoundaryCondition:
     def test_an_unknown_type_is_still_refused(self):
         with pytest.raises(ValueError, match="Unknown bc_type"):
             BoundaryCondition(bc_type="clamped", face="x_min")
+
+
+# ----------------------------------------------------------------------
+# LinearBucklingSolver
+# ----------------------------------------------------------------------
+
+class TestBucklingSolverSettings:
+    """The settings are checked when the solver is built, before the
+    reference solve: a zero or NaN strain used to fail inside ARPACK, a
+    tensile one returned a load factor in the hundreds, and a fractional
+    mode count was truncated."""
+
+    @pytest.fixture(scope="class")
+    def model(self):
+        from wrinklefe.core.mesh import WrinkleMesh
+
+        mat = MaterialLibrary().get("IM7_8552")
+        laminate = Laminate.from_angles([0.0, 90.0, 90.0, 0.0], mat, 0.183)
+        mesh = WrinkleMesh(
+            laminate=laminate, wrinkle_config=None,
+            Lx=10.0, Ly=2.0, nx=6, ny=2, nz_per_ply=1,
+        ).generate()
+        return mesh, laminate
+
+    @pytest.mark.parametrize("strain", [0.0, 0.01, NAN, INF, -INF])
+    def test_the_reference_strain_has_to_be_compressive(self, model, strain):
+        from wrinklefe.solver.buckling import LinearBucklingSolver
+
+        with pytest.raises(ValueError, match="finite negative"):
+            LinearBucklingSolver(*model, applied_strain=strain)
+
+    @pytest.mark.parametrize("strain", ["-0.01", None, True])
+    def test_a_strain_that_is_not_a_number_is_a_type_error(self, model, strain):
+        from wrinklefe.solver.buckling import LinearBucklingSolver
+
+        with pytest.raises(TypeError, match="applied_strain must be a real number"):
+            LinearBucklingSolver(*model, applied_strain=strain)
+
+    @pytest.mark.parametrize("n_modes", [0, -1, 2.7, "6", None, True])
+    def test_the_mode_count_has_to_be_a_positive_int(self, model, n_modes):
+        from wrinklefe.solver.buckling import LinearBucklingSolver
+
+        with pytest.raises(ValueError, match="n_modes must be an int >= 1"):
+            LinearBucklingSolver(*model, n_modes=n_modes)
+
+    def test_an_unknown_backend_is_refused_before_the_solve(self, model):
+        from wrinklefe.solver.buckling import LinearBucklingSolver
+
+        with pytest.raises(ValueError, match="Unknown solver 'bogus'"):
+            LinearBucklingSolver(*model, solver="bogus")
+
+    def test_valid_settings_still_solve(self, model):
+        from wrinklefe.solver.buckling import LinearBucklingSolver
+
+        result = LinearBucklingSolver(
+            *model, applied_strain=-0.01, n_modes=np.int64(4)
+        ).solve()
+        assert np.isfinite(result.critical_load_factor)
+        assert result.critical_load_factor > 0.0
 
 
 # ----------------------------------------------------------------------

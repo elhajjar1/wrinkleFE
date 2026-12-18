@@ -354,6 +354,12 @@ version produced a given file.
     when the condition is built, and giving both `face` and `node_ids` is
     an error (the node list was silently ignored).
   - `ResinPocketSpec` took a NaN centre.
+  - `LinearBucklingSolver` took any reference strain and mode count. A
+    zero or NaN strain failed inside ARPACK after the reference solve, a
+    tensile one returned a load factor in the hundreds (861 on a small
+    cross-ply), and `n_modes=2.7` was truncated to 2. The strain must
+    now be finite and negative and `n_modes` an int >= 1, and an
+    unknown `solver` is refused before the solve.
 
   No existing test, example or validation case used any of these.
 - FE first ply failure — **the load factor could be too high when the
