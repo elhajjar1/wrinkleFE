@@ -66,6 +66,15 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _zero_ply_fraction,
     estimate_wavelength_from_amplitude,
 )
+from wrinklefe.analysis._analytical_path import _AnalyticalPathMixin  # noqa: F401
+from wrinklefe.analysis._common import (  # noqa: F401
+    _AnalysisPart,
+    _end_strain,
+    _free_thermal_strain,
+    _iterative_solver_kwargs,
+    _mechanical_bcs,
+    _reaction_solve_duplicates_mechanical,
+)
 from wrinklefe.analysis._config import (  # noqa: F401
     _DEFAULT_STRAIN_MAGNITUDE,
     CONFIG_VERSION,
@@ -75,6 +84,11 @@ from wrinklefe.analysis._config import (  # noqa: F401
     _material_from_jsonable,
     _material_to_jsonable,
     _UnsetStrain,
+)
+from wrinklefe.analysis._czm_path import _CzmPathMixin  # noqa: F401
+from wrinklefe.analysis._evaluation import (  # noqa: F401
+    _RETENTION_DEGENERATE_RATIO,
+    _EvaluationMixin,
 )
 from wrinklefe.analysis._fe_report import (  # noqa: F401
     _FE_REPORT_CANDIDATES,
@@ -86,14 +100,9 @@ from wrinklefe.analysis._fe_report import (  # noqa: F401
     _ply_load_factors,
     _proportional_load_factor,
 )
+from wrinklefe.analysis._mesh_zones import _MeshZonesMixin  # noqa: F401
 from wrinklefe.analysis._pipeline import (  # noqa: F401
-    _RETENTION_DEGENERATE_RATIO,
     WrinkleAnalysis,
-    _end_strain,
-    _free_thermal_strain,
-    _iterative_solver_kwargs,
-    _mechanical_bcs,
-    _reaction_solve_duplicates_mechanical,
     _replace_swept,
     _resolve_sweep_workers,
     _sweep_run_one,

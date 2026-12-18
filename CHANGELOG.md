@@ -144,6 +144,22 @@ version produced a given file.
     unchanged, and its `repr` now names that module.
   - New tests pin the order of the checks and that each field is refused by
     the check named for its concern and by no other.
+- Internals — **the 3,000-line pipeline module is five** (issue #509, last
+  step). `WrinkleAnalysis` keeps `run`, `compare_morphologies` and
+  `parametric_sweep`, and inherits its other methods from one class per
+  concern: the cohesive path, failure evaluation and retention, meshes
+  and material zones, and the closed-form results of a run. Each class
+  inherits the one it calls into, so the modules depend on each other in
+  one direction.
+  - It is a pure move: all 30 methods and the module's functions and
+    constants are identical, compared as syntax trees. The full suite,
+    `validate.py` and `fit_margins.py` pass as before.
+  - No module in the package is longer than 1,200 lines; the single
+    module it started as was 6,845.
+  - `WrinkleAnalysis` is still `wrinklefe.analysis.WrinkleAnalysis`, and
+    patching a method on it works as before. A test that patched a name
+    inside `wrinklefe.analysis._pipeline` has to patch it in the module
+    that now uses it.
 - Performance — **cohesive (delamination) solves take about a quarter
   less time, with bit-for-bit the same results.** Each Newton iteration
   rebuilt three things that never change: the displacement-jump matrix at

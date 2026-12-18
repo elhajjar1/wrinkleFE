@@ -2,9 +2,9 @@
 
 The 6,800-line ``analysis.py`` was split into private submodules as a pure
 move: the closed-form models, the configuration, the checks it runs on
-itself, the results, the FE failure report and the pipeline.
-``wrinklefe.analysis`` is still the one place to import from.  This module
-pins that:
+itself, the results, the FE failure report and the pipeline, itself in
+five parts.  ``wrinklefe.analysis`` is still the one place to import from.
+This module pins that:
 
 1. every name the single module defined is still importable from the
    package, and so is everything it imported from the rest of wrinklefe;
@@ -80,10 +80,24 @@ _MAY_IMPORT = {
     "_config": {"_validation", "_wrinkle_spec"},
     "_results": {"_config"},
     "_fe_report": set(),
+    # The pipeline, in the order its parts build on each other.
+    "_common": {"_config"},
+    "_mesh_zones": {"_common"},
+    "_evaluation": {"_common", "_fe_report", "_mesh_zones", "_results"},
+    "_czm_path": {"_common", "_evaluation", "_results"},
+    "_analytical_path": {"_analytical", "_common", "_config", "_results"},
     "_pipeline": {
-        "_analytical", "_config", "_results", "_fe_report", "_validation",
+        "_analytical_path", "_common", "_config", "_czm_path", "_results",
+        "_validation",
     },
 }
+
+#: The classes ``WrinkleAnalysis`` is assembled from since the 3,000-line
+#: pipeline module was split, in the order of its MRO.
+_PIPELINE_PARTS = """
+    _CzmPathMixin _EvaluationMixin _MeshZonesMixin _AnalyticalPathMixin
+    _AnalysisPart
+""".split()
 
 
 def test_the_public_api_is_where_it_was():
@@ -130,7 +144,10 @@ def test_the_lists_above_are_not_stale():
             ):
                 defined.add(node.target.id)
     defined.discard("logger")
-    assert defined == set(_DEFINED) | set(_VALIDATORS) | {"validate_config"}
+    assert defined == (
+        set(_DEFINED) | set(_VALIDATORS) | set(_PIPELINE_PARTS)
+        | {"validate_config"}
+    )
 
 
 def test_a_name_is_one_object_by_either_path():
@@ -173,6 +190,34 @@ def test_the_submodules_depend_on_each_other_one_way(module):
                 if alias.name.startswith("wrinklefe.analysis"):
                     siblings.add(alias.name)
     assert siblings <= _MAY_IMPORT[module]
+
+
+def test_the_analysis_class_is_assembled_from_its_parts_in_order():
+    """Each part inherits the one it calls into, so the order is fixed and
+    no part needs a stub for another's methods."""
+    names = [cls.__name__ for cls in analysis.WrinkleAnalysis.__mro__]
+    assert names == ["WrinkleAnalysis", *_PIPELINE_PARTS, "object"]
+    assert analysis.WrinkleAnalysis.__module__ == "wrinklefe.analysis._pipeline"
+
+
+def test_every_method_is_defined_in_exactly_one_part():
+    seen: dict[str, str] = {}
+    for cls in analysis.WrinkleAnalysis.__mro__[:-1]:
+        for name, value in vars(cls).items():
+            if callable(value) or isinstance(value, staticmethod):
+                assert name not in seen, (name, seen.get(name), cls.__name__)
+                seen[name] = cls.__name__
+    # The entry points stay on the class users import.
+    for name in ("run", "compare_morphologies", "parametric_sweep"):
+        assert seen[name] == "WrinkleAnalysis"
+    assert len(seen) >= 30
+
+
+def test_no_module_is_longer_than_the_issue_allows():
+    """Issue #509 asks for modules of about 1,500 lines at most.  The
+    single module was 6,845."""
+    for path in _PACKAGE_DIR.glob("*.py"):
+        assert len(path.read_text().splitlines()) < 1500, path.name
 
 
 def test_no_submodule_was_left_out_of_the_dependency_table():
