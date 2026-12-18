@@ -287,7 +287,8 @@ class TestLoadFactor:
         assert "load_state_factor_pristine" in block
         assert "load_state_factor_knockdown" in block
         # Must NOT collide with the CLT first-ply-failure factor, which
-        # owns the plain "load_factor" key and is a different quantity on
-        # a different path.
-        assert "load_factor" in payload
-        assert payload["load_factor"] != block["load_state_factor"]
+        # is a different quantity on a different path.
+        assert (
+            payload["first_ply_failure"]["load_factor"]
+            != block["load_state_factor"]
+        )

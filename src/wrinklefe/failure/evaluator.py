@@ -2,7 +2,7 @@
 
 This module provides :class:`FailureEvaluator`, which runs multiple failure
 criteria on the same stress state and produces comprehensive failure reports
-including first-ply failure (FPF), last-ply failure (LPF), per-ply failure
+including first-ply failure (FPF), the most loaded ply, per-ply failure
 indices, and failure envelopes in 2D load space.
 
 The companion :class:`LaminateFailureReport` dataclass collects all results
@@ -73,9 +73,12 @@ class LaminateFailureReport:
         with keys ``"fi"`` (failure index), ``"ply"`` (ply index),
         ``"mode"`` (failure mode string), and ``"load_factor"`` (scaling
         factor to reach FI = 1).
-    lpf : dict[str, dict]
-        Last-ply failure results for each criterion. Same structure as
-        *fpf* but reports the ply with the maximum failure index.
+    max_index : dict[str, dict]
+        The ply with the highest failure index at the applied load, for
+        each criterion. Same structure as *fpf*. It is the same ply as
+        *fpf* unless the index is not linear in the load. (This field was
+        called ``lpf``, "last-ply failure", which it never was: that needs
+        a progressive analysis.)
     ply_failure_indices : dict[str, np.ndarray]
         Per-ply failure indices for each criterion. Each array has shape
         ``(n_plies,)`` and contains the maximum FI at that ply.
@@ -100,7 +103,7 @@ class LaminateFailureReport:
     """
 
     fpf: dict[str, dict] = field(default_factory=dict)
-    lpf: dict[str, dict] = field(default_factory=dict)
+    max_index: dict[str, dict] = field(default_factory=dict)
     ply_failure_indices: dict[str, np.ndarray] = field(default_factory=dict)
     ply_reserve_factors: dict[str, np.ndarray] = field(default_factory=dict)
     ply_failure_modes: dict[str, list[str]] = field(default_factory=dict)
@@ -114,7 +117,8 @@ class LaminateFailureReport:
         Returns
         -------
         str
-            Multi-line summary including FPF/LPF results for each criterion,
+            Multi-line summary including the first-ply failure and the
+            highest-index ply for each criterion,
             the critical ply, mode, and load factor.
         """
         lines = [
@@ -147,11 +151,11 @@ class LaminateFailureReport:
 
         lines.append("")
 
-        # Per-criterion LPF
-        lines.append("  Last-Ply Failure (LPF):")
+        # Per-criterion highest index at the applied load
+        lines.append("  Highest failure index at the applied load:")
         lines.append(f"  {'Criterion':<18s} {'FI':>8s} {'Ply':>5s} {'Mode':<25s} {'LF':>8s}")
         lines.append("  " + "-" * 66)
-        for crit_name, data in sorted(self.lpf.items()):
+        for crit_name, data in sorted(self.max_index.items()):
             fi = data.get("fi", 0.0)
             ply = data.get("ply", -1)
             mode = data.get("mode", "")
@@ -325,8 +329,8 @@ class FailureEvaluator:
         2. Evaluates all criteria at that stress state, forwarding the
            ply-specific context dict from *ply_contexts* (if provided).
         3. Tracks the first-ply failure (ply with the minimum load factor
-           that would cause FI >= 1) and last-ply failure (ply with the
-           maximum failure index).
+           that would cause FI >= 1) and the ply with the maximum failure
+           index at the applied load.
 
         The load factor is computed assuming linear scaling: if the current
         failure index is *f*, then the load factor to reach FI = 1 is
@@ -376,9 +380,9 @@ class FailureEvaluator:
         ply_rf = {name: rf_all[name][0] for name in rf_all}
         ply_modes = {name: list(modes_all[name][0]) for name in modes_all}
 
-        # Build FPF and LPF for each criterion
+        # Build the first-ply failure and highest-index entries per criterion
         fpf: dict[str, dict] = {}
-        lpf: dict[str, dict] = {}
+        max_index: dict[str, dict] = {}
 
         for criterion in self.criteria:
             name = criterion.name
@@ -402,18 +406,13 @@ class FailureEvaluator:
                 "load_factor": fpf_lf,
             }
 
-            # LPF: simplified as the ply with the maximum FI
-            # (In a full progressive analysis, this would require iterative
-            # degradation.  Here we report the same ply as the most critical.)
-            lpf_ply = int(np.argmax(fi_array))
-            lpf_fi = float(fi_array[lpf_ply])
-            lpf_lf = float(rf_array[lpf_ply])
-
-            lpf[name] = {
-                "fi": lpf_fi,
-                "ply": lpf_ply,
-                "mode": modes[lpf_ply],
-                "load_factor": lpf_lf,
+            # The ply with the highest index at the applied load.
+            top_ply = int(np.argmax(fi_array))
+            max_index[name] = {
+                "fi": float(fi_array[top_ply]),
+                "ply": top_ply,
+                "mode": modes[top_ply],
+                "load_factor": float(rf_array[top_ply]),
             }
 
         # Determine the globally critical criterion and ply
@@ -432,7 +431,7 @@ class FailureEvaluator:
 
         return LaminateFailureReport(
             fpf=fpf,
-            lpf=lpf,
+            max_index=max_index,
             ply_failure_indices=ply_fi,
             ply_reserve_factors=ply_rf,
             ply_failure_modes={

@@ -108,11 +108,6 @@ class LaRC05Criterion(FailureCriterion):
     n_theta : int
         Number of fracture-plane angles to search (default 181).  At
         least 2.
-    max_phi_c_iter : int
-        Reserved for API compatibility (default 20); unused. The kinking
-        misalignment is a closed-form evaluation.
-    phi_c_tol : float
-        Reserved for API compatibility (radians, default 1e-6); unused.
     n_psi : int
         Kink-plane angles searched over ``[0, π)`` (default 36, i.e. 5°
         steps). The plane of maximum fibre-direction shear is always
@@ -138,8 +133,6 @@ class LaRC05Criterion(FailureCriterion):
         ply_thickness: float = 0.183,
         t_ref: float = 0.183,
         n_theta: int = 181,
-        max_phi_c_iter: int = 20,
-        phi_c_tol: float = 1e-6,
         n_psi: int = 36,
     ) -> None:
         require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
@@ -149,8 +142,6 @@ class LaRC05Criterion(FailureCriterion):
         self.ply_thickness = ply_thickness
         self.t_ref = t_ref
         self.n_theta = n_theta
-        self.max_phi_c_iter = max_phi_c_iter
-        self.phi_c_tol = phi_c_tol
         self.n_psi = n_psi
 
     # ------------------------------------------------------------------

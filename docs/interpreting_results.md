@@ -571,15 +571,15 @@ number.
 
 `AnalysisResults.failure_report` is a classical-lamination-theory check
 of the **flat (pristine) laminate** at the applied load. It feeds the
-structured JSON's `load_factor`, `first_ply_failure` and `per_ply` rows,
+structured JSON's `first_ply_failure` block and `per_ply` rows,
 the per-ply CSV, and the app's "Per-ply failure index, pristine laminate"
 chart.
 
 - The load is the uniaxial resultant that strains the laminate's
   mid-plane by `applied_strain`, or the `load_state` when one is set.
-- `load_factor` is the factor on that load at which the first ply fails.
-  A value of 0.70 at the default 1% compression means the pristine
-  laminate's first ply fails at 0.70% strain.
+- `first_ply_failure.load_factor` is the factor on that load at which
+  the first ply fails. A value of 0.70 at the default 1% compression
+  means the pristine laminate's first ply fails at 0.70% strain.
 - `min_RF` in each per-ply row is that ply's own load factor. It is not
   `1 / max_FI` when the governing index is not linear in the load, as for
   LaRC05 fibre kinking.
@@ -590,8 +590,19 @@ It does **not** include the wrinkle: the same laminate gives the same
 report for any wrinkle. For the wrinkled laminate, read
 `fe_failure_report`, below. The report is absent (`None`, and
 `first_ply_failure` is `null`) on an analytical-only run without a
-thermal load; the JSON's top-level `load_factor` then carries the
-analytical knockdown instead, which is a different quantity.
+thermal load.
+
+Until schema 2.0 the JSON also had a top-level `load_factor`. It held
+this first-ply load factor when there was a report and the analytical
+knockdown when there was not: two quantities of order one under one key.
+It is removed (issue #512). Read `first_ply_failure.load_factor` and
+`analytical.analytical_knockdown`.
+
+In the report object, `fpf[criterion]` is the first ply to fail as the
+load is scaled, and `max_index[criterion]` is the ply with the highest
+index at the applied load. They are the same ply unless the index is not
+linear in the load. `max_index` was called `lpf` ("last-ply failure"),
+which it never was: a last-ply failure needs a progressive analysis.
 
 ### `fe_failure_report` — first-ply failure of the wrinkled laminate
 

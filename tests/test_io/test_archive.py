@@ -156,7 +156,7 @@ class TestRoundTripFE:
         assert after.critical_mode == before.critical_mode
         assert after.critical_criterion == before.critical_criterion
         assert after.fpf == before.fpf
-        assert after.lpf == before.lpf
+        assert after.max_index == before.max_index
         for crit, arr in before.ply_failure_indices.items():
             assert np.array_equal(after.ply_failure_indices[crit], arr)
 
@@ -387,6 +387,49 @@ class TestFormat:
                 bytes(npz["__manifest__"]).decode("utf-8")
             )["provenance"]
         assert prov["wrinklefe"] and prov["numpy"] and prov["scipy"]
+
+
+class TestRenamedFields:
+    def test_an_archive_with_the_old_field_name_still_loads(
+        self, fe_result, tmp_path
+    ):
+        """Up to format 1.4 the failure report's highest-index block was
+        stored as ``lpf``.  Those archives must keep loading, into
+        ``max_index`` (issue #512)."""
+        path, _ = _roundtrip(fe_result, tmp_path)
+        with np.load(path, allow_pickle=False) as npz:
+            payload = {k: npz[k] for k in npz.files}
+        manifest = json.loads(bytes(payload["__manifest__"]).decode())
+        renamed = 0
+        for name in ("failure_report", "fe_failure_report",
+                     "fe_failure_report_pristine"):
+            fields = manifest["results"][name]["fields"]
+            fields["lpf"] = fields.pop("max_index")
+            renamed += 1
+        assert renamed == 3
+        manifest["format_version"] = "1.4"
+        payload["__manifest__"] = np.frombuffer(
+            json.dumps(manifest).encode(), dtype=np.uint8
+        )
+        old = tmp_path / "format_1_4.wfr"
+        with open(old, "wb") as fh:
+            np.savez_compressed(fh, **payload)
+
+        loaded = load_results(old)
+        for name in ("failure_report", "fe_failure_report",
+                     "fe_failure_report_pristine"):
+            assert getattr(loaded, name).max_index == getattr(
+                fe_result, name
+            ).max_index
+            assert getattr(loaded, name).max_index
+            assert not hasattr(getattr(loaded, name), "lpf")
+
+    def test_a_new_archive_stores_the_new_name(self, fe_result, tmp_path):
+        path, _ = _roundtrip(fe_result, tmp_path)
+        with np.load(path, allow_pickle=False) as npz:
+            manifest = json.loads(bytes(npz["__manifest__"]).decode())
+        fields = manifest["results"]["failure_report"]["fields"]
+        assert "max_index" in fields and "lpf" not in fields
 
 
 class TestRefusals:

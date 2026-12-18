@@ -81,8 +81,15 @@ __all__ = [
 # 1.1: optional czm_damage_history (#453); 1.2: its onset location and
 # gauge-section index (#465); 1.3: per-ply reserve factors on the failure
 # report; 1.4: its per-ply failure modes, and the FE per-ply reports
-# (fe_failure_report, fe_failure_report_pristine).
-ARCHIVE_FORMAT_VERSION = "1.4"
+# (fe_failure_report, fe_failure_report_pristine); 1.5: the failure
+# report's ``lpf`` is named ``max_index`` (issue #512).
+ARCHIVE_FORMAT_VERSION = "1.5"
+
+#: Dataclass fields that were renamed, ``{class: {old: new}}``, so an
+#: archive written before the rename still loads.
+_RENAMED_FIELDS: dict[str, dict[str, str]] = {
+    "LaminateFailureReport": {"lpf": "max_index"},
+}
 
 #: Conventional suffix — "WrinkleFE result". Nothing enforces it; the file is
 #: a ``.npz`` whatever it is called.
@@ -410,8 +417,9 @@ class _Decoder:
                     f"archive holds a {node['cls']!r} at {path!r}, which "
                     f"this version does not know how to rebuild."
                 )
+            renamed = _RENAMED_FIELDS.get(node["cls"], {})
             kwargs = {
-                name: self.decode(sub, f"{path}.{name}")
+                renamed.get(name, name): self.decode(sub, f"{path}.{name}")
                 for name, sub in node["fields"].items()
             }
             out = cls(**kwargs)

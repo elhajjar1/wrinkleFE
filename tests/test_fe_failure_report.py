@@ -139,7 +139,7 @@ class TestHelper:
         assert report.ply_failure_modes["max_stress"][0] == "fiber_tension"
         assert report.fpf["max_stress"]["ply"] == 0
         assert report.fpf["max_stress"]["load_factor"] == pytest.approx(1 / 0.6)
-        assert report.lpf["max_stress"]["ply"] == 0
+        assert report.max_index["max_stress"]["ply"] == 0
         assert (report.critical_criterion, report.critical_ply) == ("max_stress", 0)
 
     def test_a_mode_with_a_lower_index_can_fail_first(self, material):

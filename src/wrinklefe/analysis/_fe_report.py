@@ -449,7 +449,7 @@ def _fe_failure_report(
             "fi": float(ply_fi[first]), "ply": first,
             "mode": ply_mode[first], "load_factor": float(ply_rf[first]),
         }
-        report.lpf[name] = {
+        report.max_index[name] = {
             "fi": float(ply_fi[last]), "ply": last,
             "mode": ply_mode[last], "load_factor": float(ply_rf[last]),
         }
