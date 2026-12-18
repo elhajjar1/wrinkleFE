@@ -15,6 +15,10 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- CLI — **`python -m wrinklefe` runs the command-line interface.** It is
+  the same entry point as the `wrinklefe` script, for when the script
+  directory is not on `PATH`. It used to fail with "No module named
+  wrinklefe.__main__".
 - Summary — **`AnalysisResults.summary()` states the first-ply-failure
   results.** The text summary, which `wrinklefe analyze` prints, showed an
   FE run's displacement and modulus retention but no strength result. It
@@ -311,6 +315,12 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- CLI — **an unknown `--material` is an error message, not a traceback.**
+  `wrinklefe analyze`, `critical` and `converge` each looked the name up
+  in the library directly, so a mistyped one ended in a `KeyError`
+  traceback with exit status 1. They now print `error: unknown material
+  'NAME'` with the names the library has and exit with status 2, like
+  every other bad argument.
 - Laminate — **a ply refuses values no ply can have.** `Ply` checked
   nothing, and `AnalysisConfig` let a NaN ply angle through:
   - `AnalysisConfig(angles=[0, nan, ...])` was accepted. The shared angle
