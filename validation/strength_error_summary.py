@@ -55,7 +55,6 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "validation"))
 
-import numpy as np  # noqa: E402
 
 LEDGER = REPO / "tests" / "test_validation" / "ledger.json"
 
@@ -71,12 +70,20 @@ def _err(pred: float, meas: float) -> float:
 def _fe_first_ply(cfg, **overrides) -> tuple[float, float]:
     """First-ply FE LaRC05 retention and onset stress for one coupon.
 
-    The retention is ``(E_eff,w / E_eff,p) * (FI_p / FI_w)``, capped at 1:
-    stress at first ply failure ~ E_eff * eps / FI. The onset stress
+    A coupon's first ply fails at ``E_eff * eps * LF``: its modulus, the
+    applied strain, and the factor on that strain at which the first ply
+    fails (``fe_failure_report``; issue #503). The retention is the
+    wrinkled coupon's value over the pristine one's,
+    ``(E_eff,w / E_eff,p) * (LF_w / LF_p)``, capped at 1. The onset stress
     (MPa) is that retention times the pristine coupon's first-ply stress
-    ``E_x * eps / FI_p``, with ``E_x`` the pristine laminate's CLT modulus
-    (which the flat FE coupon reproduces). *overrides* replace config
-    fields (the mesh, an FE-only morphology) before the solve.
+    ``E_x * eps * LF_p``, with ``E_x`` the pristine laminate's CLT modulus
+    (which the flat FE coupon reproduces). Neither depends on the applied
+    strain. *overrides* replace config fields (the mesh, an FE-only
+    morphology) before the solve.
+
+    Before issue #503 the two load factors were approximated by the
+    inverse failure indices at the applied strain, which is exact only for
+    an index linear in the load.
     """
     return _first_ply_from_results(_fe_run(cfg, **overrides))
 
@@ -94,11 +101,14 @@ def _fe_run(cfg, **overrides):
 
 def _first_ply_from_results(r) -> tuple[float, float]:
     """:func:`_fe_first_ply`'s retention and onset from a finished run."""
-    fi = np.asarray(r.failure_indices["larc05"]).mean(axis=-1)
-    fi_w = float(fi[np.isfinite(fi)].max())
-    fi_p = float(r.baseline_fi["larc05"])
-    kd = min(float(r.modulus_retention_global) * fi_p / fi_w, 1.0)
-    onset = kd * float(r.laminate.Ex) * abs(float(r.config.applied_strain)) / fi_p
+    lf_w = float(r.fe_failure_report.fpf["larc05"]["load_factor"])
+    lf_p = float(r.fe_failure_report_pristine.fpf["larc05"]["load_factor"])
+    # Stress at the wrinkled coupon's first ply failure, in units of the
+    # pristine coupon's modulus times the applied strain; capped at the
+    # pristine coupon's own first ply failure.
+    carried = min(float(r.modulus_retention_global) * lf_w, lf_p)
+    kd = carried / lf_p if math.isfinite(lf_p) else 0.0
+    onset = carried * float(r.laminate.Ex) * abs(float(r.config.applied_strain))
     return kd, onset
 
 
@@ -197,7 +207,7 @@ def fe_larc05_errors_shi() -> dict[str, tuple[float, float, float]]:
     its FE-only surface pockets switched on. The analytical recipe is the
     same geometry since issue #461 (a plain ``graded`` profile before).
     nx = 48 is mesh-checked: at nx = 64 every error moves by < 2.5
-    percentage points (H-MD: -5.8/-5.0/-3.0 %).
+    percentage points (H-MD: -3.5/-11.6/-9.8 %).
     """
     from validate import case_config
 

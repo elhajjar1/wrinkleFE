@@ -168,43 +168,110 @@ def _csv_rows(text: str) -> list[dict]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
+def _fe_with_reports() -> dict:
+    """An FE payload as the app caches it: retention, the flat baseline's
+    maximum indices, and the two per-ply reports."""
+    return {
+        "retention_factors": {"larc05": 0.8, "tsai_wu": 0.5},
+        "baseline_fi": {"larc05": 1.4, "tsai_wu": 0.9},
+        "fe_report": {
+            "ply_failure_indices": {
+                "larc05": [1.9, 0.6, 1.7], "tsai_wu": [2.0, 0.4, 1.8],
+            },
+            "ply_reserve_factors": {
+                "larc05": [0.56, 1.9, 0.62], "tsai_wu": [0.5, None, 0.55],
+            },
+        },
+        "fe_report_pristine": {
+            "ply_failure_indices": {
+                "larc05": [1.4, 0.5, 1.4], "tsai_wu": [0.9, 0.3, 0.9],
+            },
+            "ply_reserve_factors": {
+                "larc05": [0.7, 2.2, 0.7], "tsai_wu": [1.0, None, 1.0],
+            },
+        },
+    }
+
+
 class TestRetentionCsv:
     def test_one_row_per_criterion(self, app_module):
-        text = app_module._retention_csv({
-            "retention_factors": {"larc05": 0.8, "tsai_wu": 0.5},
-            "baseline_fi": {"larc05": 0.4, "tsai_wu": 0.3},
-        })
+        text = app_module._retention_csv(_fe_with_reports())
         assert text.splitlines()[0] == (
-            "criterion,retention_factor,pristine_max_fi,wrinkled_max_fi"
+            "criterion,retention_factor,pristine_max_fi,wrinkled_max_fi,"
+            "pristine_load_factor,wrinkled_load_factor"
         )
         rows = _csv_rows(text)
         assert [r["criterion"] for r in rows] == ["larc05", "tsai_wu"]
         assert [float(r["retention_factor"]) for r in rows] == [0.8, 0.5]
 
-    def test_wrinkled_index_is_the_baseline_over_the_retention(
+    def test_it_lists_the_load_factors_the_retention_is_the_ratio_of(
         self, app_module
     ):
+        """The first-ply load factor is the smallest per-ply one."""
+        rows = _csv_rows(app_module._retention_csv(_fe_with_reports()))
+        assert float(rows[0]["wrinkled_load_factor"]) == 0.56
+        assert float(rows[0]["pristine_load_factor"]) == 0.7
+        assert float(rows[0]["wrinkled_load_factor"]) / float(
+            rows[0]["pristine_load_factor"]
+        ) == pytest.approx(float(rows[0]["retention_factor"]))
+
+    def test_a_ply_that_cannot_fail_is_left_out_of_the_minimum(
+        self, app_module
+    ):
+        """The cached report stores an infinite reserve factor as None."""
+        rows = _csv_rows(app_module._retention_csv(_fe_with_reports()))
+        assert float(rows[1]["wrinkled_load_factor"]) == 0.5
+        assert float(rows[1]["pristine_load_factor"]) == 1.0
+
+    def test_the_wrinkled_index_is_read_from_the_fe_report(self, app_module):
+        """It used to be recovered as the baseline over the retention.
+        That is the retention's old definition; here it would give 1.75,
+        not the 1.9 the wrinkled field has."""
+        rows = _csv_rows(app_module._retention_csv(_fe_with_reports()))
+        assert float(rows[0]["pristine_max_fi"]) == 1.4
+        assert float(rows[0]["wrinkled_max_fi"]) == 1.9
+        assert 1.4 / 0.8 == pytest.approx(1.75)
+
+    def test_a_payload_without_the_reports_leaves_their_cells_empty(
+        self, app_module
+    ):
+        """A result cached before the FE reports existed."""
         rows = _csv_rows(app_module._retention_csv({
             "retention_factors": {"larc05": 0.8},
             "baseline_fi": {"larc05": 0.4},
         }))
+        assert float(rows[0]["retention_factor"]) == 0.8
         assert float(rows[0]["pristine_max_fi"]) == 0.4
-        assert float(rows[0]["wrinkled_max_fi"]) == pytest.approx(0.5)
+        assert rows[0]["wrinkled_max_fi"] == ""
+        assert rows[0]["pristine_load_factor"] == ""
+        assert rows[0]["wrinkled_load_factor"] == ""
 
-    def test_no_baseline_leaves_both_index_cells_empty(self, app_module):
+    def test_no_baseline_leaves_its_cell_empty(self, app_module):
         rows = _csv_rows(app_module._retention_csv(
             {"retention_factors": {"larc05": 0.8}}
         ))
         assert rows[0]["pristine_max_fi"] == ""
-        assert rows[0]["wrinkled_max_fi"] == ""
 
-    def test_zero_retention_does_not_divide(self, app_module):
-        rows = _csv_rows(app_module._retention_csv({
-            "retention_factors": {"larc05": 0.0},
-            "baseline_fi": {"larc05": 0.4},
-        }))
-        assert float(rows[0]["pristine_max_fi"]) == 0.4
-        assert rows[0]["wrinkled_max_fi"] == ""
+
+class TestRetentionDetails:
+    def test_each_criterion_carries_what_its_retention_is_formed_from(
+        self, app_module
+    ):
+        details = app_module._retention_details(_fe_with_reports())
+        assert details["larc05"] == {
+            "retention": 0.8,
+            "pristine_load_factor": 0.7,
+            "wrinkled_load_factor": 0.56,
+            "pristine_max_fi": 1.4,
+            "wrinkled_max_fi": 1.9,
+        }
+
+    def test_first_ply_load_factor_without_a_report_is_none(self, app_module):
+        assert app_module._first_ply_load_factor(None, "larc05") is None
+        assert app_module._first_ply_load_factor({}, "larc05") is None
+        assert app_module._first_ply_load_factor(
+            {"ply_reserve_factors": {"larc05": [None, None]}}, "larc05"
+        ) is None
 
 
 class TestSummaryInputs:

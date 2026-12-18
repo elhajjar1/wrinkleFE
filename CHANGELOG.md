@@ -566,6 +566,69 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- FE strength retention — **`retention_factors` is now the ratio of the
+  two laminates' first-ply load factors, and no longer depends on the
+  applied strain** (issue #503). It was the flat laminate's maximum
+  failure index over the wrinkled laminate's at the applied strain. That
+  is the same number only for an index linear in the load, and LaRC05
+  fibre kinking is not. Quasi-isotropic IM7/8552, 8 plies, A = 0.366 mm,
+  wavelength 16 mm:
+
+  | Applied strain | Before | Now |
+  |---|---|---|
+  | 0.2% | 0.7763 | 0.7880 |
+  | 0.5% | 0.7650 | 0.7880 |
+  | 1.0% | 0.7657 | 0.7880 |
+  | 2.0% | 0.7548 | 0.7880 |
+
+  What changes with it:
+  - **Every FE retention value in compression moves**: most by 1% to
+    5%, a few of Datasets H and J by 6% to 8%, and Dataset H's
+    unidirectional cases by 10% to 13% (0.471, 0.313 and 0.240 become
+    0.532, 0.352 and 0.265, closer to the measurements). Tension values
+    move by under 0.1%, because the tension modes are linear in the
+    load.
+  - **The validation record is regenerated**: the ledger's first-ply FE
+    pins (25 of 34 changed, by −2.6% to +3.9%), the per-case files
+    `validation/head_to_head_cases.csv` and `bending_mode_cases.csv`,
+    the second parity figure, and the tables in the results guide,
+    `VALIDATION.md` and the README. Against measurement, per dataset:
+
+    | Dataset, first-ply FE | Before | Now |
+    |---|---|---|
+    | A Elhajjar, MD compression | +4.1% mean, worst +23.8% | +5.0%, worst +27.2% |
+    | C Mukhopadhyay, MD compression | +38.7%, worst +48.2% | +37.2%, worst +45.6% |
+    | D Wang, MD compression | +46.4%, worst +92.3% | +50.5%, worst +99.7% |
+    | E Li 2024, UD glass | +30.4%, worst +61.2% | +33.8%, worst +65.4% |
+    | F Li 2025, UD glass | −2.0%, worst +38.7% | +0.2%, worst +39.9% |
+    | H Shi, UD carbon | −34.3% | −26.4% |
+    | H Shi, MD compression | −5.3% (−7.7% to −0.9%) | −8.6% (−12.9% to −5.3%) |
+    | J Thor, quasi-isotropic | −6.2% (−8.8% to −3.6%) | −6.4% (−11.9% to −1.0%) |
+    | J Thor, UD carbon | −1.4%, worst +2.2% | −4.3%, worst +3.6% |
+    | K Pilato, near-UD carbon | +4.2%, 4 of 5 unsafe | +0.1%, 2 of 5 unsafe |
+
+    No conclusion in the guidance changes. One more point falls inside
+    the second parity figure's ±20% band (19 of 31, from 18).
+  - **The FE strength caveat changes two of its rounded figures.** On
+    multidirectional compression, "about −9% to −1%" becomes "about −13%
+    to −1%", and "up to about 90%" becomes "up to about 100%". This is
+    the text printed on the NCR summary and in the app.
+  - **Not re-measured:** the mesh-convergence statements for Datasets
+    A–D, J and K, which were made with the earlier definition. Dataset
+    H's was repeated: at nx = 64 every error still moves by under 2.5
+    points.
+  - **The validation studies use the same definition.** Their first-ply
+    strength retention is the modulus retention times this ratio.
+  - **App:** the per-criterion details list the two load factors, and
+    the retention CSV gains `pristine_load_factor` and
+    `wrinkled_load_factor`. Its `wrinkled_max_fi` is now read from the FE
+    report; it used to be recovered as the baseline over the retention,
+    which is no longer the wrinkled index.
+  - `baseline_fi` and `retention_degenerate` keep their meaning.
+
+  Under displacement control the ratio is one of first-ply failure
+  strains; times the modulus retention it is the ratio of failure
+  stresses. The analytical knockdown is unaffected.
 - Validation — **Dataset M's FE geometry follows the coupons** (issue
   #469). The rod-made wrinkles are sharpest next to the flat,
   resin-filled rod face and leave a gentle bump on the other face; the
