@@ -410,6 +410,18 @@ class AnalysisConfig:
         ``delta_T = 0`` because a thermal offset in the reaction force
         would corrupt a stiffness measurement.  Must be finite with
         ``|delta_T| <= 1000``.
+
+        **``applied_strain`` is applied to the cooled, free laminate**
+        (issue #505): the coupon cools with its ends free, then the
+        strain is applied.  The FE therefore displaces the loaded end by
+        ``applied_strain`` on top of the flat laminate's free thermal
+        strain, and a flat laminate's FE ply stresses match lamination
+        theory with the temperature set.  The linear, progressive-damage
+        and cohesive-zone paths all start from that state.  The wrinkled
+        coupon is given the same end displacement as its flat baseline;
+        its own free contraction differs only through the fibre angle
+        over the wrinkle.  Under a general ``load_state`` the load is a
+        force, so the laminate contracts freely there as well.
     load_state : LoadState or None
         General CLT load state (issue #275).  ``None`` (default) keeps
         the legacy ``loading`` / ``applied_strain`` pair as the entire

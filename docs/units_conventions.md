@@ -107,6 +107,12 @@ strains in the compliance matrix.
   `load_state` drives the solve. On the CLI, `--loading` given over a
   `--config` file without `--strain` keeps the file's strain magnitude
   and re-signs it.
+- **With `delta_T` set, `applied_strain` is the strain applied to the
+  cooled, free laminate.** The coupon cools with its ends free and
+  shortens by its free thermal strain; the applied strain is measured
+  from that length, as an extensometer zeroed after cool-down would
+  read it. Both the FE and the lamination-theory report follow this
+  (issue #505).
 - **`delta_T` is a change from the stress-free (cure) state, not an
   absolute temperature.** `delta_T = T_service − T_stress_free`, so a
   cure cool-down is **negative**: a 177 °C cure taken to 22 °C service

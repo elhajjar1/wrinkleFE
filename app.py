@@ -1740,6 +1740,8 @@ with st.sidebar:
                 "element thermal initial-strain load vector — so "
                 "cure-induced residual stress reaches the ply stresses, "
                 "the first-ply-failure report and the FE failure indices. "
+                "The strain is applied to the cooled, free laminate: it "
+                "cools with its ends free, then is loaded. "
                 "The pristine retention baseline is solved at the same ΔT; "
                 "the measured modulus is not (a residual load offset is "
                 "not a stiffness change). 0 = no thermal load."

@@ -566,6 +566,54 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- Thermal load — **`applied_strain` is now applied to the cooled, free
+  laminate** (issue #505). Only runs with `delta_T` set change.
+  - **Before.** The FE prescribed the end displacement as
+    `applied_strain × length` whatever the temperature. That holds the
+    ends at their stress-free length while the laminate cools, so the
+    contraction is restrained and the residual fibre stress of a freely
+    cooled laminate never develops. Lamination theory applies a force
+    and lets the laminate contract, so the two paths modelled different
+    tests.
+  - **Now.** The loaded end is displaced by the applied strain on top of
+    the flat laminate's free thermal strain: the coupon cools with its
+    ends free, then is loaded. The linear, progressive-damage and
+    cohesive-zone paths all start from that state.
+
+  Flat quasi-isotropic IM7/8552 laminate, `delta_T = -155`, 0° ply fibre
+  stress:
+
+  | Case | FE before | FE now | Lamination theory |
+  |---|---|---|---|
+  | Cool-down only | −2.4 MPa | −34.3 MPa | −34.3 MPa |
+  | Cool-down, 1% compression | −1716.6 MPa | −1748.7 MPa | −1748.8 MPa |
+
+  What moves with it, on runs with `delta_T` set:
+  - **FE stresses, failure indices and load factors.** The same laminate
+    with a 0.366 mm wrinkle: first-ply load factor 0.521 → 0.512
+    wrinkled and 0.648 → 0.637 for the flat baseline. The retention
+    factor barely moves (0.8040 → 0.8039), because both sides shift
+    together.
+  - **Progressive-damage strengths.** On a `[0/90]s` coupon in
+    compression the cool-down now lowers both strengths by about 6%
+    (wrinkled 459.5 → 430.6 MPa, pristine 625.1 → 592.5 MPa); the
+    knockdown is 0.727 against 0.735 without the cool-down. Before, both
+    strengths appeared to rise (476.0 and 637.5 MPa): the ends were
+    held, and the carried stress was read without the thermal load taken
+    out of the end reaction. That reading is corrected too.
+  - **The cohesive-zone path** keeps the loaded end at the free thermal
+    displacement through the ramp and adds the mechanical strain on top.
+
+  The wrinkled coupon is given the same end displacement as its flat
+  baseline; its own free contraction differs only through the fibre
+  angle over the wrinkle. A general `load_state` is a force, so the
+  laminate already contracted freely there. The measured modulus is
+  still solved without the thermal load.
+
+  New in the solvers: `NewtonRaphsonSolver(constant_boundary_conditions=...)`
+  holds displacements at full value through the ramp, and
+  `ProgressiveDamageSolver(thermal_end_strain=...)` offsets its ramp.
+  Both default to the old behaviour.
 - FE strength retention — **`retention_factors` is now the ratio of the
   two laminates' first-ply load factors, and no longer depends on the
   applied strain** (issue #503). It was the flat laminate's maximum

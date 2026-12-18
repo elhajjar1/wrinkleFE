@@ -93,6 +93,8 @@ from wrinklefe.analysis._fe_report import (  # noqa: F401
 from wrinklefe.analysis._pipeline import (  # noqa: F401
     _RETENTION_DEGENERATE_RATIO,
     WrinkleAnalysis,
+    _end_strain,
+    _free_thermal_strain,
     _iterative_solver_kwargs,
     _mechanical_bcs,
     _reaction_solve_duplicates_mechanical,

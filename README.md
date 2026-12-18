@@ -309,9 +309,15 @@ thermal resultants to the ABD solve; the FE path assembles the element
 thermal initial-strain load vector `∫ Bᵀ C ε_th dV` and subtracts the
 thermal strain during stress recovery, so `σ = C̄ (B u − ε_th)`. Because
 the wrinkle rotates the fibre frame, the CTE mismatch concentrates in
-exactly the elements where the failure criteria are evaluated. A flat
-laminate solved this way reproduces the closed-form CLT ply stresses to
-better than 0.5 %.
+exactly the elements where the failure criteria are evaluated.
+
+**`applied_strain` is the strain applied after a free cool-down** (issue
+#505): the coupon cools with its ends free, then is loaded. The FE
+displaces the loaded end by the applied strain on top of the laminate's
+free thermal strain, so both paths model the same test. On a flat
+laminate the FE fibre stresses then match lamination theory to better
+than 0.2% in the 0° plies, with or without a load on top of the
+cool-down (a test keeps this true).
 
 Two deliberate asymmetries: the pristine **retention baseline** is
 solved at the same `delta_T` (so the retention factor compares like with

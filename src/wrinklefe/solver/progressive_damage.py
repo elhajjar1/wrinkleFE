@@ -149,6 +149,14 @@ class ProgressiveDamageSolver:
         (deg C, negative for a cool-down).  Applies the thermal
         initial-strain load at every increment, so the reported ultimate
         strength includes cure residual stress.  Default ``0.0``.
+    thermal_end_strain : float, optional
+        The axial strain the coupon takes when it cools freely under
+        *delta_T* (the laminate's free thermal strain).  The loaded end is
+        held at ``(strain + thermal_end_strain) * length`` at every
+        increment, so the ramp starts from the cooled, free coupon and
+        ``applied_strain`` is the strain applied to it.  With the default
+        ``0.0`` the ends are held at their stress-free length while the
+        coupon cools, which restrains the contraction.
 
     Raises
     ------
@@ -173,6 +181,7 @@ class ProgressiveDamageSolver:
         solver: str = "direct",
         verbose: bool = False,
         delta_T: float = 0.0,
+        thermal_end_strain: float = 0.0,
     ) -> None:
         self.mesh = mesh
         self.laminate = laminate
@@ -182,6 +191,7 @@ class ProgressiveDamageSolver:
         # constant right-hand-side contribution present from the first
         # increment — exactly how a residual stress field behaves.
         self.delta_T = float(delta_T)
+        self.thermal_end_strain = float(thermal_end_strain)
         self.n_increments = int(n_increments)
         self.max_equilibrium_iters = int(max_equilibrium_iters)
         self.fi_threshold = float(fi_threshold)
@@ -216,6 +226,7 @@ class ProgressiveDamageSolver:
         if self.applied_strain == 0.0:
             raise ValueError("applied_strain must be non-zero")
         require_finite("delta_T", self.delta_T)
+        require_finite("thermal_end_strain", self.thermal_end_strain)
         # A NaN threshold failed no element (an elastic "peak"); a
         # non-positive Gc_fiber was silently clamped by the snap-back guard.
         require_finite("fi_threshold", self.fi_threshold, 0.0, strict=True)
@@ -295,12 +306,19 @@ class ProgressiveDamageSolver:
             u = field.displacement.ravel()
             K = static._K  # bare stiffness (keep_stiffness=True)
             assert K is not None
-            reaction = float(np.sum((K @ u)[xmax_dofs]))
+            internal = K @ u
+            if self.delta_T != 0.0:
+                # ``K u`` balances the thermal load as well as the end
+                # reaction; the carried stress is the reaction alone.
+                internal = internal - static.assembler.assemble_thermal_force()
+            reaction = float(np.sum(internal[xmax_dofs]))
             return abs(reaction) / area if area > 0 else 0.0
 
         for i in range(1, self.n_increments + 1):
             eps = self.applied_strain * (i / self.n_increments)
-            bcs = BoundaryHandler.compression_bcs(mesh, applied_strain=eps)
+            bcs = BoundaryHandler.compression_bcs(
+                mesh, applied_strain=eps + self.thermal_end_strain
+            )
 
             field = None
             first_sigma = 0.0

@@ -61,6 +61,14 @@ class NewtonRaphsonSolver:
         Owns the boundary-condition list.  The full prescribed values are
         scaled by the current load factor; force/pressure BCs are scaled
         the same way.
+    constant_boundary_conditions : list[BoundaryCondition], optional
+        Displacement boundary conditions applied at their full value in
+        every increment, where ``boundary_conditions`` are scaled by the
+        load factor.  A degree of freedom in both lists is prescribed
+        ``constant + load_factor * scaled``.  This is how a state that
+        exists before loading starts is represented: a coupon that has
+        cooled freely has its loaded end at the free thermal displacement,
+        and the mechanical displacement ramps on top of it.  Default none.
     n_increments : int, optional
         Number of equal load increments from 0 to 1, at least 1.
         Default 10.
@@ -112,10 +120,12 @@ class NewtonRaphsonSolver:
         increment_callback: (
             Callable[[int, float, np.ndarray], bool | None] | None
         ) = None,
+        constant_boundary_conditions: list[BoundaryCondition] | None = None,
     ) -> None:
         self.assembler = assembler
         self.bc_handler = bc_handler
         self.boundary_conditions = boundary_conditions or []
+        self.constant_boundary_conditions = constant_boundary_conditions or []
         self.n_increments = int(n_increments)
         self.max_newton_iter = int(max_newton_iter)
         self.tol_residual = float(tol_residual)
@@ -185,6 +195,13 @@ class NewtonRaphsonSolver:
             self.boundary_conditions
         )
         F_ext_full = self.bc_handler.get_force_dofs(self.boundary_conditions)
+        # Displacements present from the start and not ramped.
+        constrained_constant = (
+            self.bc_handler.get_constrained_dofs(
+                self.constant_boundary_conditions
+            )
+            if self.constant_boundary_conditions else {}
+        )
 
         if len(constrained_full) == 0:
             raise ValueError(
@@ -200,6 +217,8 @@ class NewtonRaphsonSolver:
             constrained_inc = {
                 dof: lam * val for dof, val in constrained_full.items()
             }
+            for dof, val in constrained_constant.items():
+                constrained_inc[dof] = constrained_inc.get(dof, 0.0) + val
             F_ext_inc = lam * F_ext_full
 
             u_new, n_iter, ok = self._newton_step(
