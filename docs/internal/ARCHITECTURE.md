@@ -128,7 +128,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `solver/boundary.py` | `BoundaryCondition`, `BoundaryHandler` -- apply Dirichlet/Neumann BCs |
 | `solver/results.py` | `FieldResults` -- displacement, stress, strain fields over the mesh |
 | `solver/nonlinear.py` | `NewtonRaphsonSolver` -- displacement-controlled nonlinear static solve |
-| `solver/arclength.py` | `ArcLengthSolver` -- Crisfield cylindrical arc-length continuation |
+| `solver/arclength.py` | `ArcLengthSolver` -- Crisfield cylindrical arc-length continuation. Experimental: no analysis path uses it |
 | `solver/progressive_damage.py` | `ProgressiveDamageSolver`, `ProgressiveDamageResult` -- load-stepping ply-discount damage to ultimate load (optional crack-band fibre-mode regularization) |
 | `solver/buckling.py` | `LinearBucklingSolver`, `BucklingResult`, `microbuckling_knockdown` -- linearized (eigenvalue) buckling from the geometric stiffness |
 | `solver/czm_history.py` | `CzmDamageRecorder`, `CzmDamageHistory`, `CzmOnset` -- per-increment record of cohesive damage on the CZM path, including the delamination-onset load (issue #453) |
@@ -137,7 +137,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `failure/hashin.py`, `puck.py`, `tsai_wu.py`, `tsai_hill.py`, `max_stress.py`, `max_strain.py` | The other ply-level criteria behind the same `FailureCriterion` ABC |
 | `failure/kinkband.py` | Budiansky-Fleck kink-band classes shared with the analytical path |
 | `failure/delamination.py` | `build_delamination_report` -- interfacial delamination, from the cohesive damage state, as a failure mode alongside the ply criteria |
-| `failure/progressive.py` | Material-degradation strategies applied after a criterion detects damage |
+| `failure/progressive.py` | Material-degradation strategies applied after a criterion detects damage: `PlyDiscount` (used by the progressive solver) and `ContinuumDamage` (experimental: no analysis path uses it) |
 | `failure/evaluator.py` | `FailureEvaluator` applies criteria across all elements; `LaminateFailureReport` |
 | `viz/plots_2d.py` | 2D matplotlib plots (wrinkle profiles, knockdown curves, distributions) |
 | `viz/plots_3d.py` | 3D plots: matplotlib mesh/contour/mode-shape renders, plus optional PyVista cohesive-interface damage and crack-front plots (the `vtk` extra) |

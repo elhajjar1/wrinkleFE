@@ -535,8 +535,9 @@ transmits normal compression in full: pure compression causes no damage,
 and compression with shear damages the interface on the mode-II envelope.
 The law is static, with no fatigue, rate or thermal effects. The full nonlinear
 solve uses Newton–Raphson with backtracking line search
-(`solver/nonlinear.py`); an arc-length continuation exists
-(`solver/arclength.py`) but does not yet handle DCB-style snap-back.
+(`solver/nonlinear.py`). An arc-length continuation exists
+(`solver/arclength.py`) but is experimental: no analysis option uses it,
+and it does not yet handle DCB-style snap-back.
 
 The CZM is validated against the NASA/TM-2020-220498 IM7/8552 coupon
 data — DCB (mode I), ENF and 4-point-bend (mode II), and MMB (mixed

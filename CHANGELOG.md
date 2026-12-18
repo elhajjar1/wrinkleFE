@@ -85,6 +85,13 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Docs — **`ArcLengthSolver` and `ContinuumDamage` are labelled
+  experimental** (issue #513). Both are in the API reference, but no
+  analysis path uses either: no `AnalysisConfig` option selects the
+  arc-length solver, and the progressive-damage solver degrades with
+  `PlyDiscount`. Their docstrings, the theory page and the README now say
+  so, and that their interfaces may change without a deprecation period.
+  No code path changes.
 - Internals — **`wrinklefe.analysis` is now a package** (issue #509, first
   step). The 6,845-line `analysis.py` is split, as a pure move, into the
   closed-form models, the configuration, the results, the FE per-ply
