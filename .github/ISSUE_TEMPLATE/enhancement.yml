@@ -15,7 +15,7 @@ body:
       label: Where
       description: The module(s), function(s), and `file.py:line` the change touches or relates to.
       placeholder: |
-        - `src/wrinklefe/analysis.py:1472` — the single/dual dispatch in `WrinkleAnalysis.run`.
+        - `src/wrinklefe/analysis/_pipeline.py:366` — the single/dual dispatch in `WrinkleAnalysis.run`.
     validations:
       required: true
   - type: textarea

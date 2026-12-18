@@ -63,7 +63,7 @@ def test_library_does_not_configure_logging_handlers():
 @pytest.mark.parametrize(
     "module",
     [
-        "analysis.py",
+        "analysis/__init__.py",
         "solver/static.py",
         "solver/assembler.py",
         "solver/nonlinear.py",

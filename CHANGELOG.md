@@ -85,6 +85,19 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Internals — **`wrinklefe.analysis` is now a package** (issue #509, first
+  step). The 6,845-line `analysis.py` is split, as a pure move, into the
+  closed-form models, the configuration, the results, the FE per-ply
+  failure report and the pipeline. `wrinklefe.analysis` is still the place
+  to import from: every function, class and constant the module defined is
+  re-exported, and so is everything it imported from the rest of the
+  package (`from wrinklefe.analysis import LoadState` still works). Results
+  are unchanged: the full suite, `validate.py` and `fit_margins.py` pass
+  as before. Two things differ:
+  - the classes now report a private module, for example
+    `wrinklefe.analysis._config.AnalysisConfig` in a `repr`;
+  - the standard-library and NumPy names the old module happened to
+    import (`wrinklefe.analysis.np`, `.json`, `.math`...) are gone.
 - Performance — **cohesive (delamination) solves take about a quarter
   less time, with bit-for-bit the same results.** Each Newton iteration
   rebuilt three things that never change: the displacement-jump matrix at

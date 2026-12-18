@@ -814,7 +814,7 @@ This is Budiansky–Fleck with an intrinsic misalignment φ0. Kinking at
 intrinsic misalignment. The peak-angle path is every morphology except
 `graded`, plus multi-wrinkle configs. Code: `_is_ud_dominated`,
 `_ud_kink_strain_budget` and `WrinkleAnalysis._compute_analytical` in
-`src/wrinklefe/analysis.py`; tests in `tests/test_ud_kink_budget.py`.
+`src/wrinklefe/analysis/`; tests in `tests/test_ud_kink_budget.py`.
 
 **UD-dominated means at least 75% 0° plies** (±5°, 0° ≡ 180°).
 - Every multidirectional validation layup has at most 40% (A/B and

@@ -66,7 +66,7 @@ the misaligned fibres rotate, the matrix shears, and a band of buckled
 fibres forms. The Budiansky–Fleck model gives the kink-band knockdown as
 a function of the misalignment angle and the matrix shear-yield strain.
 WrinkleFE wraps it in a *Classical-Lamination-Theory (CLT) stiffness
-weighting* so it applies to real layups (`analysis.py`,
+weighting* so it applies to real layups (`wrinklefe.analysis`,
 `WrinkleAnalysis._compute_analytical`):
 
 $$
