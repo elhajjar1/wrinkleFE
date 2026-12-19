@@ -87,19 +87,21 @@ DS = {
 C_EXP, C_AN, C_FE = "#111111", "#1f77b4", "#d62728"
 
 
-def main():
-    rows = _rows()
-
-    # Per-dataset / per-predictor MAE table.
-    print(f"{'Dataset':<10} {'N':>3} {'analytical MAE':>15} {'FE MAE':>9}")
-    print("-" * 40)
+def maes(rows):
+    """``{dataset: (n, analytical MAE %, FE MAE %)}`` for *rows*: the
+    numbers the README and the validation record quote."""
+    out = {}
     for ds in ("F", "E", "G"):
         sub = [r for r in rows if r[0] == ds]
         an_e = np.mean([abs(an - ex) / ex for _, _, ex, an, _ in sub]) * 100
         fe_e = np.mean([abs(fe - ex) / ex for _, _, ex, _, fe in sub]) * 100
-        print(f"{ds:<10} {len(sub):>3} {an_e:>13.1f} % {fe_e:>7.1f} %")
+        out[ds] = (len(sub), float(an_e), float(fe_e))
+    return out
 
-    fig, (ax_a, ax_p) = plt.subplots(1, 2, figsize=(13.0, 5.8))
+
+def build_figure(rows):
+    """Draw the two-panel figure for *rows* and return it."""
+    fig, (ax_a, ax_p) = plt.subplots(1, 2, figsize=(13.0, 6.9))
 
     # Panel (a): KD_modulus vs misalignment angle.
     for ds, (mk, lab, meas) in DS.items():
@@ -123,7 +125,11 @@ def main():
     ax_a.set_title("(a) Stiffness knockdown vs angle — all modulus datasets")
     ax_a.set_ylim(0.45, 1.04)
     ax_a.grid(alpha=0.3)
-    ax_a.legend(fontsize=7.6, loc="lower left")
+    # Both legends sit under their axes so they hide no points. Inside
+    # the axes they covered Dataset G's uniform-waviness case in (a) and
+    # two Dataset E cases in (b).
+    ax_a.legend(fontsize=7.6, loc="upper center",
+                bbox_to_anchor=(0.5, -0.13), ncol=2, framealpha=0.95)
 
     # Panel (b): predicted vs experimental parity, +/-10 % corridor.
     xs = np.linspace(0.4, 1.05, 50)
@@ -145,13 +151,28 @@ def main():
     ax_p.set_ylabel("Predicted modulus knockdown")
     ax_p.set_title("(b) Predicted vs experimental")
     ax_p.grid(alpha=0.3)
-    ax_p.legend(fontsize=7.5, loc="upper left", ncol=2)
+    ax_p.legend(fontsize=7.5, loc="upper center",
+                bbox_to_anchor=(0.5, -0.13), ncol=4, framealpha=0.95)
 
     fig.suptitle("WrinkleFE stiffness (modulus) validation — analytical & FE "
                  "vs measured", fontsize=13)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
-    out = REPO / "validation" / "fig_modulus_validation.png"
+    return fig
+
+
+def main(out: Path | None = None):
+    rows = _rows()
+
+    # Per-dataset / per-predictor MAE table.
+    print(f"{'Dataset':<10} {'N':>3} {'analytical MAE':>15} {'FE MAE':>9}")
+    print("-" * 40)
+    for ds, (n, an_e, fe_e) in maes(rows).items():
+        print(f"{ds:<10} {n:>3} {an_e:>13.1f} % {fe_e:>7.1f} %")
+
+    fig = build_figure(rows)
+    out = out or REPO / "validation" / "fig_modulus_validation.png"
     fig.savefig(out, dpi=200)
+    plt.close(fig)
     print(f"\nSaved {out}")
 
 
