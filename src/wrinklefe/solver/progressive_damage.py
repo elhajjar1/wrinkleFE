@@ -82,12 +82,17 @@ class ProgressiveDamageResult:
     n_failed_elements : int
         Number of elements that received any degradation.
     failed_at_increment : int or None
-        Index (1-based) of the increment at which the carried stress
-        first dropped below the running peak (damage localisation); None
-        if the stress rose monotonically (no peak reached in range).
+        Index (1-based) of the first increment in which the failure index
+        reached 1 anywhere; ``None`` if nothing failed over the ramp.
     converged : bool
         Whether every increment's equilibrium loop reached a damage-free
         state within ``max_equilibrium_iters``.
+    unsettled_increments : list[int]
+        The increments (1-based) for which it did not: elements were still
+        failing when the loop reached its limit, so the stress recorded
+        for that increment is not an equilibrium value.  Empty when
+        ``converged`` is true.  An unsettled increment after the peak does
+        not change ``peak_stress``; one at or before it can.
     degraded_materials : dict[int, OrthotropicMaterial]
         The material of each element the solve degraded, at the end of the
         ramp, keyed by element index.  The mesh itself is not changed: to
@@ -100,6 +105,7 @@ class ProgressiveDamageResult:
     n_failed_elements: int = 0
     failed_at_increment: int | None = None
     converged: bool = True
+    unsettled_increments: list[int] = field(default_factory=list)
     degraded_materials: dict[int, OrthotropicMaterial] = field(
         default_factory=dict
     )
@@ -306,7 +312,7 @@ class ProgressiveDamageSolver:
         # increment-robust peak: (|strain|, elastic carried stress, global
         # max failure index of the first solve at that strain).
         elastic: list[tuple[float, float, float]] = []
-        converged = True
+        unsettled: list[int] = []
 
         def _sigma(field) -> float:
             u = field.displacement.ravel()
@@ -352,7 +358,7 @@ class ProgressiveDamageSolver:
                 if not new_failures:
                     break
             else:
-                converged = False
+                unsettled.append(i)
 
             assert field is not None
             sigma = _sigma(field)
@@ -379,7 +385,8 @@ class ProgressiveDamageSolver:
             history=history,
             n_failed_elements=n_failed,
             failed_at_increment=failed_at,
-            converged=converged,
+            converged=not unsettled,
+            unsettled_increments=unsettled,
         )
 
     # ------------------------------------------------------------------

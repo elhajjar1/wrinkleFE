@@ -15,6 +15,36 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Progressive damage — **a result says whether it can be read as a
+  strength.** Two things can make `progressive_strength_MPa` something
+  else, and neither was reported:
+  - the damage iteration may not settle at a load increment. The solver
+    knew (`ProgressiveDamageResult.converged`) and the analysis dropped
+    it;
+  - the load may still be rising when the strain ramp ends, so the
+    "strength" is the stress at the end of the ramp.
+
+  `AnalysisResults.progressive_status` now records, for the wrinkled run
+  and the pristine baseline, whether the iteration settled, at which
+  increments it did not, which increment carried the most, and whether
+  the load peaked inside the ramp. `progressive_converged` and
+  `progressive_reached_peak` summarise it, and `progressive_warnings()`
+  says what is wrong and what to change. The warnings are printed in the
+  text summary, logged, and carried in the JSON `progressive` block
+  (schema 2.1), the NCR summary and the result archive (format 1.6). An
+  unsettled increment after the peak is recorded but not warned about: it
+  is common and does not change the strength.
+  `ProgressiveDamageResult` gains `unsettled_increments`. No number
+  changes.
+
+  **Known limitation this exposes, not yet changed (issue #531).** The
+  automatic ramp
+  runs to 1.8 × `Xc / E1` whatever the loading, so in tension it ends
+  before the fibres fail (IM7/8552: 1.26% against 1.36%). A tension
+  baseline then never fails, and the knockdown is too mild: 0.488 against
+  0.453 with a ramp to 3% on a small unidirectional coupon, 0.933 against
+  0.785 on a quasi-isotropic one. Such a run now carries the warning; set
+  `progressive_max_strain` for tension.
 - CLI — **`python -m wrinklefe` runs the command-line interface.** It is
   the same entry point as the `wrinklefe` script, for when the script
   directory is not on `PATH`. It used to fail with "No module named

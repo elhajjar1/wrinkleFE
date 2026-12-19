@@ -639,7 +639,36 @@ solve on both the wrinkled coupon and a pristine baseline and reports:
   wrinkled load history (the ultimate strength);
 - `progressive_pristine_strength_MPa` — the same for the flat baseline;
 - `progressive_knockdown` — their ratio;
-- `progressive_history` — the `(applied_strain, nominal_stress)` samples.
+- `progressive_history` — the `(applied_strain, nominal_stress)` samples;
+- `progressive_status` — how each of the two runs ended (below).
+
+**Check that the two numbers are strengths before using their ratio.**
+`progressive_warnings()` returns what is wrong, in words, and the text
+summary prints it under the numbers; an empty list means both runs are
+fine. Two things can go wrong:
+
+- **The damage iteration did not settle.** At each load increment the
+  solver degrades the elements that fail and solves again, up to ten
+  times. If elements are still failing after the tenth pass, the stress
+  recorded for that increment is not an equilibrium value.
+  `progressive_converged` is `False` when that happens at or before the
+  increment that carried the most. After the peak it is common and does
+  not change the strength, so it is recorded
+  (`progressive_status[run]["unsettled_increments"]`) but not warned
+  about. Use more increments.
+- **The ramp ended before the load peaked.** The "strength" is then the
+  stress at the end of the ramp, not a failure load.
+  `progressive_reached_peak` is `False`. Set `progressive_max_strain`
+  beyond the failure strain.
+
+  This happens by default **in tension**. The automatic ramp runs to
+  1.8 × `Xc / E1`, the compressive failure strain, whatever the loading.
+  For IM7/8552 that is 1.26% strain, and the fibres fail in tension at
+  1.36%, so a unidirectional pristine baseline never fails and its
+  "strength" is 2,160 MPa where `Xt` is 2,326. The knockdown is then too
+  mild: 0.488 against 0.453 with a ramp to 3% on a small unidirectional
+  coupon, and 0.933 against 0.785 on a quasi-isotropic one. For a tension
+  run, set `progressive_max_strain` to about twice `Xt / E1`.
 
 This is the only FE route that carries UD compression *past* first-ply
 failure. Read `progressive_knockdown` against
