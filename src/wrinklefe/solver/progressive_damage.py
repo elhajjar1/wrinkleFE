@@ -293,6 +293,12 @@ class ProgressiveDamageSolver:
         # Per-element matrix/shear modes already ply-discounted (crack-band
         # path only regularises the fibre mode).
         self._matrix_degraded: dict[int, set[str]] = {}
+        # Degraded materials, shared between the elements that degrade
+        # the same way (see ``_discounted``).
+        self._discount_cache: dict[
+            tuple[int, str, bool],
+            tuple[OrthotropicMaterial, OrthotropicMaterial],
+        ] = {}
 
         degraded_families: dict[int, set[str]] = {}
         history: list[tuple[float, float]] = []
@@ -589,15 +595,9 @@ class ProgressiveDamageSolver:
             seen.add(family)
 
             current = mesh.element_material(e, self._ply_material(e))
-            degraded = self._discount.degrade(
-                current,
-                FailureResult(
-                    index=float(elem_max_fi[e]), mode=family,
-                    reserve_factor=1.0 / max(float(elem_max_fi[e]), 1e-12),
-                    criterion_name="progressive",
-                ),
+            override[e] = self._discounted(
+                current, family, float(elem_max_fi[e])
             )
-            override[e] = degraded
             static.assembler.update_element(e)
             n_new += 1
 
@@ -605,6 +605,37 @@ class ProgressiveDamageSolver:
         return n_new, global_max_fi
 
     # ------------------------------------------------------------------
+    def _discounted(
+        self, current: OrthotropicMaterial, family: str, index: float
+    ) -> OrthotropicMaterial:
+        """``current`` after a ply-discount in mode ``family``, shared.
+
+        The discount depends on the material and the mode family only
+        (and on whether the index reached 1 at all), so every element
+        that fails the same way from the same material gets the *same*
+        object.  That matters for speed, not for the numbers: the failure
+        evaluation groups elements by material object, and a new object
+        per failed element made it one LaRC05 call per element.  On a
+        multidirectional laminate, where hundreds of elements fail, each
+        evaluation then took twenty times longer than the solve.
+        """
+        key = (id(current), family, index >= 1.0)
+        cached = self._discount_cache.get(key)
+        if cached is not None:
+            return cached[1]
+        degraded = self._discount.degrade(
+            current,
+            FailureResult(
+                index=index, mode=family,
+                reserve_factor=1.0 / max(index, 1e-12),
+                criterion_name="progressive",
+            ),
+        )
+        # ``current`` is kept alongside so its id stays unique for the
+        # life of the cache.
+        self._discount_cache[key] = (current, degraded)
+        return degraded
+
     def _ply_material(self, elem_idx: int) -> OrthotropicMaterial:
         ply_idx = int(self.mesh.ply_ids[elem_idx])
         return self.laminate.plies[ply_idx].material

@@ -4,6 +4,14 @@
 Runs systematic sweeps over the wrinkle geometry (amplitude, wavelength,
 width and phase) with :class:`~wrinklefe.analysis.WrinkleAnalysis`.
 
+The sweep reports the closed-form (analytical) metrics: the knockdown and
+strength, the maximum and effective angles and the morphology factor.
+None of them depends on a mesh, so each point runs the analytical path and
+a grid takes seconds.  For a sweep of FE results use
+:meth:`WrinkleAnalysis.parametric_sweep
+<wrinklefe.analysis.WrinkleAnalysis.parametric_sweep>` with
+``analytical_only=False``.
+
 As a script::
 
     # Single-parameter sweep
@@ -12,9 +20,6 @@ As a script::
     # Two-parameter sweep
     python -m wrinklefe.sweep.parametric_sweep --sweep amplitude wavelength \\
         --range 0.183 0.549 3 --range 8.0 24.0 3
-
-    # Fine mesh
-    python -m wrinklefe.sweep.parametric_sweep --sweep amplitude --range 0.183 0.549 5 --fine
 """
 
 import argparse
@@ -103,8 +108,10 @@ def _make_config(params, fine_mesh=False):
     A ``phase`` entry (when not ``None``) is plumbed through to
     ``AnalysisConfig.phase`` so phase sweeps actually change the
     dual-wrinkle geometry instead of being silently dropped (issue #49).
+
+    ``fine_mesh`` is accepted and ignored: the sweep reports closed-form
+    metrics, which no mesh setting changes (see :func:`run_sweep`).
     """
-    nx, ny = (50, 20) if fine_mesh else (30, 15)
     phase = params.get('phase')
     return AnalysisConfig(
         amplitude=params['amplitude'],
@@ -112,8 +119,6 @@ def _make_config(params, fine_mesh=False):
         width=params.get('width', DEFAULTS['width']),
         morphology=params.get('morphology', 'stack'),
         phase=None if phase is None else float(phase),
-        nx=nx,
-        ny=ny,
     )
 
 
@@ -138,6 +143,11 @@ def _evaluate_point(swept_params, param_vals, fine_mesh, is_phase_sweep):
     ``ProcessPoolExecutor`` workers (issue #260). Only primitives cross
     the process boundary: the parameter tuple in, the scalar metrics
     dict out.
+
+    Each solve is the analytical path. Every metric this sweep returns is
+    a closed-form result, identical with or without the FE solve, and the
+    FE solve it used to run for each morphology at each point (about 40 s
+    apiece on the 30 x 15 mesh) was discarded.
     """
     params = dict(DEFAULTS)
     for p, v in zip(swept_params, param_vals, strict=True):
@@ -153,7 +163,7 @@ def _evaluate_point(swept_params, param_vals, fine_mesh, is_phase_sweep):
         phase = float(phase_val)
         params['morphology'] = 'stack'  # named phase is overridden anyway
         cfg = _make_config(params, fine_mesh)
-        ar = WrinkleAnalysis(cfg).run()
+        ar = WrinkleAnalysis(cfg).run(analytical_only=True)
         return {
             'custom': {
                 **_result_to_metrics(ar),
@@ -166,7 +176,7 @@ def _evaluate_point(swept_params, param_vals, fine_mesh, is_phase_sweep):
     for morph in MORPHOLOGIES:
         params['morphology'] = morph
         cfg = _make_config(params, fine_mesh)
-        ar = WrinkleAnalysis(cfg).run()
+        ar = WrinkleAnalysis(cfg).run(analytical_only=True)
         point_results[morph] = _result_to_metrics(ar)
     return point_results
 
@@ -225,15 +235,18 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
         ``amplitude``, ``wavelength``, ``width`` and ``phase``.
         Example: {'amplitude': np.linspace(0.183, 0.549, 5)}
     fine_mesh : bool
-        If True, use fine mesh (50x20). Default coarse (30x15).
+        No effect; kept so existing calls still work. The sweep returns
+        closed-form metrics, which do not depend on a mesh, and runs the
+        analytical path. It used to select the mesh of an FE solve whose
+        results were not returned. ``True`` logs a warning.
     n_workers : int
         Number of worker processes for the per-point solves
         (issue #260). ``1`` (default) keeps the sequential in-process
         path; ``0`` uses all CPU cores; ``> 1`` fans the independent
         grid points out over a ``ProcessPoolExecutor``. Results are
-        returned in grid order regardless. Note peak memory scales with
-        ``n_workers`` x the per-solve footprint — size the worker count
-        by available RAM for fine meshes.
+        returned in grid order regardless. Each point is now a
+        millisecond analytical evaluation, so a pool only pays for
+        itself on very large grids.
 
     Returns
     -------
@@ -257,6 +270,12 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
     """
     n_workers = _resolve_n_workers(n_workers)
     _check_sweep_config(sweep_config)
+    if fine_mesh:
+        logger.warning(
+            "fine_mesh has no effect: the sweep returns closed-form "
+            "metrics, which do not depend on a mesh. For FE results use "
+            "WrinkleAnalysis.parametric_sweep(analytical_only=False)."
+        )
     swept_params = sorted(sweep_config.keys())
     is_phase_sweep = 'phase' in sweep_config
 
@@ -498,7 +517,6 @@ Examples:
   python parametric_sweep.py --sweep amplitude --range 0.183 0.549 5
   python parametric_sweep.py --sweep wavelength --range 8.0 24.0 5
   python parametric_sweep.py --sweep amplitude wavelength --range 0.183 0.549 3 --range 8.0 24.0 3
-  python parametric_sweep.py --sweep amplitude --range 0.183 0.549 5 --fine
         """
     )
     parser.add_argument('--sweep', nargs='+', required=True,
@@ -508,7 +526,9 @@ Examples:
                        type=float, metavar=('MIN', 'MAX', 'NUM_POINTS'),
                        help='Range for each swept parameter: min max num_points')
     parser.add_argument('--fine', action='store_true',
-                       help='Use fine mesh (50x20) instead of coarse (30x15)')
+                       help='No effect (kept for compatibility): the sweep '
+                            'reports closed-form metrics, which do not '
+                            'depend on a mesh')
     parser.add_argument('--output-dir', default='./sweep_output/',
                        help='Output directory for results and plots')
     parser.add_argument('--no-plots', action='store_true',

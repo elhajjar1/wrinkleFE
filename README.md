@@ -415,6 +415,8 @@ config = AnalysisConfig(
     amplitude=0.366, wavelength=16.0, width=12.0,
     morphology="graded", loading="compression",
     material=lib.get("AC318_S6C10"),
+    angles=[0.0] * 12,                              # unidirectional, 12 plies
+    nx=16, ny=2,                                    # coarse mesh: about 10 s
     enable_resin_pocket=True,                       # graded epoxy lens at the crest
     resin_pocket_material=lib.get("EPOXY_S6C10"),   # default if left None
     enable_progressive_damage=True,                 # load-step to ultimate
@@ -423,6 +425,11 @@ config = AnalysisConfig(
 result = WrinkleAnalysis(config).run()
 print(result.progressive_knockdown, result.progressive_strength_MPa)
 ```
+
+Leave `angles` out and the default 24-ply quasi-isotropic laminate is
+analysed instead. That runs too, but many more elements fail and each
+load step is solved again until no new one does, so it takes several
+minutes (about 4.5 at 15 increments on the default mesh).
 
 ### Tool-flat surfaces & surface resin pockets (FE)
 
@@ -729,6 +736,12 @@ save_sweep_results(sweep, "./sweep_output/")
 plot_sweep_results(sweep, "./sweep_output/")
 ```
 
+`run_sweep` reports the closed-form metrics (knockdown, strength, angles,
+morphology factor) for the stack, convex and concave morphologies at each
+grid point, so the 3 × 3 grid above takes about a second. For a sweep of
+FE results use `WrinkleAnalysis.parametric_sweep` with
+`analytical_only=False`.
+
 ### Command line
 
 ```bash
@@ -779,8 +792,11 @@ wrinklefe analyze --gate li2025-vacbag --morphology uniform \
 # Off-mid-plane wrinkle position (fraction of thickness, in [0, 1])
 wrinklefe analyze --morphology graded --wrinkle-z-position 0.7
 
-# Crest resin pocket + progressive-damage ultimate strength (FE)
-wrinklefe analyze --resin-pocket --progressive --increments 15
+# Crest resin pocket + progressive-damage ultimate strength (FE).
+# Unidirectional and coarse, about 10 s; the default 24-ply
+# quasi-isotropic laminate takes several minutes.
+wrinklefe analyze --resin-pocket --progressive --increments 15 \
+    --angles "[0]_12" --nx 16 --ny 2
 
 # Surface resin pockets under a tool-flat surface (FE)
 wrinklefe analyze --surface-resin-pockets --surface-pocket-side both
