@@ -1,6 +1,18 @@
 """Mixed-Mode Bending (MMB) experimental validation, MMR = 75 %,
 against NASA/TM-2020-220498 Section 4.16.
 
+**Regression check, not validation evidence** (December 2026). This test
+does not reproduce the NASA mixed-mode bending test. The ASTM D6671
+lever fixture is not published in the TM, so the specimen is driven by a
+hand-calibrated ratio of opening to midspan displacement instead of by
+the lever; the TM's displacement axis is a laser reading near the lever
+pivot, not the specimen's deflection; and the predicted peak loads are
+off by +75 % (MMR 25 %) and -51 % (MMR 75 %). The match at MMR 50 %
+(-2 %) is not evidence on its own. The test is kept to catch changes in
+the cohesive-zone solver (crack-tip mode mixity, damage propagation) and
+no longer draws a comparison figure. See ``docs/internal/VALIDATION.md``,
+"Mixed-mode bending: attempted, not matched".
+
 Mostly-mode-II companion to ``test_mmb_50_experimental_validation.py``
 (B = 0.50) and the pure-mode tests ``test_dcb_experimental_validation``
 (mode I), ``test_enf_experimental_validation`` (mode II, 3-point bend),
@@ -274,7 +286,7 @@ run before any assertion fires:
 
 Anti-goals
 ----------
-- No solver / element / mesh changes -- only a test file + a plot.
+- No solver / element / mesh changes -- only a test file.
 - Tolerances NOT loosened to fit; if metrics don't pass the test
   xfails with a documented reason rather than relaxing the bands.
 - Fixed 200 equal increments -- no adaptive sub-stepping.
@@ -294,28 +306,21 @@ Polymer Matrix Composites.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
-import matplotlib
+import numpy as np
+import pytest
 
-matplotlib.use("Agg")  # non-interactive backend for CI/test runs.
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pytest  # noqa: E402
-
-from wrinklefe.core.cohesive_mesh import insert_cohesive_interface  # noqa: E402
-from wrinklefe.core.laminate import Laminate, Ply  # noqa: E402
-from wrinklefe.core.material import MaterialLibrary  # noqa: E402
-from wrinklefe.core.mesh import MeshData, WrinkleMesh  # noqa: E402
-from wrinklefe.elements.cohesive8 import (  # noqa: E402
+from wrinklefe.core.cohesive_mesh import insert_cohesive_interface
+from wrinklefe.core.laminate import Laminate, Ply
+from wrinklefe.core.material import MaterialLibrary
+from wrinklefe.core.mesh import MeshData, WrinkleMesh
+from wrinklefe.elements.cohesive8 import (
     CohesiveProperties,
     CohesiveState,
 )
-from wrinklefe.solver.assembler import GlobalAssembler  # noqa: E402
-from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler  # noqa: E402
-from wrinklefe.solver.nonlinear import NewtonRaphsonSolver  # noqa: E402
-
-from ._figure_output import validation_figure_path
+from wrinklefe.solver.assembler import GlobalAssembler
+from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler
+from wrinklefe.solver.nonlinear import NewtonRaphsonSolver
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
@@ -836,144 +841,6 @@ def _drive_mmb_fixed(
 
 
 # ----------------------------------------------------------------------
-# Plot helper
-# ----------------------------------------------------------------------
-
-
-def _save_comparison_plot(
-    result: dict,
-    out_path: Path,
-) -> None:
-    """Write the predicted-vs-experimental P-delta comparison plot."""
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    cd = result["delta_II"]
-    cP = result["P"]
-    # Two reference markers on the FE curve:
-    #   * max(P) over the ramp (raw maximum -- displacement-controlled)
-    #   * P at first full element failure (the FE analogue of the
-    #     experimental unstable-propagation point; this is the
-    #     load asserted by metric (1) in the 75 % MMR test).
-    i_max = int(np.argmax(cP))
-    P_max = float(cP[i_max])
-    delta_at_max = float(cd[i_max])
-    i_ff = int(result["i_first_full_fail"])
-    if i_ff > 0:
-        P_ff = float(cP[i_ff])
-        delta_ff = float(cd[i_ff])
-    else:
-        P_ff = P_max
-        delta_ff = delta_at_max
-
-    fig, ax = plt.subplots(figsize=(7.5, 5.5))
-
-    # Experimental loading branch from NASA TM Figure 40.
-    # The digitised list includes the sharp post-peak drop as its last
-    # point; we plot the loading branch (everything up to and
-    # including the peak) as a solid line + markers and the post-peak
-    # drop as a short dotted line so the figure communicates the
-    # unstable propagation that Section 4.16.2 reports.
-    exp_arr = np.asarray(EXPERIMENTAL_MMB_75_PD, dtype=float)
-    # Index of the peak in the digitised list (the row with the maximum
-    # load -- the post-peak drop sits AFTER it in the list).
-    i_peak_exp = int(np.argmax(exp_arr[:, 1]))
-    exp_delta_load = exp_arr[: i_peak_exp + 1, 0]
-    exp_P_load = exp_arr[: i_peak_exp + 1, 1]
-    exp_delta_drop = exp_arr[i_peak_exp:, 0]
-    exp_P_drop = exp_arr[i_peak_exp:, 1]
-    # Limit x-axis to roughly twice the FE first-fail delta to keep the
-    # interesting region readable; the post-peak ramp continues but is
-    # not directly comparable to the experimental data.
-    x_upper_fe = 2.0 * max(delta_ff, 0.1)
-    x_max = max(x_upper_fe, float(exp_arr[:, 0].max())) * 1.05
-
-    ax.fill_between(
-        exp_delta_load, 0.9 * exp_P_load, 1.1 * exp_P_load,
-        color="tab:orange", alpha=0.18,
-        label="Experimental scatter band ($\\pm$10 %)",
-    )
-    ax.plot(
-        exp_delta_load, exp_P_load,
-        linestyle="--", color="tab:orange", linewidth=2.0,
-        marker="o", markersize=4,
-        label=(
-            f"Experimental P-$\\delta$ (NASA/TM-2020-220498 §4.16, "
-            f"MMR=75 %, $P_\\mathrm{{peak}}$ $\\approx$ "
-            f"{EXPERIMENTAL_MMB_75_P_PEAK_N:.0f} N)"
-        ),
-    )
-    # Sharp post-peak drop (unstable propagation; Section 4.16.2).
-    ax.plot(
-        exp_delta_drop, exp_P_drop,
-        linestyle=":", color="tab:orange", linewidth=1.5,
-        marker="o", markersize=4, alpha=0.7,
-        label="Experimental post-peak drop (unstable)",
-    )
-
-    # Predicted curve
-    ax.plot(
-        cd, cP,
-        linestyle="-", color="tab:blue", linewidth=2.0,
-        label=(
-            f"FE prediction (CZM, $\\tau_\\max$ = {TAU_MAX:.0f} MPa, "
-            f"$\\delta_I/\\delta_{{II}}$ = {DELTA_RATIO_OPENING:.2f})"
-        ),
-    )
-
-    # Annotation: peak (= first full failure) and max-over-ramp markers
-    ax.axvline(
-        delta_ff, color="tab:blue", linestyle=":", linewidth=1.2,
-        alpha=0.7,
-    )
-    ax.plot(
-        [delta_ff], [P_ff],
-        marker="o", color="tab:blue", markersize=8, zorder=5,
-        label="FE peak (first $d>0.99$)",
-    )
-    ax.annotate(
-        f"FE peak (first d>0.99): {P_ff:.1f} N\n"
-        f"@ $\\delta_{{II}}$ = {delta_ff:.2f} mm",
-        xy=(delta_ff, P_ff),
-        xytext=(max(0.2, delta_ff + 0.4), P_ff + 60.0),
-        fontsize=9,
-        arrowprops=dict(arrowstyle="->", color="black", lw=1.0),
-    )
-    if i_ff > 0 and i_max != i_ff:
-        ax.plot(
-            [delta_at_max], [P_max],
-            marker="x", color="tab:gray", markersize=8, zorder=5,
-            label="FE max(P) over ramp (context)",
-        )
-
-    ax.set_xlabel(
-        "Midspan downward displacement, $\\delta_{II}$ [mm]  "
-        "(NOTE: experimental axis is laser-extensometer reading -- "
-        "see docstring)"
-    )
-    ax.set_ylabel("Total lever load, $P = |P_I| + |P_{II}|$ [N]")
-    ax.set_title(
-        "NASA/TM-2020-220498 MMB 75 % MMR — Predicted vs Experimental\n"
-        f"IM7/8552, h$_\\mathrm{{arm}}$ = {H_ARM:.2f} mm (calibrated), "
-        f"a$_0$ = {A0_FROM_LEFT_SUPPORT:.1f} mm, "
-        f"G$_c$(0.75) = {EXPERIMENTAL_MMB_75_GC_NMM:.3f} N/mm (exp), "
-        f"$\\delta_I/\\delta_{{II}}$ = {DELTA_RATIO_OPENING:.1f}"
-    )
-    ax.set_xlim(0.0, x_max)
-    # y-axis cap: enough headroom above FE peak (= first-full-fail
-    # value, the assertion target) and exp peak, but not so high that
-    # the post-peak FE excursion stretches the plot off-screen.
-    y_ref = max(P_ff, EXPERIMENTAL_MMB_75_P_PEAK_N)
-    y_top = min(1.5 * y_ref, float(cP.max()) * 1.05) if cP.max() > y_ref else y_ref * 1.30
-    y_top = max(y_top, y_ref * 1.20)
-    ax.set_ylim(0.0, y_top)
-    ax.grid(True, linestyle=":", alpha=0.5)
-    ax.legend(loc="lower right", framealpha=0.92)
-    fig.tight_layout()
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
-
-
-# ----------------------------------------------------------------------
 # The validation test
 # ----------------------------------------------------------------------
 
@@ -1107,11 +974,6 @@ def test_mmb_75_experimental_validation_nasa_tm():
     lambda_cz_II = MAT.E1 * GIIC_MEASURED / (TAU_MAX ** 2)
     bonded_length = L_TOTAL - FEP_END_X
 
-    # Write the plot regardless of assertion outcomes -- user-facing
-    # deliverable.
-    out_path = validation_figure_path("phase7_mmb_75_validation.png")
-    _save_comparison_plot(res, out_path)
-
     print(
         f"\nPhase 7 MMB 75 % validation (NX={NX}, tau_max={TAU_MAX:.1f} MPa, "
         f"GIc={GIC_MEASURED:.3f}, GIIc={GIIC_MEASURED:.3f} N/mm, "
@@ -1140,11 +1002,8 @@ def test_mmb_75_experimental_validation_nasa_tm():
         f"  lambda_cz_I   = {lambda_cz_I:.2f} mm, "
         f"lambda_cz_II = {lambda_cz_II:.2f} mm "
         f"(bonded length = {bonded_length:.2f} mm)\n"
-        f"  Newton failures = {res['n_fails']} / {N_INCREMENTS} increments\n"
-        f"  Plot: {out_path}"
+        f"  Newton failures = {res['n_fails']} / {N_INCREMENTS} increments"
     )
-
-    assert out_path.is_file(), f"Comparison plot was not written to {out_path}"
 
     # ------------------------------------------------------------------
     # Assertions (NO initial-slope assertion per the spec instruction
