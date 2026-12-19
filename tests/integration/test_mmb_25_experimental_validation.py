@@ -147,7 +147,6 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")  # non-interactive backend for CI/test runs.
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
@@ -164,6 +163,7 @@ from wrinklefe.solver.boundary import BoundaryCondition, BoundaryHandler  # noqa
 from wrinklefe.solver.nonlinear import NewtonRaphsonSolver  # noqa: E402
 
 from ._figure_output import validation_figure_path
+from ._mmb_figure import MmbFigureSpec, save_mmb_figure
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
@@ -630,114 +630,26 @@ def _drive_mmb_fixed(
 # ----------------------------------------------------------------------
 
 
-def _save_comparison_plot(
-    result: dict,
-    out_path: Path,
-) -> None:
+_FIGURE_SPEC = MmbFigureSpec(
+    mmr_pct=25,
+    experimental_pd=EXPERIMENTAL_MMB_25_PD,
+    experimental_peak_n=EXPERIMENTAL_MMB_25_P_PEAK_N,
+    gc_nmm=EXPERIMENTAL_MMB_25_GC_NMM,
+    tau_max=TAU_MAX,
+    delta_ratio=DELTA_RATIO_OPENING,
+    h_arm=H_ARM,
+    a0=A0_FROM_LEFT_SUPPORT,
+    first_peak=True,
+)
+
+
+def _save_comparison_plot(result: dict, out_path: Path) -> None:
     """Write the predicted-vs-experimental P-delta comparison plot.
 
-    Same structure as the 50 % MMB plot; only labels / experimental
-    data array / title differ.
+    The figure is drawn by ``_mmb_figure.py``, shared by the three MMB
+    tests.
     """
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    cd = result["delta_II"]
-    cP = result["P"]
-    i_max = int(np.argmax(cP))
-    P_max = float(cP[i_max])
-    delta_at_max = float(cd[i_max])
-    i_ff = int(result["i_first_full_fail"])
-    if i_ff > 0:
-        P_ff = float(cP[i_ff])
-        delta_ff = float(cd[i_ff])
-    else:
-        P_ff = P_max
-        delta_ff = delta_at_max
-
-    fig, ax = plt.subplots(figsize=(7.5, 5.5))
-
-    # Experimental P-delta from NASA TM Figure 38.
-    exp_arr = np.asarray(EXPERIMENTAL_MMB_25_PD, dtype=float)
-    exp_delta = exp_arr[:, 0]
-    exp_P = exp_arr[:, 1]
-    x_upper_fe = 2.0 * max(delta_ff, 0.1)
-    x_max = max(x_upper_fe, float(exp_delta[-1])) * 1.05
-
-    ax.fill_between(
-        exp_delta, 0.9 * exp_P, 1.1 * exp_P,
-        color="tab:orange", alpha=0.18,
-        label="Experimental scatter band ($\\pm$10 %)",
-    )
-    ax.plot(
-        exp_delta, exp_P,
-        linestyle="--", color="tab:orange", linewidth=2.0,
-        marker="o", markersize=4,
-        label=(
-            f"Experimental P-$\\delta$ (NASA/TM-2020-220498 §4.16, "
-            f"MMR=25 %, first peak "
-            f"$P_\\mathrm{{peak}}$ $\\approx$ "
-            f"{EXPERIMENTAL_MMB_25_P_PEAK_N:.0f} N)"
-        ),
-    )
-
-    # Predicted curve.
-    ax.plot(
-        cd, cP,
-        linestyle="-", color="tab:blue", linewidth=2.0,
-        label=(
-            f"FE prediction (CZM, $\\tau_\\max$ = {TAU_MAX:.0f} MPa, "
-            f"$\\delta_I/\\delta_{{II}}$ = {DELTA_RATIO_OPENING:.2f})"
-        ),
-    )
-
-    # Annotation: peak (= first full failure) and max-over-ramp markers.
-    ax.axvline(
-        delta_ff, color="tab:blue", linestyle=":", linewidth=1.2,
-        alpha=0.7,
-    )
-    ax.plot(
-        [delta_ff], [P_ff],
-        marker="o", color="tab:blue", markersize=8, zorder=5,
-        label="FE peak (first $d>0.99$)",
-    )
-    ax.annotate(
-        f"FE peak (first d>0.99): {P_ff:.1f} N\n"
-        f"@ $\\delta_{{II}}$ = {delta_ff:.2f} mm",
-        xy=(delta_ff, P_ff),
-        xytext=(max(0.2, delta_ff + 0.4), P_ff + 40.0),
-        fontsize=9,
-        arrowprops=dict(arrowstyle="->", color="black", lw=1.0),
-    )
-    if i_ff > 0 and i_max != i_ff:
-        ax.plot(
-            [delta_at_max], [P_max],
-            marker="x", color="tab:gray", markersize=8, zorder=5,
-            label="FE max(P) over ramp (context)",
-        )
-
-    ax.set_xlabel(
-        "Midspan downward displacement, $\\delta_{II}$ [mm]  "
-        "(NOTE: experimental axis is laser-extensometer reading -- "
-        "see docstring)"
-    )
-    ax.set_ylabel("Total lever load, $P = |P_I| + |P_{II}|$ [N]")
-    ax.set_title(
-        "NASA/TM-2020-220498 MMB 25 % MMR — Predicted vs Experimental\n"
-        f"IM7/8552, h$_\\mathrm{{arm}}$ = {H_ARM:.2f} mm (calibrated), "
-        f"a$_0$ = {A0_FROM_LEFT_SUPPORT:.1f} mm, "
-        f"G$_c$(0.25) = {EXPERIMENTAL_MMB_25_GC_NMM:.3f} N/mm (exp), "
-        f"$\\delta_I/\\delta_{{II}}$ = {DELTA_RATIO_OPENING:.1f}"
-    )
-    ax.set_xlim(0.0, x_max)
-    y_ref = max(P_ff, EXPERIMENTAL_MMB_25_P_PEAK_N)
-    y_top = min(1.5 * y_ref, float(cP.max()) * 1.05) if cP.max() > y_ref else y_ref * 1.30
-    y_top = max(y_top, y_ref * 1.20)
-    ax.set_ylim(0.0, y_top)
-    ax.grid(True, linestyle=":", alpha=0.5)
-    ax.legend(loc="lower right", framealpha=0.92)
-    fig.tight_layout()
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
+    save_mmb_figure(result, _FIGURE_SPEC, out_path)
 
 
 # ----------------------------------------------------------------------

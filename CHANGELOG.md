@@ -367,6 +367,22 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Validation — **the three mixed-mode bending (MMB) figures hide no data
+  and fit on the page.** `figures/phase7_mmb_25_validation.png`,
+  `_50_` and `_75_` put the legend inside the plot, over the start of the
+  test curve, and their title and x-axis label each ran off the figure's
+  edges. The FE peak's value was a text box beside the point, which on
+  the 75% figure lay on the FE curve.
+  - The legend is now under the plot, and the title and the axis label
+    are broken into lines that fit. The FE peak's value is in its legend
+    entry, and so is the largest load over the ramp, with a note when it
+    is above the plotted range (all three cases).
+  - The curves, the axis limits and the numbers are unchanged. The three
+    tests drew the figure from three copies of one function; it is now
+    one, in `tests/integration/_mmb_figure.py`.
+  - `tests/integration/test_mmb_figure_layout.py` (58, fast) checks on
+    synthetic results that no text covers the data or leaves the figure,
+    and that the axis limits follow the formula the tests always used.
 - Validation — **the modulus figure and its table are current again, and
   the figure hides no points.** `validation/fig_modulus_validation.png`
   had not been regenerated since August.
