@@ -83,6 +83,42 @@ def _end_strain(cfg: AnalysisConfig, laminate: Laminate) -> float:
     return float(cfg.applied_strain) + _free_thermal_strain(cfg, laminate)
 
 
+#: The automatic progressive-damage ramp ends at this multiple of the
+#: fibre failure strain, so the ramp brackets the peak load.
+_PROGRESSIVE_RAMP_FACTOR = 1.8
+
+
+def _progressive_ramp_strain(cfg: AnalysisConfig, laminate: Laminate) -> float:
+    """Signed strain at which the progressive-damage ramp ends.
+
+    ``progressive_max_strain`` when the config sets it.  Otherwise 1.8
+    times the fibre failure strain of the first ply's material **in the
+    direction of loading**: ``Xt / E1`` in tension, ``Xc / E1`` in
+    compression.  The sign follows ``applied_strain``.
+
+    Before issue #531 the compressive failure strain was used whatever
+    the loading.  ``Xt / E1`` is usually the larger of the two (1.36 %
+    against 0.70 % for IM7/8552), so a tension ramp ended at 1.26 %
+    strain, before the fibres failed: a pristine baseline never failed
+    and its "strength" was the stress at the end of the ramp.
+
+    The pipeline and ``validation/size_aware_fe_study.py`` both size
+    their ramp with this function, so the study cannot drift from what
+    an analysis runs.
+    """
+    tension = cfg.applied_strain > 0
+    if cfg.progressive_max_strain is not None:
+        target = float(cfg.progressive_max_strain)
+    else:
+        mat0 = laminate.plies[0].material
+        # Failure strain first, then the factor: the order the pipeline
+        # has always used, so a compression ramp is the same number to
+        # the last bit.
+        eps_f = (mat0.Xt if tension else mat0.Xc) / mat0.E1
+        target = _PROGRESSIVE_RAMP_FACTOR * eps_f
+    return abs(target) if tension else -abs(target)
+
+
 def _mechanical_bcs(
     cfg: AnalysisConfig, mesh: MeshData, laminate: Laminate
 ) -> list:

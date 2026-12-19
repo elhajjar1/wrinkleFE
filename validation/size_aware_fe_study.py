@@ -11,8 +11,10 @@ head-to-head matrix of ``strength_error_summary.py``:
 * **(a) progressive peak** -- the peak carried stress of the ply-discount
   :class:`~wrinklefe.solver.progressive_damage.ProgressiveDamageSolver`,
   run exactly as ``AnalysisConfig.enable_progressive_damage`` runs it
-  (ramp to 1.8 x the 0-deg ply's ``Xc / E1``, its increment count and
-  residual stiffness), over the same solver's pristine flat coupon.
+  (the same ramp, to 1.8 x the fibre failure strain in the direction of
+  loading -- ``Xt / E1`` in tension, ``Xc / E1`` in compression -- with
+  its increment count and residual stiffness), over the same solver's
+  pristine flat coupon.
 * **(b) CZM initiation** -- the carried stress at which the first point of
   any ply interface in the gauge section (more than one laminate thickness
   from both loaded ends, issue #465) reaches its mixed-mode interlaminar
@@ -236,23 +238,28 @@ class Cache:
 
 def _progressive_peak(mesh, laminate, cfg) -> dict:
     """Ply-discount progressive peak, as ``_run_progressive_path`` runs it."""
+    from wrinklefe.analysis import (
+        _free_thermal_strain,
+        _progressive_ramp_strain,
+    )
     from wrinklefe.solver.progressive_damage import ProgressiveDamageSolver
 
-    mat0 = laminate.plies[0].material
-    target = (float(cfg.progressive_max_strain)
-              if cfg.progressive_max_strain is not None
-              else 1.8 * mat0.Xc / mat0.E1)
-    sign = -1.0 if cfg.applied_strain <= 0 else 1.0
+    # The ramp the analysis itself would run for this configuration.
+    applied = _progressive_ramp_strain(cfg, laminate)
     t0 = time.time()
     res = ProgressiveDamageSolver(
-        mesh, laminate, applied_strain=sign * abs(target),
+        mesh, laminate, applied_strain=applied,
         n_increments=cfg.progressive_n_increments,
         residual_factor=cfg.progressive_residual_factor,
         solver=cfg.solver, delta_T=cfg.delta_T,
+        thermal_end_strain=_free_thermal_strain(cfg, laminate),
     ).solve()
     return {"peak_MPa": float(res.peak_stress),
             "n_failed": int(res.n_failed_elements),
             "converged": bool(res.converged),
+            # False: the load was still rising when the ramp ended, so
+            # ``peak_MPa`` is the stress at the end of the ramp.
+            "reached_peak": bool(res.reached_peak),
             "history": [[float(e), float(s)] for e, s in res.history],
             "seconds": round(time.time() - t0, 1)}
 
@@ -559,6 +566,7 @@ def ledger_section(all_cases: list[Case], cache: Cache) -> dict:
                 "progressive_peak": _round(p["(a) prog. peak"]),
                 "progressive_peak_MPa": _round(prog.get("peak_MPa")),
                 "progressive_converged": prog.get("converged"),
+                "progressive_reached_peak": prog.get("reached_peak"),
                 "czm_initiation": _round(p["(b) CZM init."]),
                 "czm_initiation_MPa": _round(init.get("sigma_MPa")),
             })

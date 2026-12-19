@@ -110,6 +110,21 @@ class ProgressiveDamageResult:
         default_factory=dict
     )
 
+    @property
+    def reached_peak(self) -> bool:
+        """Whether the load came down before the ramp ended.
+
+        ``peak_stress`` is the larger of the first-failure load and the
+        largest stress any increment carried.  If it is no more than the
+        last increment's stress, the load was still rising when the ramp
+        ended: ``peak_stress`` is then the stress at the end of the ramp,
+        not a strength, and it depends on where the ramp ends.
+        """
+        if not self.history:
+            return False
+        last = self.history[-1][1]
+        return self.peak_stress > last * (1.0 + 1.0e-9)
+
 
 class ProgressiveDamageSolver:
     """Load-stepping ply-discount progressive-damage solver.

@@ -763,8 +763,9 @@ class AnalysisConfig:
     progressive_n_increments: int = 15
     progressive_residual_factor: float = 0.1
     # Target nominal strain magnitude for the load-stepping ramp.  ``None``
-    # auto-sizes it to ~1.8x the fibre failure strain (Xc / E1) so the
-    # ramp brackets the peak load.  Must be > 0 when set.
+    # auto-sizes it to 1.8x the fibre failure strain in the direction of
+    # loading (Xt / E1 in tension, Xc / E1 in compression) so the ramp
+    # brackets the peak load.  Must be > 0 when set.
     progressive_max_strain: float | None = None
 
     # ------------------------------------------------------------------

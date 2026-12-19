@@ -68,11 +68,13 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
 )
 from wrinklefe.analysis._analytical_path import _AnalyticalPathMixin  # noqa: F401
 from wrinklefe.analysis._common import (  # noqa: F401
+    _PROGRESSIVE_RAMP_FACTOR,
     _AnalysisPart,
     _end_strain,
     _free_thermal_strain,
     _iterative_solver_kwargs,
     _mechanical_bcs,
+    _progressive_ramp_strain,
     _reaction_solve_duplicates_mechanical,
 )
 from wrinklefe.analysis._config import (  # noqa: F401

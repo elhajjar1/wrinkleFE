@@ -33,6 +33,7 @@ from wrinklefe.analysis._common import (
     _free_thermal_strain,
     _iterative_solver_kwargs,
     _mechanical_bcs,
+    _progressive_ramp_strain,
     _reaction_solve_duplicates_mechanical,
 )
 from wrinklefe.analysis._config import (
@@ -666,16 +667,10 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         )
 
         cfg = self.config
-        # Auto-size the strain ramp to bracket fibre failure (~1.8x the
-        # compressive failure strain Xc / E1 of the 0-degree material).
-        if cfg.progressive_max_strain is not None:
-            target = float(cfg.progressive_max_strain)
-        else:
-            mat0 = laminate.plies[0].material
-            eps_f = mat0.Xc / mat0.E1
-            target = 1.8 * eps_f
-        sign = -1.0 if cfg.applied_strain <= 0 else 1.0
-        applied = sign * abs(target)
+        # The ramp brackets fibre failure in the direction of loading
+        # (1.8x Xt / E1 in tension, Xc / E1 in compression) unless the
+        # config sets its end.
+        applied = _progressive_ramp_strain(cfg, laminate)
 
         def _run(m: MeshData) -> ProgressiveDamageResult:
             return ProgressiveDamageSolver(
@@ -701,7 +696,6 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
 
         def _status(run: ProgressiveDamageResult) -> dict:
             stresses = [stress for _strain, stress in run.history]
-            last = stresses[-1] if stresses else 0.0
             # The increment that carried the most (1-based).
             peak_increment = (
                 1 + max(range(len(stresses)), key=stresses.__getitem__)
@@ -718,12 +712,9 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                     peak_increment is None or i <= peak_increment
                     for i in unsettled
                 ),
-                # The peak is the larger of the first-failure load and
-                # the largest carried stress.  If it is no more than the
-                # last sample, the load never came down: the ramp ended
+                # False when the load never came down: the ramp ended
                 # before the coupon failed.
-                "reached_peak": bool(stresses)
-                and run.peak_stress > last * (1.0 + 1.0e-9),
+                "reached_peak": run.reached_peak,
                 "failed_at_increment": run.failed_at_increment,
                 "n_failed_elements": int(run.n_failed_elements),
             }

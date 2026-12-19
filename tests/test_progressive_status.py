@@ -9,11 +9,11 @@ strength, and neither was reported:
   (``ProgressiveDamageResult.converged``) and the analysis dropped it;
 - the load can still be rising when the strain ramp ends, in which case
   the "strength" is the stress at the end of the ramp.  A unidirectional
-  IM7/8552 baseline in tension is the standing example: the automatic ramp
-  stops at 1.26 % strain and the fibres fail at 1.36 %.
+  IM7/8552 baseline in tension was the standing example until issue #531:
+  the automatic ramp stopped at 1.26 % strain and the fibres fail at
+  1.36 %.  A ``progressive_max_strain`` set too short still does it.
 
-Both now reach the result, the text summary, the JSON and the NCR
-summary.  No number changes.
+Both reach the result, the text summary, the JSON and the NCR summary.
 """
 
 from __future__ import annotations
@@ -304,11 +304,14 @@ class TestEndToEnd:
             assert run["settled_through_peak"] is True
         assert result.progressive_warnings() == []
 
-    def test_a_tension_baseline_that_never_fails_is_reported(self, caplog):
-        """The ramp is sized from the compressive allowable, so in tension
-        it ends before the fibres fail."""
+    def test_a_baseline_that_never_fails_is_reported(self, caplog):
+        """A ramp that ends before the fibres fail: 1.26 % strain, where
+        the automatic tension ramp ended before issue #531."""
+        material = MaterialLibrary().get("IM7_8552")
+        ramp_end = 1.8 * material.Xc / material.E1
+        assert ramp_end < material.Xt / material.E1
         with caplog.at_level(logging.WARNING, logger="wrinklefe.analysis"):
-            result = _run("tension")
+            result = _run("tension", progressive_max_strain=ramp_end)
         pristine = result.progressive_status["pristine"]
         assert pristine["reached_peak"] is False
         assert pristine["failed_at_increment"] is None
@@ -320,15 +323,15 @@ class TestEndToEnd:
             for r in caplog.records
         )
         # the "strength" is the stress at the end of the ramp
-        material = MaterialLibrary().get("IM7_8552")
-        ramp_end = 1.8 * material.Xc / material.E1
         assert result.progressive_pristine_strength_MPa == pytest.approx(
             material.E1 * ramp_end, rel=0.02
         )
         assert result.progressive_pristine_strength_MPa < material.Xt
 
-    def test_a_longer_ramp_clears_it(self):
-        result = _run("tension", progressive_max_strain=0.03)
+    def test_the_automatic_tension_ramp_reaches_the_peak(self):
+        """Issue #531: sized from ``Xt / E1``, the ramp passes the fibre
+        failure strain, so the baseline fails and reports ``Xt``."""
+        result = _run("tension")
         assert result.progressive_reached_peak is True
         assert result.progressive_warnings() == []
         material = MaterialLibrary().get("IM7_8552")

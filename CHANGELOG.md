@@ -37,14 +37,9 @@ version produced a given file.
   `ProgressiveDamageResult` gains `unsettled_increments`. No number
   changes.
 
-  **Known limitation this exposes, not yet changed (issue #531).** The
-  automatic ramp
-  runs to 1.8 × `Xc / E1` whatever the loading, so in tension it ends
-  before the fibres fail (IM7/8552: 1.26% against 1.36%). A tension
-  baseline then never fails, and the knockdown is too mild: 0.488 against
-  0.453 with a ramp to 3% on a small unidirectional coupon, 0.933 against
-  0.785 on a quasi-isotropic one. Such a run now carries the warning; set
-  `progressive_max_strain` for tension.
+  The first thing this exposed was the automatic ramp in tension, which
+  ended before the fibres failed. That is fixed (issue #531, under
+  Numerical results below).
 - CLI — **`python -m wrinklefe` runs the command-line interface.** It is
   the same entry point as the `wrinklefe` script, for when the script
   directory is not on `PATH`. It used to fail with "No module named
@@ -813,6 +808,50 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- Progressive damage — **the automatic ramp in tension is sized from the
+  tensile failure strain** (issue #531). Every tension run with
+  `enable_progressive_damage` and no `progressive_max_strain` changes.
+  Compression runs do not: their ramp is the same number to the last bit.
+  - **Before.** The ramp ran to 1.8 × `Xc / E1` whatever the loading.
+    For IM7/8552 that is 1.26% strain, and the fibres fail in tension at
+    1.36%. A pristine baseline in tension never failed: its "strength"
+    was the stress at the end of the ramp.
+  - **Now.** 1.8 × `Xt / E1` in tension (2.44% for IM7/8552), 1.8 ×
+    `Xc / E1` in compression. `progressive_max_strain`, when set, still
+    decides.
+  - **Unidirectional.** Small IM7/8552 coupon: pristine 2,160.0 MPa
+    before, 2,326.0 (`Xt`) after; knockdown 0.488 before, 0.453 after.
+    The old value was unsafe by 8%.
+  - **Multidirectional.** The same number of increments now covers a
+    longer ramp, so the steps are coarser, and in tension the result
+    depends on them. Small quasi-isotropic coupon, 16 increments:
+    wrinkled 532.7 MPa and pristine 574.7 before, 479.6 and 556.4 after;
+    knockdown 0.927 before, 0.862 after. Between 8 and 96 increments the
+    new ramp gives 0.86 to 0.98 with no trend (compression: 0.925 to
+    0.929). Use more increments in tension and check that the answer
+    holds; the results guide says so.
+  - **A wrinkled coupon in tension may have no peak at all.** Failed
+    elements keep a residual stiffness, so the load can go on rising to
+    the end of any ramp. The reported number is then the stress where
+    the ramp stopped, it moves with the ramp, and the run carries the
+    warning.
+  - **Validation ledger: Dataset M re-pinned** (`size_aware_fe`, the
+    only tension set in that study). Its six progressive values rose
+    from 257.0–710.3 MPa to 306.3–935.5, because the ramp for
+    T700GC/2510 now ends at 3.13% strain, not 2.08%. Against the
+    measured damage onset: +129.0% mean, worst +315.0% (was +84.0%,
+    +226.8%), all 12 unsafe before and after. On 10 of the 12 the load
+    was still rising when the ramp ended, which each row now records
+    (`progressive_reached_peak`). `FE_STRENGTH_CAVEAT` says "about
+    315%" where it said "about 225%", and says that figure moves with
+    the ramp. No other dataset's pin moved.
+  - `PROGRESSIVE_DAMAGE_CAVEAT`, shown beside every progressive number,
+    now says that its calibration is in compression and that in tension
+    the result is not validated as a strength, for the two reasons
+    above. Both are open (issue #533).
+  - The pipeline and `validation/size_aware_fe_study.py` size the ramp
+    with one function, `wrinklefe.analysis._progressive_ramp_strain`.
+    `ProgressiveDamageResult.reached_peak` is new.
 - Progressive damage — **a failure inside the first load increment is
   interpolated.** The reported ultimate strength is the larger of the
   first-failure load, interpolated to where the failure index reaches 1,
