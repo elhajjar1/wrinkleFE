@@ -367,6 +367,27 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- Validation — **the modulus figure and its table are current again, and
+  the figure hides no points.** `validation/fig_modulus_validation.png`
+  had not been regenerated since August.
+  - Its FE points had moved since: FE mean absolute error is 7.2%, 10.5%
+    and 5.7% for Datasets F, E and G, where the figure and the table in
+    `docs/internal/VALIDATION.md` still showed 6.9%, 10.3% and 5.1%. The
+    README already quoted the current values. No prediction changes.
+  - Its legends sat inside the axes on top of three cases: Dataset G's
+    uniform-waviness case (the lowest knockdown on the chart) in panel
+    (a) and two Dataset E cases in panel (b). They are now under the
+    axes.
+  - `validate_modulus.py` averaged each case's error after rounding it
+    to 0.1%, so it printed 10.6% for Dataset E's FE where the mean is
+    10.54% and the plot script printed 10.5%. Both now average the
+    unrounded errors.
+  - `tests/test_validation/test_modulus_figure.py` keeps the legends off
+    the data and, in the slow suite, keeps the README and the validation
+    record equal to what the driver produces.
+  - The two strength parity figures were regenerated at the same time
+    and are pixel-identical to the committed ones. The seven cohesive-zone
+    figures show the same curves and values and were left as they are.
 - README — **two snippets could not be used as written.** The
   progressive-damage snippet is headed "UD compression" but set no layup,
   so it analysed the default 24-ply quasi-isotropic laminate and did not

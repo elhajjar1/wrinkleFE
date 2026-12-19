@@ -741,7 +741,7 @@ roughly twice as poorly:
 
 | Dataset F predictor | mean abs error |
 |---|---|
-| `validate_modulus.py :: analytical_modulus_kd()` (the table below) | 3.8 % |
+| `validate_modulus.py :: analytical_modulus_kd()` (the table below) | 3.9 % |
 | shipped `analytical_modulus_knockdown` (#324, pinned in the ledger) | 7.5 % |
 
 A user calling `WrinkleAnalysis` gets the second one. This section
@@ -751,9 +751,15 @@ factor of two; corrected 2026-09-29.
 
 | Dataset | Material | analytical MAE (driver-local) | FE MAE |
 |---|---|---|---|
-| F — Li (2025) | S-glass/epoxy | 3.9 % | 6.9 % |
-| G — Hsiao & Daniel (1996) | carbon/epoxy | 1.2 % | 5.1 % |
-| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.3 % |
+| F — Li (2025) | S-glass/epoxy | 3.9 % | 7.2 % |
+| G — Hsiao & Daniel (1996) | carbon/epoxy | 1.2 % | 5.7 % |
+| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.5 % |
+
+The FE column read 6.9 %, 5.1 % and 10.3 % until December 2026: the
+table and `fig_modulus_validation.png` had not been regenerated since
+August, while the README already quoted 7.2 % and 5.7 %.
+`tests/test_validation/test_modulus_figure.py` now keeps this table and
+the README equal to what the driver produces.
 
 Both predictors confirm the datasets' headline: stiffness is far more
 wrinkle-tolerant than strength — modulus knockdown stays 0.81–0.98 for

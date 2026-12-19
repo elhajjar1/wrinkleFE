@@ -149,10 +149,25 @@ def _row(dataset, case, alpha, kd_exp, kd_an, kd_fe, basis):
     e_fe = 100.0 * (kd_fe - kd_exp) / kd_exp
     print(f"  {case:9s} a={alpha:4.1f}  exp={kd_exp:.3f}  "
           f"an={kd_an:.3f} ({e_an:+5.1f}%)  fe={kd_fe:.3f} ({e_fe:+5.1f}%)")
+    # The unrounded errors ride along for the averages (``_abs_*``, not
+    # written to the CSV): averaging the rounded ones printed 10.6 % for
+    # Dataset E's FE where the mean is 10.54 %.
     return dict(dataset=dataset, case=case, alpha_deg=alpha, kd_exp=kd_exp,
                 kd_basis=basis, kd_analytical=round(kd_an, 4),
                 kd_fe=round(kd_fe, 4), err_an_pct=round(e_an, 1),
-                err_fe_pct=round(e_fe, 1))
+                err_fe_pct=round(e_fe, 1),
+                _abs_an=abs(e_an), _abs_fe=abs(e_fe))
+
+
+def mean_abs_errors(rows) -> dict:
+    """``{dataset: (analytical MAE %, FE MAE %)}`` from the unrounded
+    per-case errors."""
+    out = {}
+    for ds in dict.fromkeys(r["dataset"] for r in rows):
+        sub = [r for r in rows if r["dataset"] == ds]
+        out[ds] = (float(np.mean([r["_abs_an"] for r in sub])),
+                   float(np.mean([r["_abs_fe"] for r in sub])))
+    return out
 
 
 def main(argv=None) -> int:
@@ -196,15 +211,13 @@ def main(argv=None) -> int:
                               t_ply=tp, morphology=morph, periodic=True)
         rows.append(_row("G", cid, alpha, kd_exp, kd_an, kd_fe, "measured"))
 
-    for ds in ("F", "E", "G"):
-        sub = [r for r in rows if r["dataset"] == ds]
-        mae_an = np.mean([abs(r["err_an_pct"]) for r in sub])
-        mae_fe = np.mean([abs(r["err_fe_pct"]) for r in sub])
+    for ds, (mae_an, mae_fe) in mean_abs_errors(rows).items():
         print(f"Dataset {ds}: analytical MAE {mae_an:.1f}%  |  FE MAE {mae_fe:.1f}%")
 
     out = Path(args.csv)
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        fields = [k for k in rows[0] if not k.startswith("_")]
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     print(f"wrote {out}")
