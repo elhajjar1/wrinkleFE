@@ -542,11 +542,15 @@ solve uses Newton–Raphson with backtracking line search
 and it does not yet handle DCB-style snap-back.
 
 The CZM is validated against the NASA/TM-2020-220498 IM7/8552 coupon
-data — DCB (mode I), ENF and 4-point-bend (mode II), and MMB (mixed
-mode) — under `tests/integration/`. The mode-II and mixed-mode peaks fall
-within ~15 %; the **DCB peak load over-predicts by ~35 %** (the bilinear
-law with no fibre-bridging R-curve), so that experimental test is marked
-`xfail` — an honest, documented partial match rather than a clean pass.
+data in pure mode I and mode II, under `tests/integration/`: the peak
+load is within 12 % on DCB (mode I, +12 %), ENF (mode II, +5 %) and
+four-point bend (mode II, −6 %). The DCB test is marked `xfail` because
+one of its five checks fails, not because of the peak. **Mixed-mode
+bending is not validated**: the MMB tests could not reproduce the test's
+lever loading or its displacement measurement, and their peaks are off
+by +75 % and −51 % at 25 % and 75 % mode II. They are kept as regression
+checks only (`docs/internal/VALIDATION.md`, "Mixed-mode bending:
+attempted, not matched").
 
 ### 5.2 Inverting the model — what monotonicity can and cannot be assumed
 

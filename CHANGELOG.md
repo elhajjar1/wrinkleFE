@@ -114,6 +114,23 @@ version produced a given file.
   artifact).
 
 ### Changed
+- Validation — **mixed-mode bending is no longer presented as validated.**
+  The three MMB tests (25, 50 and 75 % mode II) did not reproduce the
+  NASA/TM-2020-220498 test: its lever fixture is not published, so the
+  model drives the specimen with a hand-calibrated displacement ratio;
+  the TM's displacement is a laser reading near the lever pivot, not the
+  specimen's deflection; and the peaks are off by +75 % and −51 % at 25 %
+  and 75 %.
+  - The cohesive-zone model is now described as validated in pure mode I
+    and mode II (DCB +12 %, ENF +5 %, four-point bend −6 % on peak load).
+    `docs/theory.md` had said the mixed-mode peaks fall within about 15 %
+    and the DCB peak over-predicts by about 35 %; neither was true of the
+    current results.
+  - The three MMB tests stay as regression checks on the solver (mode
+    mixity, damage propagation), still marked as expected failures, and
+    no longer draw figures. `figures/phase7_mmb_{25,50,75}_validation.png`
+    are removed. The mixity synthesis figure stays, under a section of
+    the validation record that says what it does and does not show.
 - **Breaking** — three names that said something other than what they
   held are fixed (issue #512). Nothing is deprecated first: the old names
   are gone.
