@@ -493,7 +493,8 @@ class AnalysisResults:
         increments, a ramp that ended before the peak wants a larger
         ``progressive_max_strain``.  A wrinkled coupon in tension can go
         on taking load however long the ramp, because failed elements
-        keep a residual stiffness; its number is then not a strength.
+        keep a residual stiffness; its number is then not a strength
+        (see the results guide).
         """
         status = self.progressive_status
         if not status:
@@ -522,8 +523,7 @@ class AnalysisResults:
                 f"({' and '.join(rising)}), so that strength is the "
                 "stress at the end of the ramp, not a failure load, and "
                 "the knockdown does not compare two strengths. Set "
-                "progressive_max_strain beyond the failure strain; if the "
-                "load still rises, the coupon has no peak under this model."
+                "progressive_max_strain beyond the failure strain."
             )
         return warnings
 

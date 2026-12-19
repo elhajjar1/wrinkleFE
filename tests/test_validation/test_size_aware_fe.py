@@ -154,10 +154,6 @@ def test_most_of_dataset_m_has_no_progressive_peak():
     assert {r["case"] for r in rows if r["progressive_reached_peak"]} == {
         "M-MD-1", "M-MD-2",
     }
-    # ... and the text that quotes the figure says so
-    from wrinklefe.io.export import FE_STRENGTH_CAVEAT
-
-    assert "the end of the load ramp" in FE_STRENGTH_CAVEAT
 
 
 def test_the_peak_load_does_not_respond_to_depth_on_dataset_e():

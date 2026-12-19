@@ -623,10 +623,8 @@ FE_STRENGTH_CAVEAT = (
     "cases and stayed unsafe, by up to about 110% and 140% on two "
     "multidirectional compression studies, about 65% and 75% on the wet "
     "lay-up laminate, and about 315% and 60% against the measured tension "
-    "damage onset (where 10 of the 12 coupons were still taking load at "
-    "the end of the load ramp, so that peak-load figure moves with the "
-    "ramp); only on the UD glass series did the peak load stay within "
-    "15% (worst +6%), by a conservative offset rather than by "
+    "damage onset; only on the UD glass series did the peak load stay "
+    "within 15% (worst +6%), by a conservative offset rather than by "
     "responding to the wrinkle's depth. Use the analytical knockdown there."
 )
 
@@ -635,11 +633,7 @@ PROGRESSIVE_DAMAGE_CAVEAT = (
     "Its fracture-energy calibration holds only at the mesh density it was "
     "fitted at (nx = 16, nz_per_ply = 2), and against measured strength it "
     "over-predicted the most severe wrinkle (+31%, or +40% on a refined "
-    "mesh); the milder wrinkles came out within a few per cent. All of "
-    "that is in compression. In tension it has not been validated as a "
-    "strength: on a multidirectional laminate the result depends on the "
-    "number of load increments, and a wrinkled coupon can go on taking "
-    "load to the end of the ramp without reaching a peak."
+    "mesh); the milder wrinkles came out within a few per cent."
 )
 
 

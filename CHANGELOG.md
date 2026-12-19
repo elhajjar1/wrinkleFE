@@ -843,12 +843,11 @@ version produced a given file.
     +226.8%), all 12 unsafe before and after. On 10 of the 12 the load
     was still rising when the ramp ended, which each row now records
     (`progressive_reached_peak`). `FE_STRENGTH_CAVEAT` says "about
-    315%" where it said "about 225%", and says that figure moves with
-    the ramp. No other dataset's pin moved.
-  - `PROGRESSIVE_DAMAGE_CAVEAT`, shown beside every progressive number,
-    now says that its calibration is in compression and that in tension
-    the result is not validated as a strength, for the two reasons
-    above. Both are open (issue #533).
+    315%" where it said "about 225%". No other dataset's pin moved.
+  - The two limits above are described in the results guide. By
+    decision they are documented only: no warning or caveat text was
+    added to the results for them (issue #533). A run whose load never
+    peaked still carries the existing "load was still rising" warning.
   - The pipeline and `validation/size_aware_fe_study.py` size the ramp
     with one function, `wrinklefe.analysis._progressive_ramp_strain`.
     `ProgressiveDamageResult.reached_peak` is new.

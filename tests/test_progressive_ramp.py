@@ -152,30 +152,6 @@ class TestReachedPeak:
         assert ProgressiveDamageResult(peak_stress=0.0).reached_peak is False
 
 
-class TestCaveat:
-    """What goes out beside every progressive-damage number."""
-
-    def test_it_says_tension_is_not_validated(self):
-        from wrinklefe.io.export import PROGRESSIVE_DAMAGE_CAVEAT
-
-        assert "All of that is in compression." in PROGRESSIVE_DAMAGE_CAVEAT
-        assert (
-            "In tension it has not been validated as a strength"
-            in PROGRESSIVE_DAMAGE_CAVEAT
-        )
-        assert "number of load increments" in PROGRESSIVE_DAMAGE_CAVEAT
-        assert "without reaching a peak" in PROGRESSIVE_DAMAGE_CAVEAT
-
-    def test_the_calibration_it_quotes_is_a_compression_one(self):
-        """The crack-band calibration the caveat quotes is run by
-        ``validation/validate_li_progressive.py``, which loads its
-        coupons in compression."""
-        source = (
-            _ROOT / "validation" / "validate_li_progressive.py"
-        ).read_text()
-        assert "applied_strain=-target" in source
-
-
 class TestOneFunction:
     """The pipeline and the validation study cannot drift apart: neither
     spells the rule out for itself."""

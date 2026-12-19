@@ -714,7 +714,8 @@ On a small quasi-isotropic IM7/8552 coupon the knockdown ranged from
 0.86 to 0.98 between 8 and 96 increments, with no trend; in compression
 the same coupon gave 0.925 to 0.929. A unidirectional coupon does not
 show it: its first failure is its peak, and that load is interpolated.
-This is an open limitation of the load-stepping method (issue #533).
+This is a known limitation of the load-stepping method. It is described
+here and is not reported in the results (issue #533).
 
 ### CZM outcomes — delamination, not a strength knockdown
 
