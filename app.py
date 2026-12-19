@@ -2826,6 +2826,9 @@ def _run_analysis(
                 "pristine_strength_MPa": float(
                     result.progressive_pristine_strength_MPa
                 ),
+                "converged": result.progressive_converged,
+                "reached_peak": result.progressive_reached_peak,
+                "warnings": result.progressive_warnings(),
             }
             if result.progressive_history is not None
             else None

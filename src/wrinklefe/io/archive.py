@@ -82,8 +82,9 @@ __all__ = [
 # gauge-section index (#465); 1.3: per-ply reserve factors on the failure
 # report; 1.4: its per-ply failure modes, and the FE per-ply reports
 # (fe_failure_report, fe_failure_report_pristine); 1.5: the failure
-# report's ``lpf`` is named ``max_index`` (issue #512).
-ARCHIVE_FORMAT_VERSION = "1.5"
+# report's ``lpf`` is named ``max_index`` (issue #512); 1.6: optional
+# ``progressive_status``.
+ARCHIVE_FORMAT_VERSION = "1.6"
 
 #: Dataclass fields that were renamed, ``{class: {old: new}}``, so an
 #: archive written before the rename still loads.

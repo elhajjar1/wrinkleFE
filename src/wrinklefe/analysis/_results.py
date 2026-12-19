@@ -6,6 +6,7 @@ Import from :mod:`wrinklefe.analysis`, not from this module.
 from __future__ import annotations
 
 import math
+import textwrap
 from dataclasses import dataclass
 
 import numpy as np
@@ -308,6 +309,32 @@ class AnalysisResults:
     progressive_history: list | None = None
     """``(applied_strain, nominal_stress)`` samples for the wrinkled run."""
 
+    progressive_status: dict | None = None
+    """How each progressive run ended: ``{"wrinkled": {...}, "pristine":
+    {...}}``, each with
+
+    - ``converged`` — the damage iteration settled at every load
+      increment.  ``False`` means that at one increment or more
+      (``unsettled_increments``), elements were still failing when the
+      iteration limit was reached, so the stress recorded there is not an
+      equilibrium value;
+    - ``settled_through_peak`` — none of those increments is at or before
+      ``peak_increment``, the increment that carried the most.  The
+      post-peak cascade often does not settle, and that leaves the
+      strength as it is; an unsettled increment at or before the peak
+      does not;
+    - ``reached_peak`` — the load had peaked before the strain ramp ended.
+      ``False`` means the largest carried stress is the last sample: the
+      "strength" is then the stress at the end of the ramp, not a failure
+      load;
+    - ``failed_at_increment`` — the increment of the first failure, or
+      ``None`` if nothing failed;
+    - ``n_failed_elements``.
+
+    ``None`` without a progressive run.  See
+    :attr:`progressive_converged`, :attr:`progressive_reached_peak` and
+    :meth:`progressive_warnings`."""
+
     # ------------------------------------------------------------------
     # CZM results — only populated when AnalysisConfig.enable_czm = True.
     # ------------------------------------------------------------------
@@ -435,6 +462,68 @@ class AnalysisResults:
             ])
         return out
 
+    @property
+    def progressive_converged(self) -> bool | None:
+        """Whether the damage iteration settled at every increment up to
+        the peak, in both progressive runs: whether the strengths are
+        converged values.  Increments after the peak may still be
+        unsettled (``progressive_status[run]["converged"]``); they do not
+        change the strength.  ``None`` without a progressive run, or for a
+        result archived before the status was recorded."""
+        return self._progressive_flag("settled_through_peak")
+
+    @property
+    def progressive_reached_peak(self) -> bool | None:
+        """Whether the load had peaked before the ramp ended, in both
+        progressive runs.  ``None`` as for :attr:`progressive_converged`."""
+        return self._progressive_flag("reached_peak")
+
+    def _progressive_flag(self, key: str) -> bool | None:
+        status = self.progressive_status
+        if not status:
+            return None
+        return all(bool(run.get(key, True)) for run in status.values())
+
+    def progressive_warnings(self) -> list[str]:
+        """What is wrong with the progressive-damage numbers, in words.
+
+        Empty when both runs converged and peaked, and when there was no
+        progressive run.  Each entry names the run it is about, because
+        the remedy differs: an unsettled damage iteration wants more load
+        increments, a ramp that ended before the peak wants a larger
+        ``progressive_max_strain``.
+        """
+        status = self.progressive_status
+        if not status:
+            return []
+        names = {"wrinkled": "wrinkled run", "pristine": "pristine baseline"}
+
+        def which(key: str) -> list[str]:
+            return [
+                names.get(run, run) for run, flags in status.items()
+                if not bool(flags.get(key, True))
+            ]
+
+        warnings: list[str] = []
+        unsettled = which("settled_through_peak")
+        if unsettled:
+            warnings.append(
+                "the damage iteration did not settle at an increment at "
+                f"or before the peak ({' and '.join(unsettled)}), so the "
+                "strength is not a converged value. Use more increments "
+                "(progressive_n_increments)."
+            )
+        rising = which("reached_peak")
+        if rising:
+            warnings.append(
+                "the load was still rising when the strain ramp ended "
+                f"({' and '.join(rising)}), so that strength is the "
+                "stress at the end of the ramp, not a failure load, and "
+                "the knockdown does not compare two strengths. Set "
+                "progressive_max_strain beyond the failure strain."
+            )
+        return warnings
+
     def summary(self) -> str:
         """Generate a comprehensive text summary.
 
@@ -484,8 +573,6 @@ class AnalysisResults:
                 )
             lines.append(bound)
         if self.bending_dominated:
-            import textwrap
-
             from wrinklefe.core.eccentricity import bending_caveat
 
             caveat = bending_caveat(True, self.bending_bound_applied)
@@ -583,6 +670,12 @@ class AnalysisResults:
                 f"{self.progressive_pristine_strength_MPa:.1f} MPa",
                 f"    Strength knockdown: {self.progressive_knockdown:.4f}",
             ])
+            for warning in self.progressive_warnings():
+                wrapped = textwrap.wrap(
+                    f"WARNING: {warning}", width=61,
+                    subsequent_indent="  ",
+                )
+                lines.extend(f"    {line}" for line in wrapped)
 
         if self.czm_damage is not None:
             max_d = float(np.max(self.czm_damage)) if self.czm_damage.size else 0.0

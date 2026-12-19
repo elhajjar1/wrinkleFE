@@ -688,7 +688,9 @@ def build_analysis_summary(
         rather than low -- see ``AnalysisResults.retention_degenerate``),
         ``critical_criterion``, ``critical_mode``, ``critical_ply``), and
         an optional ``progressive`` sub-dict (``knockdown``,
-        ``strength_MPa``, ``pristine_strength_MPa``) present only when a
+        ``strength_MPa``, ``pristine_strength_MPa``, and optionally
+        ``converged``, ``reached_peak`` and ``warnings``, which are
+        printed beside the numbers) present only when a
         progressive-damage run was performed.
     reference : str, optional
         Free-text label tying this attachment to its NCR (e.g. the NCR
@@ -794,6 +796,11 @@ def build_analysis_summary(
             "knockdown": prog.get("knockdown"),
             "strength_MPa": prog.get("strength_MPa"),
             "pristine_strength_MPa": prog.get("pristine_strength_MPa"),
+            # A run that did not converge, or whose ramp ended before the
+            # load peaked, says so beside its numbers.
+            "converged": prog.get("converged"),
+            "reached_peak": prog.get("reached_peak"),
+            "warnings": list(prog.get("warnings") or []),
             "caveat": PROGRESSIVE_DAMAGE_CAVEAT,
         }
         criteria.append(
@@ -1211,6 +1218,9 @@ def render_summary_markdown(summary: dict) -> str:
             f"- Pristine strength: "
             f"{_fmt(prog_block['pristine_strength_MPa'])} MPa"
         )
+        for warning in prog_block.get("warnings") or []:
+            lines.append("")
+            lines.append(f"> **Warning:** {warning[:1].upper()}{warning[1:]}")
         lines.append("")
         lines.append(
             "> **Caveat:** "

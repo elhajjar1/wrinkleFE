@@ -402,6 +402,7 @@ FIELD_TO_EXPORT_KEY = {
     "progressive_pristine_strength_MPa": "progressive.pristine_strength_MPa",
     "progressive_knockdown": "progressive.knockdown",
     "progressive_history": "progressive.history",
+    "progressive_status": "progressive.runs",
 }
 
 #: Fields intentionally not serialised by results_to_dict, each with a

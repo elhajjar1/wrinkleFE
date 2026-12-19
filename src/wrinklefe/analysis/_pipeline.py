@@ -698,6 +698,41 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         results.progressive_strength_MPa = wr.peak_stress
         results.progressive_pristine_strength_MPa = pristine.peak_stress
         results.progressive_history = wr.history
+
+        def _status(run: ProgressiveDamageResult) -> dict:
+            stresses = [stress for _strain, stress in run.history]
+            last = stresses[-1] if stresses else 0.0
+            # The increment that carried the most (1-based).
+            peak_increment = (
+                1 + max(range(len(stresses)), key=stresses.__getitem__)
+                if stresses else None
+            )
+            unsettled = [int(i) for i in run.unsettled_increments]
+            return {
+                "converged": bool(run.converged),
+                "unsettled_increments": unsettled,
+                "peak_increment": peak_increment,
+                # An increment that did not settle after the peak cannot
+                # change the strength; one at or before it can.
+                "settled_through_peak": not any(
+                    peak_increment is None or i <= peak_increment
+                    for i in unsettled
+                ),
+                # The peak is the larger of the first-failure load and
+                # the largest carried stress.  If it is no more than the
+                # last sample, the load never came down: the ramp ended
+                # before the coupon failed.
+                "reached_peak": bool(stresses)
+                and run.peak_stress > last * (1.0 + 1.0e-9),
+                "failed_at_increment": run.failed_at_increment,
+                "n_failed_elements": int(run.n_failed_elements),
+            }
+
+        results.progressive_status = {
+            "wrinkled": _status(wr), "pristine": _status(pristine),
+        }
+        for warning in results.progressive_warnings():
+            logger.warning("Progressive damage: %s", warning)
         if pristine.peak_stress > 0:
             results.progressive_knockdown = (
                 wr.peak_stress / pristine.peak_stress

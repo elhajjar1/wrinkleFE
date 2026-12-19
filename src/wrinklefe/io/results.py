@@ -108,7 +108,9 @@ if TYPE_CHECKING:
 #: the number said which it was.  Read them by name instead:
 #: ``first_ply_failure.load_factor`` (``first_ply_failure`` is ``null``
 #: without a report) and ``analytical.analytical_knockdown``.
-SCHEMA_VERSION = "2.0"
+#: 2.1 adds ``converged``, ``reached_peak``, ``warnings`` and ``runs`` to
+#: the ``progressive`` block.
+SCHEMA_VERSION = "2.1"
 
 #: What ``first_ply_failure`` and the ``per_ply`` rows describe.
 FIRST_PLY_FAILURE_BASIS = "pristine_laminate_clt"
@@ -762,6 +764,14 @@ def results_to_dict(results: AnalysisResults) -> dict:
                 [_f(strain), _f(stress)]
                 for strain, stress in results.progressive_history
             ],
+            # Whether the numbers above can be read as strengths: the
+            # damage iteration settled, and the load peaked inside the
+            # ramp.  ``null`` for a result archived before these were
+            # recorded.
+            "converged": results.progressive_converged,
+            "reached_peak": results.progressive_reached_peak,
+            "warnings": results.progressive_warnings(),
+            "runs": results.progressive_status,
         }
 
     return payload
