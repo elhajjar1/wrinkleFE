@@ -792,8 +792,11 @@ wrinklefe analyze --gate li2025-vacbag --morphology uniform \
 # Off-mid-plane wrinkle position (fraction of thickness, in [0, 1])
 wrinklefe analyze --morphology graded --wrinkle-z-position 0.7
 
-# Crest resin pocket + progressive-damage ultimate strength (FE)
-wrinklefe analyze --resin-pocket --progressive --increments 15
+# Crest resin pocket + progressive-damage ultimate strength (FE).
+# Unidirectional and coarse, about 10 s; the default 24-ply
+# quasi-isotropic laminate takes several minutes.
+wrinklefe analyze --resin-pocket --progressive --increments 15 \
+    --angles "[0]_12" --nx 16 --ny 2
 
 # Surface resin pockets under a tool-flat surface (FE)
 wrinklefe analyze --surface-resin-pockets --surface-pocket-side both

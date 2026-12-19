@@ -346,10 +346,15 @@ version produced a given file.
   progressive-damage snippet is headed "UD compression" but set no layup,
   so it analysed the default 24-ply quasi-isotropic laminate and did not
   finish in twenty minutes. It now sets `angles=[0.0] * 12` and a coarse
-  mesh and runs in about 10 s. The `run_sweep` snippet is the one
-  described under Changed. Every Python block in the README and on the
-  getting-started page is now executed in the slow suite, in order, in an
-  empty directory (about 50 s), so a snippet cannot silently stop working.
+  mesh and runs in about 10 s. The matching command,
+  `wrinklefe analyze --resin-pocket --progressive --increments 15`, had
+  the same gap and now names the layup and mesh too. The `run_sweep`
+  snippet is the one described under Changed. Every Python block in the
+  README and on the getting-started page is now executed in the slow
+  suite, in order, in an empty directory (about 50 s), and every
+  `wrinklefe` command shown in the README and the docs is checked
+  against the CLI's argument parser, so neither can silently stop
+  working.
 - Examples — **`15_cure_residual_stress.py` printed a number that
   contradicted its own text.** It says a cure cool-down relieves the
   matrix under compression, so the failure index falls, and then printed
