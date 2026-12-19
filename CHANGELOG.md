@@ -164,6 +164,33 @@ version produced a given file.
     patching a method on it works as before. A test that patched a name
     inside `wrinklefe.analysis._pipeline` has to patch it in the module
     that now uses it.
+- Performance — **progressive-damage runs take about half the time, and
+  multidirectional ones now finish.** The solver gave every failed element
+  a degraded material of its own. The values were the same for every
+  element that failed in the same mode from the same material, but the
+  failure evaluation groups elements by material object, so it made one
+  LaRC05 call per failed element. On a 24-ply quasi-isotropic laminate one
+  evaluation came to take twenty times longer than the FE solve it
+  followed, and a run with two load increments had not finished after
+  eight minutes. The degraded material is now shared between elements
+  that degrade identically.
+  - Results are identical to the last bit (strength, knockdown and the
+    whole load history) on four reference cases: unidirectional with and
+    without a resin pocket, quasi-isotropic in compression and in tension.
+  - Those cases take 2.8 to 10.7 s, down from 5.9 to 20.9 s. The
+    quasi-isotropic run above now takes 105 s, and 266 s at 15 increments.
+- Performance — **`wrinklefe.sweep.run_sweep` no longer runs FE solves it
+  throws away.** It ran a full FE analysis for each of three morphologies
+  at every grid point, about 40 s apiece on its 30 × 15 mesh, and then
+  returned closed-form metrics only. Those metrics are identical with and
+  without the solve (tested for all three morphologies). Each point now
+  runs the analytical path: the README's 3 × 3 example takes about a
+  second, where its 27 solves had not finished after 19 minutes.
+  - `fine_mesh=True` (and `--fine` on the module's command line) chose the
+    mesh of that discarded solve and changed no returned number. It is
+    still accepted, does nothing, and logs a warning.
+  - For a sweep of FE results, use `WrinkleAnalysis.parametric_sweep` with
+    `analytical_only=False`.
 - Performance — **cohesive (delamination) solves take about a quarter
   less time, with bit-for-bit the same results.** Each Newton iteration
   rebuilt three things that never change: the displacement-jump matrix at
@@ -315,6 +342,14 @@ version produced a given file.
   web app and the citation DOI.
 
 ### Fixed
+- README — **two snippets could not be used as written.** The
+  progressive-damage snippet is headed "UD compression" but set no layup,
+  so it analysed the default 24-ply quasi-isotropic laminate and did not
+  finish in twenty minutes. It now sets `angles=[0.0] * 12` and a coarse
+  mesh and runs in about 10 s. The `run_sweep` snippet is the one
+  described under Changed. Every Python block in the README and on the
+  getting-started page is now executed in the slow suite, in order, in an
+  empty directory (about 50 s), so a snippet cannot silently stop working.
 - Examples — **`15_cure_residual_stress.py` printed a number that
   contradicted its own text.** It says a cure cool-down relieves the
   matrix under compression, so the failure index falls, and then printed
