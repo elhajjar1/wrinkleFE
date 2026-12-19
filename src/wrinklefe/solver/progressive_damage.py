@@ -525,11 +525,14 @@ class ProgressiveDamageSolver:
         prev_sigma = 0.0
         for k, (_eps, sigma, fi) in enumerate(elastic):
             if fi >= 1.0:
-                if k == 0 or fi == prev_fi:
-                    first_failure = sigma
-                else:
-                    frac = (1.0 - prev_fi) / (fi - prev_fi)
-                    first_failure = prev_sigma + frac * (sigma - prev_sigma)
+                # The point before the first increment is the unloaded
+                # state (index 0, stress 0), so a failure inside the first
+                # increment is interpolated like any other. Taking that
+                # increment's whole elastic stress instead, as this did,
+                # overstates the first-failure load by the factor the
+                # index had already passed 1 by.
+                frac = (1.0 - prev_fi) / (fi - prev_fi)
+                first_failure = prev_sigma + frac * (sigma - prev_sigma)
                 failed_at = k + 1
                 break
             prev_fi, prev_sigma = fi, sigma
