@@ -47,6 +47,11 @@ _DEFINED = """
     _zero_ply_fraction estimate_wavelength_from_amplitude
 """.split()
 
+#: Added to a submodule since the split.
+_ADDED_SINCE = """
+    _PROGRESSIVE_RAMP_FACTOR _progressive_ramp_strain
+""".split()
+
 #: The configuration's checks, one function per concern since the
 #: 940-line ``AnalysisConfig._validate`` was split.
 _VALIDATORS = """
@@ -113,7 +118,7 @@ def test_the_public_api_is_where_it_was():
     assert "unvalidated" in analysis.ONSET_ESTIMATE_CAVEAT
 
 
-@pytest.mark.parametrize("name", _DEFINED)
+@pytest.mark.parametrize("name", _DEFINED + _ADDED_SINCE)
 def test_everything_the_single_module_defined_is_importable(name):
     assert hasattr(analysis, name), name
 
@@ -145,8 +150,8 @@ def test_the_lists_above_are_not_stale():
                 defined.add(node.target.id)
     defined.discard("logger")
     assert defined == (
-        set(_DEFINED) | set(_VALIDATORS) | set(_PIPELINE_PARTS)
-        | {"validate_config"}
+        set(_DEFINED) | set(_ADDED_SINCE) | set(_VALIDATORS)
+        | set(_PIPELINE_PARTS) | {"validate_config"}
     )
 
 

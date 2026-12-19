@@ -126,8 +126,10 @@ def test_the_worst_cases_sit_where_the_exclusion_says():
     assert all(_unsafe("L-WM", m) == 6 for m in _MEASURES)
     # Tension damage onset (M, on the rod-wrinkle geometry of issue #469):
     # a peak load is not an onset (every coupon unsafe); the CZM onset is
-    # conservative on average but still unsafe on the deepest dip.
-    assert 215.0 <= _worst("M", "progressive_peak") <= 240.0
+    # conservative on average but still unsafe on the deepest dip.  The
+    # worst case was +227 % while the tension ramp was sized from the
+    # compressive failure strain (issue #531).
+    assert 300.0 <= _worst("M", "progressive_peak") <= 330.0
     assert _unsafe("M", "progressive_peak") == 12
     assert 55.0 <= _worst("M", "czm_initiation") <= 70.0
     assert _unsafe("M", "czm_initiation") == 2
@@ -136,6 +138,22 @@ def test_the_worst_cases_sit_where_the_exclusion_says():
     assert _worst("E", "progressive_peak") <= 15.0
     assert _unsafe("E", "progressive_peak") <= 3
     assert _worst("E", "czm_initiation") > 15.0
+
+
+def test_most_of_dataset_m_has_no_progressive_peak():
+    """In tension the wrinkled coupons keep taking load to the end of the
+    ramp, so what is scored as their "peak" is the stress there.  The
+    figure quoted for Dataset M therefore depends on where the ramp ends
+    (issue #531 moved it from 2.08 % to 3.13 % strain and the worst case
+    from +227 % to +315 %); the pin says which rows that is true of."""
+    rows = _DATASETS["M"]["cases"]
+    assert all(isinstance(r["progressive_reached_peak"], bool) for r in rows)
+    rising = [r for r in rows if not r["progressive_reached_peak"]]
+    assert len(rising) == 10
+    assert len({r["progressive_peak_MPa"] for r in rising}) == 5
+    assert {r["case"] for r in rows if r["progressive_reached_peak"]} == {
+        "M-MD-1", "M-MD-2",
+    }
 
 
 def test_the_peak_load_does_not_respond_to_depth_on_dataset_e():

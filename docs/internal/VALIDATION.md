@@ -1090,8 +1090,12 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 
 - **(a) progressive peak**: the ply-discount
   `ProgressiveDamageSolver` as `enable_progressive_damage` runs it
-  (1.8 × `Xc / E1`, 15 increments, residual 0.1, no crack band), over
-  the same solver's flat coupon.
+  (ramp to 1.8 × the fibre failure strain in the direction of loading:
+  `Xc / E1` in compression and, since issue #531, `Xt / E1` in tension,
+  which is Dataset M alone; 15 increments, residual 0.1, no crack
+  band), over the same solver's flat coupon. The study sizes the ramp
+  with the pipeline's own function
+  (`wrinklefe.analysis._progressive_ramp_strain`).
 - **(b) CZM delamination onset**: `czm_damage_history.initiation()`
   with cohesive layers at every interface, from one elastic increment
   (exact, increment-independent); over the pristine progressive peak,
@@ -1108,7 +1112,7 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 | D | 4 | +50.5%, +99.7%, 4 | +57.9%, +109.3%, 4 | +70.3%, +138.7%, 4 |
 | E | 9 | +33.8%, +65.4%, 9 | −12.9%, +6.3%, 2 | +4.9%, +25.3%, 6 |
 | L-WM [Q] | 6 | +61.1%, +99.7%, 6 | +42.0%, +64.2%, 6 | +53.6%, +74.1%, 6 |
-| M onset | 12 | +47.2%, +155.6%, 10 | +84.0%, +226.8%, 12 | −21.8%, +62.2%, 2 |
+| M onset | 12 | +47.2%, +155.6%, 10 | +129.0%, +315.0%, 12 | −21.8%, +62.2%, 2 |
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
@@ -1118,7 +1122,7 @@ Findings:
 - Size tracking: none. Spearman rank correlation of each prediction
   with size (D/T on E, amplitude elsewhere) against the measurement's:
   (a) E −0.03 (measured −0.98), C +0.50 (−1.00), D −0.89 (−0.45),
-  L-WM −0.94 (−0.71), M −0.44 (−0.77); (b) undefined on C and D (all
+  L-WM −0.94 (−0.71), M −0.21 (−0.77); (b) undefined on C and D (all
   1.0), E −0.19, L-WM −0.93, M +0.20. On E's six fixed-angle cases
   (15.8–16.7°, D/T 0.026–0.083; measured 0.758 → 0.523) first-ply
   spreads 0.014, (a) and (b) 0.038, and (a) rises with depth (rho
@@ -1151,12 +1155,32 @@ Findings:
     the first measure conservative on average against the DIC limit
     point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
     82 MPa).
+- Dataset M's (a) is not a peak load on 10 of its 12 rows (5 of its 6
+  geometries; `progressive_reached_peak` in the ledger). In tension
+  the wrinkled coupons were still taking load at the end of the ramp,
+  so the value scored is the stress there.
+  - Issue #531 sized the tension ramp from `Xt / E1`. For
+    T700GC/2510 that moved its end from 2.08% to 3.13% strain, and the
+    six values from 267.7, 325.1, 306.7, 257.0, 646.3 and 710.3 MPa to
+    339.9, 430.0, 310.8, 306.3, 829.6 and 935.5.
+  - The row moved from +84.0% mean, +226.8% worst to +129.0%, +315.0%,
+    and its rank correlation with size from −0.44 to −0.21. All 12 were
+    unsafe before and are now.
+  - At 2.08% the load was still rising on 4 of the 6 geometries. The old
+    ramp passed `Xt / E1` (1.74%) for this material, so the pristine
+    baseline is not what moved here; a longer ramp found a higher end
+    stress, not a peak.
+  - A failed element keeps 10% of its stiffness
+    (`progressive_residual_factor`), so the stress it carries grows
+    with strain. Under plain ply discount these coupons have no
+    ultimate load in tension to compare with anything (issue #533).
 - Dataset M's row is on the rod-wrinkle FE geometry of issue #469 (a
   flat rod face, waviness decaying to a gentle far-face bump). On the
   earlier recipe, which had the waviness the wrong way round, it was
   first-ply +41.0% (worst +154.0%, 9 unsafe), (a) +79.1% (+201.6%, 12)
   and (b) −23.3% (+52.2%, 2): the faithful geometry moved every measure
-  slightly toward unsafe and changed no conclusion.
+  slightly toward unsafe and changed no conclusion. Those (a) figures,
+  and the +84.0% it became, are with the 2.08% ramp.
 - Mesh: (b) is the gauge-section onset (more than one laminate
   thickness from both loaded ends; issue #465), and it converges:
   - M-MD-6, the shortest wrinkle (λ = 2.6 mm): 127, 124 and 123 MPa at

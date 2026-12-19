@@ -491,7 +491,10 @@ class AnalysisResults:
         progressive run.  Each entry names the run it is about, because
         the remedy differs: an unsettled damage iteration wants more load
         increments, a ramp that ended before the peak wants a larger
-        ``progressive_max_strain``.
+        ``progressive_max_strain``.  A wrinkled coupon in tension can go
+        on taking load however long the ramp, because failed elements
+        keep a residual stiffness; its number is then not a strength
+        (see the results guide).
         """
         status = self.progressive_status
         if not status:

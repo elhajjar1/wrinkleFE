@@ -406,8 +406,10 @@ the applied strain in increments, re-solving and degrading newly-failed
 elements (ply-discount by failure-mode family, residual factor 0.1) using
 a combined **MaxStress + LaRC05** criterion. The ultimate strength is the
 maximum of the first-failure load (interpolated to global $\mathrm{FI}=1$,
-which pins the pristine baseline to $X_c$) and the peak redistributed
-stress over the load history.
+which pins the pristine baseline to $X_c$, or $X_t$ in tension) and the
+peak redistributed stress over the load history. Left to itself the ramp
+ends at 1.8 times the fibre failure strain in the direction of loading,
+$X_c/E_1$ in compression and $X_t/E_1$ in tension.
 
 An optional **crack-band (Bažant–Oh) regularization** (`crack_band=True`,
 off by default and not used by `AnalysisConfig.enable_progressive_damage`)

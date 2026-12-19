@@ -658,17 +658,31 @@ fine. Two things can go wrong:
   about. Use more increments.
 - **The ramp ended before the load peaked.** The "strength" is then the
   stress at the end of the ramp, not a failure load.
-  `progressive_reached_peak` is `False`. Set `progressive_max_strain`
-  beyond the failure strain.
+  `progressive_reached_peak` is `False`.
 
-  This happens by default **in tension**. The automatic ramp runs to
-  1.8 × `Xc / E1`, the compressive failure strain, whatever the loading.
-  For IM7/8552 that is 1.26% strain, and the fibres fail in tension at
-  1.36%, so a unidirectional pristine baseline never fails and its
-  "strength" is 2,160 MPa where `Xt` is 2,326. The knockdown is then too
-  mild: 0.488 against 0.453 with a ramp to 3% on a small unidirectional
-  coupon, and 0.933 against 0.785 on a quasi-isotropic one. For a tension
-  run, set `progressive_max_strain` to about twice `Xt / E1`.
+  Left unset, the ramp runs to 1.8 × the fibre failure strain in the
+  direction of loading: `Xt / E1` in tension, `Xc / E1` in compression.
+  A `progressive_max_strain` set below the failure strain ends it early;
+  raise it.
+
+  Until issue #531 the automatic ramp used `Xc / E1` whatever the
+  loading. For IM7/8552 that ended a tension ramp at 1.26% strain, where
+  the fibres fail at 1.36%: a unidirectional pristine baseline never
+  failed, its "strength" was 2,160 MPa where `Xt` is 2,326, and the
+  knockdown on a small coupon read 0.488 where it is 0.453. Tension
+  results from before that fix, run without `progressive_max_strain`,
+  are affected.
+
+  **A wrinkled coupon in tension can still end the ramp with the load
+  rising**, however long the ramp. A failed element keeps a residual
+  stiffness (`progressive_residual_factor`, 0.1 by default), so the
+  stress it carries grows with strain, and a wrinkle that fails by
+  matrix and shear modes goes on taking load through its fibres. On
+  the twelve tension coupons of the validation study (Dataset M) the
+  load was still rising at the end of the ramp on ten. Lengthening the
+  ramp from 2.08% to 3.13% strain did not find a peak; it raised the
+  reported number by up to 32%. Such a number is the stress where the
+  ramp stopped. It is flagged, and it is not a strength (issue #533).
 
 This is the only FE route that carries UD compression *past* first-ply
 failure. Read `progressive_knockdown` against
@@ -692,6 +706,16 @@ The peak is only as trustworthy as the ramp that brackets it: if
 and the "ultimate" is just the last increment. Increase
 `progressive_n_increments` (default 15) if the history looks coarse
 around the maximum.
+
+**In tension on a multidirectional laminate, repeat the run with more
+increments before relying on it.** The plies fail one after another and
+the peak is read from the increments, so it depends on where they fall.
+On a small quasi-isotropic IM7/8552 coupon the knockdown ranged from
+0.86 to 0.98 between 8 and 96 increments, with no trend; in compression
+the same coupon gave 0.925 to 0.929. A unidirectional coupon does not
+show it: its first failure is its peak, and that load is interpolated.
+This is a known limitation of the load-stepping method. It is described
+here and is not reported in the results (issue #533).
 
 ### CZM outcomes — delamination, not a strength knockdown
 
@@ -998,8 +1022,9 @@ pinned as `size_aware_fe` in the validation ledger):
 
 - **(a) progressive peak** — the peak carried stress of the ply-discount
   progressive-damage solve exactly as `enable_progressive_damage` runs it
-  (ramp to 1.8 × `Xc / E1`, 15 increments, residual stiffness 0.1), over
-  the same solver's pristine coupon;
+  (ramp to 1.8 × the fibre failure strain in the direction of loading,
+  15 increments, residual stiffness 0.1), over the same solver's
+  pristine coupon;
 - **(b) CZM delamination onset** — the load at which the first point of
   any ply interface reaches its mixed-mode interlaminar strength
   (`czm_damage_history.initiation()`, cohesive layers at every
@@ -1018,7 +1043,15 @@ Signed error against the measurement; "unsafe" = above +0.5%:
 | D Wang, MD compression (4) | +50.5%, worst +99.7%, 4 unsafe | +57.9%, worst **+109.3%**, 4 unsafe | +70.3%, worst **+138.7%**, 4 unsafe |
 | E Li 2024, UD glass (9) | +33.8%, worst +65.4%, 9 unsafe | −12.9%, worst **+6.3%**, 2 unsafe | +4.9%, worst **+25.3%**, 6 unsafe |
 | *L-WM Krishnappa, wet lay-up UD, embedded (6), quarantined* | +61.1%, worst +99.7%, 6 unsafe | +42.0%, worst **+64.2%**, 6 unsafe | +53.6%, worst **+74.1%**, 6 unsafe |
-| M Elhajjar & Shams, tension damage onset, MPa (12) | +47.2%, worst +156%, 10 unsafe | +84.0%, worst **+226.8%**, 12 unsafe | −21.8%, worst **+62.2%**, 2 unsafe |
+| M Elhajjar & Shams, tension damage onset, MPa (12) | +47.2%, worst +156%, 10 unsafe | +129.0%, worst **+315.0%**, 12 unsafe (no peak on 10: see below) | −21.8%, worst **+62.2%**, 2 unsafe |
+
+Dataset M's progressive figure is not a peak load on ten of its twelve
+coupons: in tension they were still taking load when the ramp ended, at
+3.13% strain, so what is scored is the stress there. It was +84.0%
+(worst +226.8%) while the tension ramp ended at 2.08% (issue #531), and
+it would move again with another ramp. The conclusion did not move:
+all twelve coupons were unsafe with either ramp, the closest by +16%
+and now by +35%.
 
 Neither measure reaches a worst case of +15% on these sets, and
 neither tracks wrinkle size: on Dataset E's six fixed-angle cases
