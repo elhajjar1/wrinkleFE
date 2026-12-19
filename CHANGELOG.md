@@ -783,6 +783,26 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- Progressive damage — **a failure inside the first load increment is
+  interpolated.** The reported ultimate strength is the larger of the
+  first-failure load, interpolated to where the failure index reaches 1,
+  and the largest load carried after redistribution. When the index had
+  already passed 1 in the first increment there was no interpolation: that
+  increment's whole elastic stress was taken, which overstates the
+  first-failure load by the factor the index had passed 1 by. The unloaded
+  state is now the point before the first increment, so it is interpolated
+  like every other.
+  - **Who is affected.** Runs loaded in so few increments, or to so large
+    a strain, that the first failure falls in the first increment. Small
+    unidirectional IM7/8552 coupon, 2 increments: 1,054.8 MPa before, 937.5
+    after, against 942.0 to 944.1 at 4 to 32 increments; knockdown 0.893
+    before, 0.794 after, against 0.788 to 0.795. Quasi-isotropic: 393.1
+    before, 369.1 after, against 369.6 to 372.0.
+  - **Who is not.** Runs whose first failure falls in a later increment:
+    every case above at 4 or more increments is unchanged, and so are all
+    pinned validation cases, the ledger and the examples.
+  - The error was unsafe: it reported more strength, and a milder
+    knockdown, than the finer load history supports.
 - Thermal load — **`applied_strain` is now applied to the cooled, free
   laminate** (issue #505). Only runs with `delta_T` set change.
   - **Before.** The FE prescribed the end displacement as
