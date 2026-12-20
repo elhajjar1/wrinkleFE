@@ -49,7 +49,7 @@ _DEFINED = """
 
 #: Added to a submodule since the split.
 _ADDED_SINCE = """
-    _PROGRESSIVE_RAMP_FACTOR _progressive_ramp_strain
+    _PROGRESSIVE_RAMP_FACTOR _progressive_ramp_strain _GIIC_REF
 """.split()
 
 #: The configuration's checks, one function per concern since the

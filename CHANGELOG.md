@@ -15,6 +15,23 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Documentation — **every constant of the analytical models is listed on
+  one page**, `docs/model_parameters.md`: the morphology factor, the
+  kink-band confinement constants and the UD-dominated threshold, the
+  bending threshold, the reference mode II toughness of the tension
+  model, the two penetration-depth presets and the settings of the
+  validation margins. Each row gives the value, where it lives in the
+  code, what it was fitted on and whether it is specific to a material
+  system. `tests/test_model_parameters_doc.py` checks every value against
+  the code, so the page cannot drift.
+  - The reference toughness (1.0 N/mm) was a local variable inside the
+    tension model; it is now the module constant
+    `wrinklefe.analysis._GIIC_REF`. No prediction changes.
+  - The page records its effect on the validation: halving it leaves 17
+    of the 24 pooled tension cases within ±20% instead of 21, all of the
+    four that leave on the conservative side; doubling it keeps 21 but
+    makes 12 predictions unsafe instead of 8; neither makes any
+    prediction more than 20% unsafe.
 - Progressive damage — **a result says whether it can be read as a
   strength.** Two things can make `progressive_strength_MPa` something
   else, and neither was reported:

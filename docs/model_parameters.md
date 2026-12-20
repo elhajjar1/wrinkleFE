@@ -1,0 +1,113 @@
+# Model parameters
+
+Every constant that the closed-form (analytical) models use and that is
+not read from the material card, in one place: its value, where it lives
+in the code, what it was fitted on or where it comes from, and whether it
+is specific to a material system.
+
+`tests/test_model_parameters_doc.py` evaluates each **Code** expression
+and checks it against the **Value** column, so this page cannot drift from
+the code. A change to any of these values is a change to the predictions;
+record it under "Numerical results" in the changelog.
+
+**Material-specific** means the value was fitted to tests on particular
+material systems and may need recalibration for another; such a value
+should be treated as a default, not a property of composites in general.
+
+## Wrinkle morphology
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Morphology-factor asymmetry, compression | $\alpha$ | 0.288 | `wrinklefe.core.morphology._LOADING_PARAMS["compression"]["alpha_asym"]` | calibrated from wavy plate theory (`wrinklefe.core.morphology`); used for the dual-wrinkle cases of Elhajjar (2025) | yes |
+| Plies in the linear transition of a tool-flat wrinkle (default) | | 2 | `wrinklefe.analysis.AnalysisConfig().surface_transition_plies` | modelling choice | no |
+
+The morphology factor is $M_f = \exp(-\alpha \sin\varphi)$, with $\varphi$
+the phase offset between two wrinkles: 1 for stack, 0.75 for convex and
+1.33 for concave.
+
+## Compression: kink-band model
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Critical shear strain with no lateral support | $\gamma_0$ | 0.032 | `wrinklefe.analysis._GAMMA_Y_UD` | multidirectional carbon/epoxy compression tests (validation Datasets A and C) | yes |
+| Confinement coefficient | $a$ | 0.05 | `wrinklefe.analysis._ALPHA_CONF` | as $\gamma_0$ | yes |
+| Penalty per extra contiguous 0° ply | $b$ | 0.01 | `wrinklefe.analysis._BETA_BLOCK` | as $\gamma_0$ | yes |
+| Lower limit of the multidirectional critical strain | $\gamma_0/2$ | 0.016 | `wrinklefe.analysis._GAMMA_Y_FLOOR` | as $\gamma_0$ | yes |
+| Share of 0° plies above which a laminate is UD-dominated | | 0.75 | `wrinklefe.analysis._UD_DOMINATED_FRACTION` | chosen from the validation laminates (none lies between 40% and 89% of 0° plies) | no |
+
+For UD-dominated laminates the critical shear strain is read from the
+material card, $\gamma_\text{UD} = S_{12}/X_c$, and takes no constant from
+this page.
+
+## Compression: eccentric-column bending bound
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Load-path eccentricity above which a case is bending-dominated | $e/t_0$ | 0.1 | `wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD` | chosen from the validation data (Dataset A errors cross zero near 0.10) | no |
+| Surface displacement, as a share of $e$, that makes a wave whole-thickness | | 0.5 | `wrinklefe.core.eccentricity.WHOLE_THICKNESS_SURFACE_FRACTION` | modelling choice | no |
+
+The bound $\mathrm{KD}_\text{bend} = (t_c/t_0)/(1 + 6e/t_c)$ has no fitted
+constant: the 6 is the section modulus of a rectangular section,
+$I/(t_c/2) = t_c^2/6$ per unit width.
+
+## Tension: three-mechanism model
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Reference mode II fracture toughness in the in-situ shear strength | $G_\text{II}^\text{ref}$ | 1.0 N/mm | `wrinklefe.analysis._GIIC_REF` | of the order of carbon/epoxy prepregs; one value for every material | yes |
+
+The in-situ transverse strength $Y_t^\text{is} = 1.12\sqrt{2}\,Y_t$ is the
+thin-ply value of Pinho et al. (2005) and has no fitted constant.
+
+**Sensitivity of the validation to $G_\text{II}^\text{ref}$.** On the 24
+pooled tension cases (validation Datasets B, C, I and M), halving it to
+0.5 N/mm leaves 17 of the 24 within ±20% of the measurement instead of
+21, all four of those that leave the band on the conservative side;
+doubling it to 2.0 N/mm keeps 21 within but makes 12 predictions unsafe
+instead of 8. Neither change makes any prediction more than 20% unsafe.
+The unidirectional coupons do not respond: their thick 0° block takes the
+lamina strength $S_{12}$, which bounds the in-situ value from below.
+
+## Unidirectional penetration-depth model
+
+Two fitted presets, each on one S-glass/epoxy prepreg cured by one route.
+Both are material- and process-specific: applied without refitting to
+unidirectional carbon laminates, both over-predict the strength.
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Angle scale, molded preset | $\gamma_g$ | 0.2577 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.gamma_Y` | Li et al. (2024), molded S-glass/epoxy | yes |
+| Penetration at full effect, molded preset | $d_0$ | 0.0938 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.dt0` | as above | yes |
+| Penetration exponent, molded preset | $p$ | 0.59 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.p` | as above | yes |
+| Angle scale, vacuum-bag preset | $\gamma_g$ | 0.6215 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.gamma_Y` | Li et al. (2025), vacuum-bag S-glass/epoxy | yes |
+| Penetration at full effect, vacuum-bag preset | $d_0$ | 0.122 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.dt0` | as above | yes |
+| Penetration exponent, vacuum-bag preset | $p$ | 4.31 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.p` | as above | yes |
+| Through-thickness position exponent, vacuum-bag preset | $q$ | 5.26 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.position_q` | one pair of specimens (Li et al. 2025) | yes |
+
+The molded preset has no position term ($P = 1$).
+
+## Validation margins
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Coverage of the margin (one minus the quantile) | | 0.95 | `wrinklefe.core.margins.COVERAGE` | choice | no |
+| Components of the Gaussian mixture | | 2 | `wrinklefe.core.margins.N_COMPONENTS` | choice, after Elhajjar (2025) | no |
+| Lower limit of a component's standard deviation, in $\ln r$ | | 0.05 | `wrinklefe.core.margins.SIGMA_FLOOR` | order of the coupon-to-coupon scatter of a strength | no |
+| Fewest cases for which a margin is reported | | 10 | `wrinklefe.core.margins.MIN_CASES` | two per free parameter of the mixture | no |
+| Share of 0° plies above which a regime is UD-dominated | | 0.75 | `wrinklefe.core.margins.UD_DOMINATED_FRACTION` | same criterion as the kink-band model | no |
+
+The mixture is fitted to $\ln r$, the logarithm of the measured over
+predicted knockdown, by maximum likelihood with the
+expectation–maximization algorithm. It is started from every split of the
+sorted residuals into two contiguous groups of at least two, and the fit
+with the highest likelihood is kept, so the same residuals always give the
+same margin.
+
+## Analysis length
+
+| Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
+|---|---|---|---|---|---|
+| Length of the graded profile average, in wavelengths (default) | $L/\lambda$ | 3 | `wrinklefe.analysis.AnalysisConfig(wavelength=1.0).domain_length` | modelling choice; the graded average depends on it | no |
+
+The through-thickness decay length of the graded profile average is
+$s = \max(\lambda/2, A)$, a formula with no fitted constant.
