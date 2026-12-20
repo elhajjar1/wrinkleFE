@@ -14,6 +14,17 @@ version produced a given file.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
+Two changes in this release are **breaking**, and both are described
+under Changed: the analytical tension model has two mechanisms, so its
+path identifier `three_mechanism` is now `two_mechanism` in the
+validation-margin regimes and the JSON export (issue #546); and three
+report and export names that said something other than what they hold
+are renamed (issue #512). The dependency floors are also raised
+(Changed, "Packaging"). Entries under Numerical results change
+predictions; read them before comparing results with 1.4.0.
+
 ### Added
 - Documentation — the Model parameters page now says what the validation
   margins are (a fitted factor on the knockdown for each model, loading
@@ -4075,7 +4086,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
 [1.4.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.4.0
 [1.2.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.2.0
 [1.0.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.0.0
