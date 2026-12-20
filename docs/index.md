@@ -16,6 +16,7 @@ interpreting_results
 units_conventions
 overview
 theory
+model_parameters
 api/index
 validation
 wrinkle_modeling_findings

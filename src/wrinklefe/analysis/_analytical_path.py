@@ -53,6 +53,14 @@ from wrinklefe.core.penetration_gate import (
 # log filters and tests address it.
 logger = logging.getLogger("wrinklefe.analysis")
 
+#: Reference mode II fracture toughness (N/mm) in the in-situ shear
+#: strength of the tension model, ``S12_is = sqrt(8 G / (pi t Lambda22))``
+#: (Camanho et al. 2006). One value for every material, of the order of
+#: the mode II toughness of carbon/epoxy prepregs; it is not read from the
+#: material card. Listed with the other model parameters in
+#: ``docs/model_parameters.md``.
+_GIIC_REF = 1.0
+
 
 class _AnalyticalPathMixin(_AnalysisPart):
     """Computes the closed-form results of a run."""
@@ -592,13 +600,12 @@ class _AnalyticalPathMixin(_AnalysisPart):
         n_adj = _max_consecutive_zero_plies(angles)
         t_eff = n_adj * cfg.ply_thickness
         Yt_is = 1.12 * np.sqrt(2.0) * Yt
-        # Thick-ply in-situ shear: GIIc ≈ 1.0 N/mm for carbon/epoxy
-        _GIIc_typical = 1.0  # N/mm
+        # Thick-ply in-situ shear, with the reference toughness _GIIC_REF.
         _Lambda22 = 2.0 * (1.0 / E22 - (mat.nu12 ** 2) / E11)
         if _Lambda22 > 0 and t_eff > 0:
             S12_is = max(
                 float(np.sqrt(
-                    8.0 * _GIIc_typical / (np.pi * t_eff * _Lambda22)
+                    8.0 * _GIIC_REF / (np.pi * t_eff * _Lambda22)
                 )),
                 S12,
             )

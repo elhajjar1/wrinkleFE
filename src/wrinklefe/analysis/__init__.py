@@ -66,7 +66,10 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _zero_ply_fraction,
     estimate_wavelength_from_amplitude,
 )
-from wrinklefe.analysis._analytical_path import _AnalyticalPathMixin  # noqa: F401
+from wrinklefe.analysis._analytical_path import (  # noqa: F401
+    _GIIC_REF,
+    _AnalyticalPathMixin,
+)
 from wrinklefe.analysis._common import (  # noqa: F401
     _PROGRESSIVE_RAMP_FACTOR,
     _AnalysisPart,
