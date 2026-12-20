@@ -15,6 +15,12 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Documentation — the Model parameters page now says what the validation
+  margins are (a fitted factor on the knockdown for each model, loading
+  and laminate class) and where their current values are tabulated, and a
+  new section, "Scope of the calibration data", gives the reasons stitched
+  wet-layup laminates (Dataset L) and one-sided surface troughs
+  (Dataset H) lie outside the calibrated scope.
 - Documentation — **every constant of the analytical models is listed on
   one page**, `docs/model_parameters.md`: the morphology factor, the
   kink-band confinement constants and the UD-dominated threshold, the

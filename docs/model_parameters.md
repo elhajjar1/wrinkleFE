@@ -86,7 +86,7 @@ unidirectional carbon laminates, both over-predict the strength.
 
 The molded preset has no position term ($P = 1$).
 
-## Validation margins
+## Validation margins (regime factors)
 
 | Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
 |---|---|---|---|---|---|
@@ -103,6 +103,16 @@ sorted residuals into two contiguous groups of at least two, and the fit
 with the highest likelihood is kept, so the same residuals always give the
 same margin.
 
+The margin of a regime is a factor on the knockdown for that model,
+loading and laminate class (layup), never above 1. The factors themselves
+are fitted, not fixed: `python scripts/fit_margins.py` refits them from the
+non-quarantined cases of the validation ledger, and the current table is in
+[Interpreting results](interpreting_results.md), section
+"`validation_margin`". Where a regime has fewer than ten cases no factor is
+given, and the bias (mean measured over predicted knockdown), the
+coefficient of variation and the smallest ratio of its cases are the
+better summary of how far a prediction can be trusted.
+
 ## Analysis length
 
 | Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
@@ -111,3 +121,28 @@ same margin.
 
 The through-thickness decay length of the graded profile average is
 $s = \max(\lambda/2, A)$, a formula with no fitted constant.
+
+## Scope of the calibration data
+
+The constants on this page were fitted, and the predictions validated, on
+flat prepreg coupons containing embedded wrinkles or whole-thickness waves.
+Two kinds of specimen in the validation ledger fall outside that scope:
+
+- **Stitched fabric made by wet layup** (Dataset L, Krishnappa and
+  Gururaja 2024; quarantined, issue #445). The laminate differs in fiber
+  architecture and quality (fiber volume fraction 0.46, porosity 4.2%,
+  stitching micro-wrinkles in every ply), which no model represents, and
+  its pristine coupons bent 15% in test against the 10% that ASTM D6641
+  allows, so each knockdown measures laminate quality and the test as well
+  as the wrinkle. Its cases are scored but kept out of the pooled counts
+  and of the validation margins. See [Interpreting results](interpreting_results.md),
+  section "`manufacturing_process`".
+- **One-sided surface troughs** (Dataset H, Shi et al. 2025). The
+  misalignment decays to nothing at the flat tool face and the trough
+  bends the laminate; a model that reads the misalignment angle
+  represents neither, and the source does not report how the trough
+  decays through the thickness, so that geometry has to be assumed. The
+  cases are scored with the `tool_flat` morphology, a recipe set after
+  their errors were known (issue #461), and the kink-band model is up to
+  71% conservative on them. See [Interpreting results](interpreting_results.md),
+  section "One-sided surface troughs".
