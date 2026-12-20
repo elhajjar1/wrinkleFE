@@ -50,7 +50,7 @@ The bound $\mathrm{KD}_\text{bend} = (t_c/t_0)/(1 + 6e/t_c)$ has no fitted
 constant: the 6 is the section modulus of a rectangular section,
 $I/(t_c/2) = t_c^2/6$ per unit width.
 
-## Tension: three-mechanism model
+## Tension: two-mechanism model
 
 | Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
 |---|---|---|---|---|---|

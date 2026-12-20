@@ -21,7 +21,7 @@ issue #N").
 - Validation margins are fitted for three regimes: UD kink-band
   compression, not bending-dominated (1.00, n = 14); multidirectional
   kink-band compression, not bending-dominated (1.00, n = 17); and
-  multidirectional three-mechanism tension (0.896, n = 20). The other
+  multidirectional two-mechanism tension (0.896, n = 20). The other
   regimes have too few cases. See "Regime-conditional validation
   margins".
 
@@ -347,7 +347,7 @@ Current sources:
   - **Measured (batch means, B5 vs B4):** strength KD **0.841**
     (930 / 1106 MPa); initial modulus 0.992; end-of-test modulus 0.906
     (after off-axis ply cracking).
-  - **Analytical (three-mechanism tension): 0.770, −8.4%** —
+  - **Analytical (two-mechanism tension): 0.770, −8.4%** —
     conservative, inside ±20%, matrix-mechanism governed. Calvo's own
     CLT-with-waviness model predicts 0.643 on the same basis, so the
     shipped analytical path lands closer to their test than their model
@@ -606,7 +606,7 @@ Current sources:
     the wrinkled coupon's nominal stress at first ply failure. Specimen
     12 was preloaded to 600 MPa before its DIC test and is left out of
     the onset score.
-  - **Analytical (three-mechanism) against the ultimate (after issue
+  - **Analytical (two-mechanism) against the ultimate (after issue
     #454):** multidirectional signed mean −4.9%, −21.9% to +14.2%,
     unsafe on 3 of 9; UD −2.8%, −22.7% to +17.6%, unsafe on 2 of 4.
     These wrinkles are steep (22–36°), steeper than any other tension
@@ -625,7 +625,7 @@ Current sources:
 
     - *Why every value moved.* Before #454 each of the 13 was the
       compression (kink-band, graded profile-proportional) knockdown
-      that floored the tension result. The three-mechanism value under
+      that floored the tension result. The two-mechanism value under
       it had collapsed: 0.32–0.44 multidirectional and 0.010–0.020 UD.
     - *Three causes of the collapse.*
       - The graded per-ply average charged every 0° ply the crest
@@ -900,7 +900,7 @@ g: −58.9 / −68.4 / −71.0%, the "now" figures above (see Dataset H).*
 **Tension.** *Superseded by issue #454, which removed the compression
 floor: tension no longer reads the kink-band budget, and Dataset M's
 numbers are in its re-pin table (Dataset M above). As written for issue
-#451:* tension took the larger of its three-mechanism value and the
+#451:* tension took the larger of its two-mechanism value and the
 compression knockdown.
 - Dataset M's four UD coupons all sit on that floor, but their recipe is
   `graded`, so they are unchanged: +18.8%, 2 of 4 unsafe, worst +39.2%.
@@ -1238,7 +1238,7 @@ prediction the package reports by default against each case's ultimate
 strength, one point per single-wrinkle case (Datasets A–F plus H to M).
 Each dataset is predicted by the model that physically applies to it:
 multidirectional A–D via the analytical Budiansky–Fleck /
-three-mechanism models run through `WrinkleAnalysis` (on the script's
+two-mechanism models run through `WrinkleAnalysis` (on the script's
 own recipes, which the ledger has carried since issue #462 and
 `tests/test_validation/test_ledger.py` keeps in step), UD E/F via the
 penetration gate, and H to M via the ledger recipes. The **second

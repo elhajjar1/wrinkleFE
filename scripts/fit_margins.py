@@ -18,7 +18,7 @@ is stale.
 Residuals: every ledger case with a measured strength knockdown, in every
 dataset without a ``quarantine`` entry, gives ``measured / predicted``
 for each pinned prediction it carries: ``expected_analytical_kd``
-(kink-band in compression, three-mechanism in tension) and
+(kink-band in compression, two-mechanism in tension) and
 ``expected_gate_kd`` (penetration gate). The calibration recipe of the
 pinned progressive-damage block adds the crack-band FE path. The pinned
 values are used, not recomputed: ``validate.py`` guarantees they equal
@@ -93,7 +93,7 @@ def ledger_residuals(ledger: dict) -> list[MarginResidual]:
             geometry[(ds["name"], case["case"])] = geo
             loading = geo.config.loading
             angles = geo.config.angles
-            path = ("three_mechanism" if loading == "tension"
+            path = ("two_mechanism" if loading == "tension"
                     else "kink_band")
             predictions = [(path, case["expected_analytical_kd"])]
             if "expected_gate_kd" in case:

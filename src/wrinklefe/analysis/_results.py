@@ -186,7 +186,7 @@ class AnalysisResults:
     gate_out_of_scope: bool = False
     gate_scope_caveat: str | None = None
     # Tension mechanism decomposition (only for tension loading)
-    tension_mechanisms: dict | None = None  # {kd_fiber, kd_matrix, kd_oop, mode, ...}
+    tension_mechanisms: dict | None = None  # {kd_matrix, kd_oop, kd_0, mode, ...}
 
     # FE results
     field_results: FieldResults | None = None

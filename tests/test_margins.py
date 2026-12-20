@@ -175,8 +175,8 @@ def test_laminate_class():
 
 
 def test_regime_for_drops_the_bending_flag_in_tension():
-    r = regime_for("three_mechanism", "Tension ", _QI, True)
-    assert r == MarginRegime("three_mechanism", "tension", "md", False)
+    r = regime_for("two_mechanism", "Tension ", _QI, True)
+    assert r == MarginRegime("two_mechanism", "tension", "md", False)
     c = regime_for("kink_band", "compression", [0] * 8, True)
     assert c.key == "kink_band/compression/ud/bending"
     assert "bending-dominated" in c.label and "UD-dominated" in c.label
@@ -203,7 +203,7 @@ def _config(**kw):
 
 def test_analytical_path_follows_the_model_that_ran():
     assert analytical_path(_config()) == "kink_band"
-    assert analytical_path(_config(loading="tension")) == "three_mechanism"
+    assert analytical_path(_config(loading="tension")) == "two_mechanism"
     assert analytical_path(
         _config(penetration_gate=GATE_LI2025_VACBAG)) == "penetration_gate"
 
@@ -289,7 +289,7 @@ def test_the_margin_changes_no_knockdown():
     results_to_dict(res)
     assert res.analytical_knockdown == kd
     assert margin.fitted
-    assert margin.regime.key == "three_mechanism/tension/md/non-bending"
+    assert margin.regime.key == "two_mechanism/tension/md/non-bending"
     assert margin.margin_factor < 1.0
 
 
@@ -303,7 +303,7 @@ def test_results_json_carries_the_margin_block():
     assert block["knockdown"] == pytest.approx(res.analytical_knockdown)
     assert block["margined_knockdown"] == pytest.approx(
         res.analytical_knockdown * block["margin_factor"], abs=1e-6)
-    assert block["regime"]["path"] == "three_mechanism"
+    assert block["regime"]["path"] == "two_mechanism"
     json.dumps(block)
 
 
@@ -360,16 +360,16 @@ def _ncr(defect=None, **engineering):
 
 
 def test_ncr_summary_carries_the_margin_and_its_regime():
-    summary = _ncr(analytical_path="three_mechanism")
+    summary = _ncr(analytical_path="two_mechanism")
     block = summary["engineering_analysis"]["validation_margin"]
     expected = lookup_margin(
-        MarginRegime("three_mechanism", "tension", "md", False))
+        MarginRegime("two_mechanism", "tension", "md", False))
     assert block["margin_factor"] == expected.margin_factor
     assert block["n"] == expected.n
     assert block["margined_knockdown"] == pytest.approx(
         0.6 * expected.margin_factor, abs=1e-6)
     # Reporting only: the disposition reads the unmargined knockdown.
-    plain = _ncr(analytical_path="three_mechanism")
+    plain = _ncr(analytical_path="two_mechanism")
     assert (summary["disposition_recommendation"]
             == plain["disposition_recommendation"])
     assert summary["engineering_analysis"]["analytical_knockdown"] == 0.6
@@ -385,7 +385,7 @@ def test_ncr_summary_carries_the_margin_and_its_regime():
 
 def test_ncr_summary_infers_the_path_from_the_loading():
     assert (_ncr()["engineering_analysis"]["validation_margin"]["regime"]
-            ["path"]) == "three_mechanism"
+            ["path"]) == "two_mechanism"
     gate = _ncr(defect={**_DEFECT, "loading": "compression",
                         "layup": [0] * 14},
                 analytical_path="penetration_gate")
@@ -427,7 +427,7 @@ def test_ncr_summary_built_before_the_margin_renders_without_it():
 
 
 def test_every_ncr_format_carries_the_margin(tmp_path):
-    summary = _ncr(analytical_path="three_mechanism")
+    summary = _ncr(analytical_path="two_mechanism")
     export_summary(summary, tmp_path / "s.json", fmt="json")
     export_summary(summary, tmp_path / "s.md", fmt="md")
     data = json.loads((tmp_path / "s.json").read_text())

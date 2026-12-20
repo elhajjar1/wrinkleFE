@@ -308,7 +308,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         gamma_Y_eff = _effective_gamma_Y(angles)
 
         # Compression KD (CLT-weighted Budiansky-Fleck) for compression;
-        # the three-mechanism model for tension. The compression value
+        # the two-mechanism model for tension. The compression value
         # used to floor the tension KD ("tension cannot be worse than
         # compression"); issue #454 removed that floor. It had no
         # tension mechanism behind it: it was propping up a tension model
@@ -436,7 +436,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 ref_strength = mat.Xc
                 results.tension_mechanisms = None
         elif cfg.loading == "tension":
-            # Non-graded: the three mechanisms at the peak angle.
+            # Non-graded: the two mechanisms at the peak angle.
             kd, mechanisms = self._tension_knockdown_analytical(theta_max, cfg)
             ref_strength = mat.Xt
             results.tension_mechanisms = mechanisms
@@ -506,7 +506,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         results.analytical_strength_MPa = ref_strength * kd
 
     # ------------------------------------------------------------------
-    # Tension analytical model — three-mechanism knockdown
+    # Tension analytical model — two-mechanism knockdown
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -515,20 +515,23 @@ class _AnalyticalPathMixin(_AnalysisPart):
         _return_kd0_only: bool = False,
         amplitude_scale: float = 1.0,
     ) -> tuple[float, dict]:
-        """Three-mechanism tension knockdown (LaRC04 + curved-beam OOP).
+        """Two-mechanism tension knockdown (LaRC04 + curved-beam OOP).
 
         Computes the laminate-level retention factor for tension loading
-        by combining three competing failure mechanisms for the 0-degree
+        by combining two competing failure mechanisms for the 0-degree
         plies, weighted by CLT axial stiffness fractions:
 
-        1. **Fiber tension** (LaRC04 #3, Pinho Eq. 82): KD = cos²θ
-        2. **Matrix tension** (LaRC04 #1, Pinho Eq. 40): Hashin σ₂₂/τ₁₂
+        1. **Matrix tension** (LaRC04 #1, Pinho Eq. 40): Hashin σ₂₂/τ₁₂
            interaction with in-situ strengths (Yt_is, S12_is)
-        3. **Out-of-plane delamination** (Timoshenko curved-beam):
+        2. **Out-of-plane delamination** (Timoshenko curved-beam):
            the interlaminar tension σ₃₃ at the crest, bounded by the
            interface strength it is compared with (issue #454, below)
 
-        The 0-degree ply knockdown is min(KD_fiber, KD_matrix, KD_oop).
+        The 0-degree ply knockdown is min(KD_matrix, KD_oop). A third,
+        fibre load-rotation term (KD = cos²θ) was dropped in issue #546:
+        it never governed a validation case, and where it could govern
+        (wrinkles with a knockdown above 0.997) it changed the result by
+        at most 0.0016.
         Off-axis plies (±45, 90) are assumed unaffected by the waviness
         for tension loading. The laminate knockdown is the CLT-weighted
         average: KD_lam = f_0 × KD_0 + (1 − f_0) × 1.0.
@@ -578,10 +581,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         Yt = mat.Yt if mat.Yt else 49.0
         S12 = mat.S12 if mat.S12 else 85.0
 
-        # --- Mechanism 1: Fiber tension  cos²θ ---
-        kd_fiber = float(np.cos(theta) ** 2)
-
-        # --- Mechanism 2: Matrix tension (Hashin with in-situ strengths) ---
+        # --- Mechanism 1: Matrix tension (Hashin with in-situ strengths) ---
         # In-situ transverse: Yt_is = 1.12·√2·Yt (Pinho Eq. 47, thin ply)
         # In-situ shear: thick-ply correction from Camanho (2006)
         #   S12_is = sqrt(8·GIIc / (pi·t_eff·Lambda_22))
@@ -622,7 +622,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         else:
             kd_matrix = 1.0
 
-        # --- Mechanism 3: Out-of-plane delamination (curved-beam) ---
+        # --- Mechanism 2: Out-of-plane delamination (curved-beam) ---
         # The ply's own amplitude: the graded per-ply average passes the
         # through-thickness factor that already attenuates its angle, so
         # a ply near a flat face is not charged the crest curvature
@@ -682,13 +682,13 @@ class _AnalyticalPathMixin(_AnalysisPart):
 
             kd_oop = 1.0 / np.sqrt(1.0 + FI_s33)
 
-        # 0-degree ply knockdown: minimum of all three mechanisms
-        kd_0 = min(kd_fiber, kd_matrix, kd_oop)
+        # 0-degree ply knockdown: the lower of the two mechanisms
+        kd_0 = min(kd_matrix, kd_oop)
 
         # ----------------------------------------------------------------
         # Delamination-onset KD (Mukhopadhyay et al. 2015 first-load-drop)
         # ----------------------------------------------------------------
-        # The three-mechanism kd_0 above is the *ultimate* fibre-failure
+        # The two-mechanism kd_0 above is the *ultimate* fibre-failure
         # KD.  Embedded-wrinkle tests (Mukhopadhyay 2015) also exhibit an
         # earlier *first-load-drop* corresponding to delamination
         # initiation at the curved 0-block interface.  We estimate that
@@ -773,15 +773,12 @@ class _AnalyticalPathMixin(_AnalysisPart):
             kd_onset_lam = min(kd_onset_lam_raw, float(kd_lam) * 0.999)
 
         # Determine controlling mode
-        if kd_oop <= kd_fiber and kd_oop <= kd_matrix:
+        if kd_oop <= kd_matrix:
             mode = "OOP \u03c3\u2083\u2083"
-        elif kd_matrix <= kd_fiber:
-            mode = "matrix"
         else:
-            mode = "fiber"
+            mode = "matrix"
 
         mechanisms = {
-            "kd_fiber": kd_fiber,
             "kd_matrix": kd_matrix,
             "kd_oop": kd_oop,
             "kd_0": kd_0,

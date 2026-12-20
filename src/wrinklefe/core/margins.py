@@ -1,7 +1,7 @@
 """Regime-conditional validation safety margins (issue #455).
 
 How far a predicted knockdown can be trusted depends on the regime it was
-predicted in: the model path (kink-band, tension three-mechanism,
+predicted in: the model path (kink-band, tension two-mechanism,
 penetration gate, FE), the load, the laminate (UD-dominated or
 multidirectional) and whether the wrinkle bends the section
 (:attr:`~wrinklefe.analysis.AnalysisResults.bending_dominated`). The
@@ -126,7 +126,7 @@ _AXIAL_TOL_DEG = 5.0
 #: two are the FE strength outputs.
 MODEL_PATHS: dict[str, str] = {
     "kink_band": "kink-band (analytical, Budiansky-Fleck)",
-    "three_mechanism": "three-mechanism (analytical)",
+    "two_mechanism": "two-mechanism (analytical)",
     "penetration_gate": "penetration gate (analytical)",
     "fe_retention": "FE first-ply retention (LaRC05)",
     "progressive_damage": "progressive damage (crack-band FE)",
@@ -260,13 +260,13 @@ def analytical_path(config: AnalysisConfig) -> str:
     """The model path that produced ``analytical_knockdown`` for a config.
 
     A configured penetration gate replaces the other analytical models;
-    otherwise tension uses the three-mechanism model and compression the
+    otherwise tension uses the two-mechanism model and compression the
     kink-band model.
     """
     if getattr(config, "penetration_gate", None) is not None:
         return "penetration_gate"
     if _normalise_loading(config.loading) == "tension":
-        return "three_mechanism"
+        return "two_mechanism"
     return "kink_band"
 
 

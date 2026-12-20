@@ -241,27 +241,27 @@ P-delta amplification: a screening bound (issue #452). A one-sided
 trough, with one face pinned flat by the tool, gets no bound and keeps
 the advice to run FE; tension is not bounded.
 
-## 3. Tension — three competing mechanisms
+## 3. Tension — two competing mechanisms
 
-In tension a wrinkled 0° ply can fail three ways, and the *most severe*
+In tension a wrinkled 0° ply can fail two ways, and the *more severe*
 governs (`_tension_knockdown_analytical`):
 
 $$
-\mathrm{KD}_0 = \min\!\big(\mathrm{KD}_\text{fiber},\; \mathrm{KD}_\text{matrix},\; \mathrm{KD}_\text{oop}\big),
+\mathrm{KD}_0 = \min\!\big(\mathrm{KD}_\text{matrix},\; \mathrm{KD}_\text{oop}\big),
 \qquad
 \mathrm{KD}_\text{lam} = f_0\, \mathrm{KD}_0 + (1 - f_0)
 $$
 
 with the same CLT weighting $f_0$ as compression.
 
-**1. Fibre load-rotation** — the misaligned fibre carries only the
-axial-projected load:
+A third term, fibre load-rotation ($\mathrm{KD}_\text{fiber} =
+\cos^2\theta$, the axial projection of the load in a misaligned fibre),
+was dropped in issue #546. It never governed a validation case: the
+matrix term governs 20 of the 24 pooled tension cases and the
+out-of-plane term the other 4. Where it could govern, on wrinkles whose
+knockdown is above 0.997, it lowered the result by at most 0.0016.
 
-$$
-\mathrm{KD}_\text{fiber} = \cos^2\theta
-$$
-
-**2. In-situ matrix cracking** — a Hashin/LaRC $\sigma_{22}$–$\tau_{12}$
+**1. In-situ matrix cracking** — a Hashin/LaRC $\sigma_{22}$–$\tau_{12}$
 interaction at the misalignment angle, using *in-situ* (thin/thick-ply
 constrained) strengths:
 
@@ -288,7 +288,7 @@ UD coupons, which an in-situ strength cannot do (neighbouring plies only
 raise it). Only very thick 0° blocks reach the bound: a $[0]_{16}$ block
 of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454).
 
-**3. Curved-beam out-of-plane delamination** — the wrinkle curvature
+**2. Curved-beam out-of-plane delamination** — the wrinkle curvature
 generates an interlaminar tension, a mode-I $\sigma_{33}$ at the crest
 (peak curvature):
 

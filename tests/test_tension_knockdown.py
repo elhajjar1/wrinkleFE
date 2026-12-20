@@ -1,6 +1,6 @@
 """The analytical tension knockdown on steep wrinkles (issue #454).
 
-Dataset M (Elhajjar & Shams 2016) showed the three-mechanism tension
+Dataset M (Elhajjar & Shams 2016) showed the two-mechanism tension
 model collapsing on steep wrinkles (pre-floor KD 0.01-0.44 against a
 measured 0.40-0.78) with the compression floor setting every
 prediction, unsafely. These tests pin the three corrections that stop

@@ -100,7 +100,7 @@ strains in the compliance matrix.
   stored positive even though they are compressive strengths; the sign
   convention lives on the load, not on the allowable.
 - **`loading`** (`'compression'` / `'tension'`) selects the physics
-  (kink-band vs the three-mechanism tension model). It is a separate
+  (kink-band vs the two-mechanism tension model). It is a separate
   switch from the sign of `applied_strain`, and the two must agree.
   An explicit strain whose sign contradicts `loading` raises
   `ValueError` (zero is allowed). The check is skipped when
