@@ -26,6 +26,7 @@ laminates under multidirectional static loading. Thin-Walled Structures,
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import cast
 
 import numpy as np
 from scipy.optimize import minimize_scalar
@@ -252,7 +253,7 @@ class GaussianSinusoidal(WrinkleProfile):
         lam = self.wavelength
         gauss = np.exp(-(dx ** 2) / (w ** 2))
         cos_term = np.cos(2.0 * np.pi * dx / lam)
-        return A * gauss * cos_term
+        return cast(np.ndarray, A * gauss * cos_term)
 
     def slope(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
@@ -265,7 +266,7 @@ class GaussianSinusoidal(WrinkleProfile):
         cos_term = np.cos(k * dx)
         sin_term = np.sin(k * dx)
         dgauss = -2.0 * dx / (w ** 2)
-        return A * gauss * (dgauss * cos_term - k * sin_term)
+        return cast(np.ndarray, A * gauss * (dgauss * cos_term - k * sin_term))
 
     def curvature(self, x: np.ndarray) -> np.ndarray:
         r"""Full analytical second derivative.
@@ -290,7 +291,10 @@ class GaussianSinusoidal(WrinkleProfile):
         sin_term = np.sin(k * dx)
         d2gauss = (4.0 * dx ** 2 / w ** 4) - (2.0 / w ** 2)
         cross = 4.0 * dx * k / (w ** 2)
-        return A * gauss * (d2gauss * cos_term + cross * sin_term - k ** 2 * cos_term)
+        return cast(
+            np.ndarray,
+            A * gauss * (d2gauss * cos_term + cross * sin_term - k ** 2 * cos_term),
+        )
 
 
 class RectangularSinusoidal(WrinkleProfile):
@@ -313,7 +317,7 @@ class RectangularSinusoidal(WrinkleProfile):
     def _envelope(self, x: np.ndarray) -> np.ndarray:
         dx = np.abs(x - self.center)
         tw = self.width / 20.0
-        return 0.5 * (np.tanh((self.width / 2.0 - dx) / tw) + 1.0)
+        return cast(np.ndarray, 0.5 * (np.tanh((self.width / 2.0 - dx) / tw) + 1.0))
 
     def _d_envelope(self, x: np.ndarray) -> np.ndarray:
         """First derivative of the envelope with respect to *x*."""
@@ -324,7 +328,7 @@ class RectangularSinusoidal(WrinkleProfile):
         sech2 = 1.0 / np.cosh(arg) ** 2
         # d|dx|/dx = sign(dx)
         sign = np.sign(dx)
-        return 0.5 * sech2 * (-sign / tw)
+        return cast(np.ndarray, 0.5 * sech2 * (-sign / tw))
 
     def _d2_envelope(self, x: np.ndarray) -> np.ndarray:
         """Second derivative of the envelope with respect to *x*."""
@@ -343,12 +347,15 @@ class RectangularSinusoidal(WrinkleProfile):
         #                 = -0.5 * sign(dx) / tw * (-2 sech^2(arg) tanh(arg)) * (-sign(dx)/tw)
         #                 = - sech^2(arg) * tanh(arg) / tw^2
         # (sign(dx)^2 = 1 for dx != 0).
-        return -sech2 * tanh_val / (tw ** 2)
+        return cast(np.ndarray, -sech2 * tanh_val / (tw ** 2))
 
     def displacement(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
-        return self.amplitude * self._envelope(x) * np.cos(2.0 * np.pi * dx / self.wavelength)
+        return cast(
+            np.ndarray,
+            self.amplitude * self._envelope(x) * np.cos(2.0 * np.pi * dx / self.wavelength),
+        )
 
     def slope(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
@@ -358,7 +365,7 @@ class RectangularSinusoidal(WrinkleProfile):
         denv = self._d_envelope(x)
         cos_term = np.cos(k * dx)
         sin_term = np.sin(k * dx)
-        return self.amplitude * (denv * cos_term - env * k * sin_term)
+        return cast(np.ndarray, self.amplitude * (denv * cos_term - env * k * sin_term))
 
     def curvature(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
@@ -369,11 +376,11 @@ class RectangularSinusoidal(WrinkleProfile):
         d2env = self._d2_envelope(x)
         cos_term = np.cos(k * dx)
         sin_term = np.sin(k * dx)
-        return self.amplitude * (
+        return cast(np.ndarray, self.amplitude * (
             d2env * cos_term
             - 2.0 * denv * k * sin_term
             - env * k ** 2 * cos_term
-        )
+        ))
 
     def domain(self) -> tuple[float, float]:
         half = self.width / 2.0 + self.width / 4.0  # extend slightly beyond taper
@@ -397,7 +404,7 @@ class TriangularSinusoidal(WrinkleProfile):
     """
 
     def _envelope(self, x: np.ndarray) -> np.ndarray:
-        return np.maximum(0.0, 1.0 - np.abs(x - self.center) / self.width)
+        return cast(np.ndarray, np.maximum(0.0, 1.0 - np.abs(x - self.center) / self.width))
 
     def _d_envelope(self, x: np.ndarray) -> np.ndarray:
         dx = x - self.center
@@ -409,7 +416,10 @@ class TriangularSinusoidal(WrinkleProfile):
     def displacement(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
-        return self.amplitude * self._envelope(x) * np.cos(2.0 * np.pi * dx / self.wavelength)
+        return cast(
+            np.ndarray,
+            self.amplitude * self._envelope(x) * np.cos(2.0 * np.pi * dx / self.wavelength),
+        )
 
     def slope(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
@@ -419,7 +429,7 @@ class TriangularSinusoidal(WrinkleProfile):
         denv = self._d_envelope(x)
         cos_term = np.cos(k * dx)
         sin_term = np.sin(k * dx)
-        return self.amplitude * (denv * cos_term - env * k * sin_term)
+        return cast(np.ndarray, self.amplitude * (denv * cos_term - env * k * sin_term))
 
     def curvature(self, x: np.ndarray) -> np.ndarray:
         r"""Curvature within the non-zero envelope region.
@@ -441,9 +451,9 @@ class TriangularSinusoidal(WrinkleProfile):
         denv = self._d_envelope(x)
         cos_term = np.cos(k * dx)
         sin_term = np.sin(k * dx)
-        return self.amplitude * (
+        return cast(np.ndarray, self.amplitude * (
             -2.0 * denv * k * sin_term - env * k ** 2 * cos_term
-        )
+        ))
 
 
 class PureSinusoidal(WrinkleProfile):
@@ -465,19 +475,19 @@ class PureSinusoidal(WrinkleProfile):
     def displacement(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
-        return self.amplitude * np.cos(2.0 * np.pi * dx / self.wavelength)
+        return cast(np.ndarray, self.amplitude * np.cos(2.0 * np.pi * dx / self.wavelength))
 
     def slope(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
         k = 2.0 * np.pi / self.wavelength
-        return -self.amplitude * k * np.sin(k * dx)
+        return cast(np.ndarray, -self.amplitude * k * np.sin(k * dx))
 
     def curvature(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
         k = 2.0 * np.pi / self.wavelength
-        return -self.amplitude * k ** 2 * np.cos(k * dx)
+        return cast(np.ndarray, -self.amplitude * k ** 2 * np.cos(k * dx))
 
     def domain(self) -> tuple[float, float]:
         """Default domain: 3 wavelengths on each side of center."""
@@ -504,20 +514,23 @@ class GaussianBump(WrinkleProfile):
     def displacement(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
-        return self.amplitude * np.exp(-(dx ** 2) / (self.width ** 2))
+        return cast(np.ndarray, self.amplitude * np.exp(-(dx ** 2) / (self.width ** 2)))
 
     def slope(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
         w = self.width
-        return -2.0 * self.amplitude * dx / (w ** 2) * np.exp(-(dx ** 2) / (w ** 2))
+        return cast(
+            np.ndarray,
+            -2.0 * self.amplitude * dx / (w ** 2) * np.exp(-(dx ** 2) / (w ** 2)),
+        )
 
     def curvature(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         dx = x - self.center
         w = self.width
         gauss = np.exp(-(dx ** 2) / (w ** 2))
-        return self.amplitude * (4.0 * dx ** 2 - 2.0 * w ** 2) / (w ** 4) * gauss
+        return cast(np.ndarray, self.amplitude * (4.0 * dx ** 2 - 2.0 * w ** 2) / (w ** 4) * gauss)
 
     def max_angle(self) -> float:
         """Analytical maximum slope occurs at x - x0 = +/- w/sqrt(2).
@@ -588,13 +601,13 @@ class WrinkleSurface3D:
             return np.ones_like(y)
         elif self.transverse_mode == "gaussian_decay":
             y_centered = y - self.span_y / 2.0
-            return np.exp(-(y_centered ** 2) / (self.width_y ** 2))
+            return cast(np.ndarray, np.exp(-(y_centered ** 2) / (self.width_y ** 2)))
         elif self.transverse_mode == "sinusoidal_y":
-            return np.cos(np.pi * y / self.span_y)
+            return cast(np.ndarray, np.cos(np.pi * y / self.span_y))
         elif self.transverse_mode == "elliptical":
             y_centered = y - self.span_y / 2.0
             ratio = y_centered / self.width_y
-            return np.sqrt(np.maximum(0.0, 1.0 - ratio ** 2))
+            return cast(np.ndarray, np.sqrt(np.maximum(0.0, 1.0 - ratio ** 2)))
         # Should not reach here due to __init__ validation
         raise ValueError(f"Unknown transverse mode: {self.transverse_mode}")
 
@@ -605,11 +618,11 @@ class WrinkleSurface3D:
             return np.zeros_like(y)
         elif self.transverse_mode == "gaussian_decay":
             y_centered = y - self.span_y / 2.0
-            return -2.0 * y_centered / (self.width_y ** 2) * np.exp(
+            return cast(np.ndarray, -2.0 * y_centered / (self.width_y ** 2) * np.exp(
                 -(y_centered ** 2) / (self.width_y ** 2)
-            )
+            ))
         elif self.transverse_mode == "sinusoidal_y":
-            return -(np.pi / self.span_y) * np.sin(np.pi * y / self.span_y)
+            return cast(np.ndarray, -(np.pi / self.span_y) * np.sin(np.pi * y / self.span_y))
         elif self.transverse_mode == "elliptical":
             y_centered = y - self.span_y / 2.0
             ratio = y_centered / self.width_y
@@ -632,9 +645,9 @@ class WrinkleSurface3D:
             y_centered = y - self.span_y / 2.0
             wy = self.width_y
             gauss = np.exp(-(y_centered ** 2) / (wy ** 2))
-            return (4.0 * y_centered ** 2 / wy ** 4 - 2.0 / wy ** 2) * gauss
+            return cast(np.ndarray, (4.0 * y_centered ** 2 / wy ** 4 - 2.0 / wy ** 2) * gauss)
         elif self.transverse_mode == "sinusoidal_y":
-            return -(np.pi / self.span_y) ** 2 * np.cos(np.pi * y / self.span_y)
+            return cast(np.ndarray, -(np.pi / self.span_y) ** 2 * np.cos(np.pi * y / self.span_y))
         elif self.transverse_mode == "elliptical":
             y_centered = y - self.span_y / 2.0
             wy = self.width_y

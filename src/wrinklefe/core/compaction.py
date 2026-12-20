@@ -99,7 +99,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
@@ -537,7 +537,7 @@ def _quantize(vf: np.ndarray, spec: VfGradientSpec) -> np.ndarray:
     snapped = spec.vf_nominal + np.round(
         (vf - spec.vf_nominal) / step
     ) * step
-    return np.clip(snapped, spec.vf_min, spec.vf_max)
+    return cast(np.ndarray, np.clip(snapped, spec.vf_min, spec.vf_max))
 
 
 def build_vf_materials(

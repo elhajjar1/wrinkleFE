@@ -18,6 +18,7 @@ Jones, R.M. (1999). Mechanics of Composite Materials, 2nd ed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import cast
 
 import numpy as np
 from scipy import sparse
@@ -121,7 +122,7 @@ class FieldResults:
         # Guard against small negative values from floating-point arithmetic
         vm_sq = np.maximum(vm_sq, 0.0)
         self._von_mises = np.sqrt(vm_sq)
-        return self._von_mises
+        return cast(np.ndarray, self._von_mises)
 
     @property
     def max_principal_stress(self) -> np.ndarray:
@@ -180,7 +181,7 @@ class FieldResults:
             self._elem_centers = np.empty((0, 3))
             return self._elem_centers
         self._elem_centers = self.mesh.nodes[self.mesh.elements].mean(axis=1)
-        return self._elem_centers
+        return cast(np.ndarray, self._elem_centers)
 
     # ------------------------------------------------------------------
     # Through-thickness queries

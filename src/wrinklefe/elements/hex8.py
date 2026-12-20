@@ -35,6 +35,7 @@ Cook, R.D. et al. (2002). Concepts and Applications of Finite Element Analysis.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import cast
 
 import numpy as np
 
@@ -479,7 +480,7 @@ class Hex8Element:
         """
         if self.delta_T == 0.0:
             return np.zeros(6)
-        return self.thermal_expansion_global(xi, eta, zeta) * self.delta_T
+        return cast(np.ndarray, self.thermal_expansion_global(xi, eta, zeta) * self.delta_T)
 
     def thermal_force_vector(self) -> np.ndarray:
         """Element thermal initial-strain load vector (24,).

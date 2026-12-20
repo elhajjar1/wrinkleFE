@@ -34,7 +34,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 
@@ -976,9 +976,9 @@ class WrinkleConfiguration:
             d = base_profile.width
 
         if self.amplitude_profile == "gaussian":
-            return np.exp(-((s / d) ** 2))
+            return cast(np.ndarray, np.exp(-((s / d) ** 2)))
         # "linear"
-        return np.maximum(0.0, 1.0 - np.abs(s) / d)
+        return cast(np.ndarray, np.maximum(0.0, 1.0 - np.abs(s) / d))
 
     def _through_thickness_decay(
         self,

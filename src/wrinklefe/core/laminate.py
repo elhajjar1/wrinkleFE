@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 
@@ -661,7 +661,7 @@ class Laminate:
         eps0 = mid[0:3]
         kappa = mid[3:6]
         z = self._ply_z(ply_idx, position)
-        return eps0 + z * kappa
+        return cast(np.ndarray, eps0 + z * kappa)
 
     def ply_stresses_global(
         self,
