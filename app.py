@@ -4681,7 +4681,7 @@ def _render_analytical_predictions(r: dict) -> None:
             "Tension mechanism breakdown", expanded=True
         ):
             tm = r["tension_mechanisms"]
-            bar_keys = [k for k in ("kd_fiber", "kd_matrix", "kd_oop")
+            bar_keys = [k for k in ("kd_matrix", "kd_oop")
                         if isinstance(tm.get(k), (int, float))]
             if bar_keys:
                 fig_tm, ax_tm = plt.subplots(figsize=(5, 2.6))
@@ -4703,7 +4703,7 @@ def _render_analytical_predictions(r: dict) -> None:
             if tm.get("mode"):
                 st.markdown(f"Controlling mechanism: **{tm['mode']}**")
             rest = {k: v for k, v in tm.items()
-                    if k not in {"kd_fiber", "kd_matrix", "kd_oop", "mode"}}
+                    if k not in {"kd_matrix", "kd_oop", "mode"}}
             if rest:
                 st.json(rest)
 

@@ -418,7 +418,7 @@
       "ratio_quantile": null,
       "status": "insufficient_evidence"
     },
-    "three_mechanism/tension/md/non-bending": {
+    "two_mechanism/tension/md/non-bending": {
       "bending_dominated": false,
       "cases": [
         {
@@ -549,11 +549,11 @@
       "n": 20,
       "n_below_margin": 1,
       "normal_ratio_quantile": 0.8845,
-      "path": "three_mechanism",
+      "path": "two_mechanism",
       "ratio_quantile": 0.8956,
       "status": "fitted"
     },
-    "three_mechanism/tension/ud/non-bending": {
+    "two_mechanism/tension/ud/non-bending": {
       "bending_dominated": false,
       "cases": [
         {
@@ -588,7 +588,7 @@
       "n": 4,
       "n_below_margin": null,
       "normal_ratio_quantile": null,
-      "path": "three_mechanism",
+      "path": "two_mechanism",
       "ratio_quantile": null,
       "status": "insufficient_evidence"
     }

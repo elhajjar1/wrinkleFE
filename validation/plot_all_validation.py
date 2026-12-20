@@ -29,7 +29,7 @@ encodes the dataset:
 
   * Multidirectional laminates (A, B, C, D)  -> the angle-based analytical
     models run through ``WrinkleAnalysis`` (Budiansky-Fleck kink-band for
-    compression, the three-mechanism min() for tension, with the
+    compression, the two-mechanism min() for tension, with the
     morphology factor for Wang's concave/convex cases).  These are
     scale-invariant in D/T.
   * Dataset H (Shi 2025, UD + multidirectional) -> shown TWICE: the
@@ -42,7 +42,7 @@ encodes the dataset:
     2022, near-UD industrial wrinkles) and L (Krishnappa & Gururaja 2024,
     UD carbon, 18 strip-induced wrinkles) -> shown twice the same way. No
     gate preset is calibrated for any of their materials.
-  * Dataset M (Elhajjar & Shams 2016, tension) -> the three-mechanism
+  * Dataset M (Elhajjar & Shams 2016, tension) -> the two-mechanism
     prediction against each coupon's ultimate, and first-ply FE onset
     against its measured damage onset (the DIC limit point), both over
     the pristine ultimate.
@@ -178,7 +178,7 @@ def dataset_A():
 
 
 def dataset_B():
-    """Elhajjar (2025) tension -- three-mechanism, T700/2510."""
+    """Elhajjar (2025) tension -- two-mechanism, T700/2510."""
     out = []
     for A, kd in B_ROWS:
         lam = elhajjar_wavelength(A)
@@ -201,7 +201,7 @@ def dataset_C_comp():
 
 
 def dataset_C_tens():
-    """Mukhopadhyay (2015) tension ultimate -- three-mechanism."""
+    """Mukhopadhyay (2015) tension ultimate -- two-mechanism."""
     out = []
     for A, kd in C_TENS_ROWS:
         lam = mukhopadhyay_wavelength(A)
@@ -372,13 +372,13 @@ def dataset_L_fe():
 
 
 def dataset_M_md():
-    """Elhajjar & Shams (2016) multidirectional tension -- three-mechanism
+    """Elhajjar & Shams (2016) multidirectional tension -- two-mechanism
     against the measured ultimate."""
     return _ledger_analytical("elhajjar_shams_2016_md")
 
 
 def dataset_M_ud():
-    """Elhajjar & Shams (2016) UD tension -- three-mechanism."""
+    """Elhajjar & Shams (2016) UD tension -- two-mechanism."""
     return _ledger_analytical("elhajjar_shams_2016_ud")
 
 

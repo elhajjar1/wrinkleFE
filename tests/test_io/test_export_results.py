@@ -346,7 +346,7 @@ def _progressive_result():
     return AnalysisResults(
         config=_minimal_config(),
         modulus_retention_global=0.87,
-        tension_mechanisms={"kd_fiber": 0.91, "mode": "fiber"},
+        tension_mechanisms={"kd_matrix": 0.91, "mode": "matrix"},
         retention_factors={"tsai_wu": 0.82, "hashin": 0.90},
         progressive_strength_MPa=812.5,
         progressive_pristine_strength_MPa=1050.0,

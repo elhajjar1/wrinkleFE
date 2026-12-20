@@ -32,7 +32,7 @@ WrinkleAnalysis.run     Orchestrates the full pipeline:
        │       non-uniform `transverse_mode` varies A across the width;
        │       a WrinkleSpec list when `wrinkles` (multi-wrinkle) is set
        │   3.  Analytical predictions — BF kink-band (compression) or the
-       │       three-mechanism tension model, OR the (theta, D/T, z)
+       │       two-mechanism tension model, OR the (theta, D/T, z)
        │       penetration gate when `penetration_gate` is set; plus the
        │       closed-form modulus knockdown and the damage index
        │         3a. load-path eccentricity, the bending-regime flag and

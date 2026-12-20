@@ -517,7 +517,7 @@ def head_to_head() -> list[dict]:
     :data:`NOT_APPLICABLE`).
 
     * **analytical** -- the angle-based model that applies: kink-band in
-      compression, three-mechanism in tension (its onset variant for the
+      compression, two-mechanism in tension (its onset variant for the
       Mukhopadhyay onset series).
     * **gate (fitted)** -- the shipped preset on the data it was fitted
       to (E, F): a fit quality, not a prediction.

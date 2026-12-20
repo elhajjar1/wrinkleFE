@@ -157,13 +157,13 @@ def _regime_of(table: dict, dataset_prefix: str, case: str) -> str:
      "kink_band/compression/md/non-bending"),
     ("wang_2021", "D-CONCAVE-2", "kink_band/compression/md/non-bending"),
     # Tension is never bending-dominated.
-    ("elhajjar_shams_2016_md", "M-MD-1", "three_mechanism/tension/md/non-bending"),
-    ("elhajjar_shams_2016_ud", "M-UD-10", "three_mechanism/tension/ud/non-bending"),
-    ("calvo_2023", "I-B5", "three_mechanism/tension/md/non-bending"),
+    ("elhajjar_shams_2016_md", "M-MD-1", "two_mechanism/tension/md/non-bending"),
+    ("elhajjar_shams_2016_ud", "M-UD-10", "two_mechanism/tension/ud/non-bending"),
+    ("calvo_2023", "I-B5", "two_mechanism/tension/md/non-bending"),
     ("elhajjar_2025_md_cfrp_tension", "B-7",
-     "three_mechanism/tension/md/non-bending"),
+     "two_mechanism/tension/md/non-bending"),
     ("mukhopadhyay_2015_md_im7_tension", "C-TENS-3",
-     "three_mechanism/tension/md/non-bending"),
+     "two_mechanism/tension/md/non-bending"),
 ])
 def test_cases_fall_in_the_documented_regimes(regenerated, prefix, case, key):
     assert _regime_of(regenerated, prefix, case) == key
@@ -186,7 +186,7 @@ def test_multidirectional_regimes_after_issue_462(regenerated):
     ]
     bending = regimes["kink_band/compression/md/bending"]
     assert (bending["n"], bending["status"]) == (8, STATUS_INSUFFICIENT)
-    tension = regimes["three_mechanism/tension/md/non-bending"]
+    tension = regimes["two_mechanism/tension/md/non-bending"]
     assert (tension["n"], tension["status"]) == (20, STATUS_FITTED)
     assert tension["datasets"] == [
         "calvo_2023_md_cfrp_tension",
@@ -215,7 +215,7 @@ def test_a_moved_prediction_is_reported_as_drift(regenerated):
     ds["cases"][0]["expected_analytical_kd"] *= 1.2
     moved = fit_margins.build_table(ledger)
     diffs = fit_margins.compare_tables(regenerated, moved)
-    assert any(d.startswith("regimes.three_mechanism/tension/md/non-bending")
+    assert any(d.startswith("regimes.two_mechanism/tension/md/non-bending")
                for d in diffs), diffs
     assert not any("kink_band" in d for d in diffs), diffs
 

@@ -678,7 +678,7 @@ def build_analysis_summary(
         ``gate_scope_caveat`` (issue #445; the analysis's warning for a
         penetration-gate preset used outside its fit),
         ``analytical_path`` (issue #455; the model that produced
-        ``analytical_knockdown``: ``'kink_band'``, ``'three_mechanism'``
+        ``analytical_knockdown``: ``'kink_band'``, ``'two_mechanism'``
         or ``'penetration_gate'``, see
         :func:`wrinklefe.core.margins.analytical_path`; inferred from the
         loading when absent, which is wrong only for a gate run), an
@@ -979,7 +979,7 @@ def _summary_validation_margin(
         return None
     loading = defect.get("loading") or "compression"
     path = engineering.get("analytical_path") or (
-        "three_mechanism" if str(loading).lower().strip() == "tension"
+        "two_mechanism" if str(loading).lower().strip() == "tension"
         else "kink_band"
     )
     regime = regime_for(

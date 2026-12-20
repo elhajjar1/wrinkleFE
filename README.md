@@ -30,7 +30,7 @@ Public link, no account needed.
 ## Features
 
 - **Compression model:** CLT-weighted Budiansky-Fleck kink-band with layup-dependent confinement
-- **Tension model:** Three-mechanism (fibre cos^2 theta, Hashin matrix, curved-beam sigma_33 delamination) with thick-ply in-situ correction
+- **Tension model:** Two-mechanism (Hashin matrix, curved-beam sigma_33 delamination) with thick-ply in-situ correction
 - **3D finite element:** Structured hexahedral mesh with LaRC04/05 failure criteria
 - **Six morphologies:** Stack, convex, concave, uniform, graded (with configurable decay floor) and tool_flat (one surface flat on the tool, for one-sided surface troughs) — compared side by side in one click from the app (**Compare morphologies**, any of the six) or the CLI (`wrinklefe compare --morphologies ...`, any of the six; stack, convex and concave by default)
 - **Graded averaging:** Through-thickness ply-averaged knockdown for graded wrinkles
@@ -1209,7 +1209,7 @@ strengths:
   morphology ordering convex > stack > concave in compression, knockdown
   stays in `(0, 1]`, and strength equals `Xc * knockdown`.
 - `test_tension_validation.py` (13 tests): tension pipeline completes,
-  uses `Xt` (not `Xc`), three-mechanism (`kd_fiber`, `kd_matrix`,
+  uses `Xt` (not `Xc`), two-mechanism (`kd_matrix`,
   `kd_oop`) decomposition is populated with the controlling mode, and
   tension knockdown is no more severe than compression for the same
   defect.
@@ -1264,7 +1264,7 @@ regenerates two parity figures against a ±20% band. The headline,
 prediction the package reports by default against each case's
 ultimate strength, one point per case (Datasets A–F and H–M), with
 each dataset predicted by the model that physically applies to it
-(Budiansky–Fleck / three-mechanism for the multidirectional cases,
+(Budiansky–Fleck / two-mechanism for the multidirectional cases,
 the penetration gate for the UD glass cases E/F). 61 of its 74 cases
 fall inside the band and none is more than 20% unsafe. The 13 outside
 it are all conservative: five of Dataset H's one-sided troughs (−22%
@@ -1475,20 +1475,20 @@ This is Budiansky–Fleck with an intrinsic misalignment, normalised by
 the pristine `Xc`. The `graded` path keeps the confinement budget,
 which was calibrated together with its profile average.
 
-### Tension — three-mechanism minimum, CLT-weighted
+### Tension — two-mechanism minimum, CLT-weighted
 
 ```
-KD_lam = f_0 * min(cos^2(theta), KD_matrix, KD_oop) + (1 - f_0)
+KD_lam = f_0 * min(KD_matrix, KD_oop) + (1 - f_0)
 ```
 
-The 0° ply knockdown is the *most severe* of three competing mechanisms:
-fibre load-rotation (`cos^2(theta)`), in-situ matrix cracking (a
+The 0° ply knockdown is the *more severe* of two competing mechanisms:
+in-situ matrix cracking (a
 Hashin/LaRC `σ22`–`τ12` interaction with an in-situ shear strength that
 is never below the lamina `S12`, `KD_matrix`), and a curved-beam
 out-of-plane delamination check (`KD_oop`: the wrinkle curvature drives
 an interlaminar `σ33` at the crest, bounded by the interface strength,
 so `KD_oop >= 1/sqrt(2)`: past that strength the interface delaminates
-and sheds the traction, and the ply fails later by fibre or matrix). A
+and sheds the traction, and the ply fails later by matrix or fibre failure). A
 mode I delamination-*onset* knockdown is reported alongside; it is
 unvalidated, and the output flags it as such (issue #463). The tension knockdown is not floored by
 the compression (kink-band) value (issue #454).

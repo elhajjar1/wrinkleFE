@@ -15,8 +15,8 @@ CLT-weighted Budiansky–Fleck kink-band law with layup-dependent
 confinement (a UD-dominated laminate takes its strain budget from the
 material card, issue #451), capped on a bending-dominated
 whole-thickness wave by an eccentric-column bending bound (issue #452);
-in tension, a three-mechanism model (fibre `cos^2(theta)`, in-situ
-matrix cracking, and curved-beam interlaminar delamination). These run
+in tension, a two-mechanism model (in-situ matrix cracking and
+curved-beam interlaminar delamination). These run
 from `amplitude`, `wavelength`, and `width` without meshing.
 
 ## 3-D finite element
@@ -94,7 +94,7 @@ to carry in each case is set out in
 [Interpreting results](interpreting_results.md).
 
 For the full mechanism-by-mechanism derivation — kink-band confinement,
-the tension three-mechanism minimum, the penetration gate, the
+the tension two-mechanism minimum, the penetration gate, the
 progressive-damage crack-band, and the cohesive law — see the
 [Theory: physics & mechanics](theory.md) page. See the
 [API reference](api/index.rst) for the full public surface and the

@@ -137,6 +137,22 @@ version produced a given file.
   artifact).
 
 ### Changed
+- **Breaking** — the analytical tension model has two mechanisms, not
+  three (issue #546). The fibre load-rotation term, `KD = cos²θ`, is
+  removed from the minimum: it never governed a validation case (the
+  matrix term governs 20 of the 24 pooled tension cases, the out-of-plane
+  term the other 4), and it is the least well founded of the three, an
+  axial projection with no failure criterion behind it.
+  - `tension_mechanisms` no longer has a `kd_fiber` key, and its `mode` is
+    `"matrix"` or `"OOP σ₃₃"`, never `"fiber"`. The app's mechanism chart
+    shows the two remaining bars.
+  - The model is renamed from three-mechanism to two-mechanism. The
+    analytical path identifier `three_mechanism` becomes `two_mechanism`
+    in `wrinklefe.core.margins` (regime keys such as
+    `two_mechanism/tension/md/non-bending`), in the shipped
+    `validation_margins.json` and in the JSON export's
+    `validation_margin.regime.path`. Code that looks up a regime by the
+    old key must use the new one.
 - Validation — **mixed-mode bending is no longer presented as validated.**
   The three MMB tests (25, 50 and 75 % mode II) did not reproduce the
   NASA/TM-2020-220498 test: its lever fixture is not published, so the
@@ -869,6 +885,13 @@ version produced a given file.
   switched on and then refused (found while adding issue #471).
 
 ### Numerical results
+- Tension, analytical (issue #546): every validation-ledger prediction is
+  unchanged, bit for bit (85 cases, checked at full precision), so nothing
+  is re-pinned. Outside the ledger the fibre term could govern only very
+  mild wrinkles, where both remaining terms are close to 1: on a sweep of
+  630 tension configurations (three materials, three layups, amplitudes
+  0.005–0.4 mm, wavelengths 5–80 mm, uniform and graded) it changed 152,
+  all with a knockdown already above 0.997, by at most +0.0016.
 - Progressive damage — **the automatic ramp in tension is sized from the
   tensile failure strain** (issue #531). Every tension run with
   `enable_progressive_damage` and no `progressive_max_strain` changes.

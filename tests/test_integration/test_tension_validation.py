@@ -1,6 +1,6 @@
 """Tension model validation tests.
 
-Tests the tension analysis pathway including the three-mechanism model
+Tests the tension analysis pathway including the two-mechanism model
 (fiber tension, matrix tension, out-of-plane delamination) and
 CLT-weighted laminate knockdown.
 
@@ -135,7 +135,7 @@ class TestTensionMorphologyOrdering:
     def test_tension_morphology_all_positive(self, material):
         """All morphologies produce positive tension knockdowns.
 
-        Note: the tension three-mechanism model may produce identical
+        Note: the tension two-mechanism model may produce identical
         knockdowns across morphologies when the controlling mechanism
         (e.g., fiber cos^2 or OOP) does not depend on morphology factor.
         This is physically correct -- morphology primarily affects
@@ -174,11 +174,11 @@ class TestTensionMechanisms:
         assert result.tension_mechanisms is not None
 
     def test_tension_mechanisms_keys(self, material):
-        """Mechanisms dict should have fiber, matrix, oop, and mode keys."""
+        """Mechanisms dict should have matrix, oop, kd_0 and mode keys, and no fiber term."""
         cfg = _small_config(material)
         result = WrinkleAnalysis(cfg).run()
         mechs = result.tension_mechanisms
-        assert "kd_fiber" in mechs
+        assert "kd_fiber" not in mechs
         assert "kd_matrix" in mechs
         assert "kd_oop" in mechs
         assert "kd_0" in mechs
@@ -189,15 +189,15 @@ class TestTensionMechanisms:
         cfg = _small_config(material)
         result = WrinkleAnalysis(cfg).run()
         mechs = result.tension_mechanisms
-        for key in ["kd_fiber", "kd_matrix", "kd_oop", "kd_0"]:
+        for key in ["kd_matrix", "kd_oop", "kd_0"]:
             assert 0.0 < mechs[key] <= 1.0, f"{key} = {mechs[key]} out of range"
 
     def test_kd_0_is_minimum(self, material):
-        """kd_0 should be the minimum of the three mechanisms."""
+        """kd_0 should be the minimum of the two mechanisms."""
         cfg = _small_config(material)
         result = WrinkleAnalysis(cfg).run()
         mechs = result.tension_mechanisms
-        expected_min = min(mechs["kd_fiber"], mechs["kd_matrix"], mechs["kd_oop"])
+        expected_min = min(mechs["kd_matrix"], mechs["kd_oop"])
         assert mechs["kd_0"] == pytest.approx(expected_min, rel=1e-10)
 
     def test_compression_has_no_tension_mechanisms(self, material):

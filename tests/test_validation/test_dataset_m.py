@@ -65,7 +65,7 @@ def test_only_the_preloaded_specimen_is_left_out_of_the_onset_score():
     assert excluded == ["M-UD-12"]
 
 
-def test_analytical_three_mechanism_on_the_steep_coupons():
+def test_analytical_two_mechanism_on_the_steep_coupons():
     """Against the ultimate (issue #454): signed mean -4.9% on the nine
     multidirectional coupons (23-36 deg), 3 unsafe, worst +14.2%; -2.8%
     on the four UD, 2 unsafe, worst +17.6%. Before #454 the compression

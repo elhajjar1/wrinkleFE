@@ -139,7 +139,7 @@ wrinkle near the surface instead of mid-plane; measured KD jumps from 0.63
 |---|---|---|
 | UD knockdown prediction (incl. position) | **D.3+D.5 (θ, D/T, z) gate** | 2.8 % / **5.0 %, 6/6** |
 | FE field, wavelength axis (mesh-locked) | D.1 crack-band FE | 10.3 % / 20.1 % |
-| Multidirectional (A–D) | existing BF / three-mechanism | (unchanged) |
+| Multidirectional (A–D) | existing BF / two-mechanism | (unchanged) |
 | Continuum / structural buckling | D.4 `K_geo` (correct, but not for kinking) | — |
 
 The throughline: the governing physics is **fibre-scale** (kinking with
@@ -152,7 +152,7 @@ fitted at.
 scores the single-wrinkle cases (Datasets A–F during this programme; H
 to M have joined since) with a ±20 % corridor, each dataset predicted by
 the model that physically applies to it (multidirectional A–D via the
-analytical BF / three-mechanism path; UD E/F via this gate). Running it
+analytical BF / two-mechanism path; UD E/F via this gate). Running it
 prints the per-dataset scorecards — E 2.8 % (9/9), F 5.0 % (6/6) — and
 writes `validation/fig_all_validation_parity.png` (the analytical
 prediction against ultimate strength) and

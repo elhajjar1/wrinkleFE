@@ -1,6 +1,6 @@
 """Tests for the delamination-onset tension knockdown prediction.
 
-The three-mechanism tension model reports an *ultimate* fibre-failure
+The two-mechanism tension model reports an *ultimate* fibre-failure
 knockdown via :attr:`AnalysisResults.analytical_knockdown`.  Embedded
 wrinkles also exhibit an *onset* (first-load-drop) event corresponding
 to delamination initiation at the curved 0-block interface, reported
