@@ -112,7 +112,8 @@ def test_the_failure_evaluation_sees_few_materials(monkeypatch):
     mesh, laminate = _model(QI8)
     result = _solver(mesh, laminate).solve()
     assert result.n_failed_elements >= 8
-    assert max(counts) <= 9
+    # Seven differently constrained ply blocks, whole and degraded.
+    assert max(counts) <= 14
 
     counts.clear()
     monkeypatch.setattr(ProgressiveDamageSolver, "_discounted", _unshared)

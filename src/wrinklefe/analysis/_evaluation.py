@@ -79,7 +79,7 @@ class _EvaluationMixin(_MeshZonesMixin):
         results.fe_failure_report = _fe_failure_report(
             evaluator, field_results.stress_local, materials, eval_ply_ids,
             mesh.ply_ids, laminate.n_plies, fi_fields, mode_fields,
-            contexts,
+            contexts, mesh.gauge_elements(),
         )
 
         # Laminate-level (CLT) evaluation of the pristine laminate at the
@@ -247,6 +247,10 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         def _max_fi(evaluator, mesh, stress, materials, ply_ids, contexts):
             residual = self._residual_stress(mesh, laminate)
+            gauge = mesh.gauge_elements()
+            stress, ply_ids = stress[gauge], np.asarray(ply_ids)[gauge]
+            if residual is not None:
+                residual = residual[gauge]
 
             def at(lam: float) -> float:
                 fields, _modes = evaluator.evaluate_field(
@@ -370,9 +374,10 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         A retention of 1.0 means no knockdown; 0.5 means the wrinkled
         laminate's first ply fails at half the load the pristine one's
-        does.  Under displacement control that is a ratio of failure
-        *strains*; the ratio of failure stresses is this times the modulus
-        retention.
+        does.  Both are read in the gauge section, clear of the loaded
+        ends (:meth:`~wrinklefe.core.mesh.MeshData.gauge_elements`).
+        Under displacement control that is a ratio of failure *strains*;
+        the ratio of failure stresses is this times the modulus retention.
 
         Parameters
         ----------
@@ -422,6 +427,7 @@ class _EvaluationMixin(_MeshZonesMixin):
             evaluator, flat_field.stress_local, materials, flat_mesh.ply_ids,
             flat_mesh.ply_ids, laminate.n_plies,
             flat_fi_fields, flat_mode_fields, laminate.in_situ_contexts(),
+            flat_mesh.gauge_elements(),
         )
 
         # Proportional load factors under a general load state (#275).
@@ -445,7 +451,7 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         for crit_name in results.failure_indices:
             # Pristine max FI at the applied load, reported as the baseline
-            fi_p = flat_fi_fields[crit_name]
+            fi_p = flat_fi_fields[crit_name][flat_mesh.gauge_elements()]
             fi_p_mean = fi_p.mean(axis=-1)  # avg over Gauss pts
             finite_p = fi_p_mean[np.isfinite(fi_p_mean)]
             baseline[crit_name] = (

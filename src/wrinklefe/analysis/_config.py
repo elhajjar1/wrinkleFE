@@ -354,9 +354,14 @@ class AnalysisConfig:
         the default 24-ply layup this resolves to ``12``
         (backwards-compatible).
     nx : int
-        Mesh divisions in x.  Default 12.
+        Mesh divisions in x.  Default 36, twelve per wavelength in the
+        default domain.  Bending of the wrinkled plies needs them: at the
+        former default of 12 the strength retention of a graded wrinkle
+        in a unidirectional laminate read 0.67, against 0.52 converged.
     ny : int
-        Mesh divisions in y.  Default 6.
+        Mesh divisions in y.  Default 4: little varies across the width
+        unless ``transverse_mode`` or a ``y`` amplitude profile makes it,
+        which needs more.
     nz_per_ply : int
         Mesh divisions per ply in z.  Default 1.
     domain_length : float
@@ -553,8 +558,8 @@ class AnalysisConfig:
     wrinkles: list[WrinkleSpec] | None = None
 
     # Mesh
-    nx: int = 12
-    ny: int = 6
+    nx: int = 36
+    ny: int = 4
     nz_per_ply: int = 1
     domain_length: float = 0.0  # 0 → auto = 3 * wavelength
     domain_width: float = 20.0

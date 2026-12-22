@@ -147,7 +147,7 @@ class TestHelper:
         elements at an index of 0.32 fail at 3.125; one kinking element at
         0.30 fails at 2.86.  The kinking element is outside the highest
         few by index, so it is found only as the first of its mode."""
-        criterion = LaRC05Criterion(ply_thickness=5.0)
+        criterion = LaRC05Criterion(ply_position="unidirectional")
         evaluator = FailureEvaluator([criterion])
         n_tension = _FE_REPORT_CANDIDATES + 2
         stress = np.zeros((n_tension + 1, 2, 6))
@@ -267,10 +267,9 @@ class TestOnAnAnalysis:
         the run was made at.  The load factor is that strain over the
         applied one.
 
-        At 2% the most loaded elements are not the first to fail: the
-        search used to return 0.679% for the wrinkled laminate here and
-        0.693% for the flat one, against 0.604% and 0.688% at every other
-        applied strain."""
+        At 2% the most loaded elements are not the first to fail, and a
+        search among the highest indices alone returned another strain
+        there than at every other applied strain."""
         failure_strain = {"wrinkled": [], "flat": []}
         for applied in (0.002, 0.01, 0.02, 0.05):
             _, result = _run(
@@ -285,7 +284,7 @@ class TestOnAnAnalysis:
                 )
         # To 1e-4, not tighter: LaRC05 finds its kink plane numerically,
         # which leaves the index, and so the root, good to about 1e-5.
-        for key, expected in (("wrinkled", 0.60397), ("flat", 0.68800)):
+        for key, expected in (("wrinkled", 0.45876), ("flat", 0.69149)):
             np.testing.assert_allclose(
                 failure_strain[key], failure_strain[key][0], rtol=1e-4
             )
@@ -339,17 +338,19 @@ class TestOnAnAnalysis:
         the helper searched."""
         analysis, result = wrinkled
         laminate = analysis._build_laminate()
-        evaluator, materials, ids, _ = analysis._failure_eval_inputs(
+        evaluator, materials, ids, contexts = analysis._failure_eval_inputs(
             laminate, result.mesh
         )
         stress = result.field_results.stress_local
         ply_ids = np.asarray(result.mesh.ply_ids)
+        gauge = result.mesh.gauge_elements()
         rf = result.fe_failure_report.ply_reserve_factors["larc05"]
         fi = result.fe_failure_report.ply_failure_indices["larc05"]
         for k in range(len(QI)):
-            elements = np.flatnonzero(ply_ids == k)
+            elements = np.flatnonzero((ply_ids == k) & gauge)
             scaled, _ = evaluator.evaluate_field(
-                rf[k] * stress[elements], materials, ids[elements]
+                rf[k] * stress[elements], materials, ids[elements],
+                contexts=contexts,
             )
             assert scaled["larc05"].mean(axis=-1).max() == pytest.approx(
                 1.0, abs=2e-5
@@ -380,10 +381,10 @@ class TestOnAnAnalysis:
         assert fe == pytest.approx(clt, rel=0.06)
 
     def test_tension_fibre_failure_is_linear(self):
-        """A UD laminate in tension fails by fibre tension, which is linear:
-        there the reserve factor is 1 / FI."""
+        """A UD laminate with a mild wrinkle fails in tension by fibre
+        tension, which is linear: there the reserve factor is 1 / FI."""
         _, result = _run(angles=[0] * 8, loading="tension",
-                         applied_strain=0.004, amplitude=0.2)
+                         applied_strain=0.004, amplitude=0.02)
         report = result.fe_failure_report
         assert set(report.ply_failure_modes["larc05"]) == {"fiber_tension"}
         np.testing.assert_allclose(

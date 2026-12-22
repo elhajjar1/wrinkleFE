@@ -313,6 +313,29 @@ class MeshData:
         )
         return float(0.5 * np.linalg.norm(diagonals, axis=1).sum())
 
+    def gauge_elements(self) -> np.ndarray:
+        """Elements clear of the loaded ends, as a boolean mask.
+
+        An element counts when all of it lies more than one laminate
+        thickness from both ends in x. Where a loaded end meets a free
+        edge, the plies of a multidirectional laminate are held at
+        different contractions and the stress grows without limit as the
+        mesh is refined: a flat quasi-isotropic coupon "failed" there at
+        0.68 of the applied load with 12 elements along it and at 0.61
+        with 48, where its middle fails at 0.69 with either. A test reads
+        its gauge section too, between tabs.
+
+        All ``True`` when the mesh is too short to have such elements.
+        """
+        x = self.nodes[self.elements, 0]
+        start, stop = float(self.nodes[:, 0].min()), float(self.nodes[:, 0].max())
+        width = self.domain_size[1]
+        margin = self.loaded_face_area() / width if width > 0.0 else 0.0
+        clear = (x.min(axis=1) >= start + margin) & (
+            x.max(axis=1) <= stop - margin
+        )
+        return clear if clear.any() else np.ones(self.n_elements, dtype=bool)
+
     # ---- element queries ---------------------------------------------------
 
     def element_nodes(self, elem_idx: int) -> np.ndarray:

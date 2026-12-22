@@ -169,8 +169,9 @@ def test_resin_volume_matches_integrated_kinematic_gap():
     np.testing.assert_allclose(vol_weight, vol_gap, rtol=1e-9)
 
     # ... and both match the analytic band integral to within mesh tolerance.
+    # at the outermost ply boundary, half a ply below the last ply's centre.
     decay_last = float(
-        wc._through_thickness_decay(np.array([N_PLIES - 2]), 3, N_PLIES)[0]
+        wc._through_thickness_decay(np.array([N_PLIES - 1.5]), 3, N_PLIES)[0]
     )
     prof = wc.wrinkles[0].profile
     xs = np.linspace(0.0, LX, 8000)

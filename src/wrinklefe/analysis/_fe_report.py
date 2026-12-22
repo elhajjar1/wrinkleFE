@@ -315,6 +315,7 @@ def _fe_failure_report(
     fi_fields: dict[str, np.ndarray],
     mode_fields: dict[str, np.ndarray],
     contexts: Sequence[dict | None] | None = None,
+    elements: np.ndarray | None = None,
 ) -> LaminateFailureReport:
     """Per-ply first-ply failure from an FE stress field.
 
@@ -367,6 +368,10 @@ def _fe_failure_report(
         ``FailureEvaluator.evaluate_field`` output for *stress_local*.
     contexts : sequence of dict or None, optional
         One per entry of *materials*, as given to ``evaluate_field``.
+    elements : np.ndarray or None, optional
+        Boolean mask of the elements to report on; the gauge section
+        (:meth:`~wrinklefe.core.mesh.MeshData.gauge_elements`). ``None``
+        takes them all.
 
     Returns
     -------
@@ -376,6 +381,13 @@ def _fe_failure_report(
     stress_local = np.asarray(stress_local, dtype=np.float64)
     material_ids = np.asarray(material_ids, dtype=int)
     ply_ids = np.asarray(ply_ids, dtype=int)
+    if elements is not None:
+        stress_local = stress_local[elements]
+        material_ids, ply_ids = material_ids[elements], ply_ids[elements]
+        fi_fields = {k: np.asarray(v)[elements] for k, v in fi_fields.items()}
+        mode_fields = {
+            k: np.asarray(v)[elements] for k, v in mode_fields.items()
+        }
     ply_elements = [np.flatnonzero(ply_ids == k) for k in range(n_plies)]
 
     report = LaminateFailureReport()

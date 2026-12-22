@@ -231,9 +231,9 @@ measured knockdown; positive is unsafe:
 | H-UD-10 (0.10) | e/t 0.000, not flagged, +0.2% | e/t 0.050, not flagged, −58.9% |
 | H-UD-20 (0.20) | e/t 0.000, not flagged, +11.8% | e/t 0.100, **flagged**, −68.4% |
 | H-UD-30 (0.30) | e/t 0.000, not flagged, +25.9% | e/t 0.150, **flagged**, −71.0% |
-| H-MD-10 (0.10) | e/t 0.012, not flagged, +5.8% | e/t 0.058, not flagged, −42.1% |
-| H-MD-20 (0.20) | e/t 0.022, not flagged, +55.6% | e/t 0.117, **flagged**, −22.4% |
-| H-MD-30 (0.30) | e/t 0.030, not flagged, +115.2% | e/t 0.175, **flagged**, +5.0% |
+| H-MD-10 (0.10) | e/t 0.013, not flagged, +5.8% | e/t 0.056, not flagged, −42.1% |
+| H-MD-20 (0.20) | e/t 0.026, not flagged, +55.6% | e/t 0.113, **flagged**, −22.4% |
+| H-MD-30 (0.30) | e/t 0.040, not flagged, +115.2% | e/t 0.170, **flagged**, +5.0% |
 
 The 10% troughs are not flagged on either morphology. On `graded` the
 analytical model was within +6% on them; on `tool_flat` it is 42% to

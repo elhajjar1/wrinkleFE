@@ -1031,28 +1031,28 @@ def _through_thickness_cross_section(
     )
 
     # x-window matches the mid-surface plot (±3·width captures the
-    # Gaussian envelope). Deform every ply centreline in a single
-    # vectorised ``apply_to_nodes`` call.
+    # Gaussian envelope). Deform every ply boundary in a single
+    # vectorised ``apply_to_nodes`` call, at the same heights the FE mesh
+    # uses (``WrinkleMesh._node_ply_positions``).
     x_half = 3.0 * max(float(width), 1e-6)
     n_x = 400
     x = np.linspace(-x_half, x_half, n_x)
     t = float(ply_thickness)
-    total_thickness = n_plies * t
-    z0 = (np.arange(n_plies) + 0.5) * t - total_thickness / 2.0
+    z0 = np.arange(n_plies + 1) * t - n_plies * t / 2.0
+    positions = np.clip(np.arange(n_plies + 1) - 0.5, 0.0, n_plies - 1.0)
 
-    x_flat = np.tile(x, n_plies)
-    ply_ids = np.repeat(np.arange(n_plies), n_x)
-    z0_flat = np.repeat(z0, n_x)
-    nodes = np.column_stack([x_flat, np.zeros_like(x_flat), z0_flat])
-    deformed = wc.apply_to_nodes(nodes, ply_ids, n_plies)
-    z_def = deformed[:, 2].reshape(n_plies, n_x)
+    x_flat = np.tile(x, n_plies + 1)
+    nodes = np.column_stack(
+        [x_flat, np.zeros_like(x_flat), np.repeat(z0, n_x)])
+    deformed = wc.apply_to_nodes(nodes, np.repeat(positions, n_x), n_plies)
+    z_def = deformed[:, 2].reshape(n_plies + 1, n_x)
 
     cmap = plt.get_cmap("twilight")
     fig, ax = plt.subplots(figsize=(8, 3.4), dpi=110)
     for p in range(n_plies):
         colour = cmap(((angles[p] % 180) + 180) % 180 / 180)
         ax.fill_between(
-            x, z_def[p] - t / 2, z_def[p] + t / 2,
+            x, z_def[p], z_def[p + 1],
             color=colour, edgecolor="white", linewidth=0.25,
         )
 
@@ -1063,30 +1063,26 @@ def _through_thickness_cross_section(
     # be misleading — their shape is already read from the bands.
     if morphology in ("stack", "convex", "concave"):
         for p in (i1, i2):
-            ax.plot(x, z_def[p] + t / 2, color="#d62728", linewidth=1.1)
-            ax.plot(x, z_def[p] - t / 2, color="#d62728", linewidth=1.1)
+            ax.plot(x, z_def[p + 1], color="#d62728", linewidth=1.1)
+            ax.plot(x, z_def[p], color="#d62728", linewidth=1.1)
 
     # --- Surface resin pockets (issue #361, #371) ----------------------
     # Shade the neat-resin zones filling the wrinkle troughs under a
     # tool-flat surface.  The amber wedge is the analytic kinematic gap
-    # between the flat tool line and the deformed outer edge of the
-    # outermost *undulating* ply — identical to the gap
-    # ``compute_surface_resin_blend`` integrates on an FE mesh (bound by
-    # the fidelity tests), drawn here without a mesh deform.  Rendered in
-    # the bands' own (mm) data coordinates so it lines up with the
-    # exaggerated vertical scale.
+    # between the flat tool line and a deformed ply boundary — identical
+    # to the gap ``compute_surface_resin_blend`` integrates on an FE mesh
+    # (bound by the fidelity tests), drawn here without a mesh deform.
+    # Rendered in the bands' own (mm) data coordinates so it lines up with
+    # the exaggerated vertical scale.
     #
-    # The morphology sets *which* ply is the outermost undulating one:
+    # The morphology sets *which* boundary:
     #   - smooth-decay modes (stack/convex/concave, graded floor 0): the
-    #     surface ply is flat and the first ply inward carries the (small)
-    #     residual displacement, so the gap is a sub-ply sliver.
+    #     first one inward from the flat face; it carries a small residual
+    #     displacement, so the gap is a sub-ply sliver.
     #   - ``tool_flat`` (#371): the amplitude ramps over
     #     ``surface_transition_plies`` plies to the flat surface, so the
-    #     outermost *full-amplitude* core ply is the one that pulls away —
-    #     its displacement (~the full amplitude) is the pocket depth.  The
-    #     summed vertical stretch the FE tags across the transition band
-    #     equals that single displacement, so measuring the gap at the core
-    #     ply matches the FE volume while giving a thick, visible pocket.
+    #     outermost boundary with the full amplitude; the vertical stretch
+    #     the FE tags across the transition sums to its displacement.
     gap_areas: dict[str, float] = {}
     if enable_surface_resin_pockets and _is_tool_flat_morphology(
         morphology, decay_floor
@@ -1094,44 +1090,27 @@ def _through_thickness_cross_section(
         dz_field = z_def - z0[:, None]
         max_disp = float(np.abs(dz_field).max())
         tol = 1.0e-6 * max_disp
-        per_ply_max = np.abs(dz_field).max(axis=1)
+        per_boundary = np.abs(dz_field).max(axis=1)
         is_tool_flat = (morphology or "").lower().strip() == "tool_flat"
-        # Full-amplitude core plies (used by tool_flat to place the pocket at
-        # the transition/core boundary rather than the sub-amplitude surface).
-        core_mask = per_ply_max >= (1.0 - 1.0e-6) * max_disp
+        moving = np.flatnonzero(
+            per_boundary >= (1.0 - 1.0e-6) * max_disp if is_tool_flat
+            else per_boundary > tol
+        )
         sides = (
             ("top", "bottom")
             if surface_pocket_side == "both"
             else (surface_pocket_side,)
         )
         for side in sides:
-            if is_tool_flat:
-                # Outermost full-amplitude ply toward the pinned surface.
-                core_plies = np.flatnonzero(core_mask)
-                if core_plies.size == 0:
-                    continue
-                p_outer: int | None = int(
-                    core_plies.max() if side == "top" else core_plies.min()
-                )
-            else:
-                p_seq = (
-                    range(n_plies - 1, -1, -1)
-                    if side == "top" else range(n_plies)
-                )
-                p_outer = next(
-                    (p for p in p_seq if float(per_ply_max[p]) > tol),
-                    None,
-                )
-            if p_outer is None:
+            if moving.size == 0:
                 continue
+            boundary = int(moving.max() if side == "top" else moving.min())
+            flat_z = float(z0[boundary])
+            deformed_edge = z_def[boundary]
             if side == "top":
-                flat_z = float(z0[p_outer] + t / 2.0)
-                deformed_edge = z_def[p_outer] + t / 2.0
                 gap = flat_z - deformed_edge
                 lower, upper = deformed_edge, np.full_like(x, flat_z)
             else:
-                flat_z = float(z0[p_outer] - t / 2.0)
-                deformed_edge = z_def[p_outer] - t / 2.0
                 gap = deformed_edge - flat_z
                 lower, upper = np.full_like(x, flat_z), deformed_edge
             poly = ax.fill_between(
@@ -2664,8 +2643,8 @@ def _config_from_payload(cfg_payload: tuple) -> AnalysisConfig:
         ply_thickness=cfg_dict["ply_thickness"],
         applied_strain=cfg_dict["applied_strain"],
         delta_T=cfg_dict.get("delta_T", 0.0),
-        nx=cfg_dict.get("nx", 12),
-        ny=cfg_dict.get("ny", 6),
+        nx=cfg_dict.get("nx", DEFAULT_NX),
+        ny=cfg_dict.get("ny", DEFAULT_NY),
         nz_per_ply=cfg_dict.get("nz_per_ply", 1),
         analytical_only=cfg_dict["analytical_only"],
         manufacturing_process=cfg_dict.get(

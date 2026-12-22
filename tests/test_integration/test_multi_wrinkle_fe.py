@@ -254,7 +254,9 @@ class TestMultiWrinkleFE:
         r = WrinkleAnalysis(cfg).run()
         assert r.field_results is not None
         assert r.failure_indices
-        assert 0.0 < r.modulus_retention <= 1.0
+        # The local estimate; a mean fibre stress, so it can pass 1.
+        assert 0.0 < r.modulus_retention < 1.001
+        assert 0.0 < r.modulus_retention_global < 1.0
 
     def test_overlapping_wrinkles_still_run_analytically(self):
         cfg = _two_wrinkle_config()
