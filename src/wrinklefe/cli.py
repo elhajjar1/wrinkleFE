@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import textwrap
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -31,6 +32,7 @@ import numpy as np
 if TYPE_CHECKING:
     from wrinklefe.analysis import AnalysisConfig, AnalysisResults
     from wrinklefe.core.material import OrthotropicMaterial
+    from wrinklefe.goalseek import GoalSeekEvaluation
 
 from wrinklefe.core.eccentricity import ONE_SIDED_TROUGH_ADVICE
 from wrinklefe.core.layup import parse_layup
@@ -128,6 +130,17 @@ def _resolve_version() -> str:
         from wrinklefe import __version__
 
         return __version__
+
+
+def _print_strength_note(config: AnalysisConfig) -> None:
+    """Say what a table's MPa column is, unless it is the laminate's."""
+    from wrinklefe.analysis import PLY_STRENGTH_NOTE, strength_basis
+
+    if strength_basis(config.angles) != "laminate":
+        print(textwrap.fill(
+            PLY_STRENGTH_NOTE, width=72,
+            initial_indent="  ", subsequent_indent="  ",
+        ))
 
 
 def _normalize_morphology(value: str) -> str:
@@ -1247,7 +1260,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--target-strength", type=float, default=None, metavar="MPA",
         dest="target_strength_MPa",
         help=(
-            "Target as an absolute strength in MPa; root-finds the "
+            "Target as an absolute strength in MPa (unidirectional "
+            "layups only); root-finds the "
             "'strength_MPa' objective directly"
         ),
     )
@@ -1830,11 +1844,15 @@ def _cmd_compare(args: argparse.Namespace) -> None:
     print("=" * 72)
 
     # Ranking
-    ranked = sorted(all_results.items(), key=lambda x: x[1].analytical_strength_MPa, reverse=True)
+    ranked = sorted(
+        all_results.items(), key=lambda x: x[1].analytical_knockdown,
+        reverse=True,
+    )
     print("\n  Ranking (strongest to weakest):")
     for i, (morph, r) in enumerate(ranked, 1):
-        print(f"    {i}. {morph:<10} {r.analytical_strength_MPa:.1f} MPa")
+        print(f"    {i}. {morph:<10} {r.analytical_knockdown:.4f}")
     print()
+    _print_strength_note(config)
 
     _write_batch_outputs(
         [
@@ -2036,6 +2054,7 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
         )
 
     print("=" * 60)
+    _print_strength_note(config)
 
     _write_batch_outputs(
         [
@@ -2218,6 +2237,8 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
     import json
     from pathlib import Path
 
+    from wrinklefe.analysis import strength_basis
+
     percentiles = [1.0, 5.0, 10.0, 25.0, 50.0, 75.0, 90.0, 95.0, 99.0]
     input_names = sorted(prob.input_samples)
 
@@ -2235,6 +2256,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
                     for q in percentiles
                 },
             },
+            "strength_basis": strength_basis(prob.base_config.angles),
             "strength_MPa": {
                 "mean": prob.strength_mean,
                 "std": prob.strength_std,
@@ -2445,22 +2467,25 @@ def _print_critical_banner(result, config) -> None:
         f"{'' if result.sign_changes == 1 else 's'}"
     )
     print()
-    print(
-        f"  {result.parameter:>14} {'Knockdown':>12} "
-        f"{'Strength (MPa)':>16}   phase"
-    )
+    # An MPa value is the laminate's strength only when a strength was
+    # searched for (find_critical_value then requires a UD layup).
+    def strength_cell(ev: GoalSeekEvaluation) -> str:
+        return f"{ev.strength_MPa:>16.1f} " if result.target_is_strength else ""
+
+    heading = f"{'Strength (MPa)':>16} " if result.target_is_strength else ""
+    print(f"  {result.parameter:>14} {'Knockdown':>12} {heading}  phase")
     print("-" * 60)
     for value, ev in zip(result.scan_values, result.scan_evaluations(), strict=True):
         print(
             f"  {value:>14.4f} {ev.knockdown:>12.4f} "
-            f"{ev.strength_MPa:>16.1f}   {ev.phase}"
+            f"{strength_cell(ev)}  {ev.phase}"
         )
     if result.critical_value is not None:
         # The answer itself, marked so it stands out from the scan grid.
         final = result.evaluations[-1]
         print(
             f"->{final.value:>14.4f} {final.knockdown:>12.4f} "
-            f"{final.strength_MPa:>16.1f}   {final.phase}"
+            f"{strength_cell(final)}  {final.phase}"
         )
     print("-" * 60)
     print()

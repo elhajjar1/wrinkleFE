@@ -453,6 +453,25 @@ def _is_unidirectional(angles: Sequence[float], tol: float = 5.0) -> bool:
     return True
 
 
+#: Printed under an MPa strength that is not the laminate's.
+PLY_STRENGTH_NOTE = (
+    "MPa values are the knockdown times the 0-degree ply strength (Xc or "
+    "Xt), not the laminate's strength. Apply the knockdown to the "
+    "laminate's own pristine strength."
+)
+
+
+def strength_basis(angles: Sequence[float] | None) -> str:
+    """What the closed-form MPa strength of a layup is the strength of.
+
+    The models multiply the knockdown by the material's ``Xc`` or ``Xt``,
+    which are the strengths of a 0-degree ply: ``"laminate"`` when every
+    ply is one, else ``"0-degree ply"``.
+    """
+    unidirectional = angles is not None and _is_unidirectional(angles)
+    return "laminate" if unidirectional else "0-degree ply"
+
+
 def _profile_modulus_knockdown(
     amplitude: float,
     wavelength: float,

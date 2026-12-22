@@ -410,6 +410,9 @@ FIELD_TO_EXPORT_KEY = {
 #: internal intermediates; CZM results are surfaced via the app's own
 #: CZM payload rather than the structured results export.
 INTENTIONALLY_UNEXPORTED = {
+    "czm_load_fraction": (
+        "exported as cohesive_zone.load_fraction, for cohesive-zone runs only"
+    ),
     "retention_degenerate": (
         "exported in derived form, not raw: results_to_dict emits the "
         "flagged criteria as knockdown_factors.fe_retention_degenerate, a "

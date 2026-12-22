@@ -1511,7 +1511,19 @@ def test_critical_converged_run_prints_the_criterion_line(capsys):
     out = capsys.readouterr().out
     assert "Largest acceptable amplitude" in out
     assert "Criterion satisfied: knockdown" in out
+    # The default laminate is quasi-isotropic: no MPa column for it.
+    assert "Strength (MPa)" not in out
+
+
+def test_critical_strength_target_shows_the_mpa_column(capsys):
+    """Unidirectional, where the MPa value is the laminate's strength."""
+    with pytest.raises(SystemExit) as excinfo:
+        cli_main(["critical", "--angles", "[0]_12",
+                  "--target-strength", "900"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
     assert "Strength (MPa)" in out
+    assert "Criterion satisfied: strength_MPa" in out
 
 
 def test_critical_save_config_round_trips(tmp_path):

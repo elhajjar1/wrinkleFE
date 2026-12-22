@@ -154,6 +154,8 @@ class TestJSONExport:
         out = tmp_path / "results.json"
         export_results_json(analysis_result, out)
         preds = json.loads(out.read_text())["analytical_predictions"]
+        assert preds.pop("analytical_strength_basis") in (
+            "laminate", "0-degree ply")
         for key, val in preds.items():
             assert np.isfinite(val), f"{key} is not finite: {val}"
 

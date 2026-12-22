@@ -686,6 +686,8 @@ def results_to_dict(results: AnalysisResults) -> dict:
                 results.analytical_modulus_knockdown
             ),
             "analytical_strength_MPa": _f(results.analytical_strength_MPa),
+            # "laminate" (unidirectional) or "0-degree ply".
+            "analytical_strength_basis": results.analytical_strength_basis,
             "gamma_Y_eff": _f(results.gamma_Y_eff),
             "load_path_eccentricity_mm": _f(results.load_path_eccentricity_mm),
             "load_path_eccentricity_ratio": _f(
@@ -740,6 +742,17 @@ def results_to_dict(results: AnalysisResults) -> dict:
             "max_displacement_mm": _f(max_disp),
             "max_displacement_node": int(max_disp_node),
             "stress_field_summary": _stress_field_summary(results),
+        }
+
+    # The stresses, failure indices and displacements of a cohesive-zone
+    # run that stopped early are those of its last converged increment.
+    if results.czm_converged is not None:
+        payload["cohesive_zone"] = {
+            "converged": bool(results.czm_converged),
+            "load_fraction": (
+                _f(results.czm_load_fraction)
+                if results.czm_load_fraction is not None else None
+            ),
         }
 
     if results.tension_mechanisms:

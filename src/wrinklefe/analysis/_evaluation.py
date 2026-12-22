@@ -222,6 +222,11 @@ class _EvaluationMixin(_MeshZonesMixin):
         why scaling the stored field (rather than re-solving) is exact
         here.  Both sides are scaled from fields solved under the *same*
         load state, so the ratio is a like-for-like knockdown.
+
+        With ``delta_T`` the stored field is the cure stress plus the
+        mechanical stress, and only the latter grows with the load. The
+        cure stress is solved for on its own (:meth:`_residual_stress`)
+        and held fixed in the search.
         """
         assert results.field_results is not None
         wrinkled_mesh = results.mesh
@@ -234,10 +239,14 @@ class _EvaluationMixin(_MeshZonesMixin):
         p_eval = FailureEvaluator.default_criteria()
         p_mats = [ply.material for ply in laminate.plies]
 
-        def _max_fi(evaluator, stress, materials, ply_ids, angles):
+        def _max_fi(evaluator, mesh, stress, materials, ply_ids, angles):
+            residual = self._residual_stress(mesh, laminate)
+
             def at(lam: float) -> float:
                 fields, _modes = evaluator.evaluate_field(
-                    lam * stress, materials, ply_ids, fiber_angles=angles,
+                    lam * stress if residual is None
+                    else residual + lam * (stress - residual),
+                    materials, ply_ids, fiber_angles=angles,
                 )
                 best = 0.0
                 for arr in fields.values():
@@ -248,11 +257,11 @@ class _EvaluationMixin(_MeshZonesMixin):
             return at
 
         results.load_state_factor = _proportional_load_factor(
-            _max_fi(w_eval, results.field_results.stress_local,
+            _max_fi(w_eval, wrinkled_mesh, results.field_results.stress_local,
                     w_mats, w_ids, w_angles)
         )
         results.load_state_factor_pristine = _proportional_load_factor(
-            _max_fi(p_eval, flat_field.stress_local,
+            _max_fi(p_eval, flat_mesh, flat_field.stress_local,
                     p_mats, flat_mesh.ply_ids, None)
         )
         if (
@@ -262,6 +271,76 @@ class _EvaluationMixin(_MeshZonesMixin):
             results.load_state_factor_knockdown = (
                 results.load_state_factor / results.load_state_factor_pristine
             )
+
+    def _residual_stress(
+        self, mesh: MeshData, laminate: Laminate
+    ) -> np.ndarray | None:
+        """Local cure stress of *mesh* with the load removed, or ``None``.
+
+        The same constraints as the loaded solve, without its tractions.
+        ``None`` when the configuration has no ``delta_T``.
+        """
+        cfg = self.config
+        if cfg.delta_T == 0.0:
+            return None
+        supports = [
+            bc for bc in _mechanical_bcs(cfg, mesh, laminate)
+            if bc.bc_type not in ("force", "pressure")
+        ]
+        solver = StaticSolver(
+            mesh, laminate, delta_T=cfg.delta_T,
+            **_iterative_solver_kwargs(cfg)
+        )
+        return solver.solve(supports, solver=cfg.solver).stress_local
+
+    def _compute_elastic_modulus_retention(
+        self,
+        results: AnalysisResults,
+        laminate: Laminate,
+        wrinkled_mesh: MeshData,
+    ) -> None:
+        """Fill both modulus retentions from two linear solves.
+
+        For the cohesive-zone path, which returned before they were
+        computed and so reported the default, 1.0 ("no stiffness loss").
+        *wrinkled_mesh* is the mesh before the cohesive layers go in: the
+        values are the stiffness of the undamaged, bonded coupon, as on
+        the linear path.
+        """
+        cfg = self.config
+        if cfg.applied_strain == 0.0:
+            return
+
+        def respond(mesh: MeshData) -> tuple[FieldResults, float | None]:
+            solver = StaticSolver(
+                mesh, laminate, delta_T=0.0, **_iterative_solver_kwargs(cfg)
+            )
+            field = solver.solve(
+                BoundaryHandler.compression_bcs(
+                    mesh, applied_strain=cfg.applied_strain),
+                solver=cfg.solver, keep_stiffness=True,
+            )
+            return field, self._reaction_modulus(
+                mesh, laminate, cfg.applied_strain, K=solver._K, field=field)
+
+        try:
+            wrinkled, modulus = respond(wrinkled_mesh)
+            flat, modulus_flat = respond(self._build_flat_mesh(laminate))
+            mean, mean_flat = (
+                float(f.stress_local[:, :, 0].mean()) for f in (wrinkled, flat)
+            )
+            if modulus is None or not modulus_flat or not mean_flat:
+                raise ValueError("no finite modulus")
+            results.modulus_retention = abs(mean / mean_flat)
+            results.modulus_retention_global = abs(modulus / modulus_flat)
+        except _NUMERICAL_ERRORS:
+            logger.warning(
+                "Modulus-retention computation failed on the cohesive-zone "
+                "path; both retentions keep the 1.0 fallback and are "
+                "flagged as failed", exc_info=True,
+            )
+            results.modulus_retention_failed = True
+            results.modulus_retention_global_failed = True
 
     def _compute_retention_factors(
         self,

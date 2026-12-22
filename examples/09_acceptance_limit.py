@@ -64,7 +64,6 @@ for target in targets:
         f"  (raw brentq root {result.critical_value_root:.6f} mm, "
         f"backed off to the safe side)"
     )
-    print(f"  predicted strength {forward.analytical_strength_MPa:.1f} MPa")
     print()
     answers[target] = result.critical_value
 

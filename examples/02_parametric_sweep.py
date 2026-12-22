@@ -28,12 +28,9 @@ results = WrinkleAnalysis.parametric_sweep(
     base, "amplitude", amplitudes, analytical_only=True
 )
 
-print(f"{'A (mm)':>8} {'knockdown':>10} {'strength (MPa)':>15}")
+print(f"{'A (mm)':>8} {'knockdown':>10}")
 for A, r in zip(amplitudes, results, strict=True):
-    print(
-        f"{A:8.3f} {r.analytical_knockdown:10.4f} "
-        f"{r.analytical_strength_MPa:15.1f}"
-    )
+    print(f"{A:8.3f} {r.analytical_knockdown:10.4f}")
 
 knockdowns = [r.analytical_knockdown for r in results]
 fig, ax = plt.subplots(figsize=(6, 4))

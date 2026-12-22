@@ -337,6 +337,35 @@ class _CzmPathMixin(_EvaluationMixin):
             else dict(src.resin_blend_materials)
         )
 
+    @staticmethod
+    def _express_at_full_load(results: AnalysisResults) -> None:
+        """State the first-ply load factors relative to the applied strain.
+
+        The stresses are those of the last converged increment. When the
+        run stopped at a fraction of the load, the factor on those stresses
+        is not the factor on the applied strain: a run stopped at 0.2
+        reported 1.07 where the coupon fails at 0.21. A run in which no
+        increment converged has no stresses to report on.
+        """
+        curve = results.czm_load_displacement
+        fraction = (
+            float(curve[-1][0]) if curve is not None and len(curve) else 0.0
+        ) if results.czm_converged is False else 1.0
+        results.czm_load_fraction = fraction
+        report = results.fe_failure_report
+        if fraction == 1.0 or report is None:
+            return
+        if fraction <= 0.0:
+            results.fe_failure_report = None
+            return
+        for entries in (report.fpf, report.max_index):
+            for data in entries.values():
+                data["load_factor"] *= fraction
+        for name in report.ply_reserve_factors:
+            report.ply_reserve_factors[name] = (
+                report.ply_reserve_factors[name] * fraction
+            )
+
     def _run_czm_path(
         self,
         results: AnalysisResults,
@@ -477,6 +506,7 @@ class _CzmPathMixin(_EvaluationMixin):
             laminate=laminate,
         )
         self._evaluate_failure(results, laminate, results.field_results, mesh)
+        self._express_at_full_load(results)
 
         # ----- Extract per-Gauss-point CZM state -----
         n_iface = len(cohesive_elements)
