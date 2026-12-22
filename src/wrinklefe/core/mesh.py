@@ -947,10 +947,11 @@ class WrinkleMesh:
             Shape ``(n_nodes, 3)``, ordered k (z, slowest) -> j (y) -> i
             (x, fastest), as in :meth:`_create_regular_grid`.
         node_ply_ids : np.ndarray
-            Shape ``(n_nodes,)`` ply index of each node.
+            Shape ``(n_nodes,)`` height of each node counted in plies
+            (:meth:`_node_ply_positions`).
         """
         nodes = self._create_regular_grid()
-        node_ply_ids = self._node_to_element_ply()
+        node_ply_ids = self._node_ply_positions()
         if self.wrinkle_config is not None:
             nodes = self.wrinkle_config.apply_to_nodes(
                 nodes, node_ply_ids, self.laminate.n_plies
@@ -1165,29 +1166,31 @@ class WrinkleMesh:
 
         return ply_ids, ply_angles
 
-    def _node_to_element_ply(self) -> np.ndarray:
-        """Map each node to a ply ID based on its k-index.
+    def _node_ply_positions(self) -> np.ndarray:
+        """Each node's height counted in plies, ply ``p`` centred at ``p``.
 
-        For nodes on ply boundaries, the node is assigned to the ply *below*
-        (i.e., the lower ply owns the shared interface).  The top-surface
-        nodes (k = nz) are assigned to the topmost ply.
+        A node on the boundary between plies ``p`` and ``p + 1`` is at
+        ``p + 0.5``, and nodes inside a ply lie in between. The two outer
+        faces take the position of the outermost ply, where the decaying
+        morphologies are flat.
+
+        Nodes used to take the whole number of the ply above them. That
+        moved the wrinkle down by half a ply: the top ply stayed flat
+        while the bottom one deformed, the crest did not reach its
+        amplitude (0.17 mm for 0.2 mm in 8 plies), turning the part over
+        changed the result, and with several elements per ply all of the
+        change between two plies fell on one element.
 
         Returns
         -------
         np.ndarray
-            Shape ``(n_nodes,)`` array of ply indices (0-based).
+            Shape ``(n_nodes,)``, from 0 to ``n_plies - 1``.
         """
-        nxp = self.nx + 1
-        nyp = self.ny + 1
-        nzp = self.nz + 1
-        n_nodes = nxp * nyp * nzp
-
-        # k-index for every node
-        k_idx = np.arange(n_nodes) // (nxp * nyp)
-
-        # Map k-index to ply: k // nz_per_ply, clamped to valid range
-        ply_ids = np.minimum(k_idx // self.nz_per_ply, self.laminate.n_plies - 1)
-        return ply_ids
+        n_layer = (self.nx + 1) * (self.ny + 1)
+        k_idx = np.arange(n_layer * (self.nz + 1)) // n_layer
+        return np.clip(
+            k_idx / self.nz_per_ply - 0.5, 0.0, self.laminate.n_plies - 1.0
+        )
 
     def _compute_fiber_angles(
         self, nodes: np.ndarray, ply_ids_per_node: np.ndarray

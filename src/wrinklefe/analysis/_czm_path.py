@@ -244,15 +244,9 @@ class _CzmPathMixin(_EvaluationMixin):
             elem_ranges[iface_idx] = range(start, next_global_id)
 
         # --- Step 3: apply wrinkle deformation to the expanded mesh -
-        # Rebuild the node_ply_ids array for the new (duplicated) node
-        # set.  WrinkleMesh._node_to_element_ply assigns ply ids by the
-        # z-layer index; for duplicated nodes the natural choice is to
-        # carry the original ply id of the node they were duplicated
-        # from.  The cleanest way to derive this without re-deriving
-        # internal mesh state is to assign each node by the z-value of
-        # its original (flat) coordinate, falling back to the original
-        # ply id for nodes that exactly straddle a boundary.
-        node_ply_ids = self._derive_node_ply_ids(mesh, laminate)
+        # Duplicated nodes take the height of the node they came from, read
+        # from their flat z-coordinate.
+        node_ply_ids = self._node_ply_positions(mesh, laminate)
         deformed_nodes = wrinkle_config.apply_to_nodes(
             mesh.nodes, node_ply_ids, laminate.n_plies,
         )
@@ -286,24 +280,21 @@ class _CzmPathMixin(_EvaluationMixin):
         return mesh, refreshed, elem_ranges
 
     @staticmethod
-    def _derive_node_ply_ids(mesh: MeshData, laminate: Laminate) -> np.ndarray:
-        """Assign a ply id to every mesh node from its z-coordinate.
+    def _node_ply_positions(mesh: MeshData, laminate: Laminate) -> np.ndarray:
+        """Height of every node of the flat *mesh*, counted in plies.
 
-        Used after :func:`insert_cohesive_interface` has duplicated
-        interface nodes: those duplicates need the *same* ply id as the
-        originals so the wrinkle through-thickness decay treats them as
-        belonging to the same ply.  A node sitting exactly on a ply
-        boundary z is assigned to the ply *below* (lower index); the
-        wrinkle decay field is continuous across boundaries so this
-        choice has no physical consequence.
+        The same measure as ``WrinkleMesh._node_ply_positions``, read from
+        the z-coordinate because :func:`insert_cohesive_interface` has
+        duplicated nodes. A duplicate has the height of its original, so
+        both faces of an interface move together.
         """
-        ply_z = laminate.z_coords()  # n_plies + 1
-        z = mesh.nodes[:, 2]
-        # ``np.searchsorted(side='right') - 1`` puts a node sitting
-        # exactly on a boundary into the ply below the boundary.
-        ids = np.searchsorted(ply_z, z, side="right") - 1
-        ids = np.clip(ids, 0, laminate.n_plies - 1)
-        return ids.astype(np.intp)
+        boundaries = laminate.z_coords()  # n_plies + 1
+        heights = np.interp(
+            mesh.nodes[:, 2], boundaries, np.arange(boundaries.size)
+        )
+        return np.asarray(
+            np.clip(heights - 0.5, 0.0, laminate.n_plies - 1.0)
+        )
 
     @staticmethod
     def _carry_material_zones(src: MeshData, dst: MeshData) -> None:

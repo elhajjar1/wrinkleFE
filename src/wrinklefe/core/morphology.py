@@ -992,8 +992,12 @@ class WrinkleConfiguration:
         the ``"uniform"`` and ``"graded"`` decay modes used inside
         :meth:`apply_to_nodes` / :meth:`fiber_angles_at_nodes`, returning
         a ``(N,)`` float array.
+
+        *ply_ids* are positions counted in plies, with ply ``p`` centred
+        at ``p``; they need not be whole numbers. A node on the boundary
+        between plies ``p`` and ``p + 1`` is at ``p + 0.5``.
         """
-        p = np.asarray(ply_ids, dtype=np.int64)
+        p = np.asarray(ply_ids, dtype=np.float64)
 
         if self.decay_mode == "uniform":
             return np.ones(p.shape, dtype=np.float64)
@@ -1064,18 +1068,20 @@ class WrinkleConfiguration:
 
         # Bottom side: p <= k  -> p / k    (or {1 if p==k else 0} when k<=0)
         if k <= 0:
-            bottom = np.where(p == k, 1.0, 0.0)
+            bottom = np.where(np.abs(p - k) <= 0.5, 1.0, 0.0)
         else:
             bottom = p / float(k)
 
         # Top side: p > k  -> (n_plies-1-p) / ((n_plies-1)-(k+1))
         denom = (n_plies - 1) - (k + 1)
         if denom <= 0:
-            top = np.where(p == k + 1, 1.0, 0.0)
+            top = np.where(np.abs(p - (k + 1)) <= 0.5, 1.0, 0.0)
         else:
             top = (n_plies - 1 - p) / float(denom)
 
-        return np.where(p <= k, bottom, top).astype(np.float64, copy=False)
+        # Between the two interface plies ``top`` would exceed 1: the
+        # wrinkle has its full amplitude there.
+        return np.minimum(np.where(p <= k, bottom, top), 1.0)
 
     def apply_to_nodes(
         self,
@@ -1094,8 +1100,9 @@ class WrinkleConfiguration:
         nodes : np.ndarray
             Shape (N, 3) array of node coordinates [x, y, z].
         ply_ids : np.ndarray
-            Shape (N,) integer array of ply indices for each node.
-            Values range from 0 to ``n_plies - 1``.
+            Shape (N,) position of each node counted in plies: ``p`` at
+            the centre of ply ``p``, ``p + 0.5`` on the boundary above
+            it. Values range from 0 to ``n_plies - 1``.
         n_plies : int
             Total number of plies in the laminate.
 
@@ -1189,7 +1196,8 @@ class WrinkleConfiguration:
         nodes : np.ndarray
             Shape (N, 3) array of node coordinates [x, y, z].
         ply_ids : np.ndarray
-            Shape (N,) integer array of ply indices for each node.
+            Shape (N,) position of each node counted in plies, as for
+            :meth:`apply_to_nodes`.
         n_plies : int, optional
             Total number of plies in the laminate. This is the same
             authoritative count that :meth:`apply_to_nodes` takes, and
@@ -1233,7 +1241,7 @@ class WrinkleConfiguration:
             # spans the full laminate. Callers with a partial ply_ids
             # array must pass the explicit n_plies (the same value given
             # to apply_to_nodes) so both decay fields stay synced (#146).
-            n_plies = int(ply_ids.max()) + 1 if len(ply_ids) > 0 else 1
+            n_plies = int(np.ceil(ply_ids.max())) + 1 if len(ply_ids) > 0 else 1
         slope_total = np.zeros(n_nodes, dtype=np.float64)
 
         x = nodes[:, 0]
