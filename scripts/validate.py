@@ -224,7 +224,7 @@ def main(argv=None) -> int:
             pinned = float(case["expected_analytical_kd"])
             drift = abs(predicted - pinned) / max(abs(pinned), 1e-30)
             flag = ""
-            if drift > tol:
+            if not drift <= tol:  # so that a NaN counts as drift
                 flag = "  <-- DRIFT"
                 failures += 1
             meas = case.get("measured_kd")
@@ -244,7 +244,7 @@ def main(argv=None) -> int:
                     abs(predicted_mod - pinned_mod)
                     / max(abs(pinned_mod), 1e-30)
                 )
-                if drift_mod > tol:
+                if not drift_mod <= tol:
                     flag += "  <-- MOD DRIFT"
                     failures += 1
                 meas_mod = case.get("measured_kd_modulus")
@@ -274,7 +274,7 @@ def main(argv=None) -> int:
                         abs(predicted_gate - float(pinned_gate))
                         / max(abs(float(pinned_gate)), 1e-30)
                     )
-                    if drift_gate > tol:
+                    if not drift_gate <= tol:
                         flag += "  <-- GATE DRIFT"
                         failures += 1
                     drift_gate_s = f"{100 * drift_gate:>8.3f}"

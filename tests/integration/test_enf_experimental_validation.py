@@ -62,7 +62,7 @@ Parameter rationale
 
 Pre-crack treatment
 -------------------
-Same as ``test_enf_monotonic.py``: rather than deleting cohesive
+Rather than deleting cohesive
 elements in the FEP region (which would let the upper arm float
 free of the lower arm in the unsupported part of the pre-crack and
 roughly halve the elastic stiffness), we keep them but pre-damage
@@ -339,7 +339,6 @@ def _build_mesh(
       * FEP pre-crack [0, A_FEP_END): cohesive elements kept but pre-
         damaged to ``d = 1`` in :func:`_build_assembler` to act as
         frictionless contact (resist closure, zero shear, zero tension).
-        This is the same treatment as ``test_enf_monotonic.py``.
 
     Returns
     -------

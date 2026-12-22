@@ -550,8 +550,8 @@ and it does not yet handle DCB-style snap-back.
 The CZM is validated against the NASA/TM-2020-220498 IM7/8552 coupon
 data in pure mode I and mode II, under `tests/integration/`: the peak
 load is within 12 % on DCB (mode I, +12 %), ENF (mode II, +5 %) and
-four-point bend (mode II, −6 %). The DCB test is marked `xfail` because
-one of its five checks fails, not because of the peak. **Mixed-mode
+four-point bend (mode II, −6 %). One of the DCB test's five checks
+fails, the smoothness of the softening branch, not the peak. **Mixed-mode
 bending is not validated**: the MMB tests could not reproduce the test's
 lever loading or its displacement measurement, and their peaks are off
 by +75 % and −51 % at 25 % and 75 % mode II. They are kept as regression

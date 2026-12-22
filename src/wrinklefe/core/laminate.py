@@ -554,13 +554,14 @@ class Laminate:
 
             # Transform transverse shear moduli to global coordinates
             # [Gxz, Gyz] plane transformation:
-            # G_bar = T_s * [[G13, 0], [0, G23]] * T_s^T
+            # The ply strains are T_s @ [gxz, gyz], so by strain energy
+            # G_bar = T_s^T * [[G13, 0], [0, G23]] * T_s
             # where T_s = [[c, s], [-s, c]]
             G_local = np.array([[G13, 0.0],
                                 [0.0, G23]], dtype=float)
             T_s = np.array([[c, s],
                             [-s, c]], dtype=float)
-            G_bar = T_s @ G_local @ T_s.T
+            G_bar = T_s.T @ G_local @ T_s
 
             t_k = zc[k + 1] - zc[k]
             H += G_bar * t_k

@@ -61,6 +61,7 @@ from wrinklefe.core.laminate import Laminate, Ply
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.core.morphology import WrinkleConfiguration, WrinklePlacement
+from wrinklefe.core.wrinkle import WrinkleSurface3D
 from wrinklefe.failure.evaluator import LaminateFailureReport
 from wrinklefe.io.export import build_provenance
 from wrinklefe.solver.czm_history import CzmDamageHistory
@@ -142,7 +143,7 @@ def _profile_classes() -> dict[str, type]:
     ``WrinkleSurface3D`` is included explicitly: a placement may hold one and
     it is not a ``WrinkleProfile`` subclass.
     """
-    from wrinklefe.core.wrinkle import WrinkleProfile, WrinkleSurface3D
+    from wrinklefe.core.wrinkle import WrinkleProfile
 
     out: dict[str, type] = {"WrinkleSurface3D": WrinkleSurface3D}
 
@@ -240,6 +241,18 @@ class _Encoder:
         if isinstance(value, WrinkleConfiguration):
             return self._wrinkle_config(value, path)
 
+        if isinstance(value, WrinkleSurface3D):
+            # Wraps a profile, so its constructor takes more than numbers.
+            return {
+                "t": _T_WRINKLE_PROFILE,
+                "cls": "WrinkleSurface3D",
+                "inner": self.encode(value.profile, f"{path}.inner"),
+                "params": {
+                    "transverse_mode": value.transverse_mode,
+                    "width_y": float(value.width_y),
+                    "span_y": float(value.span_y),
+                },
+            }
         profiles = _profile_classes()
         if type(value).__name__ in profiles:
             return {
@@ -396,7 +409,16 @@ class _Decoder:
                 for i, p in enumerate(node["plies"])
             ])
         elif tag == _T_WRINKLE_PROFILE:
-            out = _profile_classes()[node["cls"]](**node["params"])
+            params = dict(node["params"])
+            if node["cls"] == "WrinkleSurface3D":
+                if "inner" not in node:
+                    raise ArchiveFormatError(
+                        "this archive holds a through-width wrinkle and was "
+                        "written before 1.5.1, which did not store its "
+                        "profile. Run the analysis again from its settings."
+                    )
+                params["profile"] = self.decode(node["inner"], f"{path}.inner")
+            out = _profile_classes()[node["cls"]](**params)
         elif tag == _T_WRINKLE_PLACEMENT:
             out = WrinklePlacement(
                 profile=self.decode(node["profile"], f"{path}.profile"),
@@ -468,6 +490,8 @@ def _index_manifest(node: Any, path: str, decoder: _Decoder) -> None:
             _index_manifest(p, f"{path}.plies.{i}", decoder)
     elif tag == _T_PLY:
         _index_manifest(node["material"], f"{path}.material", decoder)
+    elif tag == _T_WRINKLE_PROFILE and "inner" in node:
+        _index_manifest(node["inner"], f"{path}.inner", decoder)
     elif tag == _T_WRINKLE_PLACEMENT:
         _index_manifest(node["profile"], f"{path}.profile", decoder)
     elif tag == _T_WRINKLE_CONFIG:

@@ -110,7 +110,10 @@ class CohesiveProperties:
     eta_BK : float
         Benzeggagh-Kenane exponent (default 1.45 for epoxy composites).
     beta : float
-        Shear weighting in the effective opening (default 1).
+        Shear weighting in the effective opening. Only 1 is supported: the
+        mode mix is set by the separate strengths and toughnesses, and the
+        shear traction does not carry the weight, so any other value gave
+        an interface with a strength and toughness other than those stated.
 
     Raises
     ------
@@ -118,7 +121,7 @@ class CohesiveProperties:
         If a value is not a real number.
     ValueError
         If a value is NaN or infinite; if ``K``, a strength, a toughness
-        or ``eta_BK`` is not positive; if ``beta`` is negative; or if
+        or ``eta_BK`` is not positive; if ``beta`` is not 1; or if
         ``K`` is too low for the law to soften (see Notes).
 
     Notes
@@ -162,9 +165,11 @@ class CohesiveProperties:
                 raise ValueError(
                     f"CohesiveProperties.{name} must be > 0, got {value}"
                 )
-        if self.beta < 0:
+        if self.beta != 1.0:
             raise ValueError(
-                f"CohesiveProperties.beta must be >= 0, got {self.beta}"
+                f"CohesiveProperties.beta must be 1, got {self.beta}: the "
+                "traction law does not support another shear weight. Set "
+                "tau_max and GIIc for the shear behaviour."
             )
         k_min = max(
             self.sigma_max**2 / (2.0 * self.GIc),

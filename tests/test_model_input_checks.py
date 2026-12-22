@@ -116,10 +116,11 @@ class TestCohesiveProperties:
         with pytest.raises(ValueError, match=f"CohesiveProperties.{name} must be > 0"):
             CohesiveProperties(**{name: value})
 
-    def test_the_shear_weight_may_be_zero_but_not_negative(self):
-        assert CohesiveProperties(beta=0.0).beta == 0.0
-        with pytest.raises(ValueError, match="CohesiveProperties.beta must be >= 0"):
-            CohesiveProperties(beta=-0.5)
+    @pytest.mark.parametrize("beta", [-0.5, 0.0, 0.5, 2.0])
+    def test_only_a_unit_shear_weight_is_supported(self, beta):
+        """With beta = 2 the law's shear strength was not tau_max."""
+        with pytest.raises(ValueError, match="CohesiveProperties.beta must be 1"):
+            CohesiveProperties(beta=beta)
 
     def test_a_penalty_too_low_for_the_law_to_soften_is_refused(self):
         """delta_0 = sigma / K has to come before delta_f = 2 G / sigma."""

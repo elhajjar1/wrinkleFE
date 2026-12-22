@@ -1339,8 +1339,10 @@ the evidence above in December 2026:
 
 What the tests do check is that the crack-tip mode mixity lands on its
 target (0.25, 0.50, 0.72 against 0.75) and that damage propagates. They
-stay in the suite as regression checks on the cohesive-zone solver,
-marked as expected failures, and no longer draw comparison figures.
+stay in the suite as regression checks on the cohesive-zone solver, with
+the 25 % and 75 % peak loads pinned at the values above, and no longer
+draw comparison figures. (Until 1.5.1 they were marked as expected
+failures, so that nothing they did could fail.)
 
 The synthesis figure below, produced by
 `tests/integration/test_mmb_mixity_synthesis.py`, puts the six tests
