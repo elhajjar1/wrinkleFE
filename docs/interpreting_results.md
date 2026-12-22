@@ -25,9 +25,15 @@ budget from the material card instead, `gamma_Y_eff = S12 / Xc`
 bending-dominated whole-thickness wave it is the lower of that and the
 eccentric-column bending bound (issue #452; see "`governing_bound`"
 below). In tension it is the *ultimate* fibre-failure knockdown taken
-as the minimum of the two-mechanism model. `analytical_strength_MPa`
-is the same result expressed as an absolute stress (against `Xc` for
-compression, `Xt` for tension).
+as the minimum of the two-mechanism model.
+
+`analytical_strength_MPa` is the knockdown times the material's `Xc`
+(compression) or `Xt` (tension). Those are the strengths of a **0° ply**,
+so the value is the laminate's failure stress for a unidirectional
+laminate only; `analytical_strength_basis` says which it is. For any
+other layup, multiply the laminate's own pristine strength (a test value
+or an allowable) by the knockdown. The strength of a pristine
+quasi-isotropic laminate is far below `Xc`.
 
 It does **not** mean:
 

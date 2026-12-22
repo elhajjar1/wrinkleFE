@@ -59,6 +59,7 @@ from wrinklefe.analysis import (
     WrinkleAnalysis,
     _replace_swept,
     check_field_in_use,
+    strength_basis,
 )
 from wrinklefe.core.mesh import mesh_shear_diagnostics
 from wrinklefe.core.morphology import tool_flat_amplitude_bounds
@@ -111,7 +112,7 @@ def _obj_knockdown(results: AnalysisResults) -> float:
 
 
 def _obj_strength_MPa(results: AnalysisResults) -> float:
-    """Predicted wrinkled strength in MPa (every solve path)."""
+    """Predicted wrinkled strength in MPa (unidirectional layups only)."""
     return float(results.analytical_strength_MPa)
 
 
@@ -210,7 +211,7 @@ class GoalSeekEvaluation:
     residual: float
     """``objective - target``, in the objective's own units."""
     phase: str
-    """``'scan'`` | ``'root'`` | ``'verify'`` | ``'backoff'``."""
+    """``'scan'`` | ``'refine'`` | ``'root'`` | ``'verify'`` | ``'backoff'``."""
     runtime_s: float
 
 
@@ -311,15 +312,13 @@ class CriticalValueResult:
             f"{self.sign_changes} sign change"
             f"{'' if self.sign_changes == 1 else 's'}",
             "",
-            f"{'value':>16} {'objective':>14} {'knockdown':>12} "
-            f"{'strength (MPa)':>16}",
+            f"{'value':>16} {'objective':>14} {'knockdown':>12}",
         ]
         for value, obj, ev in zip(
             self.scan_values, self.scan_objectives, self.scan_evaluations(), strict=True
         ):
             lines.append(
-                f"{value:>16.6g} {obj:>14.6g} {ev.knockdown:>12.4f} "
-                f"{ev.strength_MPa:>16.1f}"
+                f"{value:>16.6g} {obj:>14.6g} {ev.knockdown:>12.4f}"
             )
         lines.append("")
         if self.caveat:
@@ -583,6 +582,42 @@ def _classify_scan(
     return "ok", sign_changes, bracket
 
 
+#: Evaluations spent looking for a dip between scan points.
+_DIP_EVALUATIONS = 12
+
+
+def _search_dip(
+    probe: Callable[[float, str], GoalSeekEvaluation],
+    grid: list[float],
+    f: list[float],
+    *,
+    tol: float,
+) -> GoalSeekEvaluation | None:
+    """Lowest objective between the neighbours of the lowest scan point.
+
+    A golden-section search, stopped as soon as a point falls below the
+    target. Returns ``None`` when the scan has no interior to search.
+    """
+    if len(grid) < 2 or max(f) - min(f) < tol:
+        return None
+    i = f.index(min(f))
+    lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)]
+    ratio = (math.sqrt(5.0) - 1.0) / 2.0
+    left = probe(hi - ratio * (hi - lo), "refine")
+    right = probe(lo + ratio * (hi - lo), "refine")
+    for _ in range(_DIP_EVALUATIONS - 2):
+        lowest = min(left, right, key=lambda row: row.objective)
+        if lowest.residual < 0.0:
+            return lowest
+        if left.objective <= right.objective:
+            hi, right = right.value, left
+            left = probe(hi - ratio * (hi - lo), "refine")
+        else:
+            lo, left = left.value, right
+            right = probe(lo + ratio * (hi - lo), "refine")
+    return min(left, right, key=lambda row: row.objective)
+
+
 def _clip(x: float, lo: float, hi: float) -> float:
     """Clamp *x* into ``[lo, hi]``."""
     return min(max(x, lo), hi)
@@ -801,17 +836,18 @@ def _no_crossing_message(
     cap: float,
     cfg: AnalysisConfig,
 ) -> str:
-    """Explain that nothing in range violates the criterion."""
+    """Explain that nothing found in range violates the criterion."""
     i_min = f.index(min(f))
     return (
-        f"no value of '{parameter}' in [{values[0]:.6g}, "
+        f"no value of '{parameter}' found in [{values[0]:.6g}, "
         f"{values[-1]:.6g}] violates the criterion '{objective_name} >= "
-        f"{target:.6g}'. The objective was scanned at {len(values)} "
-        f"points over that range; its minimum is {f[i_min]:.6g} at "
+        f"{target:.6g}'. The objective was evaluated at {len(values)} "
+        f"points over that range and searched around the lowest; its "
+        f"minimum is {f[i_min]:.6g} at "
         f"{parameter} = {values[i_min]:.6g} — still above the target. "
         f"{_bound_clause(source_hi, cap, cfg)} Otherwise pick a target "
-        f"above {f[i_min]:.6g}. This is not necessarily an error: it "
-        f"means no defect size in range fails your criterion."
+        f"above {f[i_min]:.6g}. This is not necessarily an error: every "
+        f"defect size evaluated meets your criterion."
     )
 
 
@@ -958,7 +994,18 @@ def _resolve_objective(
 def _check_objective_available(
     cfg: AnalysisConfig, objective_name: str, analytical_only: bool
 ) -> None:
-    """Refuse an objective the resolved solve path cannot produce."""
+    """Refuse an objective the configuration cannot produce."""
+    if (
+        objective_name == "strength_MPa"
+        and strength_basis(cfg.angles) != "laminate"
+    ):
+        raise ValueError(
+            "a strength target in MPa needs a unidirectional layup: the "
+            "MPa value is the knockdown times the 0-degree ply strength, "
+            "so for this layup it is not the laminate's strength. Divide "
+            "your allowable by the laminate's own pristine strength and "
+            "pass that as target_knockdown (--target-knockdown)."
+        )
     if objective_name in _FE_ONLY_OBJECTIVES and analytical_only:
         raise ValueError(
             f"objective={objective_name!r} is measured from the FE "
@@ -1053,7 +1100,8 @@ def find_critical_value(
         Target as a knockdown factor in ``(0, 1)``. Exactly one of
         *target_knockdown* and *target_strength_MPa* is required.
     target_strength_MPa : float, optional
-        Target as an absolute strength in MPa; selects the
+        Target as an absolute strength in MPa, for a unidirectional
+        layup; selects the
         ``'strength_MPa'`` objective and root-finds it directly.
     objective : str or callable, optional
         One of ``'knockdown'`` (default), ``'strength_MPa'``,
@@ -1287,6 +1335,22 @@ def find_critical_value(
             ),
         )
     if status == "no_crossing":
+        # The scan can step over a dip (nine points in [1, 90] mm missed
+        # a knockdown of 0.55 at 2.75 mm), so look for one next to the
+        # lowest point before saying that nothing violates the target.
+        lowest = _search_dip(probe, grid, f, tol=max(rtol * abs(target), MIN_RTOL))
+        if lowest is not None and lowest.residual < 0.0:
+            i = next(k for k, v in enumerate(grid) if v > lowest.value)
+            sign_changes = 2
+            return _build(
+                "non_monotonic",
+                _non_monotonic_message(
+                    parameter, objective_name,
+                    [*grid[:i], lowest.value, *grid[i:]],
+                    [*f[:i], lowest.objective, *f[i:]],
+                    sign_changes, log_spaced, base_config,
+                ),
+            )
         return _build(
             "no_crossing",
             _no_crossing_message(

@@ -445,6 +445,7 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         # 5. FE solve — branch on CZM mode.
         if cfg.enable_czm:
             self._run_czm_path(results, laminate, mesh, wrinkle_config)
+            self._compute_elastic_modulus_retention(results, laminate, mesh)
             _report("Analysis complete", 1.0)
             logger.info(
                 "Analysis complete (CZM path): knockdown=%s",

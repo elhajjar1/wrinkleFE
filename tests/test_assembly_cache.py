@@ -220,9 +220,11 @@ class TestEndToEnd:
         finally:
             GlobalAssembler._build_hex8_stiffness = original
 
-        # One per assembler instance the run creates; the point is that
-        # it does not scale with Newton iterations or load increments.
-        assert len(builds) <= 2, (
+        # One per assembler instance the run creates (the cohesive solve,
+        # and the wrinkled and flat meshes of the modulus retention); the
+        # point is that it does not scale with Newton iterations or load
+        # increments.
+        assert len(builds) <= 3, (
             f"{len(builds)} full assemblies for a 4-increment CZM run — the "
             f"cache is not holding across Newton iterations"
         )

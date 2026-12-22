@@ -174,6 +174,7 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
                 results.analytical_modulus_knockdown
             ),
             "analytical_strength_MPa": float(results.analytical_strength_MPa),
+            "analytical_strength_basis": results.analytical_strength_basis,
         },
     }
 
@@ -904,6 +905,7 @@ def build_analysis_summary(
             "predicted_strength_MPa": engineering.get(
                 "analytical_strength_MPa"
             ),
+            "predicted_strength_basis": _strength_basis(defect.get("layup")),
             "damage_index_D": di,
             "max_fibre_misalignment_deg": engineering.get("max_angle_deg"),
             "effective_fibre_angle_deg": engineering.get(
@@ -1029,6 +1031,23 @@ def _margin_lines(block: dict | None) -> list[str]:
     return [head, f"- Margin regime: {regime} (n = {n})"]
 
 
+def _strength_basis(layup: Any) -> str:
+    """What the summary's MPa strength is the strength of.
+
+    ``"laminate"`` when no layup was given: nothing says otherwise.
+    """
+    from wrinklefe.analysis import strength_basis
+
+    if not layup:
+        return "laminate"
+    if isinstance(layup, str):
+        try:
+            layup = parse_layup(layup)
+        except ValueError:
+            return "0-degree ply"  # unreadable: do not claim more
+    return strength_basis([float(a) for a in layup])
+
+
 def _contracted_or_none(layup: Any) -> str | None:
     """Contracted notation for an angle list, or ``None`` if unavailable."""
     if not layup:
@@ -1130,6 +1149,10 @@ def render_summary_markdown(summary: dict) -> str:
         lines.extend(_margin_lines(ea["validation_margin"]))
     lines.append(
         f"- Predicted strength: {_fmt(ea['predicted_strength_MPa'])} MPa"
+        if ea.get("predicted_strength_basis", "laminate") == "laminate"
+        else f"- 0° ply strength: {_fmt(ea['predicted_strength_MPa'])} MPa "
+        "(not the laminate's: apply the knockdown to the laminate's own "
+        "pristine strength)"
     )
     lines.append(f"- Damage index D: **{_fmt(ea['damage_index_D'])}**")
     lines.append(

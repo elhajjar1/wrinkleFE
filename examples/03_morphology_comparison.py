@@ -26,13 +26,12 @@ results = WrinkleAnalysis.compare_morphologies(
 
 print(
     f"{'morphology':<12} {'M_f':>8} {'theta_max (deg)':>16} "
-    f"{'knockdown':>10} {'strength (MPa)':>15}"
+    f"{'knockdown':>10}"
 )
 for name in morphologies:
     r = results[name]
     print(
         f"{name:<12} {r.morphology_factor:8.4f} "
         f"{np.degrees(r.max_angle_rad):16.2f} "
-        f"{r.analytical_knockdown:10.4f} "
-        f"{r.analytical_strength_MPa:15.1f}"
+        f"{r.analytical_knockdown:10.4f}"
     )

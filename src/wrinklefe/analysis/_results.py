@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from wrinklefe.analysis._analytical import strength_basis
 from wrinklefe.analysis._config import (
     AnalysisConfig,
 )
@@ -88,7 +89,12 @@ class AnalysisResults:
         :data:`ONSET_ESTIMATE_CAVEAT` whenever
         ``analytical_onset_knockdown`` is set, else ``None``.
     analytical_strength_MPa : float
-        Analytical predicted failure stress (MPa).
+        The knockdown times the material's ``Xc`` (compression) or ``Xt``
+        (tension), in MPa. ``Xc`` and ``Xt`` are the strengths of a
+        0-degree ply, so this is the laminate's failure stress for a
+        unidirectional laminate only; see
+        :attr:`analytical_strength_basis`. For any other layup, apply
+        ``analytical_knockdown`` to the laminate's own pristine strength.
     load_path_eccentricity_mm, load_path_eccentricity_ratio : float
         How far the wrinkle moves the laminate's load path: the largest
         offset of the section's axial-stiffness-weighted centroid from the
@@ -390,6 +396,11 @@ class AnalysisResults:
     incremental Newton-Raphson run."""
 
     czm_converged: bool | None = None
+    #: Fraction of the applied strain the last converged increment
+    #: reached: 1.0 for a completed run, less when it stopped early (the
+    #: stresses, displacements and failure indices are those of that
+    #: increment). ``None`` without a cohesive-zone solve.
+    czm_load_fraction: float | None = None
     """Whether every load increment converged."""
 
     czm_failure_diagnostics: dict | None = None
@@ -483,6 +494,15 @@ class AnalysisResults:
                 "docs/interpreting_results.md.",
             ])
         return out
+
+    @property
+    def analytical_strength_basis(self) -> str:
+        """What ``analytical_strength_MPa`` is the strength of.
+
+        ``"laminate"`` for a unidirectional laminate, ``"0-degree ply"``
+        for any other layup.
+        """
+        return strength_basis(self.config.angles)
 
     @property
     def progressive_converged(self) -> bool | None:
@@ -581,7 +601,15 @@ class AnalysisResults:
             f"    Damage index D:         {self.damage_index:.4f}",
             f"    Combined knockdown:     {self.analytical_knockdown:.4f}",
             f"    Modulus knockdown:      {self.analytical_modulus_knockdown:.4f}",
-            f"    Predicted strength:     {self.analytical_strength_MPa:.1f} MPa",
+            *(
+                [f"    Predicted strength:     "
+                 f"{self.analytical_strength_MPa:.1f} MPa"]
+                if self.analytical_strength_basis == "laminate" else
+                [f"    0-degree ply strength:  "
+                 f"{self.analytical_strength_MPa:.1f} MPa",
+                 "      (not the laminate's: apply the knockdown to its own "
+                 "pristine strength)"]
+            ),
             f"    Load-path eccentricity: e/t = "
             f"{self.load_path_eccentricity_ratio:.3f} "
             f"(e = {self.load_path_eccentricity_mm:.3f} mm)",
@@ -721,6 +749,11 @@ class AnalysisResults:
                 f"    Energy dissipated: {energy:.4e} N*mm",
                 f"    Converged:         {self.czm_converged}",
             ])
+            if self.czm_load_fraction is not None and self.czm_load_fraction < 1.0:
+                lines.append(
+                    "    Stopped early:     the stresses and failure indices "
+                    f"are at {self.czm_load_fraction:.1%} of the applied strain"
+                )
             hist = self.czm_damage_history
             onset = hist.initiation() if hist is not None else None
             if hist is not None and onset is not None:

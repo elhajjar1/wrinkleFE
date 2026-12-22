@@ -34,6 +34,16 @@ version produced a given file.
   properties correctly and state its elastic constants and strengths.**
   Unknown keys were dropped and missing ones took the IM7/8552 value:
   `"XC": 700` ran at 1200 MPa.
+- MPa strength — **labelled as the 0-degree ply's unless the laminate is
+  unidirectional.** `analytical_strength_MPa` is the knockdown times `Xc`
+  or `Xt`, so a flat quasi-isotropic laminate was reported at 1200 MPa.
+  `summary()`, the command line, the JSON exports and the analysis summary
+  now say so (`AnalysisResults.analytical_strength_basis`), `compare` ranks
+  by knockdown, and the goal-seek tables show the column only for an MPa
+  search. **An MPa target (`target_strength_MPa`, `--target-strength`,
+  `objective="strength_MPa"`) is refused for any other layup**: it set an
+  acceptance limit against the wrong strength. The number itself has not
+  changed.
 
 ### Fixed
 - Iterative solver — **`solver="iterative"` returned wrong results without
@@ -65,13 +75,35 @@ version produced a given file.
   mid-plane interfaces, so the wrinkle was off centre. Monte Carlo samples
   of `wavelength` had the same fault. Values the user pinned are kept. A
   saved `tool_flat` case can now be compared with other morphologies.
+- Laminate failure report — **plies are evaluated at both faces when the
+  load bends the laminate.** Only the middle of each ply was checked, so
+  a single ply in bending could never fail and a `[0/90/90/0]` laminate
+  was credited with twice its load. Membrane loads on symmetric laminates
+  are unaffected.
+- Combined load with `delta_T` — **`load_state_factor` no longer scales
+  the cure stress with the load.** It overstated the failure load by about
+  1 % in the case checked; re-solving at the reported factor now gives a
+  failure index of 1.
+- Cohesive-zone runs — **`modulus_retention` and
+  `modulus_retention_global` are computed.** Both were always 1.0. The
+  values are those of the undamaged coupon, as on the linear path.
+- Cohesive-zone runs that stop early — **first-ply load factors refer to
+  the applied strain.** They referred to the last converged increment: a
+  run that stopped at 20 % of the load reported 1.07 where the coupon
+  fails at 0.21. `czm_load_fraction` records how far the run got, and the
+  summary says so.
+- Goal seek — **looks for a dip next to the lowest scan point before
+  reporting `no_crossing`.** Nine points between 1 and 90 mm missed a
+  knockdown of 0.55 at 2.75 mm, and the message said no defect size fails.
 
 ### Numerical results
 - No validation-ledger prediction changes (85 cases, compared at full
   precision). The direct solver's results move by at most 0.006 % in the
   retentions and load factors of eight cases checked. The other changes above affect `solver="iterative"` runs, tension
   and severity in multi-wrinkle runs, severity on the penetration-gate
-  path, and runs that overrode a saved configuration.
+  path, runs that overrode a saved configuration, and the outputs listed
+  under *Fixed* for bending loads, combined loads with `delta_T` and
+  cohesive-zone runs.
 
 ## [1.5.0] - 2026-12-20
 

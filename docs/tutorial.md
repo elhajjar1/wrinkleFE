@@ -135,7 +135,8 @@ solve is the rest):
     Damage index D:         0.2253
     Combined knockdown:     0.6865
     Modulus knockdown:      0.9811
-    Predicted strength:     823.8 MPa
+    0-degree ply strength:  823.8 MPa
+      (not the laminate's: apply the knockdown to its own pristine strength)
     Load-path eccentricity: e/t = 0.006 (e = 0.025 mm)
     Governing bound:        kink_band
 
@@ -172,8 +173,10 @@ here is what this run says.
   loss — from the Budiansky–Fleck kink-band path at a peak fibre
   misalignment of 4.79°. It is a ratio against the *pristine* laminate,
   not a margin against a design allowable.
-- **Predicted strength 823.8 MPa.** The same result against the
-  material's `Xc`.
+- **0-degree ply strength 823.8 MPa.** The knockdown times the
+  material's `Xc`, which is the strength of a 0° ply. It is not this
+  quasi-isotropic laminate's strength: multiply the laminate's own
+  pristine strength by 0.6865 for that.
 - **Damage index D = 0.2253.** Reporting only — nothing in the knockdown
   is derived from it — but the severity banding reads it as a second,
   independent metric.
@@ -320,7 +323,7 @@ provenance, geometry, laminate and cited criteria):
 - Analytical knockdown: **0.6865** (68.65% residual strength)
 - Validation margin: **1.00** (no reduction: the regime's fitted 5% quantile of measured / predicted is 1, above 1)
 - Margin regime: kink-band (analytical, Budiansky-Fleck); compression; multidirectional; not bending-dominated (n = 17)
-- Predicted strength: 823.8 MPa
+- 0° ply strength: 823.8 MPa (not the laminate's: apply the knockdown to the laminate's own pristine strength)
 - Damage index D: **0.2253**
 - Max fibre misalignment: 4.789°
 - Effective fibre angle: 4.789°

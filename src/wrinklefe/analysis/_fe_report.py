@@ -44,11 +44,10 @@ def _proportional_load_factor(
     evaluations.
 
     .. warning::
-       Linearity is what makes scaling valid.  With a thermal load the
-       field is *affine* (``sigma = lambda sigma_mech + sigma_th``), and
-       this would be wrong.  ``AnalysisConfig`` rejects ``delta_T``
-       alongside ``load_state`` for exactly that reason; if that guard is
-       ever relaxed, this routine must split the two contributions first.
+       With a thermal load the field is *affine*
+       (``sigma = sigma_th + lambda sigma_mech``), so *max_fi_at* must
+       scale the mechanical part only, as
+       ``WrinkleAnalysis._compute_load_factors`` does.
 
     For a uniaxial state this reduces to the usual strength definition:
     the load is scaled until the coupon first fails.

@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 import numpy as np
 
@@ -60,6 +61,19 @@ def _ply_context(ply_contexts: PlyContexts, k: int) -> dict | None:
         return ply_contexts[k]
     except TypeError:
         return None
+
+
+def _bends(laminate: Laminate, load: LoadState) -> bool:
+    """Whether *load* curves *laminate* enough to vary the ply stresses.
+
+    Compares the largest bending strain with the largest strain anywhere;
+    a symmetric laminate under membrane load gives a curvature of round-off
+    size.
+    """
+    strains = np.asarray(laminate.midplane_strains(load), dtype=float)
+    bending = float(np.abs(strains[3:]).max()) * laminate.total_thickness / 2.0
+    membrane = float(np.abs(strains[:3]).max())
+    return bending > 1.0e-9 * max(membrane, bending)
 
 
 @dataclass
@@ -264,7 +278,40 @@ class FailureEvaluator:
         can be costly (LaRC05 solves its reserve factors), and the batch
         gives the same numbers. Every other criterion is evaluated point
         by point, exactly as before.
+
+        A load that bends the laminate (a moment, or a membrane load on an
+        unsymmetric layup) varies the stress across each ply, so the ply is
+        evaluated at both faces and mid-ply and the point with the lowest
+        reserve factor is reported. Without curvature the three coincide
+        and only mid-ply is evaluated.
         """
+        fi, rf, modes = self._ply_results_at(laminate, loads, ply_contexts, "mid")
+        bent = [i for i, load in enumerate(loads) if _bends(laminate, load)]
+        if not bent:
+            return fi, rf, modes
+        faces: tuple[Literal["bottom", "top"], ...] = ("bottom", "top")
+        for face in faces:
+            fi_f, rf_f, modes_f = self._ply_results_at(
+                laminate, [loads[i] for i in bent], ply_contexts, face
+            )
+            for name in fi:
+                for row, i in enumerate(bent):
+                    worse = rf_f[name][row] < rf[name][i]
+                    fi[name][i, worse] = fi_f[name][row, worse]
+                    rf[name][i, worse] = rf_f[name][row, worse]
+                    modes[name][i, worse] = modes_f[name][row, worse]
+        return fi, rf, modes
+
+    def _ply_results_at(
+        self,
+        laminate: Laminate,
+        loads: Sequence[LoadState],
+        ply_contexts: PlyContexts,
+        position: Literal["top", "mid", "bottom"],
+    ) -> tuple[
+        dict[str, np.ndarray], dict[str, np.ndarray], dict[str, np.ndarray]
+    ]:
+        """:meth:`_ply_results` at one through-thickness position."""
         n_plies = laminate.n_plies
         n_loads = len(loads)
         # Full 6-component local stresses. CLT gives [s1, s2, t12]; the
@@ -272,7 +319,7 @@ class FailureEvaluator:
         stress = np.zeros((n_loads, n_plies, 6), dtype=np.float64)
         for i, load in enumerate(loads):
             for k in range(n_plies):
-                s2d = laminate.ply_stresses_local(load, k, position="mid")
+                s2d = laminate.ply_stresses_local(load, k, position=position)
                 stress[i, k, 0] = s2d[0]  # sigma_11
                 stress[i, k, 1] = s2d[1]  # sigma_22
                 stress[i, k, 5] = s2d[2]  # tau_12
@@ -325,17 +372,18 @@ class FailureEvaluator:
         For each ply, this method:
 
         1. Computes the local stress state using CLT via
-           :meth:`~wrinklefe.core.laminate.Laminate.ply_stresses_local`.
+           :meth:`~wrinklefe.core.laminate.Laminate.ply_stresses_local`,
+           at mid-ply and, when the load bends the laminate, at both ply
+           faces; the point that fails first represents the ply.
         2. Evaluates all criteria at that stress state, forwarding the
            ply-specific context dict from *ply_contexts* (if provided).
         3. Tracks the first-ply failure (ply with the minimum load factor
            that would cause FI >= 1) and the ply with the maximum failure
            index at the applied load.
 
-        The load factor is computed assuming linear scaling: if the current
-        failure index is *f*, then the load factor to reach FI = 1 is
-        ``1 / f``.  A load factor < 1 means the laminate has already failed
-        at the current load level.
+        The load factor is the criterion's reserve factor: the factor on
+        the stresses at which the index reaches 1.  A load factor < 1 means
+        the laminate has already failed at the current load level.
 
         Parameters
         ----------

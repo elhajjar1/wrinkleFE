@@ -12,7 +12,7 @@ because the repo's sanctioned pinning mechanism is
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -256,12 +256,16 @@ def test_u_shape_is_non_monotonic(stubbed):
     assert "not monotonic" in result.message
 
 
-def test_linear_spacing_would_miss_the_u_shape(stubbed, monkeypatch):
+def test_a_linear_scan_misses_the_u_shape_but_the_search_does_not(
+    stubbed, monkeypatch,
+):
     """T-11: pins the reason the scan is log-spaced.
 
     With a linear grid over ``[0, 4.392]`` the first interior probe sits
     at 0.549, well past the minimum at 0.05 and past the recovery, so
-    the scan sees a monotone curve and the refusal above never fires.
+    the scan alone sees nothing below the target. The search next to its
+    lowest point then finds the dip, where 1.5.0 reported that no
+    amplitude fails.
     """
     stubbed["law"] = _u_shaped
 
@@ -272,8 +276,9 @@ def test_linear_spacing_would_miss_the_u_shape(stubbed, monkeypatch):
 
     monkeypatch.setattr(gs, "_scan_grid", linear_grid)
     result = find_critical_value(_base(), target_knockdown=0.5)
-    assert result.status != "non_monotonic"
-    assert result.sign_changes <= 1
+    assert min(result.scan_objectives) > result.target
+    assert result.status == "non_monotonic"
+    assert any(ev.phase == "refine" for ev in result.evaluations)
 
 
 def test_explicit_bracket_is_respected(stubbed):
@@ -557,10 +562,10 @@ def test_safe_side_on_the_real_model(target):
 
 def test_strength_target_matches_the_knockdown_target():
     """T-35: an MPa target is the same question in strength units."""
-    by_mpa = find_critical_value(
-        _readme_default(), target_strength_MPa=1020.0
-    )
-    by_kd = find_critical_value(_readme_default(), target_knockdown=0.85)
+    # MPa is the laminate's strength for a unidirectional layup only.
+    base = replace(_readme_default(), angles=[0.0] * 24)
+    by_mpa = find_critical_value(base, target_strength_MPa=1020.0)
+    by_kd = find_critical_value(base, target_knockdown=0.85)
     assert by_mpa.status == "converged"
     assert by_mpa.target_is_strength is True
     assert by_mpa.objective_name == "strength_MPa"

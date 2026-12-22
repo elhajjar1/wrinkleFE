@@ -53,6 +53,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _THETA_CRIT,
     _UD_DOMINATED_FRACTION,
     ONSET_ESTIMATE_CAVEAT,
+    PLY_STRENGTH_NOTE,
     _check_closed_form_angles,
     _confined_fraction,
     _effective_gamma_Y,
@@ -66,6 +67,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _ud_kink_strain_budget,
     _zero_ply_fraction,
     estimate_wavelength_from_amplitude,
+    strength_basis,
 )
 from wrinklefe.analysis._analytical_path import (  # noqa: F401
     _GIIC_REF,

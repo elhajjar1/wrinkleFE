@@ -140,8 +140,7 @@ result = WrinkleAnalysis(cfg).run(analytical_only=True)
 print(
     f"\nknockdown from the measured trace: "
     f"{result.analytical_knockdown:.4f} "
-    f"({result.analytical_strength_MPa:.1f} MPa, "
-    f"theta_max {np.degrees(result.max_angle_rad):.2f} deg)"
+    f"(theta_max {np.degrees(result.max_angle_rad):.2f} deg)"
 )
 
 # --------------------------------------------------------------------

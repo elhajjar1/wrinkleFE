@@ -37,5 +37,5 @@ for mat in (s_glass, MaterialLibrary().get("IM7_8552")):
     r = WrinkleAnalysis(config).run(analytical_only=True)
     print(
         f"{mat.name:<28} knockdown={r.analytical_knockdown:.4f} "
-        f"strength={r.analytical_strength_MPa:.1f} MPa"
+        f"0-degree ply strength={r.analytical_strength_MPa:.1f} MPa"
     )

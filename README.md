@@ -973,7 +973,9 @@ allowables (the printed summary carries the disclaimer).
 what is the knockdown?", it answers "given this allowable, what is the
 largest wrinkle we can accept?" — the number that goes into an inspection
 criterion or an NCR disposition. Pass `--target-knockdown` (a knockdown
-factor) or `--target-strength` (an absolute MPa allowable), optionally
+factor) or `--target-strength` (an absolute MPa allowable, for
+unidirectional layups only: the MPa value is the knockdown times the 0°
+ply strength), optionally
 `--parameter` (any float `AnalysisConfig` field; default `amplitude`),
 `--objective`, `--bracket LO HI`, `--max-value`, `--scan-points` and
 `--rtol`. `--save-config` writes the config at the critical value — the
@@ -986,7 +988,7 @@ wrinklefe critical --parameter amplitude --target-knockdown 0.85 \
     --save-config limit.json
 
 # Tension, expressed as an absolute allowable instead
-wrinklefe critical --loading tension --target-strength 1020
+wrinklefe critical --loading tension --angles "[0]_24" --target-strength 2000
 ```
 
 **The returned value satisfies the criterion under a real forward

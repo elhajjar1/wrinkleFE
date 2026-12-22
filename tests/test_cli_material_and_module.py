@@ -61,7 +61,7 @@ def test_a_library_material_still_runs(capsys):
         cli_main(["analyze", "--analytical-only", "--material", name])
         out = capsys.readouterr().out
         assert "WrinkleFE Analysis Results" in out
-        (line,) = [ln for ln in out.splitlines() if "Predicted strength" in ln]
+        (line,) = [ln for ln in out.splitlines() if "ply strength:" in ln]
         return line
 
     assert strength("AS4_3501_6") != strength("IM7_8552")

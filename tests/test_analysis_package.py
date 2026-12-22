@@ -52,7 +52,7 @@ _ADDED_SINCE = """
     _PROGRESSIVE_RAMP_FACTOR _progressive_ramp_strain _GIIC_REF
     _check_closed_form_angles _REQUIRED_MATERIAL_KEYS
     _UNUSED_WITH_WRINKLES _mid_interfaces _wrinkle_geometry_lines
-    check_field_in_use replace_config
+    check_field_in_use replace_config strength_basis PLY_STRENGTH_NOTE
 """.split()
 
 #: The configuration's checks, one function per concern since the
@@ -86,7 +86,7 @@ _MAY_IMPORT = {
     "_wrinkle_spec": set(),
     "_validation": {"_wrinkle_spec"},
     "_config": {"_validation", "_wrinkle_spec"},
-    "_results": {"_config"},
+    "_results": {"_analytical", "_config"},
     "_fe_report": set(),
     # The pipeline, in the order its parts build on each other.
     "_common": {"_config"},
