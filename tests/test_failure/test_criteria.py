@@ -123,25 +123,27 @@ class TestLaRC05Criterion:
         result = criterion.evaluate(stress, x850_material, ctx)
         assert result.mode in ("fiber_kinking", "matrix_tension", "matrix_compression")
 
-    def test_in_situ_correction_for_thin_ply_no_fracture_toughness(self, x850_material):
-        """Thin ply without GIc/GIIc should use simplified in-situ strengths."""
-        mat_no_ft = OrthotropicMaterial(GIc=None, GIIc=None)
-        c_thin = LaRC05Criterion(ply_thickness=0.183, t_ref=0.183)
-        Yt_is, S12_is = c_thin._in_situ_strengths(mat_no_ft)
+    def test_in_situ_correction_without_fracture_toughness(self, x850_material):
+        """An embedded ply without GIc/GIIc takes the thick-ply factors,
+        which with linear shear are 1.12 sqrt(2) and sqrt(2)."""
+        mat_no_ft = OrthotropicMaterial(GIc=None, GIIc=None, beta_shear=0.0)
+        Yt_is, S12_is = LaRC05Criterion()._in_situ_strengths(mat_no_ft)
         assert_allclose(Yt_is, 1.12 * np.sqrt(2) * mat_no_ft.Yt, rtol=1e-10)
         assert_allclose(S12_is, np.sqrt(2) * mat_no_ft.S12, rtol=1e-10)
 
     def test_in_situ_fracture_toughness_based(self, x850_material):
         """With GIc/GIIc, in-situ strengths should be fracture-toughness-based."""
-        c_thin = LaRC05Criterion(ply_thickness=0.183, t_ref=0.183)
+        c_thin = LaRC05Criterion(ply_thickness=0.183)
         Yt_is, S12_is = c_thin._in_situ_strengths(x850_material)
         assert Yt_is >= x850_material.Yt
         assert S12_is >= x850_material.S12
 
-    def test_no_in_situ_correction_for_thick_ply(self, x850_material):
-        """Thick ply (thickness >= 2*t_ref) should use base strengths."""
-        c_thick = LaRC05Criterion(ply_thickness=0.5, t_ref=0.183)
-        Yt_is, S12_is = c_thick._in_situ_strengths(x850_material)
+    def test_no_in_situ_correction_in_a_unidirectional_laminate(
+        self, x850_material
+    ):
+        """No other orientation constrains the ply, however thin it is."""
+        criterion = LaRC05Criterion(ply_position="unidirectional")
+        Yt_is, S12_is = criterion._in_situ_strengths(x850_material)
         assert_allclose(Yt_is, x850_material.Yt, rtol=1e-10)
         assert_allclose(S12_is, x850_material.S12, rtol=1e-10)
 

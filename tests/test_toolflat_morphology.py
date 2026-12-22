@@ -159,7 +159,7 @@ def test_multi_layer_pocket_volume_is_conserved():
     tagged = w > 0
     # Exactly S element-layers carry the pocket.
     k_layers = np.unique(np.flatnonzero(tagged) // (mesh.nx * mesh.ny))
-    assert len(k_layers) == S
+    assert len(k_layers) == S + 1
 
     ez = mesh.nodes[mesh.elements][:, :, 2]
     ex = mesh.nodes[mesh.elements][:, :, 0]
@@ -305,7 +305,9 @@ def test_toolflat_tags_multiple_transition_layers():
     weight = res.mesh.resin_blend
     tagged = np.flatnonzero(weight > 0)
     k_layers = np.unique(tagged // (res.mesh.nx * res.mesh.ny))
-    assert len(k_layers) == 3  # one per transition ply
+    # Three transition plies, counted from ply centre to ply centre, begin
+    # and end inside a ply.
+    assert len(k_layers) == 4
 
 
 # ---------------------------------------------------------------------------

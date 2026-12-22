@@ -298,6 +298,44 @@ class MeshData:
         extent = maxs - mins
         return (float(extent[0]), float(extent[1]), float(extent[2]))
 
+    def loaded_face_area(self) -> float:
+        """Area (mm^2) of the ``x_max`` face: the section that carries the
+        axial load, for turning a reaction force into a nominal stress.
+
+        Not ``Ly * Lz`` from :attr:`domain_size`. That is the bounding box,
+        which a wrinkle that moves an outer surface makes taller than the
+        laminate: a long 0.5 mm wave in an 8-ply laminate read as 1.6
+        times too thick, and its stiffness as 0.61 of the flat laminate's.
+        """
+        corners = self.nodes[self.face_elements("x_max")]
+        diagonals = np.cross(
+            corners[:, 2] - corners[:, 0], corners[:, 3] - corners[:, 1]
+        )
+        return float(0.5 * np.linalg.norm(diagonals, axis=1).sum())
+
+    def gauge_elements(self) -> np.ndarray:
+        """Elements clear of the loaded ends, as a boolean mask.
+
+        An element counts when all of it lies more than one laminate
+        thickness from both ends in x. Where a loaded end meets a free
+        edge, the plies of a multidirectional laminate are held at
+        different contractions and the stress grows without limit as the
+        mesh is refined: a flat quasi-isotropic coupon "failed" there at
+        0.68 of the applied load with 12 elements along it and at 0.61
+        with 48, where its middle fails at 0.69 with either. A test reads
+        its gauge section too, between tabs.
+
+        All ``True`` when the mesh is too short to have such elements.
+        """
+        x = self.nodes[self.elements, 0]
+        start, stop = float(self.nodes[:, 0].min()), float(self.nodes[:, 0].max())
+        width = self.domain_size[1]
+        margin = self.loaded_face_area() / width if width > 0.0 else 0.0
+        clear = (x.min(axis=1) >= start + margin) & (
+            x.max(axis=1) <= stop - margin
+        )
+        return clear if clear.any() else np.ones(self.n_elements, dtype=bool)
+
     # ---- element queries ---------------------------------------------------
 
     def element_nodes(self, elem_idx: int) -> np.ndarray:
@@ -932,10 +970,11 @@ class WrinkleMesh:
             Shape ``(n_nodes, 3)``, ordered k (z, slowest) -> j (y) -> i
             (x, fastest), as in :meth:`_create_regular_grid`.
         node_ply_ids : np.ndarray
-            Shape ``(n_nodes,)`` ply index of each node.
+            Shape ``(n_nodes,)`` height of each node counted in plies
+            (:meth:`_node_ply_positions`).
         """
         nodes = self._create_regular_grid()
-        node_ply_ids = self._node_to_element_ply()
+        node_ply_ids = self._node_ply_positions()
         if self.wrinkle_config is not None:
             nodes = self.wrinkle_config.apply_to_nodes(
                 nodes, node_ply_ids, self.laminate.n_plies
@@ -1150,29 +1189,31 @@ class WrinkleMesh:
 
         return ply_ids, ply_angles
 
-    def _node_to_element_ply(self) -> np.ndarray:
-        """Map each node to a ply ID based on its k-index.
+    def _node_ply_positions(self) -> np.ndarray:
+        """Each node's height counted in plies, ply ``p`` centred at ``p``.
 
-        For nodes on ply boundaries, the node is assigned to the ply *below*
-        (i.e., the lower ply owns the shared interface).  The top-surface
-        nodes (k = nz) are assigned to the topmost ply.
+        A node on the boundary between plies ``p`` and ``p + 1`` is at
+        ``p + 0.5``, and nodes inside a ply lie in between. The two outer
+        faces take the position of the outermost ply, where the decaying
+        morphologies are flat.
+
+        Nodes used to take the whole number of the ply above them. That
+        moved the wrinkle down by half a ply: the top ply stayed flat
+        while the bottom one deformed, the crest did not reach its
+        amplitude (0.17 mm for 0.2 mm in 8 plies), turning the part over
+        changed the result, and with several elements per ply all of the
+        change between two plies fell on one element.
 
         Returns
         -------
         np.ndarray
-            Shape ``(n_nodes,)`` array of ply indices (0-based).
+            Shape ``(n_nodes,)``, from 0 to ``n_plies - 1``.
         """
-        nxp = self.nx + 1
-        nyp = self.ny + 1
-        nzp = self.nz + 1
-        n_nodes = nxp * nyp * nzp
-
-        # k-index for every node
-        k_idx = np.arange(n_nodes) // (nxp * nyp)
-
-        # Map k-index to ply: k // nz_per_ply, clamped to valid range
-        ply_ids = np.minimum(k_idx // self.nz_per_ply, self.laminate.n_plies - 1)
-        return ply_ids
+        n_layer = (self.nx + 1) * (self.ny + 1)
+        k_idx = np.arange(n_layer * (self.nz + 1)) // n_layer
+        return np.clip(
+            k_idx / self.nz_per_ply - 0.5, 0.0, self.laminate.n_plies - 1.0
+        )
 
     def _compute_fiber_angles(
         self, nodes: np.ndarray, ply_ids_per_node: np.ndarray

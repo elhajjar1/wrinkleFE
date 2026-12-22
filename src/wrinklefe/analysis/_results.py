@@ -286,9 +286,9 @@ class AnalysisResults:
     """FE axial-modulus retention from the **local** fibre-direction-stress
     proxy: ``E_eff = <σ₁₁> / ε_applied`` (mean element-frame σ₁₁ over the
     coupon), wrinkled vs pristine.  Because it averages the *local* fibre
-    stress rather than the coupon's global axial response, it over-predicts
-    the modulus retention (flatter on the amplitude / penetration / position
-    axes) than the measured ``E_x / E_x0``.  Kept for backward
+    stress rather than the coupon's axial stress, it misses the load carried
+    across inclined fibres: within 1 % of the global value on most wrinkles,
+    up to 9 % below it on a steep through-thickness wave.  Kept for backward
     compatibility; prefer :attr:`modulus_retention_global` for the
     coupon-level stiffness knockdown.
 
@@ -309,7 +309,7 @@ class AnalysisResults:
     """FE axial-modulus retention from the **global** reaction response:
     ``E_eff = σ_nominal / ε_applied`` with
     ``σ_nominal = R / A`` — the total axial reaction on the loaded
-    (``x_max``) face over the cross-section area ``Ly·Lz`` — computed
+    (``x_max``) face over the area of that face — computed
     wrinkled vs pristine to give a true coupon-level ``E_x / E_x0``.
 
     This reuses the same reaction-based nominal-stress pattern as the
@@ -488,9 +488,9 @@ class AnalysisResults:
             out.append(f"    {'FE strength retention:':<25s}{ratios}")
         if self.fe_failure_report is not None:
             out.extend([
-                "    FE strength is indicative, not an allowable: it has "
-                "over-predicted",
-                "    retained strength on severe wrinkles. See "
+                "    FE strength is indicative, not an allowable: its "
+                "accuracy depends on",
+                "    the laminate and the loading. See "
                 "docs/interpreting_results.md.",
             ])
         return out

@@ -37,7 +37,7 @@ from wrinklefe.failure.tsai_hill import TsaiHillCriterion
 from wrinklefe.failure.tsai_wu import TsaiWuCriterion
 from wrinklefe.io.results import _per_ply_rows, ply_min_reserve_factor
 
-# LaRC05 with a thick ply, so no in-situ strength correction applies.
+# LaRC05 as in a unidirectional laminate: no in-situ strength correction.
 CRITERIA = [
     pytest.param(MaxStressCriterion(), id="max_stress"),
     pytest.param(MaxStrainCriterion(), id="max_strain"),
@@ -45,7 +45,8 @@ CRITERIA = [
     pytest.param(TsaiWuCriterion(), id="tsai_wu"),
     pytest.param(HashinCriterion(), id="hashin"),
     pytest.param(PuckCriterion(), id="puck"),
-    pytest.param(LaRC05Criterion(ply_thickness=5.0), id="larc05"),
+    pytest.param(
+        LaRC05Criterion(ply_position="unidirectional"), id="larc05"),
 ]
 
 
@@ -95,7 +96,8 @@ class TestEveryCriterion:
         find tension failure on the 45-degree plane, at tau_23 = Yt."""
         stress = np.array([0.0, 0.0, 0.0, material.S23, 0.0, 0.0])
         puck = PuckCriterion().evaluate(stress, material).index
-        larc = LaRC05Criterion(ply_thickness=5.0).evaluate(stress, material).index
+        larc = LaRC05Criterion(
+            ply_position="unidirectional").evaluate(stress, material).index
         assert puck == pytest.approx(material.S23 / material.Yt, rel=1e-9)
         assert larc == pytest.approx(puck, rel=1e-6)
 

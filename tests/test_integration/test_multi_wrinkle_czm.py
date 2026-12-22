@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
 _ANGLES_8 = [0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0]
 
-# Shared geometry: A=0.3, lambda=8, w=2 at ply interface 3 under 3%
+# Shared geometry: A=0.3, lambda=8, w=2 at ply interface 3 under 2.6%
 # tension initiates cohesive damage (max d ~ 0.15) and converges
 # through the Newton solve on this mesh.
 _SPEC = dict(amplitude=0.3, wavelength=8.0, width=2.0, ply_interface=3)
@@ -48,7 +48,7 @@ _COMMON = dict(
     angles=list(_ANGLES_8),
     nx=32, ny=2, nz_per_ply=1,
     domain_length=28.0,
-    applied_strain=0.03,
+    applied_strain=0.026,
     enable_czm=True, czm_n_load_increments=8, verbose=False,
 )
 
@@ -156,17 +156,13 @@ class TestFarSeparationIndependence:
         from boundary-proximity effects), and no damage develops in the
         gap between them."""
         L = _COMMON["domain_length"]
-        # Probe strain BELOW the module's 0.03: far-separation independence
-        # is a shallow-damage property. The crests couple only through
-        # global load redistribution under displacement control (the other
-        # feature softens the shared load path), a ~1.7 % effect on the
-        # linear crest stress; on the steep part of the softening law that
-        # amplifies to ~50 % of crest damage. The fibre-angle sign fix
-        # raised crest damage at 0.03 from ~0.15 to ~0.37 (the mis-handed
-        # flank had under-driven the interface), moving the old operating
-        # point onto that steep part. At 0.027 the crests sit just past
-        # initiation (~0.12, floor 0.05 holds) and the measured pair/solo
-        # deviations are 3.0 % (left) / 1.3 % (right).
+        # A shallow-damage strain: far-separation independence is a
+        # shallow-damage property. The crests couple only through global
+        # load redistribution under displacement control (the other feature
+        # softens the shared load path), a ~1.7 % effect on the linear crest
+        # stress; on the steep part of the softening law that amplifies to
+        # ~50 % of crest damage. At 0.027 the crests sit just past
+        # initiation.
         probe = dict(_COMMON, applied_strain=0.027)
         pair_cfg = AnalysisConfig(**probe, wrinkles=list(_FAR_PAIR))
         solo_left = AnalysisConfig(
@@ -238,7 +234,7 @@ class TestCrestToCrestLinkUp:
             _crest_damage(r, L / 2.0 - 3.0, half_window=2.0),
             _crest_damage(r, L / 2.0 + 3.0, half_window=2.0),
         )
-        # Bridging damage is present (measured ~0.11 vs crest ~0.13)...
+        # Bridging damage is present (measured ~0.13 vs crest ~0.16)...
         assert d_bridge > 0.5 * d_crests
         assert d_bridge > 0.05
         # ...while the far field stays undamaged.

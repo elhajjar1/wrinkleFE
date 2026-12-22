@@ -220,9 +220,8 @@ Current sources:
     bending-dominated (e/t 0.10 and 0.15). No gate preset is
     calibrated for this material yet (3 points would overfit the
     gate — wait for more carbon data).
-    First-ply FE (tool_flat recipe, nx = 48): −16.6/−28.7/−33.9%
-    (−26.2/−36.7/−39.9% before issue #503 defined the retention from
-    load factors), conservative — the FE sees the full local concentration
+    First-ply FE (tool_flat recipe, nx = 48): −39.7/−41.2/−39.2%
+    (−16.6/−28.7/−33.9% with the version 1.5 criterion), conservative — the FE sees the full local concentration
     of this short-span wrinkle while the specimens carry on past
     first-ply failure.
   - **H-MD** `[45/0/−45/90/45/0/−45/0/45/0]s`: measured KD
@@ -233,16 +232,14 @@ Current sources:
     the one-sided stiffness asymmetry, which no first-ply path models.
     The analytical path (`tool_flat`) gives −42.1/−22.4/+5.0%:
     conservative except on the 30% trough, which is flagged
-    bending-dominated (e/t 0.18, like the 20% one at 0.12) with the
+    bending-dominated (e/t 0.17, like the 20% one at 0.11) with the
     advice to run FE. On the `graded` recipe it used before issue #461
     it over-predicted badly (+5.8/+55.6/+115.2%). The docs steer
     multidirectional users to the FE in this regime.
-    **First-ply FE retention: −5.3/−12.9/−7.6%** (−7.7/−7.4/−0.9%
-    before issue #503) — conservative
-    across the board (`FE_STRENGTH_CAVEAT` now carries this; the slow
-    test in `tests/test_fe_strength_caveat.py` keeps it true).
-    Mesh-checked at nx = 64 (every error within 2.5 points of nx = 48;
-    MD −3.5/−11.6/−9.8%). The card's GIc/GIIc are literature-typical
+    **First-ply FE retention: −21.6/−0.3/+11.9%** (−5.3/−12.9/−7.6%
+    with the version 1.5 criterion): within 22%, unsafe on the deepest
+    trough (`FE_STRENGTH_CAVEAT` carries this; the slow
+    test in `tests/test_fe_strength_caveat.py` keeps it true). The card's GIc/GIIc are literature-typical
     T700/epoxy values, not from the paper; they set LaRC05's in-situ
     strengths, so the FE figures rest on that choice (documented on
     the card).
@@ -278,9 +275,9 @@ Current sources:
     | H-UD-10 | 10% | 0.638 | 0.6395, +0.2%, 0.000 | 0.2620, −58.9%, 0.050 |
     | H-UD-20 | 20% | 0.494 | 0.5521, +11.8%, 0.000 | 0.1563, −68.4%, **0.100 (flagged)** |
     | H-UD-30 | 30% | 0.400 | 0.5035, +25.9%, 0.000 | 0.1162, −71.0%, **0.150 (flagged)** |
-    | H-MD-10 | 10% | 0.760 | 0.8039, +5.8%, 0.012 | 0.4397, −42.1%, 0.058 |
-    | H-MD-20 | 20% | 0.475 | 0.7390, +55.6%, 0.022 | 0.3687, −22.4%, **0.117 (flagged)** |
-    | H-MD-30 | 30% | 0.326 | 0.7015, +115.2%, 0.030 | 0.3423, +5.0%, **0.175 (flagged)** |
+    | H-MD-10 | 10% | 0.760 | 0.8039, +5.8%, 0.013 | 0.4397, −42.1%, 0.056 |
+    | H-MD-20 | 20% | 0.475 | 0.7390, +55.6%, 0.026 | 0.3687, −22.4%, **0.113 (flagged)** |
+    | H-MD-30 | 30% | 0.326 | 0.7015, +115.2%, 0.040 | 0.3423, +5.0%, **0.170 (flagged)** |
 
     - Re-pinned: these six strength baselines and the six modulus
       baselines (no measured modulus; they fall by 0.3% to 1.8%).
@@ -352,12 +349,11 @@ Current sources:
     CLT-with-waviness model predicts 0.643 on the same basis, so the
     shipped analytical path lands closer to their test than their model
     does. Closed-form modulus KD 0.945 vs 0.992 initial (−4.7%).
-  - **First-ply FE retention: 0.624, −25.7%** (nx = 200; 0.640 at
-    nx = 300) — conservative against the ultimate by construction:
+  - **First-ply FE retention: 0.622, −26.1%** (nx = 200) — conservative against the ultimate by construction:
     first-ply in tension is off-axis matrix cracking, while the measured
     ultimate is fibre-governed after those plies crack. Against a
     measured damage *onset* it is not conservative: on Dataset M it was
-    unsafe on 10 of 12 coupons (−10% to +156%, issues #436 and #469). Sensitive to the unmeasured
+    unsafe on 3 of 12 coupons (−45% to +74%, issues #436 and #469). Sensitive to the unmeasured
     decay floor (0.45–0.62 over floors 0.25–0.75 at the literal
     geometry).
   - **Caveats:** effectively one strength point (a batch mean of
@@ -403,10 +399,9 @@ Current sources:
     moved. J-UD-1 has the same geometry and the same bound (0.399), but
     its kink-band value (0.227 with the UD budget of issue #451) is
     lower and stays; wave 2 (e/t = 0.061) is below the threshold.
-  - **First-ply FE (ledger recipe, nx = 48):** quasi-isotropic −11.9% /
-    −1.0%; UD −12.1% / +3.6% (−8.8% / −3.6% and −5.0% / +2.2% before
-    issue #503). Mesh-checked, under the earlier definition: nx = 72, nz_per_ply = 2 or
-    ny = 4 move it by at most 0.03. The mesh carries the coupon's own
+  - **First-ply FE (ledger recipe, nx = 48):** quasi-isotropic +15.7% /
+    +2.1%; UD −15.5% / −20.9% (−11.9% / −1.0% and −12.1% / +3.6% with the
+    version 1.5 criterion). The mesh carries the coupon's own
     waviness, so the FE sees the bending the angle model cannot.
   - **Blind gate (UD):** moulded preset 0.496 / 0.761 against 0.252 /
     0.496 measured (+97% / +53%, unsafe); the vacuum-bag preset is
@@ -441,8 +436,8 @@ Current sources:
     UD budget (S12/Xc = 0.102, issue #451). The layup model gave −77% to
     −79%: its block penalty drove this near-UD laminate to the 0.016
     floor.
-  - **First-ply FE (ledger recipe, nx = 48): −4.4% to +4.5%**
-    (−1.2% to +9.3% before issue #503).
+  - **First-ply FE (ledger recipe, nx = 48): −18.0% to −11.1%**
+    (−4.4% to +4.5% with the version 1.5 criterion).
   - **Blind gate:** moulded preset +22% to +36%, vacuum-bag +46% to
     +70%, both unsafe. The gate reads D/T as amplitude over thickness,
     about 0.04 here, although the wrinkle penetrates the whole
@@ -510,12 +505,10 @@ Current sources:
     −31.7%. WM (`graded`) −7% to −34%. WL and WR (`uniform`) −23% to
     −48%, with the UD budget S12/Xc = 0.094 from the card's measured
     S12 and Xc (issue #451; −68% to −79% with the layup model's 0.032).
-  - **First-ply FE** (nx = 48; refinement changes it by at most 0.04)
-    depends on position:
-    - WM: **+22% to +100%, unsafe**, as on the other embedded
-      flat-surface sets (C, D, E).
-    - WL: −4% to +25%.
-    - WR: −50% to +25%.
+  - **First-ply FE** (nx = 48) depends on position:
+    - WM: −22% to +11% (+22% to +100% with the version 1.5 criterion).
+    - WL: −27% to −5%.
+    - WR: −48% to −20%.
   - **Load-path eccentricity (#439).** All six WR cases and four WL
     cases (WL-2-2, WL-2-3, WL-4-2, WL-4-3) sit at e/t ≥ 0.10. On these
     UD cases the kink-band stays conservative, unlike on the
@@ -656,23 +649,17 @@ Current sources:
       only on the non-graded UD path, so it never moved Dataset M's
       floor. Tension no longer reads the kink-band value at all, so no
       compression recalibration can move a tension result.
-  - **First-ply FE against the onset:** unsafe on 10 of 12 scored
-    coupons, from −10.2% to +155.7%, median +26.4% (mean +47.2%).
-    - Within −10% to +43% on the smaller wrinkles (multidirectional
-      A ≤ 0.6 mm, UD A = 0.28 mm).
-    - +89% and +156% on the 30° multidirectional pair (A = 0.8 mm), and
-      +152% on the larger UD wrinkle.
-    - First ply failure is on the wrinkle flank next to the rod: in the
-      90° ply third from the rod face on the multidirectional coupons, in
-      the second or third ply on the UD ones. On the old, inverted recipe
-      it was the 90° ply near the far face.
+  - **First-ply FE against the onset:** unsafe on 3 of 12 scored
+    coupons, from −45.1% to +73.8%, median −25.7% (mean −7.4%). With the
+    version 1.5 criterion it was unsafe on 10 of 12, from −10.2% to
+    +155.7%.
+    - +29% and +74% on the 30° multidirectional pair (A = 0.8 mm), and
+      +71% on the larger UD wrinkle; −13% to −45% on the rest.
     - The limit point marks interlaminar damage, which an intralaminar
-      first-ply criterion does not represent; the misses are largest
-      where the dip is deepest. The geometry-faithful recipe made the
-      onset slightly less safe, not safer (mean +41.0% → +47.2%).
+      first-ply criterion does not represent.
   - **First-ply FE retention against the ultimate:** conservative on all
-    13 (−28% to −58%), as on Dataset I.
-  - **Sensitivity.**
+    13 (−51% to −80%), as on Dataset I.
+  - **Sensitivity** (measured with the version 1.5 criterion and mesh).
     - The unmeasured far-face bump: with none (`f = 0`) every coupon is
       unsafe (mean +71.9%, worst +202%); with half the wrinkle height
       (`f = 0.5`) 10 of 12 are (mean +27.6%, −21.9% to +121%). Every
@@ -751,19 +738,20 @@ factor of two; corrected 2026-09-29.
 
 | Dataset | Material | analytical MAE (driver-local) | FE MAE |
 |---|---|---|---|
-| F — Li (2025) | S-glass/epoxy | 3.9 % | 7.2 % |
+| F — Li (2025) | S-glass/epoxy | 3.9 % | 7.1 % |
 | G — Hsiao & Daniel (1996) | carbon/epoxy | 1.2 % | 5.7 % |
 | E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.5 % |
 
 The FE column read 6.9 %, 5.1 % and 10.3 % until December 2026: the
 table and `fig_modulus_validation.png` had not been regenerated since
-August, while the README already quoted 7.2 % and 5.7 %.
+August, while the README already quoted 7.2 % and 5.7 %. The mesh
+correction of version 1.6 moved Dataset F from 7.2 % to 7.1 %.
 `tests/test_validation/test_modulus_figure.py` now keeps this table and
 the README equal to what the driver produces.
 
 Both predictors confirm the datasets' headline: stiffness is far more
 wrinkle-tolerant than strength — modulus knockdown stays 0.81–0.98 for
-the Li S-glass cases and drops only to ≈0.52–0.57 for the carbon
+the Li S-glass cases and drops only to ≈0.51–0.57 for the carbon
 uniform-waviness case at θ = 15° (whose *strength* would fall far
 further). The analytical CLT tracks the angle, amplitude/penetration and
 through-thickness-position axes; the homogenised-continuum FE is flatter
@@ -1059,13 +1047,12 @@ per-case values with wrinkle angle to
 
 Headline: on multidirectional compression the analytical model is
 conservative below 10° peak angle (12 cases, 4 labs), where the FE is
-unsafe on 9 of 12. Above 10° the analytical model is unsafe at high
+closer on average (+4% against −9%) but unsafe on 8 of 12, by up to 25%. Above 10° the analytical model is unsafe at high
 amplitude-to-thickness (Thor +15% with the bending bound below, +52%
 without it; Shi up to +115% while its troughs were scored as `graded`,
-+5% on `tool_flat` since issue #461). The FE is accurate
-there when its mesh reproduces the specimen's geometry (Shi, Thor: −13%
-to −1%) and unsafe on the generic recipes (Wang +100%, Mukhopadhyay
-+46%). Datasets J and K add the UD-carbon blind gate test: the shipped
++5% on `tool_flat` since issue #461). The FE is
+within 22% there on 12 of 13 cases, and +54% unsafe on Wang's deeper
+concave pair. Datasets J and K add the UD-carbon blind gate test: the shipped
 presets are unsafe on 7 of 10 UD carbon cases. In the high
 amplitude-to-thickness regime (issue #439) whole-thickness waves now
 carry an eccentric-column bending bound (issue #452): Thor's wave 1 goes
@@ -1084,8 +1071,9 @@ Dataset J, Datasets K and L, and Dataset M respectively.
 
 `validation/size_aware_fe_study.py` scores two candidate FE strength
 measures that respond to a wrinkle's size against the first-ply FE on
-the datasets where the first-ply path is unsafe on embedded wrinkles
-under flat surfaces: C and D (multidirectional compression), E (UD
+the datasets with embedded wrinkles
+under flat surfaces, where the first-ply path was unsafe when the study
+was made: C and D (multidirectional compression), E (UD
 glass), L-WM (quarantined wet lay-up, the embedded wrinkle-middle
 cases) and M (tension damage onset, in MPa). Same configs and FE meshes
 as the head-to-head; results cached per case (`_parked/`, git-ignored)
@@ -1114,28 +1102,36 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 
 | Dataset | n | First-ply FE | (a) progressive peak | (b) CZM onset |
 |---|---|---|---|---|
-| C | 3 | +37.2% mean, +45.6% worst, 3 unsafe | +38.8%, +49.0%, 3 | +39.4%, +49.3%, 3 |
-| D | 4 | +50.5%, +99.7%, 4 | +57.9%, +109.3%, 4 | +70.3%, +138.7%, 4 |
-| E | 9 | +33.8%, +65.4%, 9 | −12.9%, +6.3%, 2 | +4.9%, +25.3%, 6 |
-| L-WM [Q] | 6 | +61.1%, +99.7%, 6 | +42.0%, +64.2%, 6 | +53.6%, +74.1%, 6 |
-| M onset | 12 | +47.2%, +155.6%, 10 | +129.0%, +315.0%, 12 | −21.8%, +62.2%, 2 |
+| C | 3 | −3.9% mean, −2.8% worst, 0 unsafe | +28.1%, +32.6%, 3 | +39.4%, +49.3%, 3 |
+| D | 4 | +20.9%, +54.4%, 3 | +35.8%, +73.9%, 4 | +70.3%, +138.7%, 4 |
+| E | 9 | −32.8%, −23.9%, 0 | −36.3%, −24.8%, 0 | +0.5%, +17.7%, 6 |
+| L-WM [Q] | 6 | −4.0%, +11.3%, 3 | −3.6%, +23.1%, 2 | +41.4%, +74.0%, 6 |
+| M onset | 12 | −7.4%, +73.8%, 3 | +193.7%, +535.8%, 12 | −12.3%, +83.2%, 4 |
+
+These are the figures since version 1.6 corrected the ply strengths, the
+mesh and the stress area. The ones they replace, with the version 1.5
+criterion: first-ply +37.2 / +50.5 / +33.8 / +61.1 / +47.2% mean, (a)
++38.8 / +57.9 / −12.9 / +42.0 / +129.0%, (b) +39.4 / +70.3 / +4.9 /
++53.6 / −21.8%. The decision is unchanged.
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
   set). Decision: **scope exclusion**. `FE_STRENGTH_CAVEAT`,
   `docs/interpreting_results.md` and the README say that no FE strength
   path is offered for an embedded wrinkle under flat surfaces.
-- Size tracking: none. Spearman rank correlation of each prediction
-  with size (D/T on E, amplitude elsewhere) against the measurement's:
-  (a) E −0.03 (measured −0.98), C +0.50 (−1.00), D −0.89 (−0.45),
-  L-WM −0.94 (−0.71), M −0.21 (−0.77); (b) undefined on C and D (all
-  1.0), E −0.19, L-WM −0.93, M +0.20. On E's six fixed-angle cases
-  (15.8–16.7°, D/T 0.026–0.083; measured 0.758 → 0.523) first-ply
-  spreads 0.014, (a) and (b) 0.038, and (a) rises with depth (rho
-  +0.94). (a)'s within-bar E score is a conservative offset (E-3, the
-  mildest 16° case: 0.465 against 0.758).
+- Size tracking: none at a fixed angle. Spearman rank correlation of each
+  prediction with size (D/T on E, amplitude elsewhere) against the
+  measurement's: (a) E −0.24 (measured −0.98), C −1.00 (−1.00), D −0.89
+  (−0.45), L-WM −0.94 (−0.71), M −0.21 (−0.77); (b) undefined on C and D
+  (all 1.0), E −0.28, L-WM −0.94, M +0.58. On C, D and L-WM the angle
+  grows with the amplitude, so those correlations do not separate the
+  two. On E's six fixed-angle cases (15.8–16.7°, D/T 0.026–0.083;
+  measured 0.758 → 0.523) no measure falls with depth: rho +0.03, +0.37
+  and +0.09 for first-ply, (a) and (b), and each ends within 0.01 of
+  where it starts. (a)'s E score is a conservative offset (E-3, the
+  mildest 16° case: 0.368 against 0.758).
 - Why (b) fails on multidirectional coupons: every onset lies above the
-  pristine progressive peak (348 / 688 MPa), so every knockdown caps at
+  pristine progressive peak (323 / 672 MPa), so every knockdown caps at
   1 and the measure predicts no knockdown at all.
   - A near-flat coupon (A = 1 µm) first initiates at a loaded end of the
     model, where the uniform end displacement meets the free edge: 459 MPa
@@ -1161,7 +1157,7 @@ Findings:
     the first measure conservative on average against the DIC limit
     point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
     82 MPa).
-- Dataset M's (a) is not a peak load on 10 of its 12 rows (5 of its 6
+- Dataset M's (a) is not a peak load on 7 of its 12 rows (3 of its 6
   geometries; `progressive_reached_peak` in the ledger). In tension
   the wrinkled coupons were still taking load at the end of the ramp,
   so the value scored is the stress there.
@@ -1187,6 +1183,10 @@ Findings:
   and (b) −23.3% (+52.2%, 2): the faithful geometry moved every measure
   slightly toward unsafe and changed no conclusion. Those (a) figures,
   and the +84.0% it became, are with the 2.08% ramp.
+- The stresses in the bullets above and below that are not in the table
+  (onsets of single coupons, the ramp and mesh checks) were measured
+  before version 1.6 and have not been repeated. The mesh correction moved
+  the wrinkled onsets by up to 17%; the ledger has the current ones.
 - Mesh: (b) is the gauge-section onset (more than one laminate
   thickness from both loaded ends; issue #465), and it converges:
   - M-MD-6, the shortest wrinkle (λ = 2.6 mm): 127, 124 and 123 MPa at
@@ -1252,26 +1252,24 @@ counted some cases twice and two quantities as one.
 
 Running the script prints both scorecards; headline entries are **E:
 2.8 % MAE, 9/9**, **F: 5.0 % MAE, 6/6** and **I (analytical): 8.4 %,
-1/1** (within ±20 %), and in the second figure **H-MD (FE): 8.6 % MAE,
-3/3**, **J (FE): 6.4 % / 7.9 % MAE, 4/4** and **K (FE): 3.0 % MAE,
+1/1** (within ±20 %), and in the second figure **H-MD (FE): 11.3 % MAE,
+2/3**, **J (FE): 8.9 % / 18.2 % MAE, 3/4** and **K (FE): 15.1 % MAE,
 5/5**. Overall, **61 of the 74** headline cases sit inside the corridor
 and none is more than 20 % unsafe; the 13 outside are all conservative.
-The second figure has **19 of 31** inside (18 before issue #503
-defined the FE retention from load factors, which brought H-UD-10
-inside; 16 before issue #469 gave
-Dataset M's FE its rod-wrinkle geometry); its 7 points more than 20 %
-unsafe are all Dataset M's first-ply FE onset estimates. On the combined
+The second figure has **13 of 31** inside (19 with the version 1.5
+criterion); its 3 points more than 20 %
+unsafe are all Dataset M's first-ply FE onset estimates (7 before), and
+the other 15 outside are conservative. On the combined
 chart the count was 77 of 105 (70 before the UD strain budget of issue
 #451, the bending bound of issue #452 and the tension corrections of
 issue #454; 79 until issue #461 corrected Dataset H's analytical recipe
 to its one-sided `tool_flat` trough). Neither count includes the
 quarantined
 Dataset L (hollow markers; issue #445). On its own, L lands 3 of 18
-analytical and 5 of 18 FE points inside: the kink-band is conservative
-on all 18 (mean −32%), and the FE over-predicts its embedded (mid-plane)
-wrinkles. Dataset M lands 10 of 13 analytical points inside (the other
+analytical and 10 of 18 FE points inside: the kink-band is conservative
+on all 18 (mean −32%), and the FE on 15 (mean −19%, worst +11%). Dataset M lands 10 of 13 analytical points inside (the other
 three conservative, −22% to −23%; 7 of 13 before issue #454, the rest
-unsafe at +20% to +39%) and 5 of 12 FE onset points (the other 7
+unsafe at +20% to +39%) and 2 of 12 FE onset points (3 of the other 10
 unsafe).
 
 ## Interlaminar (CZM) validation evidence
@@ -1550,8 +1548,8 @@ journal, year, and specimens; same material system).
   (Before the kinking fix it over-predicted all five non-reference
   cases, by up to +58 %.)
 
-  **Current figures, since the fibre-angle sign fix (re-measured
-  2026-10-07).** The unsigned angle field had mirror-handed the material
+  **Figures from the fibre-angle sign fix (2026-10-07) to version 1.5.**
+  The unsigned angle field had mirror-handed the material
   frame on the positive-slope flank of every wrinkle, inflating
   wrinkle-zone FI.
   - FE LaRC05: S-M-1 −2.9 %, S-M-2 +23.5 %, S-M-3 +39.9 %, S-M-4
@@ -1571,8 +1569,21 @@ journal, year, and specimens; same material system).
     pre-fix stress field, so that agreement is not yet earned; the
     severe-wrinkle over-prediction grows, as on the linear path.
 
-  Both FE strength paths therefore miss on the unsafe
-  side exactly where it matters most, the severe wrinkles. Treat FE
+  **Current figures, since version 1.6 (2026-12-22).** LaRC05 had given
+  every ply the in-situ strengths of a thin ply held on both sides. A
+  unidirectional laminate has no such constraint: its plies fail at the
+  measured Yt and S12.
+  - FE LaRC05: S-M-1 −51.6 %, S-M-2 −46.6 %, S-M-3 −35.9 %, S-M-4
+    −63.4 %, S-M-5 −66.1 %, S-A-2 −65.8 %; the four 20° cases sit near
+    0.34. Conservative on all six, and still blind to amplitude.
+  - Progressive damage: S-M-2 0.588 (−6.5 %), S-M-4 0.675 (−28.4 %) and
+    S-M-5 0.749 (−25.1 %) at nx = 16, and S-M-2 0.655 (+4.1 %) at
+    nx = 36. The amplitude ordering holds at nx = 16. Gf = 3.0 was fitted
+    with the earlier criterion and has not been refitted, so neither the
+    agreement on S-M-2 nor the gap on the others says anything about the
+    crack-band model itself.
+
+  Treat FE
   strength numbers as indicative, not as allowables; the app and the NCR
   summary carry this warning (`wrinklefe.io.export.FE_STRENGTH_CAVEAT`),
   and `validation/strength_error_summary.py` regenerates every figure.

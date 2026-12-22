@@ -5,10 +5,10 @@ Camanho, Pinho 2005) with:
 
 - **Fibre kinking** under compression: LaRC04/05 kink-band model with the
   Xc-calibrated intrinsic misalignment and a kink-plane search
-- **Fibre tension** with fibre-matrix shear interaction
+- **Fibre tension** by maximum stress
 - **Matrix failure** via fracture-plane search (Mohr-Coulomb)
-- **In-situ strength** corrections (fracture-toughness-based when GIc/GIIc
-  are available, simplified 1.12√2 fallback otherwise)
+- **In-situ strengths** from the ply's thickness and position (embedded,
+  outer, or in a unidirectional laminate), with nonlinear shear
 
 The fibre kinking sub-criterion is the key connection to wrinkle modelling.
 A wrinkle reaches it through the stress state itself: the FE evaluates
@@ -73,6 +73,10 @@ References
   in-plane or three-dimensional stress states including shear non-linearity."
 - Dávila, C. G., Camanho, P. P., & Rose, C. A. (2005). J. Composite
   Materials, 39(4). "Failure criteria for FRP laminates."
+- Camanho, P. P., Dávila, C. G., Pinho, S. T., Iannucci, L., & Robinson, P.
+  (2006). Composites Part A, 37(2), 165-176. "Prediction of in situ
+  strengths and matrix cracking in composites under transverse tension and
+  in-plane shear."
 """
 
 from __future__ import annotations
@@ -85,6 +89,13 @@ import numpy as np
 from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.failure.base import FailureCriterion, FailureResult
+
+#: Where a ply sits, which sets how far its neighbours constrain it.
+PLY_POSITIONS = ("embedded", "outer", "unidirectional")
+
+#: The context of a material with no plies around it, such as the resin of
+#: a pocket: its strengths are used as given.
+UNCONSTRAINED = {"ply_position": "unidirectional"}
 
 #: Misalignment beyond which the kink band is taken to have formed (the
 #: index is then ``1 / reserve factor``; see the module docstring). The
@@ -99,12 +110,12 @@ class LaRC05Criterion(FailureCriterion):
     Parameters
     ----------
     ply_thickness : float
-        Ply thickness in mm for in-situ correction (default 0.183).
-        Finite and positive.
+        Ply thickness in mm for the in-situ strengths (default 0.183),
+        counting adjacent plies of the same orientation as one.  Finite
+        and positive.
     t_ref : float
-        Reference ply thickness in mm (default 0.183).  Plies thinner
-        than ``2 * t_ref`` use thin-ply in-situ strengths.  Finite and
-        positive.
+        No longer used: the published expressions change from the thin- to
+        the thick-ply value by themselves.  Will be removed in 2.0.
     n_theta : int
         Number of fracture-plane angles to search (default 181).  At
         least 2.
@@ -113,12 +124,21 @@ class LaRC05Criterion(FailureCriterion):
         steps). The plane of maximum fibre-direction shear is always
         evaluated exactly in addition, so the dominant plane is never
         missed between grid points.  At least 1.
+    ply_position : str
+        ``"embedded"`` (default), ``"outer"`` or ``"unidirectional"``.
+
+    Notes
+    -----
+    *ply_thickness* and *ply_position* are what a call without a context
+    uses. :class:`~wrinklefe.failure.evaluator.FailureEvaluator` takes both
+    from the laminate, ply by ply
+    (:meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`).
 
     Raises
     ------
     ValueError
-        If a thickness is not finite and positive, *n_theta* is below 2
-        or *n_psi* is below 1.
+        If a thickness is not finite and positive, *n_theta* is below 2,
+        *n_psi* is below 1 or *ply_position* is not one of the three.
     TypeError
         If *n_theta* or *n_psi* is not an integer.
     """
@@ -134,12 +154,19 @@ class LaRC05Criterion(FailureCriterion):
         t_ref: float = 0.183,
         n_theta: int = 181,
         n_psi: int = 36,
+        ply_position: str = "embedded",
     ) -> None:
         require_finite("ply_thickness", ply_thickness, 0.0, strict=True)
         require_finite("t_ref", t_ref, 0.0, strict=True)
         require_count("n_theta", n_theta, 2)
         require_count("n_psi", n_psi, 1)
+        if ply_position not in PLY_POSITIONS:
+            raise ValueError(
+                f"ply_position must be one of {PLY_POSITIONS}, "
+                f"got {ply_position!r}"
+            )
         self.ply_thickness = ply_thickness
+        self.ply_position = ply_position
         self.t_ref = t_ref
         self.n_theta = n_theta
         self.n_psi = n_psi
@@ -187,102 +214,89 @@ class LaRC05Criterion(FailureCriterion):
         self,
         material: OrthotropicMaterial,
         ply_thickness: float | None = None,
+        ply_position: str | None = None,
     ) -> tuple[float, float]:
-        """Compute in-situ transverse tensile and shear strengths.
+        """In-situ transverse tensile and in-plane shear strengths (MPa).
 
-        Uses fracture-toughness-based corrections when GIc/GIIc are
-        available; falls back to simplified 1.12√2 factors otherwise.
+        Neighbouring plies of other orientations hold a ply's cracks
+        closed, so a thin ply inside a multidirectional laminate is
+        stronger than the unidirectional coupon its ``Yt`` and ``S12``
+        were measured on (Camanho et al., 2006). With ``t`` the thickness
+        of the ply, counting adjacent plies of the same orientation as
+        one:
+
+        - ``"unidirectional"``: nothing constrains it; ``Yt`` and ``S12``.
+        - ``"embedded"``: the larger of the thin-ply value, from the
+          toughnesses and proportional to ``1 / sqrt(t)``, and the
+          thick-ply value, ``1.12 sqrt(2) Yt`` and its shear counterpart.
+        - ``"outer"``: constrained on one side only; the thin outer-ply
+          value, or the unidirectional one where that is larger.
+
+        The shear strengths allow for the nonlinear shear response
+        ``gamma = tau / G12 + beta_shear tau^3``: the same energy is
+        reached at a lower stress than for a linear ply. Ignoring it gave
+        241 MPa for a 0.183 mm IM7/8552 ply where this gives 115.
 
         Parameters
         ----------
         material : OrthotropicMaterial
             Material with elastic and fracture-toughness properties.
-        ply_thickness : float, optional
-            Effective ply thickness (mm) to use for the in-situ
-            correction.  If ``None`` (the default), falls back to the
-            instance attribute ``self.ply_thickness``.  Passing this
-            explicitly lets a per-element override be threaded through
-            ``evaluate`` without mutating instance state (see #192).
-
-        Returns
-        -------
-        Yt_is : float
-            In-situ transverse tensile strength (MPa).
-        S12_is : float
-            In-situ in-plane shear strength (MPa).
+        ply_thickness, ply_position : optional
+            Override the instance attributes for one evaluation, without
+            changing them (see #192).
         """
         t = self.ply_thickness if ply_thickness is None else ply_thickness
-        is_thin = t < 2.0 * self.t_ref
+        position = self.ply_position if ply_position is None else ply_position
+        if position not in PLY_POSITIONS:
+            raise ValueError(
+                f"ply_position must be one of {PLY_POSITIONS}, got {position!r}"
+            )
+        Yt, S12 = material.Yt, material.S12
+        if position == "unidirectional":
+            return Yt, S12
 
-        if material.GIc is not None and material.GIIc is not None and is_thin:
-            # Fracture-toughness-based (Camanho et al. 2006)
-            # Lambda_22 = 2 * (1/E2 - nu21^2/E1)
+        G12, beta = material.G12, material.beta_shear
+
+        def shear(phi: float) -> float:
+            """Stress at which the shear energy measure ``phi`` is reached."""
+            x = beta * phi * G12 * G12
+            if x < 1.0e-8:
+                return float(np.sqrt(phi * G12 / 6.0))
+            return float(np.sqrt((np.sqrt(1.0 + x) - 1.0) / (3.0 * beta * G12)))
+
+        embedded = position == "embedded"
+        # ``phi`` of an unconstrained ply is the value at which it fails at
+        # S12; a thick embedded ply reaches twice that.
+        phi = 6.0 * S12**2 / G12 + 9.0 * beta * S12**4
+        Yt_is = Yt
+        if embedded:
+            phi, Yt_is = 2.0 * phi, 1.12 * np.sqrt(2.0) * Yt
+        if material.GIc is not None and material.GIIc is not None:
             nu21 = material.nu12 * material.E2 / material.E1
             Lambda_22 = 2.0 * (1.0 / material.E2 - nu21 ** 2 / material.E1)
-            Lambda_44 = 1.0 / material.G12
-
-            Yt_is = np.sqrt(8.0 * material.GIc / (np.pi * t * Lambda_22))
-            S12_is = np.sqrt(8.0 * material.GIIc / (np.pi * t * Lambda_44))
-
-            # Ensure in-situ >= unconstrained
-            Yt_is = max(Yt_is, material.Yt)
-            S12_is = max(S12_is, material.S12)
-        elif is_thin:
-            # Simplified thin-ply corrections
-            Yt_is = 1.12 * np.sqrt(2.0) * material.Yt
-            S12_is = np.sqrt(2.0) * material.S12
-        else:
-            # Thick ply — no correction
-            Yt_is = material.Yt
-            S12_is = material.S12
-
-        return Yt_is, S12_is
+            opening = np.sqrt(material.GIc / (np.pi * t * Lambda_22))
+            Yt_is = max(
+                Yt_is, (np.sqrt(8.0) if embedded else 1.79) * opening
+            )
+            phi = max(
+                phi, (48.0 if embedded else 24.0) * material.GIIc / (np.pi * t)
+            )
+        return float(Yt_is), shear(phi)
 
     # ------------------------------------------------------------------
-    # Nonlinear shear
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _nonlinear_shear_strain(tau: float, G12: float, beta: float) -> float:
-        """Ramberg-Osgood nonlinear shear strain.
-
-        γ₁₂ = τ₁₂/G₁₂ + β·τ₁₂³
-        """
-        return tau / G12 + beta * tau ** 3
-
-    @staticmethod
-    def _effective_shear_stress(gamma: float, G12: float) -> float:
-        """Effective linear-equivalent shear stress from nonlinear strain.
-
-        τ_eff = G₁₂ · γ₁₂  (secant modulus approach)
-        """
-        return G12 * gamma
-
-    # ------------------------------------------------------------------
-    # Fibre tension with shear interaction
+    # Fibre tension
     # ------------------------------------------------------------------
 
     @staticmethod
     def _fibre_tension(stress: np.ndarray, material: OrthotropicMaterial) -> float:
-        """Fibre tensile failure index with fibre-matrix shear interaction.
+        """Fibre tensile failure index, ``sigma_11 / Xt``.
 
-        FI = (σ₁/Xt)² + (τ₁₂/S₁₂)² + (τ₁₃/S₁₃)²
-
-        The quadratic shear interaction accounts for shear-driven fibre
-        splitting under combined tension + shear loading.
+        Maximum stress along the fibre, as published. Shear belongs to the
+        matrix criterion, which uses the in-situ strength; adding it here
+        against the unconstrained ``S12`` reported shear cracks as fibre
+        failures, and made the index jump where ``sigma_11`` changes sign.
         """
-        s1, s2, s3, t23, t13, t12 = stress
-        # Squares as ``x * x`` (not ``x ** 2``): scalar np.float64 pow
-        # routes through libm and can be 1 ULP off the exact product the
-        # vectorised field path computes — the explicit multiply keeps
-        # evaluate() and evaluate_field() bit-identical (issue #299).
-        r1 = s1 / material.Xt
-        r12 = t12 / material.S12
-        fi = r1 * r1 + r12 * r12
-        if material.S13 > 0:
-            r13 = t13 / material.S13
-            fi += r13 * r13
-        return float(np.sqrt(max(fi, 0.0)))
+        return float(max(stress[0], 0.0) / material.Xt)
 
     # ------------------------------------------------------------------
     # Fibre kinking (LaRC04/05 kink-band model)
@@ -292,6 +306,7 @@ class LaRC05Criterion(FailureCriterion):
         self,
         material: OrthotropicMaterial,
         ply_thickness: float | None = None,
+        ply_position: str | None = None,
     ) -> float | None:
         """The intrinsic fibre misalignment ``φ_C`` (radians), or ``None``.
 
@@ -302,7 +317,9 @@ class LaRC05Criterion(FailureCriterion):
         strength as the kink-band check, which is what makes the anchoring
         exact.
         """
-        _, S12_is = self._in_situ_strengths(material, ply_thickness)
+        _, S12_is = self._in_situ_strengths(
+            material, ply_thickness, ply_position
+        )
         phi_c = self._phi_c_array(material, np.array([S12_is]))
         return None if np.isnan(phi_c[0]) else float(phi_c[0])
 
@@ -748,7 +765,8 @@ class LaRC05Criterion(FailureCriterion):
               Pass it only when the stress is NOT already in the
               misaligned fibre frame; FE local stresses are, so the FE
               path does not pass it.
-            - ``'ply_thickness'`` (float): overrides instance ply_thickness.
+            - ``'ply_thickness'`` (float) and ``'ply_position'`` (str):
+              override the instance attributes.
 
         Returns
         -------
@@ -757,18 +775,15 @@ class LaRC05Criterion(FailureCriterion):
         stress_local = np.asarray(stress_local, dtype=np.float64)
         s1 = stress_local[0]
 
-        # Extract context.  Treat the ply-thickness override as a local
-        # value so concurrent / interleaved evaluate() calls do not
-        # corrupt the instance state (see #192).
-        phi_0 = 0.0
-        t_eff = self.ply_thickness
-        if context is not None:
-            phi_0 = context.get("misalignment_angle", 0.0)
-            t_override = context.get("ply_thickness", None)
-            if t_override is not None:
-                t_eff = t_override
+        # Extract context.  Treat the ply overrides as local values so
+        # concurrent / interleaved evaluate() calls do not corrupt the
+        # instance state (see #192).
+        context = context or {}
+        phi_0 = context.get("misalignment_angle", 0.0)
+        t_eff = context.get("ply_thickness")
+        position = context.get("ply_position")
 
-        Yt_is, S12_is = self._in_situ_strengths(material, t_eff)
+        Yt_is, S12_is = self._in_situ_strengths(material, t_eff, position)
 
         # --- Fibre failure ---
         if s1 >= 0:
@@ -826,7 +841,7 @@ class LaRC05Criterion(FailureCriterion):
             # Caller-supplied extra imperfection, and the intrinsic,
             # Xc-calibrated misalignment (None if it has no real value).
             "phi_0": phi_0,
-            "phi_C": self.intrinsic_misalignment(material, t_eff),
+            "phi_C": self.intrinsic_misalignment(material, t_eff, position),
         }
 
         return FailureResult(
@@ -866,7 +881,8 @@ class LaRC05Criterion(FailureCriterion):
             by all N points.
         contexts : list of dict, optional
             Per-point context dicts (``misalignment_angle``,
-            ``ply_thickness``), same length as *stress_field*.
+            ``ply_thickness``, ``ply_position``), same length as
+            *stress_field*.
 
         Returns
         -------
@@ -916,28 +932,26 @@ class LaRC05Criterion(FailureCriterion):
         n = s.shape[0]
 
         # --- Per-point context arrays -------------------------------
+        # The evaluator hands every point of a ply the same dict, so the
+        # strengths are worked out once per distinct ply description.
         phi_0 = np.zeros(n, dtype=np.float64)
-        t_eff = np.full(n, self.ply_thickness, dtype=np.float64)
-        if contexts is not None:
-            for i, ctx in enumerate(contexts):
-                if ctx is None:
-                    continue
-                phi_0[i] = ctx.get("misalignment_angle", 0.0)
-                t_override = ctx.get("ply_thickness", None)
-                if t_override is not None:
-                    t_eff[i] = t_override
-
-        # --- In-situ strengths --------------------------------------
-        # Usually every point shares one ply thickness -> one scalar
-        # evaluation; fall back to per-unique-thickness evaluation when
-        # contexts carry overrides (rare).
         Yt_is = np.empty(n, dtype=np.float64)
         S12_is = np.empty(n, dtype=np.float64)
-        for t_val in np.unique(t_eff):
-            yt, s12i = self._in_situ_strengths(material, float(t_val))
-            mask = t_eff == t_val
-            Yt_is[mask] = yt
-            S12_is[mask] = s12i
+        if contexts is None or all(c is contexts[0] for c in contexts):
+            ctx = (contexts[0] if contexts else None) or {}
+            phi_0[:] = ctx.get("misalignment_angle", 0.0)
+            Yt_is[:], S12_is[:] = self._in_situ_strengths(
+                material, ctx.get("ply_thickness"), ctx.get("ply_position")
+            )
+        else:
+            known: dict[tuple, tuple[float, float]] = {}
+            for i, point in enumerate(contexts):
+                ctx = point or {}
+                phi_0[i] = ctx.get("misalignment_angle", 0.0)
+                key = (ctx.get("ply_thickness"), ctx.get("ply_position"))
+                if key not in known:
+                    known[key] = self._in_situ_strengths(material, *key)
+                Yt_is[i], S12_is[i] = known[key]
 
         # Process rows in cache-sized blocks: the fracture-plane search
         # materialises ~8 (block x n_theta) float64 temporaries, and
@@ -1060,14 +1074,11 @@ class LaRC05Criterion(FailureCriterion):
         want_rf: bool = True,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
         """One cache-sized block of the vectorised evaluation."""
-        s1, t13, t12 = s[:, 0], s[:, 4], s[:, 5]
+        s1 = s[:, 0]
 
         # --- Fibre tension (sigma_11 >= 0) ---------------------------
         tension = s1 >= 0
-        fi_ft = (s1 / material.Xt) ** 2 + (t12 / material.S12) ** 2
-        if material.S13 > 0:
-            fi_ft = fi_ft + (t13 / material.S13) ** 2
-        fi_ft = np.sqrt(np.maximum(fi_ft, 0.0))
+        fi_ft = np.maximum(s1, 0.0) / material.Xt
 
         # --- Fibre kinking (sigma_11 < 0) ----------------------------
         # The same function evaluate() calls, so the paths agree exactly.

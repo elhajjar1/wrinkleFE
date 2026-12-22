@@ -14,6 +14,79 @@ version produced a given file.
 
 ## [Unreleased]
 
+The finite-element strength path, corrected. **FE strength numbers from
+earlier versions should be recalculated**; most fall, some by half. The
+closed-form knockdowns of the validation set are unchanged.
+
+Against measured strength, on the 25 multidirectional compression coupons
+of five studies, FE retention is now within 20 % on 22 (11 with the
+earlier ply strengths on the corrected mesh) and more than 20 % unsafe on
+2 (14). On
+unidirectional compression it is conservative on all 25 coupons, by 11 %
+to 66 %, where it had been unsafe on the most severe wrinkles.
+
+### Fixed
+- LaRC05 — **each ply gets the strength its place in the laminate gives
+  it.** Every ply was treated as thin, embedded between stiff plies, and
+  0.183 mm thick, which raises its transverse and shear strength (for
+  IM7/8552, from 62 and 92 MPa to 133 and 115). The laminate now supplies each ply block's real
+  thickness and whether it is embedded, on a face, or in a unidirectional
+  laminate, where nothing constrains it and the measured strengths apply
+  (Camanho et al. 2006).
+- LaRC05 — fibre tension is the fibre stress over `Xt`, as published; a
+  shear term had been added to it.
+- FE mesh — **a wrinkle is centred in the laminate.** The through-thickness
+  decay was evaluated half a ply off, so a part and the same part turned
+  over gave different answers (a failure index of 2.03 against 1.76), and
+  the crest fell short of the amplitude. The app's cross-section preview
+  and the surface resin pockets use the same ply boundaries.
+- FE strength retention — **read in the gauge section**, more than one
+  laminate thickness from the loaded ends. The flat multidirectional
+  reference failed at a corner of the model, at a load that fell with
+  every mesh refinement, so the retention never settled.
+- FE stiffness and stress — **the reaction is divided by the area of the
+  loaded face, not by the bounding box of the mesh.** A wrinkle that moves
+  an outer surface makes the box taller than the laminate. A long, gentle
+  wave (0.5 mm over 60 mm, 8 plies) reported a modulus retention of 0.61;
+  it is 0.855, as beam theory gives. The same area is used for
+  progressive-damage strengths and cohesive-zone nominal stresses.
+- Progressive damage — **the first-failure load is located exactly.** It
+  was interpolated between load increments as if the failure index were
+  linear in the load, which misses by several per cent when it curves.
+
+### Changed
+- **The default FE mesh is 36 elements along the length and 4 across**
+  (12 and 6 before), in `AnalysisConfig`, the command line and the app.
+  With 12, the strength retention of a graded wrinkle in a unidirectional
+  laminate read 0.67 where it converges to 0.52. Runs take about 1.2 to 2
+  times as long.
+- `LaRC05Criterion(t_ref=...)` has no effect any more and will be removed
+  in 2.0. Pass `ply_position` (`"embedded"`, `"outer"` or
+  `"unidirectional"`) instead; the laminate analyses set it themselves.
+
+### Added
+- A warning when the elements are longer than the laminate is thick, which
+  makes a wrinkled part too stiff in bending. It names the `nx` to use.
+- `Laminate.in_situ_contexts()`, `MeshData.gauge_elements()` and
+  `MeshData.loaded_face_area()`.
+
+### Numerical results
+- FE strength retention, first-ply load factors, failure indices and
+  progressive-damage strengths change for nearly every laminate.
+- First-ply failure of the flat laminate by lamination theory
+  (`failure_report`) uses the corrected ply strengths, so its load factors
+  change where a matrix or shear mode governs.
+- FE modulus retention and cohesive-zone nominal stress change for
+  wrinkles that move an outer surface, and slightly elsewhere through the
+  mesh correction.
+- The reported load-path eccentricity shifts slightly (Shi's 20 % trough
+  0.117 to 0.113).
+- The crack-band fracture energy (`Gf = 3.0`) was fitted with the earlier
+  criterion and **has not been refitted**: it now reads 25 % to 28 % low on
+  the two milder Li (2025) wrinkles.
+- FE guidance, the app and NCR warnings, and the validation tables and
+  figures are rewritten to the new figures.
+
 ## [1.5.1] - 2026-12-22
 
 Fixes from an audit of the code. The closed-form knockdowns of the

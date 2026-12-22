@@ -390,17 +390,17 @@
         {
           "case": "S-M-2 (nx16_calibrated)",
           "dataset": "li_2025_multi_wrinkle_compression",
-          "ratio": 0.7652
+          "ratio": 1.0697
         },
         {
           "case": "S-M-4 (nx16_calibrated)",
           "dataset": "li_2025_multi_wrinkle_compression",
-          "ratio": 1.0206
+          "ratio": 1.397
         },
         {
           "case": "S-M-5 (nx16_calibrated)",
           "dataset": "li_2025_multi_wrinkle_compression",
-          "ratio": 0.997
+          "ratio": 1.3351
         }
       ],
       "datasets": [
@@ -409,7 +409,7 @@
       "laminate": "ud",
       "loading": "compression",
       "margin_factor": null,
-      "min_ratio": 0.7652,
+      "min_ratio": 1.0697,
       "mixture": null,
       "n": 3,
       "n_below_margin": null,

@@ -314,12 +314,12 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_analyze.add_argument(
-        "--nx", type=int, default=12,
-        help="Mesh divisions in x (default: 12)",
+        "--nx", type=int, default=36,
+        help="Mesh divisions in x (default: 36)",
     )
     p_analyze.add_argument(
-        "--ny", type=int, default=6,
-        help="Mesh divisions in y (default: 6)",
+        "--ny", type=int, default=4,
+        help="Mesh divisions in y (default: 4)",
     )
     p_analyze.add_argument(
         "--strain", type=float, default=-0.01,
@@ -1223,12 +1223,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Layup, contracted (e.g. '[0/45/-45/90]s') or comma-separated",
     )
     p_critical.add_argument(
-        "--nx", type=int, default=12,
-        help="Elements along the length (default: 12; FE path only)",
+        "--nx", type=int, default=36,
+        help="Elements along the length (default: 36; FE path only)",
     )
     p_critical.add_argument(
-        "--ny", type=int, default=6,
-        help="Elements across the width (default: 6; FE path only)",
+        "--ny", type=int, default=4,
+        help="Elements across the width (default: 4; FE path only)",
     )
     p_critical.add_argument(
         "--nz-per-ply", type=int, default=1, dest="nz_per_ply",

@@ -81,9 +81,9 @@ def _err(pred, meas):
         # e/t = depth / (2 T) on UD: 0.10001, just on the threshold.
         ("shi_2025_ud", "H-UD-20", 0.000, 11.8, 0.100, -68.4, True),
         ("shi_2025_ud", "H-UD-30", 0.000, 25.9, 0.150, -71.0, True),
-        ("shi_2025_md", "H-MD-10", 0.012, 5.8, 0.058, -42.1, False),
-        ("shi_2025_md", "H-MD-20", 0.022, 55.6, 0.117, -22.4, True),
-        ("shi_2025_md", "H-MD-30", 0.030, 115.2, 0.175, 5.0, True),
+        ("shi_2025_md", "H-MD-10", 0.013, 5.8, 0.0565, -42.1, False),
+        ("shi_2025_md", "H-MD-20", 0.026, 55.6, 0.113, -22.4, True),
+        ("shi_2025_md", "H-MD-30", 0.040, 115.2, 0.170, 5.0, True),
     ],
 )
 def test_shi_trough_is_flagged_on_tool_flat_and_not_on_graded(

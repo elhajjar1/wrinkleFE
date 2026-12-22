@@ -115,6 +115,13 @@ def test_two_increments_agree_with_eight():
     assert coarse.progressive_strength_MPa == pytest.approx(
         fine.progressive_strength_MPa, rel=0.02
     )
+    # The flat coupon fails at Xc whatever the increments: the index is not
+    # linear in the load, and a straight line between two increments missed
+    # it by 5 %.
+    for run_ in (coarse, fine):
+        assert run_.progressive_pristine_strength_MPa == pytest.approx(
+            MaterialLibrary().get("IM7_8552").Xc, rel=1e-4
+        )
     assert coarse.progressive_knockdown == pytest.approx(
         fine.progressive_knockdown, abs=0.01
     )

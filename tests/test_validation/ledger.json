@@ -1694,7 +1694,7 @@
             "wavelength_mm": 12.9,
             "z_frac": 0.5,
             "measured_kd": 0.629,
-            "expected_progressive_kd": 0.822
+            "expected_progressive_kd": 0.588
           },
           {
             "case": "S-M-4",
@@ -1702,7 +1702,7 @@
             "wavelength_mm": 8.6,
             "z_frac": 0.5,
             "measured_kd": 0.943,
-            "expected_progressive_kd": 0.924
+            "expected_progressive_kd": 0.675
           },
           {
             "case": "S-M-5",
@@ -1710,7 +1710,7 @@
             "wavelength_mm": 4.3,
             "z_frac": 0.5,
             "measured_kd": 1.0,
-            "expected_progressive_kd": 1.003
+            "expected_progressive_kd": 0.749
           }
         ]
       },
@@ -1732,7 +1732,7 @@
             "wavelength_mm": 12.9,
             "z_frac": 0.5,
             "measured_kd": 0.629,
-            "expected_progressive_kd": 0.882
+            "expected_progressive_kd": 0.655
           }
         ]
       }
@@ -1768,10 +1768,9 @@
       "increment. progressive_reached_peak (Dataset M rows, re-solved for",
       "issue #531) False means the load was still rising when the ramp",
       "ended: progressive_peak is then the stress at the end of the ramp,",
-      "not a peak, and depends on where the ramp ends. So on 10 of M's 12 rows",
-      "(5 of its 6 geometries), at 3.13 % strain; at the 2.08 % the ramp ran",
-      "to before, on 4 of the 6. Neither measure reaches a worst case of +15 %",
-      "on every set, and neither tracks wrinkle depth: no FE strength path",
+      "not a peak, and depends on where the ramp ends. So on 7 of M's 12 rows",
+      "(3 of its 6 geometries), at 3.13 % strain.",
+      "Neither measure reaches a worst case of +15 %",
       "is offered for these wrinkles. Regenerate with",
       "python validation/size_aware_fe_study.py --ledger (minutes per",
       "multidirectional progressive case; the CZM onset is seconds)."
@@ -1789,45 +1788,48 @@
           "nz_per_ply": 1
         },
         "czm_initiation_mesh_override": {},
-        "pristine_progressive_MPa": 348.0305,
+        "pristine_progressive_MPa": 323.04,
         "pristine_progressive_converged": false,
-        "near_flat_czm_initiation_MPa": 2572.4216,
+        "near_flat_czm_initiation_MPa": 2572.5527,
         "cases": [
           {
             "case": "A=0.168",
             "size": 0.168,
             "theta_deg": 6.03,
             "measured": 0.82,
-            "first_ply": 0.9972,
-            "progressive_peak": 0.9978,
-            "progressive_peak_MPa": 347.2537,
+            "first_ply": 0.7834,
+            "progressive_peak": 0.9979,
+            "progressive_peak_MPa": 322.3539,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 930.82
+            "czm_initiation_MPa": 941.656
           },
           {
             "case": "A=0.372",
             "size": 0.372,
             "theta_deg": 13.16,
             "measured": 0.68,
-            "first_ply": 0.99,
-            "progressive_peak": 0.9904,
-            "progressive_peak_MPa": 344.7053,
+            "first_ply": 0.6608,
+            "progressive_peak": 0.9016,
+            "progressive_peak_MPa": 291.2602,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 484.1182
+            "czm_initiation_MPa": 462.7245
           },
           {
             "case": "A=0.492",
             "size": 0.492,
             "theta_deg": 15.94,
             "measured": 0.67,
-            "first_ply": 0.9671,
-            "progressive_peak": 0.9985,
-            "progressive_peak_MPa": 347.5057,
+            "first_ply": 0.6396,
+            "progressive_peak": 0.8707,
+            "progressive_peak_MPa": 281.269,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 410.5275
+            "czm_initiation_MPa": 393.1214
           }
         ]
       },
@@ -1839,57 +1841,61 @@
           "nz_per_ply": 1
         },
         "czm_initiation_mesh_override": {},
-        "pristine_progressive_MPa": 688.4209,
+        "pristine_progressive_MPa": 671.7098,
         "pristine_progressive_converged": false,
-        "near_flat_czm_initiation_MPa": 3500.6344,
+        "near_flat_czm_initiation_MPa": 3500.6061,
         "cases": [
           {
             "case": "convex A=0.38",
             "size": 0.38,
             "theta_deg": 5.68,
             "measured": 0.729,
-            "first_ply": 0.9456,
-            "progressive_peak": 0.9927,
-            "progressive_peak_MPa": 683.3801,
+            "first_ply": 0.7931,
+            "progressive_peak": 0.8882,
+            "progressive_peak_MPa": 596.639,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 1452.2233
+            "czm_initiation_MPa": 1390.5667
           },
           {
             "case": "convex A=0.76",
             "size": 0.76,
             "theta_deg": 11.25,
             "measured": 0.677,
-            "first_ply": 0.8374,
-            "progressive_peak": 0.8761,
-            "progressive_peak_MPa": 603.1076,
+            "first_ply": 0.6464,
+            "progressive_peak": 0.7258,
+            "progressive_peak_MPa": 487.5443,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 754.9919
+            "czm_initiation_MPa": 768.0385
           },
           {
             "case": "concave A=0.38",
             "size": 0.38,
             "theta_deg": 5.68,
             "measured": 0.635,
-            "first_ply": 0.9463,
-            "progressive_peak": 0.9944,
-            "progressive_peak_MPa": 684.5434,
+            "first_ply": 0.7935,
+            "progressive_peak": 0.8903,
+            "progressive_peak_MPa": 598.0478,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 1431.4908
+            "czm_initiation_MPa": 1384.2561
           },
           {
             "case": "concave A=0.76",
             "size": 0.76,
             "theta_deg": 11.25,
             "measured": 0.419,
-            "first_ply": 0.8369,
-            "progressive_peak": 0.8768,
-            "progressive_peak_MPa": 603.5821,
+            "first_ply": 0.6471,
+            "progressive_peak": 0.7285,
+            "progressive_peak_MPa": 489.3327,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 758.3809
+            "czm_initiation_MPa": 769.4849
           }
         ]
       },
@@ -1903,117 +1909,126 @@
         "czm_initiation_mesh_override": {
           "nx": 48
         },
-        "pristine_progressive_MPa": 829.9415,
+        "pristine_progressive_MPa": 830.0,
         "pristine_progressive_converged": true,
-        "near_flat_czm_initiation_MPa": 236010.611,
+        "near_flat_czm_initiation_MPa": 220237.0463,
         "cases": [
           {
             "case": "E-1",
             "size": 0.025,
             "theta_deg": 4.9,
             "measured": 0.907,
-            "first_ply": 0.9269,
-            "progressive_peak": 0.9267,
-            "progressive_peak_MPa": 769.1262,
+            "first_ply": 0.6308,
+            "progressive_peak": 0.6182,
+            "progressive_peak_MPa": 513.08,
             "progressive_converged": false,
+            "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 1543.2436
+            "czm_initiation_MPa": 1443.4362
           },
           {
             "case": "E-2",
             "size": 0.026,
             "theta_deg": 10.6,
             "measured": 0.823,
-            "first_ply": 0.8801,
-            "progressive_peak": 0.722,
-            "progressive_peak_MPa": 599.2494,
+            "first_ply": 0.5614,
+            "progressive_peak": 0.4537,
+            "progressive_peak_MPa": 376.5467,
             "progressive_converged": false,
-            "czm_initiation": 0.8908,
-            "czm_initiation_MPa": 739.28
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.8494,
+            "czm_initiation_MPa": 704.9806
           },
           {
             "case": "E-3",
             "size": 0.026,
             "theta_deg": 16.0,
             "measured": 0.758,
-            "first_ply": 0.8218,
-            "progressive_peak": 0.465,
-            "progressive_peak_MPa": 385.9077,
+            "first_ply": 0.3689,
+            "progressive_peak": 0.3682,
+            "progressive_peak_MPa": 305.58,
             "progressive_converged": false,
-            "czm_initiation": 0.5829,
-            "czm_initiation_MPa": 483.8142
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5636,
+            "czm_initiation_MPa": 467.7863
           },
           {
             "case": "E-4",
             "size": 0.056,
             "theta_deg": 16.7,
             "measured": 0.612,
-            "first_ply": 0.8282,
-            "progressive_peak": 0.4784,
-            "progressive_peak_MPa": 397.0443,
+            "first_ply": 0.3755,
+            "progressive_peak": 0.3737,
+            "progressive_peak_MPa": 310.1979,
             "progressive_converged": false,
-            "czm_initiation": 0.5957,
-            "czm_initiation_MPa": 494.4034
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5697,
+            "czm_initiation_MPa": 472.826
           },
           {
             "case": "E-5",
             "size": 0.079,
             "theta_deg": 15.8,
             "measured": 0.523,
-            "first_ply": 0.8319,
-            "progressive_peak": 0.4908,
-            "progressive_peak_MPa": 407.3694,
+            "first_ply": 0.3797,
+            "progressive_peak": 0.3768,
+            "progressive_peak_MPa": 312.7442,
             "progressive_converged": false,
-            "czm_initiation": 0.6107,
-            "czm_initiation_MPa": 506.8705
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5787,
+            "czm_initiation_MPa": 480.3303
           },
           {
             "case": "E-6",
             "size": 0.083,
             "theta_deg": 16.5,
             "measured": 0.545,
-            "first_ply": 0.8245,
-            "progressive_peak": 0.5029,
-            "progressive_peak_MPa": 417.373,
+            "first_ply": 0.372,
+            "progressive_peak": 0.3697,
+            "progressive_peak_MPa": 306.8471,
             "progressive_converged": false,
-            "czm_initiation": 0.5877,
-            "czm_initiation_MPa": 487.7673
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5575,
+            "czm_initiation_MPa": 462.712
           },
           {
             "case": "E-7",
             "size": 0.105,
             "theta_deg": 14.2,
             "measured": 0.506,
-            "first_ply": 0.837,
-            "progressive_peak": 0.5377,
-            "progressive_peak_MPa": 446.2812,
+            "first_ply": 0.3853,
+            "progressive_peak": 0.3804,
+            "progressive_peak_MPa": 315.725,
             "progressive_converged": false,
-            "czm_initiation": 0.634,
-            "czm_initiation_MPa": 526.1709
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5958,
+            "czm_initiation_MPa": 494.5187
           },
           {
             "case": "E-8",
             "size": 0.042,
             "theta_deg": 16.6,
             "measured": 0.657,
-            "first_ply": 0.8267,
-            "progressive_peak": 0.4742,
-            "progressive_peak_MPa": 393.5982,
-            "progressive_converged": false,
-            "czm_initiation": 0.5917,
-            "czm_initiation_MPa": 491.0365
+            "first_ply": 0.465,
+            "progressive_peak": 0.3724,
+            "progressive_peak_MPa": 309.129,
+            "progressive_converged": true,
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5688,
+            "czm_initiation_MPa": 472.1057
           },
           {
             "case": "E-9",
             "size": 0.059,
             "theta_deg": 15.9,
             "measured": 0.558,
-            "first_ply": 0.8358,
-            "progressive_peak": 0.5,
-            "progressive_peak_MPa": 414.9453,
+            "first_ply": 0.3839,
+            "progressive_peak": 0.3813,
+            "progressive_peak_MPa": 316.4466,
             "progressive_converged": false,
-            "czm_initiation": 0.621,
-            "czm_initiation_MPa": 515.4215
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5919,
+            "czm_initiation_MPa": 491.2865
           }
         ]
       },
@@ -2027,79 +2042,85 @@
         "czm_initiation_mesh_override": {},
         "pristine_progressive_MPa": 432.7,
         "pristine_progressive_converged": true,
-        "near_flat_czm_initiation_MPa": 88107.271,
+        "near_flat_czm_initiation_MPa": 75435.2207,
         "cases": [
           {
             "case": "L-WM-2-1",
             "size": 0.1816,
             "theta_deg": 7.8,
             "measured": 0.7393,
-            "first_ply": 0.9002,
-            "progressive_peak": 0.8591,
-            "progressive_peak_MPa": 371.7254,
+            "first_ply": 0.5803,
+            "progressive_peak": 0.5762,
+            "progressive_peak_MPa": 249.3324,
             "progressive_converged": true,
-            "czm_initiation": 1.0,
-            "czm_initiation_MPa": 497.0811
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.9988,
+            "czm_initiation_MPa": 432.1713
           },
           {
             "case": "L-WM-2-2",
             "size": 0.3025,
             "theta_deg": 9.0,
             "measured": 0.5671,
-            "first_ply": 0.8793,
-            "progressive_peak": 0.8381,
-            "progressive_peak_MPa": 362.6565,
-            "progressive_converged": true,
-            "czm_initiation": 0.9305,
-            "czm_initiation_MPa": 402.6352
+            "first_ply": 0.5317,
+            "progressive_peak": 0.5246,
+            "progressive_peak_MPa": 226.9964,
+            "progressive_converged": false,
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.8068,
+            "czm_initiation_MPa": 349.1104
           },
           {
             "case": "L-WM-2-3",
             "size": 0.4775,
             "theta_deg": 12.7,
             "measured": 0.4162,
-            "first_ply": 0.8313,
-            "progressive_peak": 0.6834,
-            "progressive_peak_MPa": 295.7257,
-            "progressive_converged": false,
-            "czm_initiation": 0.6649,
-            "czm_initiation_MPa": 287.7186
+            "first_ply": 0.4632,
+            "progressive_peak": 0.5123,
+            "progressive_peak_MPa": 221.686,
+            "progressive_converged": true,
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.5872,
+            "czm_initiation_MPa": 254.0608
           },
           {
             "case": "L-WM-4-1",
             "size": 0.1584,
             "theta_deg": 8.1,
             "measured": 0.5743,
-            "first_ply": 0.9022,
-            "progressive_peak": 0.8596,
-            "progressive_peak_MPa": 371.9357,
+            "first_ply": 0.581,
+            "progressive_peak": 0.5774,
+            "progressive_peak_MPa": 249.8595,
             "progressive_converged": true,
-            "czm_initiation": 1.0,
-            "czm_initiation_MPa": 494.2932
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.9993,
+            "czm_initiation_MPa": 432.4037
           },
           {
             "case": "L-WM-4-2",
             "size": 0.32,
             "theta_deg": 8.1,
             "measured": 0.602,
-            "first_ply": 0.8934,
-            "progressive_peak": 0.8576,
-            "progressive_peak_MPa": 371.0953,
-            "progressive_converged": true,
-            "czm_initiation": 0.9935,
-            "czm_initiation_MPa": 429.905
+            "first_ply": 0.5449,
+            "progressive_peak": 0.5385,
+            "progressive_peak_MPa": 233.0281,
+            "progressive_converged": false,
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.8585,
+            "czm_initiation_MPa": 371.4591
           },
           {
             "case": "L-WM-4-3",
             "size": 0.5784,
             "theta_deg": 18.3,
             "measured": 0.4128,
-            "first_ply": 0.7609,
-            "progressive_peak": 0.5425,
-            "progressive_peak_MPa": 234.7606,
+            "first_ply": 0.4152,
+            "progressive_peak": 0.3908,
+            "progressive_peak_MPa": 169.1147,
             "progressive_converged": true,
-            "czm_initiation": 0.5099,
-            "czm_initiation_MPa": 220.6293
+            "progressive_reached_peak": true,
+            "czm_initiation": 0.4673,
+            "czm_initiation_MPa": 202.2212
           }
         ]
       },
@@ -2113,163 +2134,163 @@
         "czm_initiation_mesh_override": {},
         "pristine_progressive_MPa": null,
         "pristine_progressive_converged": null,
-        "near_flat_czm_initiation_MPa": 1008.7577,
+        "near_flat_czm_initiation_MPa": 1009.6074,
         "cases": [
           {
             "case": "M-MD-1",
             "size": 0.8,
             "theta_deg": 30.0,
             "measured": 81.9,
-            "first_ply": 209.3194,
-            "progressive_peak": 339.8611,
-            "progressive_peak_MPa": 339.8611,
+            "first_ply": 142.3733,
+            "progressive_peak": 394.0675,
+            "progressive_peak_MPa": 394.0675,
             "progressive_converged": false,
-            "progressive_reached_peak": true,
-            "czm_initiation": 132.8091,
-            "czm_initiation_MPa": 132.8091
+            "progressive_reached_peak": false,
+            "czm_initiation": 150.0551,
+            "czm_initiation_MPa": 150.0551
           },
           {
             "case": "M-MD-2",
             "size": 0.8,
             "theta_deg": 30.0,
             "measured": 110.6,
-            "first_ply": 209.3194,
-            "progressive_peak": 339.8611,
-            "progressive_peak_MPa": 339.8611,
+            "first_ply": 142.3733,
+            "progressive_peak": 394.0675,
+            "progressive_peak_MPa": 394.0675,
             "progressive_converged": false,
-            "progressive_reached_peak": true,
-            "czm_initiation": 132.8091,
-            "czm_initiation_MPa": 132.8091
+            "progressive_reached_peak": false,
+            "czm_initiation": 150.0551,
+            "czm_initiation_MPa": 150.0551
           },
           {
             "case": "M-MD-3",
             "size": 0.6,
             "theta_deg": 23.0,
             "measured": 213.5,
-            "first_ply": 271.1721,
-            "progressive_peak": 430.0483,
-            "progressive_peak_MPa": 430.0483,
+            "first_ply": 164.5897,
+            "progressive_peak": 433.0185,
+            "progressive_peak_MPa": 433.0185,
             "progressive_converged": false,
             "progressive_reached_peak": false,
-            "czm_initiation": 182.3141,
-            "czm_initiation_MPa": 182.3141
+            "czm_initiation": 210.9271,
+            "czm_initiation_MPa": 210.9271
           },
           {
             "case": "M-MD-4",
             "size": 0.6,
             "theta_deg": 23.0,
             "measured": 189.7,
-            "first_ply": 271.1721,
-            "progressive_peak": 430.0483,
-            "progressive_peak_MPa": 430.0483,
+            "first_ply": 164.5897,
+            "progressive_peak": 433.0185,
+            "progressive_peak_MPa": 433.0185,
             "progressive_converged": false,
             "progressive_reached_peak": false,
-            "czm_initiation": 182.3141,
-            "czm_initiation_MPa": 182.3141
+            "czm_initiation": 210.9271,
+            "czm_initiation_MPa": 210.9271
           },
           {
             "case": "M-MD-5",
             "size": 0.6,
             "theta_deg": 23.0,
             "measured": 203.5,
-            "first_ply": 271.1721,
-            "progressive_peak": 430.0483,
-            "progressive_peak_MPa": 430.0483,
+            "first_ply": 164.5897,
+            "progressive_peak": 433.0185,
+            "progressive_peak_MPa": 433.0185,
             "progressive_converged": false,
             "progressive_reached_peak": false,
-            "czm_initiation": 182.3141,
-            "czm_initiation_MPa": 182.3141
+            "czm_initiation": 210.9271,
+            "czm_initiation_MPa": 210.9271
           },
           {
             "case": "M-MD-6",
             "size": 0.3,
             "theta_deg": 35.9,
             "measured": 180.5,
-            "first_ply": 226.7132,
-            "progressive_peak": 310.8241,
-            "progressive_peak_MPa": 310.8241,
+            "first_ply": 129.133,
+            "progressive_peak": 326.365,
+            "progressive_peak_MPa": 326.365,
             "progressive_converged": false,
-            "progressive_reached_peak": false,
-            "czm_initiation": 126.6254,
-            "czm_initiation_MPa": 126.6254
+            "progressive_reached_peak": true,
+            "czm_initiation": 129.2483,
+            "czm_initiation_MPa": 129.2483
           },
           {
             "case": "M-MD-7",
             "size": 0.3,
             "theta_deg": 35.9,
             "measured": 229.7,
-            "first_ply": 226.7132,
-            "progressive_peak": 310.8241,
-            "progressive_peak_MPa": 310.8241,
+            "first_ply": 129.133,
+            "progressive_peak": 326.365,
+            "progressive_peak_MPa": 326.365,
             "progressive_converged": false,
-            "progressive_reached_peak": false,
-            "czm_initiation": 126.6254,
-            "czm_initiation_MPa": 126.6254
+            "progressive_reached_peak": true,
+            "czm_initiation": 129.2483,
+            "czm_initiation_MPa": 129.2483
           },
           {
             "case": "M-MD-8",
             "size": 0.5,
             "theta_deg": 34.3,
             "measured": 221.8,
-            "first_ply": 199.1154,
-            "progressive_peak": 306.2744,
-            "progressive_peak_MPa": 306.2744,
+            "first_ply": 121.6666,
+            "progressive_peak": 325.2126,
+            "progressive_peak_MPa": 325.2126,
             "progressive_converged": false,
-            "progressive_reached_peak": false,
-            "czm_initiation": 121.6624,
-            "czm_initiation_MPa": 121.6624
+            "progressive_reached_peak": true,
+            "czm_initiation": 142.1806,
+            "czm_initiation_MPa": 142.1806
           },
           {
             "case": "M-MD-9",
             "size": 0.5,
             "theta_deg": 34.3,
             "measured": 169.8,
-            "first_ply": 199.1154,
-            "progressive_peak": 306.2744,
-            "progressive_peak_MPa": 306.2744,
+            "first_ply": 121.6666,
+            "progressive_peak": 325.2126,
+            "progressive_peak_MPa": 325.2126,
             "progressive_converged": false,
-            "progressive_reached_peak": false,
-            "czm_initiation": 121.6624,
-            "czm_initiation_MPa": 121.6624
+            "progressive_reached_peak": true,
+            "czm_initiation": 142.1806,
+            "czm_initiation_MPa": 142.1806
           },
           {
             "case": "M-UD-10",
             "size": 0.28,
             "theta_deg": 27.4,
             "measured": 434.8,
-            "first_ply": 501.0815,
-            "progressive_peak": 829.5609,
-            "progressive_peak_MPa": 829.5609,
+            "first_ply": 297.0059,
+            "progressive_peak": 1592.7867,
+            "progressive_peak_MPa": 1592.7867,
             "progressive_converged": false,
             "progressive_reached_peak": false,
-            "czm_initiation": 137.3513,
-            "czm_initiation_MPa": 137.3513
+            "czm_initiation": 144.5978,
+            "czm_initiation_MPa": 144.5978
           },
           {
             "case": "M-UD-11",
             "size": 0.28,
             "theta_deg": 27.4,
             "measured": 419.0,
-            "first_ply": 501.0815,
-            "progressive_peak": 829.5609,
-            "progressive_peak_MPa": 829.5609,
+            "first_ply": 297.0059,
+            "progressive_peak": 1592.7867,
+            "progressive_peak_MPa": 1592.7867,
             "progressive_converged": false,
             "progressive_reached_peak": false,
-            "czm_initiation": 137.3513,
-            "czm_initiation_MPa": 137.3513
+            "czm_initiation": 144.5978,
+            "czm_initiation_MPa": 144.5978
           },
           {
             "case": "M-UD-13",
             "size": 0.35,
             "theta_deg": 22.2,
             "measured": 251.5,
-            "first_ply": 633.3626,
-            "progressive_peak": 935.5458,
-            "progressive_peak_MPa": 935.5458,
+            "first_ply": 428.7604,
+            "progressive_peak": 1598.9422,
+            "progressive_peak_MPa": 1598.9422,
             "progressive_converged": false,
-            "progressive_reached_peak": false,
-            "czm_initiation": 173.7972,
-            "czm_initiation_MPa": 173.7972
+            "progressive_reached_peak": true,
+            "czm_initiation": 192.9235,
+            "czm_initiation_MPa": 192.9235
           }
         ]
       }

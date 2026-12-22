@@ -111,7 +111,7 @@ result = WrinkleAnalysis(config).run()
 ## 3. Run
 
 The command above already ran the analysis while saving the config
-(a few seconds — the analytical path alone is milliseconds; the FE
+(about ten seconds — the analytical path alone is milliseconds; the FE
 solve is the rest):
 
 ```text
@@ -137,26 +137,26 @@ solve is the rest):
     Modulus knockdown:      0.9811
     0-degree ply strength:  823.8 MPa
       (not the laminate's: apply the knockdown to its own pristine strength)
-    Load-path eccentricity: e/t = 0.006 (e = 0.025 mm)
+    Load-path eccentricity: e/t = 0.006 (e = 0.027 mm)
     Governing bound:        kink_band
 
   Mesh:
-    Nodes:    2275
-    Elements: 1728
-    DOFs:     6825
+    Nodes:    4625
+    Elements: 3456
+    DOFs:     13875
 
   FE Results:
-    Max displacement: 5.443704e-01 mm
-    Modulus retention (local σ₁₁):  0.9992
-    Modulus retention (global E_x): 0.9991
+    Max displacement: 5.443343e-01 mm
+    Modulus retention (local σ₁₁):  0.9983
+    Modulus retention (global E_x): 0.9979
 
   First ply failure (factor on the applied load):
-    Wrinkled laminate (FE):  0.661  (larc05, ply 15, fiber_kinking)
-    Flat baseline (FE):      0.677  (larc05, ply 23, fiber_kinking)
+    Wrinkled laminate (FE):  0.610  (larc05, ply 15, fiber_kinking)
+    Flat baseline (FE):      0.682  (larc05, ply 23, fiber_kinking)
     Pristine laminate (CLT): 0.700  (larc05, ply 0, fiber_kinking)
-    FE strength retention:   larc05 0.9765
-    FE strength is indicative, not an allowable: it has over-predicted
-    retained strength on severe wrinkles. See docs/interpreting_results.md.
+    FE strength retention:   larc05 0.8942
+    FE strength is indicative, not an allowable: its accuracy depends on
+    the laminate and the loading. See docs/interpreting_results.md.
 =================================================================
 ```
 
@@ -181,7 +181,7 @@ here is what this run says.
   is derived from it — but the severity banding reads it as a second,
   independent metric.
 - **Modulus knockdown 0.9811 (closed form) and modulus retention
-  0.9991 (FE, global).** The wrinkle costs about 31 % of the strength
+  0.9979 (FE, global).** The wrinkle costs about 31 % of the strength
   but under 2 % of the axial stiffness. That asymmetry is the point:
   **stiffness retention is not strength retention**, and a
   stiffness-based screen would have passed this wrinkle. Of the two FE
@@ -331,9 +331,9 @@ provenance, geometry, laminate and cited criteria):
 
 **Finite-element evaluation**
 
-- Modulus retention (local σ₁₁ proxy): 0.9992
-- Modulus retention (global coupon E_x/E_x0): 0.9991
-- Min strength retention: 0.9765
+- Modulus retention (local σ₁₁ proxy): 0.9983
+- Modulus retention (global coupon E_x/E_x0): 0.9979
+- Min strength retention: 0.8942
 - Governing criterion: — (mode: —, ply: —)
 
 **Acceptance limit (goal-seek)**

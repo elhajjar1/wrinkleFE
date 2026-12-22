@@ -120,6 +120,7 @@ def _ply_load_factors(
     element_materials: Sequence[OrthotropicMaterial],
     element_ply: np.ndarray,
     ply_fi: np.ndarray,
+    element_contexts: Sequence[dict | None] | None = None,
 ) -> np.ndarray:
     """Factor on a stress field at which each ply's first element fails.
 
@@ -141,6 +142,9 @@ def _ply_load_factors(
     ply_fi : np.ndarray
         Shape ``(n_plies,)``: each ply's index at the applied load (the
         starting guess is its inverse).  A ply at or below zero is skipped.
+    element_contexts : sequence of dict or None, optional
+        Each candidate element's context for the criterion (its ply's
+        thickness and position).
 
     Returns
     -------
@@ -155,22 +159,26 @@ def _ply_load_factors(
     if not active.any() or stress.shape[0] == 0:
         return factors
 
-    # One evaluation per distinct material object, not per element.
-    positions: dict[int, list[int]] = {}
+    # One evaluation per distinct material and context, not per element.
+    contexts = element_contexts or [None] * len(element_materials)
+    positions: dict[tuple[int, int], list[int]] = {}
     for pos, material in enumerate(element_materials):
-        positions.setdefault(id(material), []).append(pos)
+        positions.setdefault((id(material), id(contexts[pos])), []).append(pos)
     groups = [
-        (element_materials[members[0]], np.asarray(members, dtype=int))
+        (
+            element_materials[members[0]], np.asarray(members, dtype=int),
+            [contexts[members[0]]] * (len(members) * n_gauss),
+        )
         for members in positions.values()
     ]
 
     def residual(lam: np.ndarray) -> np.ndarray:
         scale = lam[element_ply]
         worst = np.zeros(n_plies)
-        for material, members in groups:
+        for material, members, points in groups:
             indices, _ = criterion.evaluate_field_indices(
                 (scale[members, None, None] * stress[members]).reshape(-1, 6),
-                material, None,
+                material, points,
             )
             means = indices.reshape(members.size, n_gauss).mean(axis=1)
             np.maximum.at(
@@ -249,6 +257,7 @@ def _elements_failed_at(
     ply_ids: np.ndarray,
     ply_factors: np.ndarray,
     consider: np.ndarray,
+    contexts: Sequence[dict | None] | None = None,
 ) -> np.ndarray:
     """Element-mean index of the elements in question at their own ply's
     load factor.
@@ -271,6 +280,8 @@ def _elements_failed_at(
         Shape ``(n_elements,)`` of bool: the elements to evaluate.  The
         criterion is the expensive part, so the caller leaves out those
         that cannot have failed.
+    contexts : sequence of dict or None, optional
+        One per entry of *materials*.
 
     Returns
     -------
@@ -285,7 +296,9 @@ def _elements_failed_at(
         members = np.flatnonzero((material_ids == material_id) & consider)
         indices, _ = criterion.evaluate_field_indices(
             (scale[members, None, None] * stress_local[members]).reshape(-1, 6),
-            materials[int(material_id)], None,
+            materials[int(material_id)],
+            None if contexts is None
+            else [contexts[int(material_id)]] * (members.size * n_gauss),
         )
         member_means = indices.reshape(members.size, n_gauss).mean(axis=1)
         means[members] = np.where(np.isfinite(member_means), member_means, 0.0)
@@ -301,6 +314,8 @@ def _fe_failure_report(
     n_plies: int,
     fi_fields: dict[str, np.ndarray],
     mode_fields: dict[str, np.ndarray],
+    contexts: Sequence[dict | None] | None = None,
+    elements: np.ndarray | None = None,
 ) -> LaminateFailureReport:
     """Per-ply first-ply failure from an FE stress field.
 
@@ -351,6 +366,12 @@ def _fe_failure_report(
         Number of plies in the laminate.
     fi_fields, mode_fields : dict
         ``FailureEvaluator.evaluate_field`` output for *stress_local*.
+    contexts : sequence of dict or None, optional
+        One per entry of *materials*, as given to ``evaluate_field``.
+    elements : np.ndarray or None, optional
+        Boolean mask of the elements to report on; the gauge section
+        (:meth:`~wrinklefe.core.mesh.MeshData.gauge_elements`). ``None``
+        takes them all.
 
     Returns
     -------
@@ -360,6 +381,13 @@ def _fe_failure_report(
     stress_local = np.asarray(stress_local, dtype=np.float64)
     material_ids = np.asarray(material_ids, dtype=int)
     ply_ids = np.asarray(ply_ids, dtype=int)
+    if elements is not None:
+        stress_local = stress_local[elements]
+        material_ids, ply_ids = material_ids[elements], ply_ids[elements]
+        fi_fields = {k: np.asarray(v)[elements] for k, v in fi_fields.items()}
+        mode_fields = {
+            k: np.asarray(v)[elements] for k, v in mode_fields.items()
+        }
     ply_elements = [np.flatnonzero(ply_ids == k) for k in range(n_plies)]
 
     report = LaminateFailureReport()
@@ -404,6 +432,8 @@ def _fe_failure_report(
                 [materials[int(m)] for m in material_ids[chosen]],
                 ply_ids[chosen],
                 ply_fi,
+                None if contexts is None
+                else [contexts[int(m)] for m in material_ids[chosen]],
             )
             if chosen.size == 0:
                 break
@@ -416,7 +446,7 @@ def _fe_failure_report(
             consider = ~(scaled_down & (elem_fi <= 1.0))
             at_factor = _elements_failed_at(
                 criterion, stress_local, materials, material_ids, ply_ids,
-                ply_rf, consider,
+                ply_rf, consider, contexts,
             )
             early = np.flatnonzero(at_factor > 1.0 + _FE_REPORT_FAILED_TOL)
             early = np.setdiff1d(early, chosen)

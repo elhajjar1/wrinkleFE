@@ -56,7 +56,7 @@ weight equal to the **excess-stretch fraction**::
 This is exactly volume-conserving: the resin volume tagged in a column
 equals ``weight * h * area == (h - h0) * area``, i.e. the integrated
 kinematic gap ``-w(x) * decay_last`` between the flat surface and the
-outermost undulating ply.  It is automatically zero over crests and
+outermost undulating ply boundary.  It is automatically zero over crests and
 wherever the ply moves *toward* the tool (those elements compress; v1
 leaves them as host material — the local fibre-volume increase is treated
 as neutral).  This zone is the *complement* of the crest lens:
@@ -417,20 +417,20 @@ def _tag_surface_side(
     nonflat: np.ndarray,
     side: str,
     ncol: int,
-    n_layers: int = 1,
+    n_plies: int = 1,
+    nz_per_ply: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Tag the ``n_layers`` transition element-layers nearest one flat surface.
+    """Tag the transition element-layers nearest one flat surface.
 
-    For the smooth-decay morphologies the surface pocket lives in exactly
-    ONE horizontal element-layer (``n_layers == 1``): the layer straddling
-    the outermost pinned/undulating interface.  The ``tool_flat`` morphology
-    (issue #371) spreads the full-amplitude mismatch over its
-    ``surface_transition_plies`` transition plies, so several stacked
-    element-layers stretch — ``n_layers`` selects the non-flat layers
-    closest to the chosen surface (fixed across all columns, so a locally
+    For the smooth-decay morphologies the surface pocket is the stretch of
+    ONE ply (``n_plies == 1``): the outermost, between the flat face and
+    the first ply boundary that undulates.  The ``tool_flat`` morphology
+    (issue #371) spreads the full-amplitude mismatch over its transition,
+    so several plies stretch.  The band starts at the outermost ply with a
+    non-flat element-layer and is fixed across all columns, so a locally
     flat column never leaks the tag onto a deeper internal ply interface,
     and — for ``side="both"`` — the top pass never reaches the bottom
-    transition band or vice versa).
+    transition band or vice versa.
 
     Returns the tagged element indices and their blend weights (0 where a
     column has no gap or the ply is in compression there).  When no layer is
@@ -442,8 +442,12 @@ def _tag_surface_side(
         empty = np.empty(0, dtype=np.int64)
         return empty, np.empty(0, dtype=np.float64)
 
-    # The ``n_layers`` non-flat layers closest to the chosen surface.
-    sel = layers[-n_layers:] if side == "top" else layers[:n_layers]
+    # The non-flat layers of the ``n_plies`` plies closest to the surface.
+    plies = layers // nz_per_ply
+    sel = layers[
+        plies > plies[-1] - n_plies if side == "top"
+        else plies < plies[0] + n_plies
+    ]
 
     cols = np.arange(ncol)
     idx_parts: list[np.ndarray] = []
@@ -533,16 +537,18 @@ def compute_surface_resin_blend(
 
     # The ``tool_flat`` morphology (issue #371) confines the full-amplitude
     # mismatch to a multi-ply transition band, so every stretched layer in
-    # that band is tagged (not just the single outermost one).  All other
-    # morphologies keep the single-transition-layer behaviour.
-    n_layers = 1
+    # that band is tagged (not just the single outermost one).  Counted
+    # from ply centre to ply centre, ``s`` transition plies begin and end
+    # inside a ply, so ``s + 1`` plies stretch.
+    band = 1
     if getattr(wrinkle_config, "decay_mode", None) == "tool_flat":
-        n_layers = int(getattr(wrinkle_config, "surface_transition_plies", 1))
+        band = 1 + int(getattr(wrinkle_config, "surface_transition_plies", 1))
 
     sides = ("top", "bottom") if spec.side == "both" else (spec.side,)
     for side in sides:
         elem_idx, w = _tag_surface_side(
-            gap_grid, height_grid, nonflat, side, ncol, n_layers
+            gap_grid, height_grid, nonflat, side, ncol, band,
+            max(nz // n_plies, 1),
         )
         np.maximum.at(weight, elem_idx, w)
 

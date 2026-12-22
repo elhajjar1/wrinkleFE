@@ -3,9 +3,7 @@ retention.
 
 ``AnalysisResults.modulus_retention`` is the FE axial-modulus knockdown
 from a *local* fibre-direction-stress proxy (``<sigma_11> / strain``).
-That proxy averages the local fibre stress rather than the coupon's
-global axial response, so it over-predicts the modulus retention vs
-experiment.  Issue #328 adds ``modulus_retention_global``: a true
+Issue #328 adds ``modulus_retention_global``: a true
 coupon-level ``E_x / E_x0`` from the global reaction response,
 ``E_eff = sigma_nominal / strain`` with ``sigma_nominal = R / A`` (total
 axial reaction on the loaded ``x_max`` face over the cross-section area),
@@ -16,15 +14,16 @@ These tests pin:
 
 * the new field is populated and physically bounded ``(0, 1]``;
 * it equals ~1.0 for a flat / pristine (zero-amplitude) coupon;
-* it is **strictly below** the local ``sigma_11`` proxy for a
-  representative wrinkled UD case — the documented over-prediction
-  direction (the local proxy reads too high);
+* it equals the volume mean of the axial stress, as equilibrium requires
+  (it was compared with the local proxy, and expected to be lower, while
+  the reaction was divided by the mesh's bounding box);
 * the original ``modulus_retention`` proxy is unchanged (backward
   compatibility — existing pins keep working).
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from wrinklefe.analysis import AnalysisConfig, AnalysisResults, WrinkleAnalysis
@@ -101,23 +100,35 @@ def test_global_modulus_flat_is_unity(flat_result: AnalysisResults) -> None:
     assert flat_result.modulus_retention == pytest.approx(1.0, abs=1e-3)
 
 
-def test_global_modulus_below_local_proxy_for_wrinkle(
+def test_global_modulus_is_the_mean_axial_stress(
     wrinkled_result: AnalysisResults,
 ) -> None:
-    """Core acceptance of #328: for a representative wrinkled UD case the
-    global (reaction-based) modulus retention is strictly **below** the
-    local sigma_11 proxy — the proxy over-predicts the retained stiffness,
-    which is exactly the bug the global estimator corrects."""
-    local = wrinkled_result.modulus_retention
-    glob = wrinkled_result.modulus_retention_global
-    # Both should register a real knockdown for this through-thickness
-    # wrinkle (sanity: the case actually exercises the difference).
-    assert local < 1.0
-    assert glob < 1.0
-    assert glob < local, (
-        f"global modulus retention {glob:.4f} should be below the local "
-        f"sigma_11 proxy {local:.4f} (the proxy over-predicts)"
+    """The faces are free, so every section carries the end reaction and
+    the volume integral of the axial stress is reaction x length. A
+    vertical shift of the nodes keeps the volume at area x length."""
+    result = wrinkled_result
+    mesh = result.mesh
+    corners = mesh.nodes[mesh.elements]
+    tets = [(0, 1, 3, 4), (1, 2, 3, 6), (1, 3, 4, 6), (1, 4, 5, 6),
+            (3, 4, 6, 7)]
+    volume = sum(
+        np.abs(np.linalg.det(corners[:, t[1:]] - corners[:, t[:1]])) / 6.0
+        for t in tets
     )
+    axial = result.field_results.stress_global[:, :, 0].mean(axis=1)
+    mean_stress = float((axial * volume).sum() / volume.sum())
+    modulus = mean_stress / result.config.applied_strain
+    assert modulus / result.laminate.Ex == pytest.approx(
+        result.modulus_retention_global, rel=1e-3)
+
+
+def test_the_local_proxy_misses_load_carried_across_inclined_fibres(
+    wrinkled_result: AnalysisResults,
+) -> None:
+    """By 9 % on this wave of 30 degrees through the whole laminate."""
+    ratio = (wrinkled_result.modulus_retention
+             / wrinkled_result.modulus_retention_global)
+    assert ratio == pytest.approx(0.913, abs=0.01)
 
 
 def test_local_proxy_backward_compatible(

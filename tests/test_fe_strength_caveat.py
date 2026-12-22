@@ -1,11 +1,9 @@
 """The FE-strength caveat reaches users, and its claims stay true.
 
-Validation showed the FE strength outputs err on the unsafe side where it
-matters most: FE LaRC05 over-predicted retained strength on the most severe
-Li (2025) wrinkles, and the crack-band progressive-damage model
-over-predicted the most severe wrinkle. That was documented only internally
-while the app and the NCR summary showed FE strength numbers with no
-qualification, next to a tool pitched for scrap/repair/accept decisions.
+Validation showed where the FE strength outputs match measured strength and
+where they do not. That was documented only internally while the app and the
+NCR summary showed FE strength numbers with no qualification, next to a tool
+pitched for scrap/repair/accept decisions.
 
 Two kinds of test:
 
@@ -214,30 +212,17 @@ class TestProgressiveClaimsMatchTheLedger:
         pred, meas = case["expected_progressive_kd"], case["measured_kd"]
         return (pred - meas) / meas * 100.0
 
-    def test_the_quoted_overshoots_are_the_pinned_ones(self, recipes):
-        calibrated = next(
-            c for c in recipes["nx16_calibrated"]["cases"]
-            if c["case"] == "S-M-2"
-        )
-        refined = next(
-            c for c in recipes["nx36_refined"]["cases"]
-            if c["case"] == "S-M-2"
-        )
+    def test_the_quoted_errors_are_the_pinned_ones(self, recipes):
+        calibrated = {c["case"]: self._err(c)
+                      for c in recipes["nx16_calibrated"]["cases"]}
+        refined = {c["case"]: self._err(c)
+                   for c in recipes["nx36_refined"]["cases"]}
+        low = sorted(-calibrated[c] for c in ("S-M-4", "S-M-5"))
+        assert calibrated["S-M-2"] < 0.0 < refined["S-M-2"]
         assert _pct(PROGRESSIVE_DAMAGE_CAVEAT) == [
-            round(self._err(calibrated)), round(self._err(refined)),
+            round(-calibrated["S-M-2"]), round(refined["S-M-2"]),
+            round(low[0]), round(low[1]),
         ]
-
-    def test_the_milder_wrinkles_really_are_within_a_few_percent(
-        self, recipes
-    ):
-        """The caveat says the milder wrinkles come out "within a few per
-        cent". (Before the fibre-angle sign fix they were under-predicted,
-        -7% / -3.5%; the sign fix moved them to -2.0% / +0.3%.)"""
-        milder = [
-            c for c in recipes["nx16_calibrated"]["cases"]
-            if c["case"] != "S-M-2"
-        ]
-        assert milder and all(abs(self._err(c)) < 5.0 for c in milder)
 
     def test_the_quoted_mesh_is_the_calibrated_one(self, recipes):
         r = recipes["nx16_calibrated"]
@@ -246,115 +231,88 @@ class TestProgressiveClaimsMatchTheLedger:
         )
 
 
-@pytest.mark.slow
-def test_the_fe_larc05_claims_still_hold():
-    """Six FE solves. The caveat says the FE over-predicts the two most
-    severe wrinkles "by up to about 40%" and under-predicts the milder
-    ones; when the FE path changes, this fails and the caveat is rewritten
-    to match. (Measured +38.7% worst after the fibre-angle sign fix; the
-    mis-handed flank had been inflating wrinkle-zone FI, which partially
-    masked the over-prediction.)"""
-    sys.path.insert(0, str(_ROOT / "validation"))
+# Each claim is re-derived from FE solves (slow). When one stops being true
+# the caveat, README.md and docs/interpreting_results.md are rewritten.
+
+def _ses():
+    for folder in ("validation", "scripts"):
+        sys.path.insert(0, str(_ROOT / folder))
     import strength_error_summary as ses
 
-    rows = ses.fe_larc05_errors()
-    assert len(rows) == 6
-    non_conservative = {k for k, (_kd, _m, e) in rows.items() if e > 0.5}
-    # The two most severe: 1.5 mm at 20 deg, and 30 deg.
-    assert non_conservative == {"S-M-2", "S-M-3"}, rows
-    worst = max(e for _kd, _m, e in rows.values())
-    assert 34.0 <= worst <= 44.0, rows
-    assert "about 40%" in FE_STRENGTH_CAVEAT
-    milder = [e for k, (_kd, _m, e) in rows.items() if k not in non_conservative]
-    assert all(e < 0.5 for e in milder), rows
+    return ses
 
 
-@pytest.mark.slow
-def test_the_multidirectional_claim_still_holds():
-    """Six FE solves (Dataset H, Shi 2025). The caveat says FE ran
-    conservative on this multidirectional study (-12.9% to -5.3%); the
-    UD half of the same dataset is all-conservative context in the docs.
-    If the FE path changes, this fails and the caveat is rewritten to
-    match (exactly like the Li test above)."""
-    sys.path.insert(0, str(_ROOT / "validation"))
-    sys.path.insert(0, str(_ROOT / "scripts"))
-    import strength_error_summary as ses
-
-    rows = ses.fe_larc05_errors_shi()
-    md = {k: e for k, (_kd, _m, e) in rows.items() if k.startswith("H-MD")}
-    ud = {k: e for k, (_kd, _m, e) in rows.items() if k.startswith("H-UD")}
-    assert len(md) == 3 and len(ud) == 3
-    # Conservative to near-exact, with headroom for platform noise and
-    # small re-pins; a real regression (double-digit unsafe, or the
-    # conservative floor collapsing) escapes these bands.
-    assert -18.0 <= min(md.values()) <= -8.0, rows
-    assert -10.0 <= max(md.values()) <= 0.0, rows
-    assert "about -13% to -1% (conservative) on two CFRP" in FE_STRENGTH_CAVEAT
-    # The UD half stays conservative (the FE sees the steep local
-    # stress concentration this short-span wrinkle produces).
-    assert all(e < 0.0 for e in ud.values()), rows
+def _errors(label: str) -> dict[str, float]:
+    """Signed FE errors of one dataset, on the head-to-head recipes."""
+    ses = _ses()
+    if label in ("thor_2021_qi", "thor_2021_ud", "pilato_2022"):
+        return {k: e for k, (_kd, _m, e)
+                in ses.fe_larc05_errors_ledger(label).items()}
+    if label == "shi":
+        return {k: e for k, (_kd, _m, e)
+                in ses.fe_larc05_errors_shi().items()}
+    if label == "li_2025":
+        return {k: e for k, (_kd, _m, e) in ses.fe_larc05_errors().items()}
+    cases = next(v for k, v in ses._md_cases().items() if k.startswith(label))
+    return {str(case): ses._err(ses._fe_retention_kd(cfg, **ses._MD_FE_MESH), kd)
+            for case, _theta, kd, cfg in cases}
 
 
 @pytest.mark.slow
-def test_the_multidirectional_overprediction_claim_still_holds():
-    """Twenty FE solves (Datasets A, C and D in compression, the
-    head-to-head of issue #433). The caveat says FE over-predicts
-    retained strength on three multidirectional studies "by up to about
-    100%"; when the FE path changes, this fails and the caveat is
-    rewritten to match."""
-    sys.path.insert(0, str(_ROOT / "validation"))
-    sys.path.insert(0, str(_ROOT / "scripts"))
-    import strength_error_summary as ses
-
-    worst = {}
-    for label, cases in ses._md_cases().items():
-        if label[0] not in "ACD" or "tens" in label or "onset" in label:
-            continue
-        errs = [ses._err(ses._fe_retention_kd(cfg, **ses._MD_FE_MESH), kd)
-                for _case, _theta, kd, cfg in cases]
-        worst[label] = max(errs)
-    assert len(worst) == 3, worst
-    # Each of the three studies has at least one unsafe miss ...
-    assert all(e > 0.5 for e in worst.values()), worst
-    # ... and the worst sits near the quoted ~100% (measured +99.7%).
-    assert 88.0 <= max(worst.values()) <= 112.0, worst
-    assert "by up to about 100%. On a low-quality" in FE_STRENGTH_CAVEAT
+@pytest.mark.parametrize(("label", "n", "low", "high"), [
+    ("A Elhajjar comp", 13, -3.2, 8.6),
+    ("C Mukhopadhyay comp", 3, -4.5, -2.8),
+    ("shi", 3, -21.6, 11.9),
+    ("thor_2021_qi", 2, 2.1, 15.7),
+])
+def test_four_multidirectional_studies_are_within_22_percent(
+        label, n, low, high):
+    """"came within about 22% of measured strength on four studies (21
+    coupons, over-predicting by at most about 16%)"."""
+    errs = [e for k, e in _errors(label).items() if not k.startswith("H-UD")]
+    assert len(errs) == n
+    assert min(errs) == pytest.approx(low, abs=1.0)
+    assert max(errs) == pytest.approx(high, abs=1.0)
+    assert -22.5 < min(errs) and max(errs) < 16.5
+    assert "within about 22% of measured strength on four studies (21 " in (
+        FE_STRENGTH_CAVEAT)
+    assert "over-predicting by at most about 16%" in FE_STRENGTH_CAVEAT
 
 
 @pytest.mark.slow
-def test_the_second_conservative_multidirectional_study_still_holds():
-    """Two FE solves (Dataset J, Thor 2021, quasi-isotropic). The caveat
-    says the FE ran conservative on TWO multidirectional studies, about
-    -13% to -1%: Shi (above) and Thor. If the FE path changes, this fails
-    and the caveat is rewritten to match."""
-    sys.path.insert(0, str(_ROOT / "validation"))
-    sys.path.insert(0, str(_ROOT / "scripts"))
-    import strength_error_summary as ses
-
-    rows = ses.fe_larc05_errors_ledger("thor_2021_qi")
-    errs = [e for _kd, _m, e in rows.values()]
-    assert len(errs) == 2
-    # Measured -11.9 % and -1.0 %, with headroom for platform noise.
-    assert -17.0 <= min(errs) <= -7.0, rows
-    assert max(errs) <= 0.5, rows
+def test_the_concave_pair_is_over_predicted():
+    """"on a fifth it over-predicted retained strength by up to about 54%:
+    it does not tell a concave pair of wrinkles from a convex one"."""
+    errs = _errors("D Wang")
+    assert max(errs.values()) == pytest.approx(54.4, abs=1.5)
+    assert max(errs, key=errs.get) == "concave A=0.76"
+    assert "on a fifth it over-predicted retained strength by up to about 54%" in (
+        FE_STRENGTH_CAVEAT)
 
 
 @pytest.mark.slow
-def test_the_ud_carbon_embedded_overprediction_claim_still_holds():
-    """Six FE solves (Dataset L, Krishnappa & Gururaja 2024, the embedded
-    WM wrinkles). The caveat says the FE over-predicts a wet lay-up UD
-    carbon laminate with embedded wrinkles "by up to about 100%"; when
-    the FE path changes, this fails and the caveat is rewritten to match.
-    Dataset L is quarantined (issue #445), so the caveat names its
-    process."""
-    sys.path.insert(0, str(_ROOT / "validation"))
-    sys.path.insert(0, str(_ROOT / "scripts"))
-    import strength_error_summary as ses
+@pytest.mark.parametrize(("label", "n", "low", "high"), [
+    ("li_2025", 6, -66.1, -35.9),
+    ("shi", 3, -41.2, -39.2),
+    ("thor_2021_ud", 2, -20.9, -15.5),
+    ("pilato_2022", 5, -18.0, -11.1),
+])
+def test_the_unidirectional_compression_studies_are_conservative(
+        label, n, low, high):
+    """"conservative on all 25 coupons of five studies, by up to about
+    66%". The fifth, Li (2024), is first_ply in the size-aware study."""
+    errs = [e for k, e in _errors(label).items() if not k.startswith("H-MD")]
+    assert len(errs) == n
+    assert min(errs) == pytest.approx(low, abs=1.0)
+    assert max(errs) == pytest.approx(high, abs=1.0)
+    assert ("conservative on all 25 coupons of five studies, by up to about "
+            "66%") in FE_STRENGTH_CAVEAT
 
-    rows = ses.fe_larc05_errors_ledger("krishnappa_2024")
-    wm = [e for case, (_kd, _m, e) in rows.items() if "-WM-" in case]
-    assert len(wm) == 6
-    assert all(e > 0.5 for e in wm), wm  # every embedded case unsafe
-    assert 85.0 <= max(wm) <= 115.0, wm  # measured +99.7 %
-    assert "up to about 100%" in FE_STRENGTH_CAVEAT
-    assert "wet lay-up" in FE_STRENGTH_CAVEAT
+
+@pytest.mark.slow
+def test_the_fe_does_not_see_the_size_of_a_wrinkle():
+    """Four Li (2025) wrinkles of 20 degrees, 0.5 to 1.5 mm, measured from
+    0.63 to 1.00: the FE gives them all the same retention."""
+    rows = _ses().fe_larc05_errors()
+    same = [rows[k][0] for k in ("S-M-2", "S-M-4", "S-M-5", "S-A-2")]
+    assert max(same) - min(same) < 0.02
