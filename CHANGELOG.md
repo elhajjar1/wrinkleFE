@@ -95,6 +95,35 @@ version produced a given file.
 - Goal seek — **looks for a dip next to the lowest scan point before
   reporting `no_crossing`.** Nine points between 1 and 90 mm missed a
   knockdown of 0.55 at 2.75 mm, and the message said no defect size fails.
+- App — **a loaded case or shared link that the app cannot represent says
+  so.** Multiple wrinkles, a combined load, an adjusted
+  `kink_band_quadratic_coeff` and an amplitude above 5 mm were dropped or
+  clamped under the message "Config loaded". The sidebar now lists every
+  setting that differs from the file.
+- App — **strengths and stiffness are the laminate's, or say whose they
+  are.** The strength metric is labelled as the 0° ply's for
+  multidirectional layups, and the before/after card shows the laminate's
+  own axial modulus: it showed the ply's `E1`, 171 GPa for a
+  quasi-isotropic laminate of 65.
+- App — **cohesive toughness and strength follow the material.** They kept
+  the values of the first material chosen, or of the case loaded before.
+- App — a mesh too coarse for the wrinkle is reported, and the goal-seek
+  and morphology-comparison views show the bending warning that a single
+  run shows.
+- Structured JSON export — **no longer fails for a penetration gate,
+  multiple wrinkles, a load state or a resin-pocket material.** It raised
+  after the analysis had run, and the result was lost.
+- Shared links — every unusable link raises `PermalinkError`, and the
+  reason is shown as plain text.
+- Layups — **at most 1000 plies** in a layup string, shared link or
+  uploaded file, checked before the notation is expanded.
+
+### Privacy
+- App — **an email left at the entry page is no longer stored next to the
+  analyses.** The notice called the usage log anonymous, but the row with
+  the email carried the same session id as that visitor's runs. Emails now
+  go to a separate tab with the date only, and usage rows carry none. See
+  `docs/internal/DEPLOYMENT_STREAMLIT.md` for clearing older sheets.
 
 ### Numerical results
 - No validation-ledger prediction changes (85 cases, compared at full

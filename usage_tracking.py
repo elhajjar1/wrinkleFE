@@ -6,8 +6,12 @@ The hosted Streamlit app is public and runs on an *ephemeral* filesystem
 1. :func:`render_gate` shows a one-time acknowledgment screen (cite + star
    the repo) before the rest of the app renders, capturing an optional
    email so visitors can subscribe to release notes.
-2. :func:`log_event` appends ``signup`` / ``run`` rows to a Google Sheet so
-   the maintainer can see who is using the tool and what they analyse.
+2. :func:`log_event` appends anonymous ``signup`` / ``run`` rows to a Google
+   Sheet so the maintainer can see how the tool is used.
+   :func:`log_email` writes an email, if one is given, to a separate
+   ``emails`` tab with the date only. Nothing stored connects an address to
+   the analyses run: the usage rows carry a random session id and no email,
+   the email rows no session id and no time of day.
 
 Both are deliberately **fail-soft**: if ``gspread`` / ``google-auth`` are
 not installed, or no ``gcp_service_account`` secret is configured (e.g. a
@@ -49,6 +53,9 @@ _SCOPES = (
 
 REPO_URL = "https://github.com/elhajjar1/wrinkleFE"
 
+
+#: Tab of the usage spreadsheet that holds the emails.
+_EMAIL_TAB = "emails"
 
 _DISABLE_ENV = "WRINKLEFE_DISABLE_GATE"
 
@@ -139,15 +146,41 @@ def _worksheet() -> Any:
     return ws
 
 
-def log_event(event: str, *, email: str = "", props: dict[str, Any] | None = None) -> None:
+def log_email(email: str) -> None:
+    """Store an email on the ``emails`` tab, unconnected to any usage row.
+
+    The usage log's ``email`` column used to hold it, on a row with the same
+    session id as that visitor's analyses, while the gate called the log
+    anonymous. Silent no-op without an address or a configured sheet.
+    """
+    email = email.strip()
+    ws = _worksheet() if email else None
+    if ws is None:
+        return
+    try:
+        book = ws.spreadsheet
+        titles = [sheet.title for sheet in book.worksheets()]
+        if _EMAIL_TAB in titles:
+            tab = book.worksheet(_EMAIL_TAB)
+        else:
+            tab = book.add_worksheet(title=_EMAIL_TAB, rows=100, cols=2)
+            tab.append_row(["date_utc", "email"], value_input_option="RAW")
+        tab.append_row(
+            [datetime.now(timezone.utc).date().isoformat(), email],
+            value_input_option="RAW",
+        )
+    except Exception:
+        # Never let a logging failure surface to the visitor.
+        pass
+
+
+def log_event(event: str, *, props: dict[str, Any] | None = None) -> None:
     """Append one row to the usage sheet. Silent no-op if logging is unconfigured.
 
     Parameters
     ----------
     event:
         Short event kind, e.g. ``"signup"`` or ``"run"``.
-    email:
-        Optional email captured at the gate (blank for anonymous events).
     props:
         JSON-serialisable extra context (material, layup size, morphology…).
     """
@@ -159,7 +192,7 @@ def log_event(event: str, *, email: str = "", props: dict[str, Any] | None = Non
             [
                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 event,
-                email or "",
+                "",  # the "email" column of sheets made before 1.5.1
                 _session_id(),
                 json.dumps(props or {}, default=str),
             ],
@@ -216,14 +249,17 @@ If WrinkleFE supports your analysis or reporting, please:
         "I'll acknowledge WrinkleFE in work that uses it."
     )
     st.caption(
-        "We keep an anonymous usage log (and your email, if you provide one) "
-        "to understand how the tool is used and improve it. Nothing else is "
-        "collected, and you can use the tool without entering an email."
+        "We keep an anonymous usage log (when the tool was used, and settings "
+        "such as morphology, loading and number of plies, but not your full "
+        "inputs or results) to understand how it is used and improve it. An "
+        "email, if you give one, is stored separately and is not linked to "
+        "your analyses. You can use the tool without entering one."
     )
 
     if st.button("Enter the app →", type="primary", disabled=not agree):
         st.session_state["_wf_acknowledged"] = True
-        log_event("signup", email=email.strip())
+        log_event("signup")
+        log_email(email)
         st.rerun()
 
     # Block the rest of app.py until the visitor acknowledges.

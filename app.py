@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import math
+import re
 import sys
 import tempfile
 from collections.abc import Callable, MutableMapping, Sequence
@@ -48,10 +49,14 @@ from wrinklefe.core.eccentricity import (  # noqa: E402
     ONE_SIDED_TROUGH_ADVICE,
     bending_caveat,
 )
-from wrinklefe.core.layup import parse_layup  # noqa: E402
+from wrinklefe.core.laminate import Laminate  # noqa: E402
+from wrinklefe.core.layup import check_ply_count, parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
-from wrinklefe.core.mesh import mesh_shear_diagnostics  # noqa: E402
+from wrinklefe.core.mesh import (  # noqa: E402
+    mesh_resolution_warning,
+    mesh_shear_diagnostics,
+)
 from wrinklefe.core.morphology import (  # noqa: E402
     WrinkleConfiguration,
     tool_flat_amplitude_bounds,
@@ -374,6 +379,7 @@ def reset_inputs() -> None:
         # result above.
         "morph_comparison", "morph_comparison_payload",
         "morph_comparison_failures",
+        "_config_not_loaded", "_config_to_check", "_czm_material_seed",
         _RUN_CACHE_KEY,
     ):
         st.session_state.pop(run_key, None)
@@ -421,6 +427,21 @@ def _angles_to_layup_str(angles: list[float]) -> str:
     return ", ".join(f"{float(a):g}" for a in angles)
 
 
+def _follow_material(
+    state: MutableMapping[str, Any], seeds: dict[str, float]
+) -> None:
+    """Reset the interface properties when the material changes.
+
+    Streamlit ignores a widget's default once the widget has a value, so
+    the toughnesses and strengths kept those of the first material chosen.
+    A loaded case keeps its own: loading clears the remembered seeds.
+    """
+    previous = state.get("_czm_material_seed")
+    if previous is not None and previous != seeds:
+        state.update(seeds)
+    state["_czm_material_seed"] = dict(seeds)
+
+
 def _seed_material_state(
     material: OrthotropicMaterial | None,
     state: MutableMapping[str, Any],
@@ -450,11 +471,18 @@ def _seed_material_state(
             pass
     # Custom (or a tweaked preset): drive the custom editor.
     state["sb_material"] = CUSTOM_MATERIAL_LABEL
-    state["sb_custom_name"] = material.name
+    state["sb_custom_name"] = _plain_name(material.name)
     for fkey, _label, _fmt in (
         CUSTOM_MAT_ELASTIC_FIELDS + CUSTOM_MAT_STRENGTH_FIELDS
     ):
         state[f"custom_{fkey}"] = float(getattr(material, fkey))
+
+
+#: Interface properties that default to the material's, by config field.
+_CZM_FROM_MATERIAL = {
+    "czm_GIc": "GIc", "czm_GIIc": "GIIc",
+    "czm_sigma_max": "sigma_max", "czm_tau_max": "tau_max",
+}
 
 
 def _seed_state_from_config(
@@ -514,14 +542,13 @@ def _seed_state_from_config(
     state["sb_enable_czm"] = bool(cfg.enable_czm)
     if isinstance(cfg.czm_interfaces, str):
         state["sb_czm_interfaces"] = cfg.czm_interfaces
-    if cfg.czm_GIc is not None:
-        state["sb_czm_GIc"] = float(cfg.czm_GIc)
-    if cfg.czm_GIIc is not None:
-        state["sb_czm_GIIc"] = float(cfg.czm_GIIc)
-    if cfg.czm_sigma_max is not None:
-        state["sb_czm_sigma_max"] = float(cfg.czm_sigma_max)
-    if cfg.czm_tau_max is not None:
-        state["sb_czm_tau_max"] = float(cfg.czm_tau_max)
+    for name in _CZM_FROM_MATERIAL:
+        value = getattr(cfg, name)
+        if value is not None:
+            state[f"sb_{name}"] = float(value)
+        else:
+            # The material's own value: do not keep the previous case's.
+            state.pop(f"sb_{name}", None)
     state["sb_czm_load_increments"] = int(
         _clamp(cfg.czm_n_load_increments, 5, 100)
     )
@@ -549,7 +576,92 @@ def _parse_uploaded_config(name: str, data: bytes | str) -> AnalysisConfig:
         raw = yaml.safe_load(text)
     else:
         raw = json.loads(text)
+    if isinstance(raw, dict) and isinstance(raw.get("angles"), list):
+        check_ply_count(len(raw["angles"]))
     return AnalysisConfig.from_dict(raw)
+
+
+#: Settings that do nothing unless another one switches them on.
+_INERT_UNLESS: tuple[tuple[str, Any, tuple[str, ...]], ...] = (
+    ("enable_czm", True, ("czm_",)),
+    ("enable_resin_pocket", True, ("resin_pocket_",)),
+    ("enable_surface_resin_pockets", True, ("surface_",)),
+    ("enable_progressive_damage", True, ("progressive_",)),
+    ("solver", "iterative", ("iterative_", "ilu_", "preconditioner")),
+)
+#: Fields that change nothing the app shows.
+_NOT_COMPARED = frozenset({"config_version", "verbose"})
+
+
+def _same_setting(a: Any, b: Any) -> bool:
+    """Equal, to the rounding a trip through the widgets introduces."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(
+            _same_setting(a[k], b[k]) for k in a
+        )
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(
+            _same_setting(x, y) for x, y in zip(a, b, strict=True)
+        )
+    if (
+        isinstance(a, (int, float)) and isinstance(b, (int, float))
+        and not isinstance(a, bool) and not isinstance(b, bool)
+    ):
+        return math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-12)
+    return bool(a == b)
+
+
+def _settings_not_loaded(
+    loaded: AnalysisConfig, effective: AnalysisConfig | None
+) -> list[str]:
+    """What the sidebar could not take from a loaded case, one line each.
+
+    Compares the loaded configuration with the one the seeded sidebar
+    describes. The app has no control for some settings (multiple wrinkles,
+    a combined load, ...) and limits the range of others, and it used to
+    drop or clamp them and still say that the case had been opened.
+    """
+    if effective is None:
+        return ["the app cannot run this combination of inputs"]
+    theirs, ours = loaded.to_dict(), effective.to_dict()
+    for name, attribute in _CZM_FROM_MATERIAL.items():
+        if theirs[name] is None:
+            theirs[name] = getattr(loaded.material, attribute)
+
+    def inert(name: str) -> bool:
+        return any(
+            name.startswith(prefixes)
+            and theirs.get(switch) != on and ours.get(switch) != on
+            for switch, on, prefixes in _INERT_UNLESS
+        )
+
+    def shown(value: Any) -> str:
+        text = json.dumps(value, default=str)
+        return text if len(text) <= 60 else text[:57] + "..."
+
+    lines = []
+    for name, value in theirs.items():
+        if name in _NOT_COMPARED or inert(name):
+            continue
+        if _same_setting(value, ours.get(name)):
+            continue
+        if name == "material" and isinstance(value, dict):
+            lines.append("material: some properties differ")
+            continue
+        lines.append(
+            f"{name}: {shown(value)} in the file, "
+            f"{shown(ours.get(name))} here"
+        )
+    return lines
+
+
+def _plain_name(name: str) -> str:
+    """A name from a file or link, without Markdown or HTML characters.
+
+    It is shown in Markdown later on, where a link's author could
+    otherwise place their own links and images.
+    """
+    return re.sub(r"[^\w .,/+%-]", "", name)[:80].strip() or "custom"
 
 
 def _app_base_url() -> str:
@@ -1183,7 +1295,9 @@ def _render_sidebar() -> SidebarInputs:
                 "copied, or made by a newer version of WrinkleFE — ask the sender "
                 "for the link again."
             )
-            st.caption(f"Details: {_permalink_error}")
+            # Plain text: the reason quotes the link, whose author could
+            # otherwise put links and images of their own on this page.
+            st.text(f"Details: {_permalink_error[:300]}")
         _permalink_applied = False
         if _permalink_cfg is not None:
             st.session_state.setdefault("_pending_config", _permalink_cfg)
@@ -1200,9 +1314,13 @@ def _render_sidebar() -> SidebarInputs:
             )
             # Drop any prior run so the Analyze tab doesn't show stale results
             # under the freshly-loaded inputs (issue #374 semantics).
-            for _run_key in ("results", "cfg_payload"):
+            for _run_key in ("results", "cfg_payload", "_config_not_loaded"):
                 st.session_state.pop(_run_key, None)
             st.session_state["_config_loaded_toast"] = True
+            # Compared with the seeded sidebar at the end of this run.
+            st.session_state["_config_to_check"] = _pending_config
+            # Keep the loaded interface toughnesses: see _follow_material.
+            st.session_state.pop("_czm_material_seed", None)
 
         if _permalink_applied:
             # The generic "Config loaded" success lives in the bottom block,
@@ -1215,6 +1333,14 @@ def _render_sidebar() -> SidebarInputs:
             )
         for _permalink_warning in _permalink_warnings:
             st.warning(_permalink_warning)
+        _not_loaded = st.session_state.get("_config_not_loaded")
+        if _not_loaded:
+            st.error(
+                "**This is not the case you opened.** The app could not take "
+                "these settings from it, so its results will differ. Run it "
+                "with the Python package or the command line instead."
+            )
+            st.text("\n".join(_not_loaded))
 
         # Same mechanism for "Apply this limit to the sidebar" (issue #280): the
         # Analyze tab stages ``(parameter, value)`` and reruns, and the geometry
@@ -1979,6 +2105,15 @@ def _render_sidebar() -> SidebarInputs:
                 _giic_seed = float(_mat_seed.GIIc) if _mat_seed.GIIc is not None else 0.80
                 _sigma_seed = float(_mat_seed.sigma_max)
                 _tau_seed = float(_mat_seed.tau_max)
+                _follow_material(
+                    cast("MutableMapping[str, Any]", st.session_state),
+                    {
+                        "sb_czm_GIc": _gic_seed,
+                        "sb_czm_GIIc": _giic_seed,
+                        "sb_czm_sigma_max": _sigma_seed,
+                        "sb_czm_tau_max": _tau_seed,
+                    },
+                )
 
                 if enable_czm:
                     czm_GIc = st.number_input(
@@ -2182,8 +2317,9 @@ def _render_sidebar() -> SidebarInputs:
                 horizontal=True,
                 help=(
                     "A knockdown factor (residual fraction of pristine "
-                    "strength) or an absolute allowable in MPa. Both drive the "
-                    "same search; the MPa form root-finds on strength directly."
+                    "strength) or an absolute allowable in MPa. The MPa form "
+                    "is for unidirectional layups only: the model's MPa value "
+                    "is the strength of a 0° ply."
                 ),
             )
             _gs_strength_mode = gs_target_mode == GS_TARGET_STRENGTH
@@ -2780,6 +2916,10 @@ def _run_analysis(
             result.analytical_modulus_knockdown
         ),
         "analytical_strength_MPa": float(result.analytical_strength_MPa),
+        "analytical_strength_basis": result.analytical_strength_basis,
+        "mesh_warning": mesh_resolution_warning(
+            cfg.nx, cfg.domain_length, [cfg.wavelength]
+        ) if fe is not None and cfg.amplitude > 0.0 else None,
         "damage_index": float(result.damage_index),
         "load_path_eccentricity_ratio": float(
             result.load_path_eccentricity_ratio
@@ -3322,6 +3462,9 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
             ),
             "critical_mode": _comparison_report(fe).get("critical_mode"),
             "analytical_only": fe is None,
+            "strength_basis": res.get(
+                "analytical_strength_basis", "laminate"),
+            "bending_dominated": bool(res.get("bending_dominated")),
         })
     return rows
 
@@ -3351,6 +3494,7 @@ def _comparison_csv(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
         "morphology", "knockdown", "strength_MPa", "max_angle_deg",
         "morphology_factor", "damage_index", "max_FI",
         "critical_criterion", "critical_mode", "analytical_only",
+        "strength_basis", "bending_dominated",
         *provenance,
     ]
     buf = io.StringIO()
@@ -3578,6 +3722,17 @@ def _render_morphology_comparison(
         )
     )
 
+    # The same warning a single run shows (issue #439).
+    _bending = [r["morphology"] for r in rows if r.get("bending_dominated")]
+    if _bending:
+        st.warning(
+            "**Bending-dominated wrinkle** for "
+            + ", ".join(f"`{m}`" for m in _bending)
+            + ": the wrinkle shifts the load path enough that the section "
+            "bends as well as kinks, so these knockdowns are outside the "
+            "validated range. Run the morphology on its own for details."
+        )
+
     # Spread first: it is the answer to the question the view exists for.
     _kds = [r["knockdown"] for r in rows]
     _lo = min(rows, key=lambda r: r["knockdown"])
@@ -3605,7 +3760,11 @@ def _render_morphology_comparison(
             {
                 "morphology": r["morphology"],
                 "knockdown": round(r["knockdown"], 4),
-                "strength (MPa)": round(r["strength_MPa"], 1),
+                (
+                    "strength (MPa)"
+                    if r.get("strength_basis", "laminate") == "laminate"
+                    else "0° ply strength (MPa)"
+                ): round(r["strength_MPa"], 1),
                 "θ_max (deg)": round(r["max_angle_deg"], 2),
                 "morphology factor": round(r["morphology_factor"], 4),
                 "damage index D": round(r["damage_index"], 4),
@@ -3631,6 +3790,26 @@ def _render_morphology_comparison(
                 "repeated on each row so a row still identifies its run "
                 "once copied out of context."
             ),
+        )
+
+
+def _warn_about_limit(result: CriticalValueResult) -> None:
+    """Show the validity warnings of the case the limit describes.
+
+    A single run shows them; the limit, which people quote, did not.
+    """
+    if result.critical_config is None:
+        return
+    limit = WrinkleAnalysis(result.critical_config).run(analytical_only=True)
+    if limit.bending_dominated:
+        st.warning(
+            "**Bending-dominated wrinkle at this limit:** "
+            f"{bending_caveat(True, limit.bending_bound_applied)}"
+        )
+    if limit.process_out_of_scope:
+        st.warning(
+            "**Manufacturing process outside the validated scope:** "
+            f"{limit.process_scope_caveat}"
         )
 
 
@@ -3697,6 +3876,7 @@ def _render_goalseek_result(
             f"{'—' if _root is None else format(_root, '.6g')}{unit}; the "
             f"conservative value is the one to quote."
         )
+        _warn_about_limit(result)
     elif result.status == "no_crossing":
         st.warning(result.message, icon="ℹ️")
         st.caption(
@@ -3733,7 +3913,10 @@ def _render_goalseek_result(
                         result.parameter: ev.value,
                         result.objective_name: ev.objective,
                         "knockdown": ev.knockdown,
-                        "strength (MPa)": ev.strength_MPa,
+                        **(
+                            {"strength (MPa)": ev.strength_MPa}
+                            if result.target_is_strength else {}
+                        ),
                         "residual": ev.residual,
                         "phase": ev.phase,
                         "runtime (s)": round(ev.runtime_s, 4),
@@ -4440,16 +4623,25 @@ def _before_after(results: dict, cfg: dict) -> dict:
     """Numbers for the *Before / after this wrinkle* card.
 
     Strength comes from the analytical model: the pristine strength is the
-    wrinkled strength divided by the knockdown.  Stiffness needs an FE run:
-    the wrinkled modulus is the material's E1 scaled by the FE modulus
-    retention.  A value that cannot be computed is ``None``.
+    wrinkled strength divided by the knockdown.  ``strength_basis`` says
+    whether that is the laminate's strength or a 0-degree ply's.  Stiffness
+    needs an FE run: the wrinkled modulus is the pristine laminate's axial
+    modulus (lamination theory) scaled by the FE modulus retention.  A
+    value that cannot be computed is ``None``.
     """
     knockdown = float(results.get("analytical_knockdown", 1.0))
     wrinkled_strength = float(results.get("analytical_strength_MPa", 0.0))
     material = dict(cfg.get("material_tuple", ()))
     pristine_modulus: float | None = None
-    if material.get("E1"):
-        pristine_modulus = float(material["E1"]) / 1000.0
+    angles = cfg.get("angles_tuple")
+    if material.get("E1") and angles:
+        # The material's own E1 used to be shown as the laminate's: 171 GPa
+        # for a quasi-isotropic laminate of 65.
+        pristine_modulus = Laminate.from_angles(
+            [float(a) for a in angles],
+            OrthotropicMaterial.from_dict(material),
+            ply_thickness=float(cfg.get("ply_thickness", 1.0)),
+        ).Ex / 1000.0
 
     fe = results.get("fe")
     wrinkled_modulus: float | None = None
@@ -4463,6 +4655,8 @@ def _before_after(results: dict, cfg: dict) -> dict:
             wrinkled_strength / knockdown if knockdown > 1e-6 else None
         ),
         "wrinkled_strength_MPa": wrinkled_strength,
+        "strength_basis": results.get(
+            "analytical_strength_basis", "laminate"),
         "strength_loss_pct": (1.0 - knockdown) * 100.0,
         "pristine_modulus_GPa": pristine_modulus,
         "wrinkled_modulus_GPa": wrinkled_modulus,
@@ -4525,28 +4719,34 @@ def _render_before_after(r: dict) -> None:
     stiffness_loss = card["stiffness_loss_pct"]
 
     st.subheader("Before / after this wrinkle")
+    strength_label = (
+        "Strength" if card["strength_basis"] == "laminate"
+        else "0° ply strength"
+    )
     ba_cols = st.columns(2)
     with ba_cols[0]:
         st.markdown("**Pristine baseline**")
         if card["pristine_strength_MPa"] is not None:
             st.markdown(
-                f"Strength · **{card['pristine_strength_MPa']:,.0f} MPa**"
+                f"{strength_label} · "
+                f"**{card['pristine_strength_MPa']:,.0f} MPa**"
             )
         if card["pristine_modulus_GPa"] is not None:
             st.markdown(
-                f"Stiffness (E₁) · **{card['pristine_modulus_GPa']:.1f} GPa**"
+                f"Stiffness (Eₓ) · **{card['pristine_modulus_GPa']:.1f} GPa**"
             )
     with ba_cols[1]:
         st.markdown("**Your wrinkled laminate**")
         strength_arrow = "▼" if strength_loss >= 0 else "▲"
         st.markdown(
-            f"Strength · **{card['wrinkled_strength_MPa']:,.0f} MPa**  "
+            f"{strength_label} · "
+            f"**{card['wrinkled_strength_MPa']:,.0f} MPa**  "
             f"({strength_arrow} {abs(strength_loss):.0f} %)"
         )
         if card["wrinkled_modulus_GPa"] is not None and stiffness_loss is not None:
             stiffness_arrow = "▼" if stiffness_loss >= 0 else "▲"
             st.markdown(
-                f"Stiffness (E₁) · **{card['wrinkled_modulus_GPa']:.1f} GPa**  "
+                f"Stiffness (Eₓ) · **{card['wrinkled_modulus_GPa']:.1f} GPa**  "
                 f"({stiffness_arrow} {abs(stiffness_loss):.1f} %)"
             )
         else:
@@ -4600,14 +4800,25 @@ def _render_analytical_predictions(r: dict) -> None:
             "`0.5` = half the strength lost; lower is worse."
         ),
     )
-    c3.metric(
-        "Predicted strength", f"{r['analytical_strength_MPa']:.1f} MPa",
-        help=(
-            "Closed-form failure stress estimate for the wrinkled "
-            "laminate. Compare against the allowable stress your "
-            "design needs to carry."
-        ),
-    )
+    if r.get("analytical_strength_basis", "laminate") == "laminate":
+        c3.metric(
+            "Predicted strength", f"{r['analytical_strength_MPa']:.1f} MPa",
+            help=(
+                "Closed-form failure stress estimate for the wrinkled "
+                "unidirectional laminate: the knockdown times the "
+                "material's strength along the fibres."
+            ),
+        )
+    else:
+        c3.metric(
+            "0° ply strength", f"{r['analytical_strength_MPa']:.1f} MPa",
+            help=(
+                "The knockdown times the strength of a 0° ply (Xc or Xt). "
+                "**Not the laminate's strength**, which is lower: multiply "
+                "the laminate's own pristine strength by the knockdown, and "
+                "compare that with the stress your design needs to carry."
+            ),
+        )
     c4.metric(
         "Damage index D", f"{r['damage_index']:.3f}",
         help=(
@@ -5079,6 +5290,8 @@ def _render_results(r: dict, inputs: SidebarInputs) -> None:
 
     fe = r.get("fe")
     if fe is not None:
+        if r.get("mesh_warning"):
+            st.warning(f"**Mesh too coarse for this wrinkle:** {r['mesh_warning']}")
         _render_fe_results(fe)
     else:
         st.info(
@@ -5106,6 +5319,16 @@ def _render_config_sharing(inputs: SidebarInputs) -> None:
     """The permalink and the config-file save / load, at the bottom of
     the sidebar."""
     with st.sidebar:
+        _to_check = st.session_state.pop("_config_to_check", None)
+        if _to_check is not None:
+            _not_loaded = _settings_not_loaded(
+                _to_check, _current_config(inputs)
+            )
+            if _not_loaded:
+                # Shown at the top of the sidebar, which has been drawn.
+                st.session_state["_config_not_loaded"] = _not_loaded
+                st.session_state.pop("_config_loaded_toast", None)
+                st.rerun()
         if st.session_state.pop("_config_loaded_toast", False):
             st.success("Config loaded into the sidebar.")
         with st.expander("Share this case (link)", expanded=False):
@@ -5171,7 +5394,8 @@ def _render_config_sharing(inputs: SidebarInputs) -> None:
                         _uploaded_cfg.name, _uploaded_cfg.getvalue()
                     )
                 except Exception as _exc:
-                    st.error(f"Could not load config: {_exc}")
+                    st.error("Could not load config:")
+                    st.text(str(_exc)[:500])
                 else:
                     # Stage for the top-of-sidebar seeding block, then rerun so
                     # the widgets pick up the loaded values before they render

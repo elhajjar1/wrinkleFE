@@ -1,0 +1,271 @@
+"""The public app: loaded cases, shared links, and the usage log (1.5.1).
+
+Each test failed on 1.5.0. A loaded case could lose settings without a
+word, a short link could describe 60,000 plies, a link's error text was
+rendered as Markdown, and an email was logged next to the analyses.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import sys
+import zlib
+from pathlib import Path
+
+import pytest
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+pytest.importorskip("streamlit", reason="Streamlit not installed.")
+
+import app as app_module  # noqa: E402
+import usage_tracking  # noqa: E402
+from wrinklefe.analysis import (  # noqa: E402
+    AnalysisConfig,
+    WrinkleAnalysis,
+    WrinkleSpec,
+)
+from wrinklefe.core.laminate import LoadState  # noqa: E402
+from wrinklefe.core.layup import MAX_PLIES, parse_layup  # noqa: E402
+from wrinklefe.core.material import MaterialLibrary  # noqa: E402
+from wrinklefe.io.permalink import (  # noqa: E402
+    PERMALINK_VERSION,
+    PermalinkError,
+    decode_config,
+    encode_config,
+)
+
+pytestmark = pytest.mark.viz
+
+QI8 = [0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0]
+
+
+def _open(config):
+    """The app after *config* has been loaded into its sidebar."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(_REPO_ROOT / "app.py"), default_timeout=90)
+    at.session_state["_pending_config"] = config
+    at.run()
+    assert not at.exception, [str(e.value) for e in at.exception]
+    return at
+
+
+def _pack(text: str) -> str:
+    packed = zlib.compress(text.encode(), 9)
+    return base64.urlsafe_b64encode(packed).decode().rstrip("=")
+
+
+# ----------------------------------------------------------------------
+# Loaded cases
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("config, named", [
+    (AnalysisConfig(analytical_only=True, wrinkles=[
+        WrinkleSpec(amplitude=0.2, wavelength=16.0, width=12.0,
+                    ply_interface=11)]), "wrinkles: "),
+    (AnalysisConfig(amplitude=6.0, wavelength=80.0, width=60.0,
+                    analytical_only=True), "amplitude: 6.0 in the file, 5.0"),
+    (AnalysisConfig(kink_band_quadratic_coeff=2.0, analytical_only=True),
+     "kink_band_quadratic_coeff: 2.0"),
+    (AnalysisConfig(load_state=LoadState(Nx=-300.0, Ny=20.0)),
+     "load_state: "),
+])
+def test_a_setting_the_app_cannot_take_is_named(config, named):
+    at = _open(config)
+    assert any("not the case you opened" in e.value for e in at.error)
+    assert named in " ".join(t.value for t in at.text)
+    assert not any("Config loaded" in s.value for s in at.success)
+    # It stays while the visitor works with the case, until a reset.
+    at.run()
+    assert any("not the case you opened" in e.value for e in at.error)
+
+
+@pytest.mark.parametrize("config", [
+    AnalysisConfig(analytical_only=True),
+    AnalysisConfig(angles=QI8, morphology="graded", decay_floor=0.2,
+                   loading="tension", analytical_only=True),
+    AnalysisConfig(angles=[0.0] * 8, amplitude=0.12, wavelength=17.3,
+                   width=11.0, delta_T=-150.0, nx=16),
+    AnalysisConfig(angles=QI8, amplitude=0.1, enable_czm=True, nx=16),
+    AnalysisConfig(morphology="tool_flat", amplitude=0.2),
+    AnalysisConfig(material=MaterialLibrary().get("T300_914")
+                   if "T300_914" in MaterialLibrary().list_names()
+                   else None, analytical_only=True),
+])
+def test_a_case_the_app_can_take_raises_no_alarm(config):
+    at = _open(config)
+    assert "_config_not_loaded" not in at.session_state, (
+        at.session_state["_config_not_loaded"])
+
+
+def test_the_interface_properties_follow_the_material():
+    state: dict = {}
+    first = {"sb_czm_GIc": 0.28, "sb_czm_GIIc": 0.79}
+    second = {"sb_czm_GIc": 0.10, "sb_czm_GIIc": 0.40}
+    app_module._follow_material(state, first)
+    assert "sb_czm_GIc" not in state  # the widget default applies
+    state["sb_czm_GIc"] = 0.5
+    app_module._follow_material(state, first)
+    assert state["sb_czm_GIc"] == 0.5  # the user's edit survives a rerun
+    app_module._follow_material(state, second)
+    assert state["sb_czm_GIc"] == 0.10
+
+
+# ----------------------------------------------------------------------
+# Links and layups
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "[0_300/90_300]_100", "[0]_99999999999", "0_1001", "[0_501]s",
+    ", ".join(["0"] * 1001),
+])
+def test_a_layup_is_refused_before_it_is_expanded(text):
+    with pytest.raises(ValueError, match="more than 1000 plies"):
+        parse_layup(text)
+
+
+def test_the_largest_layup_is_accepted():
+    assert len(parse_layup(f"[0]_{MAX_PLIES}")) == MAX_PLIES
+    assert len(parse_layup(f"[0_{MAX_PLIES // 2}]s")) == MAX_PLIES
+
+
+def test_a_short_link_cannot_describe_a_huge_laminate():
+    payload = encode_config(AnalysisConfig(angles=[0.0] * 60_000))
+    assert len(payload) < 1000
+    with pytest.raises(PermalinkError, match="more than 1000 plies"):
+        decode_config(payload)
+    with pytest.raises(ValueError, match="more than 1000 plies"):
+        app_module._parse_uploaded_config(
+            "case.json", json.dumps({"angles": [0.0] * 1001}))
+
+
+@pytest.mark.parametrize("payload", [
+    _pack("[" * 100_000),
+    _pack(json.dumps({"v": PERMALINK_VERSION, "cfg": {"material": 5}})),
+    _pack(json.dumps({"v": PERMALINK_VERSION, "cfg": {"wrinkles": [3]}})),
+    _pack(json.dumps({"v": PERMALINK_VERSION, "cfg": {"load_state": "x"}})),
+    _pack(json.dumps({"v": PERMALINK_VERSION, "cfg": {"nx": 1e400}})),
+])
+def test_every_bad_link_is_a_permalink_error(payload):
+    with pytest.raises(PermalinkError):
+        decode_config(payload)
+
+
+def test_a_link_cannot_put_markdown_on_the_page(monkeypatch):
+    hostile = "![x](https://example.com/a.png) [click](https://example.com)"
+    payload = _pack(json.dumps(
+        {"v": PERMALINK_VERSION, "cfg": {"morphology": hostile}}))
+    _config, _warnings, error = app_module._consume_permalink(
+        {app_module.PERMALINK_PARAM: payload}, {})
+    assert hostile in error  # why the message may not be rendered
+    source = (_REPO_ROOT / "app.py").read_text(encoding="utf-8")
+    uses = [line.strip() for line in source.splitlines()
+            if "{_permalink_error" in line]
+    assert uses and all(line.startswith("st.text(") for line in uses)
+
+
+def test_a_material_name_cannot_carry_markdown():
+    assert app_module._plain_name("IM7_8552 (55 %)") == "IM7_8552 55 %"
+    assert app_module._plain_name("[x](https://e.com)<b>") == "xhttps//e.comb"
+    assert app_module._plain_name("](") == "custom"
+
+
+# ----------------------------------------------------------------------
+# What the results call things
+# ----------------------------------------------------------------------
+
+def test_the_card_shows_the_laminates_own_stiffness():
+    """It showed the 0-degree ply's E1, 171 GPa, for a QI laminate."""
+    from wrinklefe.core.laminate import Laminate
+
+    material = MaterialLibrary().get("IM7_8552")
+    card = app_module._before_after(
+        {"analytical_knockdown": 0.8, "analytical_strength_MPa": 960.0,
+         "analytical_strength_basis": "0-degree ply",
+         "fe": {"modulus_retention": 0.9}},
+        {"material_tuple": tuple(material.to_dict().items()),
+         "angles_tuple": tuple(QI8), "ply_thickness": 0.183},
+    )
+    expected = Laminate.from_angles(QI8, material, 0.183).Ex / 1000.0
+    assert card["pristine_modulus_GPa"] == pytest.approx(expected)
+    assert card["wrinkled_modulus_GPa"] == pytest.approx(0.9 * expected)
+    assert card["strength_basis"] == "0-degree ply"
+
+
+@pytest.mark.parametrize("layup, label", [
+    ("[0]_8", "Predicted strength"), ("[0/45/-45/90]s", "0° ply strength"),
+])
+def test_the_strength_metric_says_whose_it_is(layup, label):
+    at = _open(AnalysisConfig(angles=parse_layup(layup), analytical_only=True))
+    next(b for b in at.button if "Run analysis" in b.label).click()
+    at.run()
+    assert not at.exception
+    assert label in {m.label for m in at.metric}
+
+
+def test_a_structured_export_of_any_configuration():
+    """It crashed after the run for a gate, wrinkles or a load state."""
+    from wrinklefe.core.penetration_gate import GATE_LI2024_MOULDED
+    from wrinklefe.io.results import results_to_dict
+
+    for fields in (
+        dict(angles=[0.0] * 12, morphology="uniform",
+             penetration_gate=GATE_LI2024_MOULDED),
+        dict(wrinkles=[WrinkleSpec(amplitude=0.2, wavelength=16.0,
+                                   width=12.0, ply_interface=11)]),
+        dict(resin_pocket_material=MaterialLibrary().get("EPOXY_S6C10")),
+    ):
+        result = WrinkleAnalysis(
+            AnalysisConfig(analytical_only=True, **fields)).run()
+        document = json.loads(json.dumps(results_to_dict(result)))
+        assert document["config"]["analytical_only"] is True
+
+
+# ----------------------------------------------------------------------
+# Usage log
+# ----------------------------------------------------------------------
+
+class _Tab:
+    def __init__(self, title, book):
+        self.title, self.spreadsheet, self.rows = title, book, []
+
+    def append_row(self, row, value_input_option=None):
+        self.rows.append(list(row))
+
+
+class _Book:
+    def __init__(self):
+        self.tabs = [_Tab("Sheet1", self)]
+
+    def worksheets(self):
+        return list(self.tabs)
+
+    def worksheet(self, title):
+        return next(t for t in self.tabs if t.title == title)
+
+    def add_worksheet(self, title, rows, cols):
+        self.tabs.append(_Tab(title, self))
+        return self.tabs[-1]
+
+
+def test_an_email_is_not_linked_to_the_analyses(monkeypatch):
+    book = _Book()
+    monkeypatch.setattr(usage_tracking, "_worksheet", lambda: book.tabs[0])
+    usage_tracking.log_event("signup")
+    usage_tracking.log_email("  someone@example.com ")
+    usage_tracking.log_email("other@example.com")
+    usage_tracking.log_email("   ")
+    usage_tracking.log_event("run", props={"morphology": "stack"})
+
+    usage, emails = book.tabs
+    assert "example.com" not in json.dumps(usage.rows)
+    session = usage.rows[0][3]
+    assert session and session not in json.dumps(emails.rows)
+    assert [row[1] for row in emails.rows] == [
+        "email", "someone@example.com", "other@example.com"]
+    # The date only: a time of day would match the signup row's.
+    assert all(len(row[0]) == 10 for row in emails.rows[1:])

@@ -79,6 +79,7 @@ from functools import lru_cache
 from typing import Any
 
 from wrinklefe.analysis import AnalysisConfig
+from wrinklefe.core.layup import check_ply_count
 
 logger = logging.getLogger(__name__)
 
@@ -270,6 +271,10 @@ def decode_config(payload: str) -> DecodedPermalink:
         raise PermalinkError(
             f"permalink payload does not contain JSON: {exc}"
         ) from exc
+    except RecursionError as exc:
+        raise PermalinkError(
+            "permalink payload is nested too deeply."
+        ) from exc
 
     if not isinstance(envelope, dict):
         raise PermalinkError(
@@ -311,8 +316,14 @@ def decode_config(payload: str) -> DecodedPermalink:
 
     merged = {**baseline, **delta}
     try:
+        for name in ("angles", "wrinkles"):
+            if isinstance(merged.get(name), list):
+                check_ply_count(len(merged[name]))
         config = AnalysisConfig.from_dict(merged)
-    except (ValueError, TypeError, KeyError) as exc:
+    except (
+        ValueError, TypeError, LookupError, AttributeError,
+        ArithmeticError, RuntimeError,
+    ) as exc:
         raise PermalinkError(f"permalink does not describe a valid config: {exc}") from exc
 
     return DecodedPermalink(config=config, warnings=tuple(warnings))

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -772,6 +773,32 @@ class MeshData:
 # WrinkleMesh — mesh generator
 # ---------------------------------------------------------------------------
 
+def mesh_resolution_warning(
+    nx: int, length: float, wavelengths: Sequence[float]
+) -> str | None:
+    """Warn when *nx* elements over *length* under-sample a wavelength.
+
+    ``None`` when every wavelength spans at least
+    :data:`MESH_RESOLUTION_WARN_RATIO` elements. See
+    ``WrinkleMesh._wrinkle_resolution_warning`` (issue #306).
+    """
+    dx = length / nx
+    lam_min = min(wavelengths)  # shortest wavelength -> worst sampling
+    elems_per_wave = lam_min / dx
+    if elems_per_wave >= MESH_RESOLUTION_WARN_RATIO:
+        return None
+    nx_needed = int(math.ceil(MESH_RESOLUTION_WARN_RATIO * length / lam_min))
+    return (
+        f"Wrinkle wavelength {lam_min:.3g} mm is sampled by only "
+        f"{elems_per_wave:.1f} elements/wavelength (element dx="
+        f"{dx:.3g} mm), below the recommended "
+        f"{MESH_RESOLUTION_WARN_RATIO:.0f}: the hex mesh cannot represent "
+        f"the wrinkle and the result may be aliasing noise. Increase nx "
+        f"to >= {nx_needed} (or shorten domain_length), or run a "
+        f"convergence study (`wrinklefe converge`)."
+    )
+
+
 class WrinkleMesh:
     """Generate a structured hexahedral mesh for a wrinkled composite laminate.
 
@@ -938,21 +965,7 @@ class WrinkleMesh:
                 wavelengths.append(lam)
         if not wavelengths:
             return None
-        dx = self.Lx / self.nx
-        lam_min = min(wavelengths)  # shortest wavelength -> worst sampling
-        elems_per_wave = lam_min / dx
-        if elems_per_wave >= MESH_RESOLUTION_WARN_RATIO:
-            return None
-        nx_needed = int(math.ceil(MESH_RESOLUTION_WARN_RATIO * self.Lx / lam_min))
-        return (
-            f"Wrinkle wavelength {lam_min:.3g} mm is sampled by only "
-            f"{elems_per_wave:.1f} elements/wavelength (element dx="
-            f"{dx:.3g} mm), below the recommended "
-            f"{MESH_RESOLUTION_WARN_RATIO:.0f}: the hex mesh cannot represent "
-            f"the wrinkle and the result may be aliasing noise. Increase nx "
-            f"to >= {nx_needed} (or shorten domain_length), or run a "
-            f"convergence study (`wrinklefe converge`)."
-        )
+        return mesh_resolution_warning(self.nx, self.Lx, wavelengths)
 
     def _augment_inversion_error(
         self, err: MeshValidationError
