@@ -33,6 +33,7 @@ from wrinklefe.analysis._results import (
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.failure.evaluator import FailureEvaluator
+from wrinklefe.failure.larc05 import UNCONSTRAINED
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.results import FieldResults
 from wrinklefe.solver.static import StaticSolver
@@ -62,7 +63,7 @@ class _EvaluationMixin(_MeshZonesMixin):
         mesh: MeshData,
     ) -> None:
         """Evaluate failure criteria on the FE stress field."""
-        evaluator, materials, eval_ply_ids, elem_fiber_angles = (
+        evaluator, materials, eval_ply_ids, contexts = (
             self._failure_eval_inputs(laminate, mesh)
         )
 
@@ -71,13 +72,14 @@ class _EvaluationMixin(_MeshZonesMixin):
             field_results.stress_local,
             materials,
             eval_ply_ids,
-            fiber_angles=elem_fiber_angles,
+            contexts=contexts,
         )
         results.failure_indices = fi_fields
         results.failure_modes = mode_fields
         results.fe_failure_report = _fe_failure_report(
             evaluator, field_results.stress_local, materials, eval_ply_ids,
             mesh.ply_ids, laminate.n_plies, fi_fields, mode_fields,
+            contexts,
         )
 
         # Laminate-level (CLT) evaluation of the pristine laminate at the
@@ -88,11 +90,13 @@ class _EvaluationMixin(_MeshZonesMixin):
         self,
         laminate: Laminate,
         mesh: MeshData,
-    ) -> tuple[FailureEvaluator, list, np.ndarray, np.ndarray | None]:
+    ) -> tuple[FailureEvaluator, list, np.ndarray, list[dict]]:
         """Resolve the per-element inputs the failure criteria need.
 
-        Returns ``(evaluator, materials, eval_ply_ids, fiber_angles)``,
-        where ``fiber_angles`` is always ``None``: see below.
+        Returns ``(evaluator, materials, eval_ply_ids, contexts)``, with
+        one context per material: the thickness and position of the ply
+        (:meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`), or
+        :data:`~wrinklefe.failure.larc05.UNCONSTRAINED` for pocket resin.
         Shared by :meth:`_evaluate_failure` and the proportional
         load-factor search (issue #275) so both evaluate the field
         through exactly the same material routing and misalignment
@@ -103,6 +107,7 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         # Build material list for each ply
         materials = [ply.material for ply in laminate.plies]
+        contexts = laminate.in_situ_contexts()
 
         # No per-element misalignment is passed to LaRC05. The FE local
         # stress is already in the wrinkled fibre frame (the static solver
@@ -110,7 +115,6 @@ class _EvaluationMixin(_MeshZonesMixin):
         # wrinkle reaches the kinking check as tau_13 and its kink-plane
         # search finds it. Passing the angle again rotated already-rotated
         # stresses a second time, in the wrong (in-plane) plane.
-        elem_fiber_angles: np.ndarray | None = None
 
         # Resin-pocket zone (Li et al. 2024/2025): route lens elements to
         # their pocket material (graded blend, or the binary resin card)
@@ -124,17 +128,19 @@ class _EvaluationMixin(_MeshZonesMixin):
             base = len(materials)
             mat_index = {e: base + i for i, (e, _m) in enumerate(extra)}
             materials = [*materials, *(m for _e, m in extra)]
+            contexts = [*contexts, *([UNCONSTRAINED] * len(extra))]
             eval_ply_ids = eval_ply_ids.copy()
             for e, idx in mat_index.items():
                 eval_ply_ids[e] = idx
         elif mesh.resin_mask is not None and mesh.resin_material is not None:
             resin_idx = len(materials)
             materials = [*materials, mesh.resin_material]
+            contexts = [*contexts, UNCONSTRAINED]
             eval_ply_ids = np.where(
                 mesh.resin_mask, resin_idx, mesh.ply_ids
             )
 
-        return evaluator, materials, eval_ply_ids, elem_fiber_angles
+        return evaluator, materials, eval_ply_ids, contexts
 
     def _clt_load_state(self, laminate: Laminate) -> LoadState:
         """The applied load as a CLT :class:`LoadState`.
@@ -233,20 +239,20 @@ class _EvaluationMixin(_MeshZonesMixin):
         if wrinkled_mesh is None:
             return
 
-        w_eval, w_mats, w_ids, w_angles = self._failure_eval_inputs(
+        w_eval, w_mats, w_ids, w_contexts = self._failure_eval_inputs(
             laminate, wrinkled_mesh,
         )
         p_eval = FailureEvaluator.default_criteria()
         p_mats = [ply.material for ply in laminate.plies]
 
-        def _max_fi(evaluator, mesh, stress, materials, ply_ids, angles):
+        def _max_fi(evaluator, mesh, stress, materials, ply_ids, contexts):
             residual = self._residual_stress(mesh, laminate)
 
             def at(lam: float) -> float:
                 fields, _modes = evaluator.evaluate_field(
                     lam * stress if residual is None
                     else residual + lam * (stress - residual),
-                    materials, ply_ids, fiber_angles=angles,
+                    materials, ply_ids, contexts=contexts,
                 )
                 best = 0.0
                 for arr in fields.values():
@@ -258,11 +264,11 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         results.load_state_factor = _proportional_load_factor(
             _max_fi(w_eval, wrinkled_mesh, results.field_results.stress_local,
-                    w_mats, w_ids, w_angles)
+                    w_mats, w_ids, w_contexts)
         )
         results.load_state_factor_pristine = _proportional_load_factor(
             _max_fi(p_eval, flat_mesh, flat_field.stress_local,
-                    p_mats, flat_mesh.ply_ids, None)
+                    p_mats, flat_mesh.ply_ids, laminate.in_situ_contexts())
         )
         if (
             results.load_state_factor is not None
@@ -410,12 +416,12 @@ class _EvaluationMixin(_MeshZonesMixin):
             flat_field.stress_local,
             materials,
             flat_mesh.ply_ids,
-            fiber_angles=None,  # no misalignment in pristine laminate
+            contexts=laminate.in_situ_contexts(),
         )
         results.fe_failure_report_pristine = _fe_failure_report(
             evaluator, flat_field.stress_local, materials, flat_mesh.ply_ids,
             flat_mesh.ply_ids, laminate.n_plies,
-            flat_fi_fields, flat_mode_fields,
+            flat_fi_fields, flat_mode_fields, laminate.in_situ_contexts(),
         )
 
         # Proportional load factors under a general load state (#275).

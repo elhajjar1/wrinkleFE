@@ -45,6 +45,7 @@ from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.failure.base import FailureResult
 from wrinklefe.failure.evaluator import FailureEvaluator
+from wrinklefe.failure.larc05 import UNCONSTRAINED
 from wrinklefe.failure.progressive import PlyDiscount
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.static import StaticSolver
@@ -443,11 +444,11 @@ class ProgressiveDamageSolver:
         from dataclasses import replace as _replace
 
         mesh = self.mesh
-        materials, eval_ply_ids, fiber_angles = self._effective_materials()
+        materials, eval_ply_ids, contexts = self._effective_materials()
         with np.errstate(invalid="ignore", divide="ignore"):
             fi_fields, mode_fields = self._evaluator.evaluate_field(
                 field.stress_local, materials, eval_ply_ids,
-                fiber_angles=fiber_angles,
+                contexts=contexts,
             )
         n_elem, n_gp = next(iter(fi_fields.values())).shape
         fi_stack = np.stack(list(fi_fields.values()), axis=0)
@@ -583,7 +584,7 @@ class ProgressiveDamageSolver:
         refreshes that element's cached stiffness.
         """
         mesh = self.mesh
-        materials, eval_ply_ids, fiber_angles = self._effective_materials()
+        materials, eval_ply_ids, contexts = self._effective_materials()
 
         # Degraded materials can push the LaRC05 in-situ-strength formula
         # (sqrt of a toughness/stiffness ratio) negative on already-failed
@@ -592,7 +593,7 @@ class ProgressiveDamageSolver:
         with np.errstate(invalid="ignore", divide="ignore"):
             fi_fields, mode_fields = self._evaluator.evaluate_field(
                 stress_local, materials, eval_ply_ids,
-                fiber_angles=fiber_angles,
+                contexts=contexts,
             )
         # Element-and-GP-wise worst index across all criteria, with the
         # mode label taken from whichever criterion governs.
@@ -666,33 +667,45 @@ class ProgressiveDamageSolver:
 
     def _effective_materials(
         self,
-    ) -> tuple[list[OrthotropicMaterial], np.ndarray, None]:
+    ) -> tuple[list[OrthotropicMaterial], np.ndarray, list[dict]]:
         """Build the per-element material list + ply-id index.
 
         Honours, per element, the degradation override, then the resin
         pocket, then the host ply.  Returns a deduplicated material list
         and an index array suitable for ``FailureEvaluator.evaluate_field``.
-        The third element (fibre angles) is always ``None``: the local
-        stress is already in the wrinkled fibre frame, so LaRC05 must not
-        be handed the wrinkle angle a second time (see
-        ``WrinkleAnalysis._failure_eval_inputs``).
+        The third element gives each entry's context: the thickness and
+        position of its ply, or none for pocket resin. No wrinkle angle is
+        passed: the local stress is already in the wrinkled fibre frame
+        (see ``WrinkleAnalysis._failure_eval_inputs``).
         """
         mesh = self.mesh
         n_elem = mesh.n_elements
         override = mesh.element_material_override or {}
 
+        plies = self.laminate.in_situ_contexts()
+        in_resin = np.zeros(n_elem, dtype=bool)
+        if mesh.resin_blend_materials:
+            in_resin[list(mesh.resin_blend_materials)] = True
+        elif mesh.resin_mask is not None:
+            in_resin = np.asarray(mesh.resin_mask, dtype=bool)
+
         materials: list[OrthotropicMaterial] = []
-        index_of: dict[int, int] = {}
+        contexts: list[dict] = []
+        index_of: dict[tuple[int, int], int] = {}
         eval_ply_ids = np.empty(n_elem, dtype=int)
         for e in range(n_elem):
             mat = override.get(e)
             if mat is None:
                 mat = mesh.element_material(e, self._ply_material(e))
-            key = id(mat)
+            context = (
+                UNCONSTRAINED if in_resin[e] else plies[int(mesh.ply_ids[e])]
+            )
+            key = (id(mat), id(context))
             idx = index_of.get(key)
             if idx is None:
                 idx = len(materials)
                 index_of[key] = idx
                 materials.append(mat)
+                contexts.append(context)
             eval_ply_ids[e] = idx
-        return materials, eval_ply_ids, None
+        return materials, eval_ply_ids, contexts

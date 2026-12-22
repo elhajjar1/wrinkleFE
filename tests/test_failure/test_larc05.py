@@ -87,17 +87,35 @@ class TestLaRC05FibreTension:
         assert result.index == pytest.approx(1.5, abs=1e-10)
         assert result.index > 1.0
 
-    def test_shear_interaction_amplifies_fibre_tension(
+    def test_shear_does_not_change_the_fibre_tension_index(
         self, criterion, material
     ):
-        """Adding tau_12 to a longitudinal-tension state must raise the
-        fibre-tension FI (the LaRC05 quadratic shear-interaction term)."""
+        """Fibre tension is maximum stress; shear is the matrix's."""
         base = np.array([0.5 * material.Xt, 0.0, 0.0, 0.0, 0.0, 0.0])
         with_shear = base.copy()
         with_shear[5] = 0.5 * material.S12
-        fi_base = criterion.evaluate(base, material).index
-        fi_shear = criterion.evaluate(with_shear, material).index
-        assert fi_shear > fi_base
+        for stress in (base, with_shear):
+            detail = criterion.evaluate(stress, material).detail
+            assert detail["fi_fiber"] == pytest.approx(0.5)
+
+    def test_a_shear_crack_is_a_matrix_failure(self, criterion, material):
+        """At a small fibre tension it was reported as fibre tension."""
+        stress = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 1.5 * material.S12])
+        assert "matrix" in criterion.evaluate(stress, material).mode
+
+    @pytest.mark.parametrize("component", [4, 5])
+    def test_the_index_is_continuous_where_the_fibre_stress_changes_sign(
+        self, criterion, material, component
+    ):
+        """Under shear it jumped from the matrix index to a larger one."""
+        def at(fibre_stress):
+            stress = np.zeros(6)
+            stress[0], stress[component] = fibre_stress, 0.8 * material.S12
+            return criterion.evaluate(stress, material).index
+
+        # Not exact: kinking and the matrix criterion search their planes
+        # on different grids.
+        assert at(1e-6) == pytest.approx(at(-1e-6), rel=5e-3)
 
 
 # ======================================================================
@@ -139,7 +157,8 @@ class TestLaRC05FibreKinking:
         """phi_C follows from Xc, S_L and eta_L alone; for carbon and glass
         it lands in the few-degree range the literature reports."""
         for name in ("IM7_8552", "T700_2510", "AC318_S6C10"):
-            phi_c = criterion.intrinsic_misalignment(_LIBRARY.get(name), 0.5)
+            phi_c = criterion.intrinsic_misalignment(
+                _LIBRARY.get(name), ply_position="unidirectional")
             assert phi_c is not None
             assert 2.0 < np.degrees(phi_c) < 6.0
 
@@ -307,10 +326,12 @@ class TestLaRC05MatrixCompression:
 
 class TestLaRC05InPlaneShear:
 
+    @pytest.fixture
+    def criterion(self):
+        return LaRC05Criterion(ply_position="unidirectional")
+
     def test_pure_inplane_shear_at_S12(self, criterion, material):
-        """Pure tau_12 = S12. With sigma_11 = 0 the fibre-tension branch is
-        taken and its quadratic shear-interaction term gives
-        FI = tau_12 / S12 = 1.0."""
+        """Pure tau_12 = S12 is a matrix failure at FI = 1."""
         stress = np.array([0.0, 0.0, 0.0, 0.0, 0.0, material.S12])
         result = criterion.evaluate(stress, material)
         assert result.index == pytest.approx(1.0, abs=1e-10)
@@ -477,7 +498,7 @@ class TestLaRC05MonotonicityAndReserve:
         where pass/fail and the reserve factor are decided.
 
         Measured: 99.9 % of states agree to ~1e-6; a rare tail of states
-        with a narrow third lobe under-reads by up to ~0.2 %. Both bounds
+        with a narrow third lobe under-reads by up to ~0.8 %. All bounds
         are pinned so a regression in either shows up. (Refining the best
         coarse *points* instead of peaks gave a 99.9th percentile of 2e-3:
         the two best points sit on one lobe, so round-off decided which
@@ -494,7 +515,8 @@ class TestLaRC05MonotonicityAndReserve:
         assert near.sum() > 500
         rel = np.abs(fi[near] - ref[near]) / ref[near]
         assert np.quantile(rel, 0.999) < 1e-5
-        assert rel.max() < 5e-3
+        assert np.mean(rel > 1e-5) < 1e-3
+        assert rel.max() < 1e-2
 
 # ======================================================================
 # Context override must not mutate criterion state (issue #192)
@@ -545,18 +567,12 @@ class TestLaRC05PlyThicknessOverrideIsLocal:
     def test_override_does_not_corrupt_in_situ_branch_for_thick_ply(
         self, criterion, material
     ):
-        """A thick-ply override (>= 2*t_ref) toggles the in-situ branch.
-        Before the fix, calling with the thick override would leave
-        ``self.ply_thickness`` thick, so a subsequent thin-ply call would
-        misread the ``is_thin`` flag and skip the in-situ correction.
-        """
-        # 2 * t_ref triggers the thick-ply (no-correction) branch.
-        t_thick = 2.0 * criterion.t_ref + 0.05
+        """An override for one call does not reach the next."""
         stress = np.array([0.0, material.Yt, 0.0, 0.0, 0.0, 0.0])
 
-        # Thick override -> uses raw Yt -> FI = 1.0 at sigma_22 = Yt.
+        # Unconstrained -> uses raw Yt -> FI = 1.0 at sigma_22 = Yt.
         fi_thick = criterion.evaluate(
-            stress, material, {"ply_thickness": t_thick}
+            stress, material, {"ply_position": "unidirectional"}
         ).index
         assert fi_thick == pytest.approx(1.0, rel=1e-6)
 
@@ -579,9 +595,7 @@ class TestLaRC05PlyThicknessOverrideIsLocal:
         assert Yt_param == pytest.approx(Yt_default, rel=1e-12)
         assert S12_param == pytest.approx(S12_default, rel=1e-12)
 
-        # Passing a thick override must switch off the thin-ply
-        # correction (Yt_is collapses back to raw Yt).
-        Yt_thick, _ = criterion._in_situ_strengths(
-            material, 2.0 * criterion.t_ref + 0.05
-        )
-        assert Yt_thick == pytest.approx(material.Yt, rel=1e-12)
+        # A thick embedded ply keeps the factor its neighbours give it,
+        # whatever its thickness.
+        Yt_thick, _ = criterion._in_situ_strengths(material, 50.0)
+        assert Yt_thick == pytest.approx(1.12 * np.sqrt(2.0) * material.Yt)

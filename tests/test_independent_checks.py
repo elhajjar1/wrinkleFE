@@ -260,15 +260,18 @@ def test_a_jump_straight_to_failure_records_the_mode():
 # ----------------------------------------------------------------------
 
 def test_in_situ_strengths_from_the_toughnesses(im7):
-    """Camanho et al. (2006), thin embedded ply, written out."""
+    """Camanho et al. (2006), thin embedded ply, written out. The shear
+    strength is where the nonlinear ply's energy measure, the integral of
+    12 tau dgamma, reaches 48 GIIc / (pi t)."""
     t = 0.1
     nu21 = im7.nu12 * im7.E2 / im7.E1
     opening = 2.0 * (1.0 / im7.E2 - nu21**2 / im7.E1)
     tensile, shear = LaRC05Criterion()._in_situ_strengths(im7, t)
     assert tensile == pytest.approx(max(
         im7.Yt, math.sqrt(8.0 * im7.GIc / (math.pi * t * opening))))
-    assert shear == pytest.approx(max(
-        im7.S12, math.sqrt(8.0 * im7.GIIc * im7.G12 / (math.pi * t))))
+    measure = 6.0 * shear**2 / im7.G12 + 9.0 * im7.beta_shear * shear**4
+    assert measure == pytest.approx(48.0 * im7.GIIc / (math.pi * t))
+    assert shear < math.sqrt(8.0 * im7.GIIc * im7.G12 / (math.pi * t))
     assert tensile > im7.Yt
 
 

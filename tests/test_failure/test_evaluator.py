@@ -219,6 +219,9 @@ class TestBatchedLaminateEvaluation:
         report = FailureEvaluator([crit]).evaluate_laminate(
             laminate, load, ply_contexts=ctxs
         )
+        # The evaluator adds each ply's thickness and position.
+        ctxs = [{**ply, **ctx} for ply, ctx in zip(
+            laminate.in_situ_contexts(), ctxs, strict=True)]
         for k in range(laminate.n_plies):
             s = laminate.ply_stresses_local(load, k, position="mid")
             stress = np.array([s[0], s[1], 0.0, 0.0, 0.0, s[2]])

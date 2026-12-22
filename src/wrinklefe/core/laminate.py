@@ -384,6 +384,38 @@ class Laminate:
         """Number of plies."""
         return len(self.plies)
 
+    def in_situ_contexts(self) -> list[dict]:
+        """How far each ply is constrained, for the in-situ strengths.
+
+        One dict per ply with ``ply_thickness``, the thickness of the
+        block of adjacent plies of the same orientation it belongs to, and
+        ``ply_position``: ``"embedded"`` between plies of other
+        orientations, ``"outer"`` on a face of the laminate, or
+        ``"unidirectional"`` when every ply has the same orientation. The
+        plies of a block share one dict.
+        """
+        contexts: list[dict] = []
+        start = 0
+        while start < self.n_plies:
+            stop = start + 1
+            while stop < self.n_plies and math.isclose(
+                self.plies[stop].angle, self.plies[start].angle, abs_tol=1e-9
+            ):
+                stop += 1
+            on_a_face = start == 0 or stop == self.n_plies
+            context = {
+                "ply_thickness": float(sum(
+                    ply.thickness for ply in self.plies[start:stop]
+                )),
+                "ply_position": (
+                    "unidirectional" if stop - start == self.n_plies
+                    else "outer" if on_a_face else "embedded"
+                ),
+            }
+            contexts.extend([context] * (stop - start))
+            start = stop
+        return contexts
+
     def z_coords(self) -> np.ndarray:
         """Z-coordinates of ply boundaries from bottom to top.
 

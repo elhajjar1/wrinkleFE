@@ -323,7 +323,12 @@ class FailureEvaluator:
                 stress[i, k, 0] = s2d[0]  # sigma_11
                 stress[i, k, 1] = s2d[1]  # sigma_22
                 stress[i, k, 5] = s2d[2]  # tau_12
-        contexts = [_ply_context(ply_contexts, k) for k in range(n_plies)]
+        # Each ply's thickness and position, unless the caller says otherwise.
+        in_situ = laminate.in_situ_contexts()
+        contexts = [
+            {**in_situ[k], **(_ply_context(ply_contexts, k) or {})}
+            for k in range(n_plies)
+        ]
         materials = [laminate.plies[k].material for k in range(n_plies)]
 
         fi: dict[str, np.ndarray] = {}
@@ -403,7 +408,10 @@ class FailureEvaluator:
             Missing entries default to ``None``.  Defaults to ``None`` for
             backwards compatibility, in which case the no-wrinkle case is
             evaluated (LaRC05 still kinks at Xc through its intrinsic
-            misalignment).
+            misalignment).  Each ply's ``ply_thickness`` and
+            ``ply_position`` come from the laminate
+            (:meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`)
+            unless given here.
 
         Returns
         -------
@@ -501,6 +509,7 @@ class FailureEvaluator:
         materials: list[OrthotropicMaterial],
         ply_ids: np.ndarray,
         fiber_angles: np.ndarray | None = None,
+        contexts: Sequence[dict | None] | None = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
         """Evaluate criteria over an FE stress field.
 
@@ -524,6 +533,12 @@ class FailureEvaluator:
             stresses: they are already in the wrinkled fibre frame, so the
             wrinkle is in the stress state and passing its angle again
             double-counts it (which is what ``WrinkleAnalysis`` used to do).
+        contexts : sequence of dict or None, optional
+            One context per entry of *materials*, forwarded to the
+            criteria for that entry's elements: the ply thickness and
+            position from
+            :meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`.
+            Without it LaRC05 takes every ply for a thin embedded one.
 
         Returns
         -------
@@ -583,21 +598,26 @@ class FailureEvaluator:
             # Per-point contexts: misalignment angle is per-element, so
             # repeat each element's value n_gauss times to align with the
             # flattened (element, gauss) ordering.
+            shared = contexts[int(pid)] if contexts is not None else None
             if fiber_angles is not None:
                 angles_group = np.asarray(fiber_angles, dtype=np.float64)[elem_mask]
                 # Repeat each element's angle across its Gauss points
                 angles_flat = np.repeat(angles_group, n_gauss)
-                contexts: list | None = [
-                    {"misalignment_angle": float(a)} for a in angles_flat
+                points: list | None = [
+                    {**(shared or {}), "misalignment_angle": float(a)}
+                    for a in angles_flat
                 ]
             else:
-                contexts = None
+                points = (
+                    None if shared is None
+                    else [shared] * (n_e_group * n_gauss)
+                )
 
             for criterion in self.criteria:
                 # Reserve factors are not used here; skipping them saves
                 # LaRC05's per-point kinking root-find on every FE field.
                 indices, modes = criterion.evaluate_field_indices(
-                    stress_flat, mat, contexts
+                    stress_flat, mat, points
                 )
                 fi_fields[criterion.name][elem_mask] = indices.reshape(
                     n_e_group, n_gauss
