@@ -42,6 +42,9 @@ version produced a given file.
   the solution: the default configuration reported a modulus retention of
   2.35 (direct solver: 0.996) and a strength retention of 0.47 (0.95).
   The prescribed DOFs are now eliminated and the true residual is checked.
+  The direct solver used the same penalty and lost precision to it: on some
+  meshes displacements were off by up to 0.24 %, by an amount that depended
+  on the operating system. It eliminates them too.
   Measured honestly, conjugate gradient does not converge with the default
   incomplete-LU preconditioner, which is not symmetric; that combination
   now uses BiCGSTAB, which takes under ten iterations.
@@ -65,7 +68,8 @@ version produced a given file.
 
 ### Numerical results
 - No validation-ledger prediction changes (85 cases, compared at full
-  precision). The changes above affect `solver="iterative"` runs, tension
+  precision). The direct solver's results move by at most 0.006 % in the
+  retentions and load factors of eight cases checked. The other changes above affect `solver="iterative"` runs, tension
   and severity in multi-wrinkle runs, severity on the penetration-gate
   path, and runs that overrode a saved configuration.
 

@@ -7,8 +7,8 @@ then recovers stresses and strains at Gauss points in both global and local
 The solver supports:
 
 - **Direct** solution via ``scipy.sparse.linalg.spsolve`` (robust for any size).
-- **Iterative** solution via conjugate gradient with ILU preconditioner
-  (memory-efficient for large problems with >100 k DOFs).
+- **Iterative** solution: BiCGSTAB with an ILU preconditioner, or conjugate
+  gradient (memory-efficient for large problems with >100 k DOFs).
 - Automatic conversion from a CLT :class:`~wrinklefe.core.laminate.LoadState`
   to 3-D boundary conditions.
 
@@ -216,29 +216,28 @@ class StaticSolver:
             "Solving system (%d DOFs, solver=%s)...", self.mesh.n_dof, solver
         )
 
-        if solver == "direct":
-            K, F = self._apply_penalty_bcs(
-                K, F, self._constrained_dofs, verbose
-            )
-            u = self._solve_direct(K, F, verbose=verbose)
-        elif solver == "iterative":
-            # Eliminate the prescribed DOFs rather than penalise them. CG
-            # stops on ||K u - F|| / ||F||, and the penalty puts
-            # alpha * u_prescribed (alpha = 1e8 * max diag K) into F, so
-            # the test passed while the physical residual was still of the
-            # order of the load: the default configuration reported a
-            # modulus retention of 2.35 against 0.996 from the direct
-            # solver, without a warning.
-            K_ff, F_free, free, fixed, fixed_values = (
-                bc_handler.apply_elimination(K, F, self._constrained_dofs)
-            )
-            u = np.zeros(K.shape[0])
-            u[fixed] = fixed_values
-            u[free] = self._solve_iterative(K_ff, F_free, verbose=verbose)
-        else:
+        if solver not in ("direct", "iterative"):
             raise ValueError(
                 f"Unknown solver '{solver}'. Use 'direct' or 'iterative'."
             )
+        # Eliminate the prescribed DOFs rather than penalise them. The
+        # penalty (alpha = 1e8 * max diag K) cost the direct solver
+        # precision: on some meshes displacements were off by 0.2 %, by an
+        # amount that differed between operating systems. It broke the
+        # iterative solver: CG stops on ||K u - F|| / ||F||, alpha *
+        # u_prescribed dominates F, and so the test passed far from the
+        # solution (a modulus retention of 2.35 against 0.996).
+        K_ff, F_free, free, fixed, fixed_values = bc_handler.apply_elimination(
+            K, F, self._constrained_dofs
+        )
+        u = np.zeros(K.shape[0])
+        u[fixed] = fixed_values
+        if free.size:
+            solve = (
+                self._solve_direct if solver == "direct"
+                else self._solve_iterative
+            )
+            u[free] = solve(K_ff, F_free, verbose=verbose)
 
         t2 = time.perf_counter()
         logger.info("Solve time: %.2f s", t2 - t1)
@@ -320,16 +319,17 @@ class StaticSolver:
         Parameters
         ----------
         K : scipy.sparse.csc_matrix
-            Global stiffness matrix with BCs applied.
+            Stiffness matrix of the free DOFs.
         F : np.ndarray
-            Shape ``(n_dof,)`` global force vector.
+            Shape ``(n_free,)`` force vector, including the contribution
+            of the prescribed displacements.
         verbose : bool, optional
             Print solver info.
 
         Returns
         -------
         np.ndarray
-            Shape ``(n_dof,)`` displacement vector.
+            Shape ``(n_free,)`` displacements of the free DOFs.
         """
         u = spla.spsolve(K, F)
         if logger.isEnabledFor(logging.DEBUG):
@@ -526,40 +526,6 @@ class StaticSolver:
     # ------------------------------------------------------------------
     # Boundary condition helpers
     # ------------------------------------------------------------------
-
-    @staticmethod
-    def _apply_penalty_bcs(
-        K: sparse.csc_matrix,
-        F: np.ndarray,
-        constrained_dofs: dict[int, float],
-        verbose: bool = False,
-    ) -> tuple[sparse.csc_matrix, np.ndarray]:
-        """Apply displacement boundary conditions via the penalty method.
-
-        Thin wrapper around
-        :func:`wrinklefe.solver.boundary.apply_penalty_bcs` that uses
-        ``in_place=True`` (this solver owns ``K`` and ``F`` exclusively
-        within :meth:`solve`).  See the helper docstring for the math
-        and the choice of penalty scaling.
-        """
-        from wrinklefe.solver.boundary import _PENALTY_SCALE, apply_penalty_bcs
-
-        if not constrained_dofs:
-            return K, F
-
-        K_out, F_out = apply_penalty_bcs(
-            K, F, constrained_dofs, in_place=True,
-        )
-
-        if logger.isEnabledFor(logging.DEBUG):
-            diag_max = float(np.abs(K.diagonal()).max())
-            alpha = _PENALTY_SCALE * max(diag_max, 1.0)
-            logger.debug(
-                "Applied %d displacement BCs (penalty alpha=%.2e)",
-                len(constrained_dofs), alpha,
-            )
-
-        return K_out, F_out
 
     def _load_state_to_bcs(self, load: LoadState) -> list:
         """Convert a CLT LoadState to 3-D boundary conditions.

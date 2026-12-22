@@ -596,7 +596,7 @@ class TestBoundaryHandler:
     ):
         """Regression test for issue #188.
 
-        ``StaticSolver._apply_penalty_bcs`` and
+        ``apply_penalty_bcs`` and
         ``BoundaryHandler.apply_penalty`` must produce identical
         displacements when fed the same K, F, and constrained DOFs.
         Historically they used different scalings (1e8 * max(diag) vs
@@ -621,8 +621,8 @@ class TestBoundaryHandler:
         K_a, F_a = handler.apply_penalty(K, F, constrained)
         u_a = spsolve(K_a, F_a)
 
-        # Path B: module-level helper with in_place=True (the path used
-        # by StaticSolver.solve).  Feed it a fresh copy of K/F.
+        # Path B: module-level helper with in_place=True.  Feed it a
+        # fresh copy of K/F.
         K_in = K.copy()
         F_in = F.copy()
         K_b, F_b = apply_penalty_bcs(
@@ -634,14 +634,16 @@ class TestBoundaryHandler:
         assert u_a.shape == u_b.shape
         assert np.allclose(u_a, u_b, rtol=1e-12, atol=1e-14)
 
-        # And StaticSolver.solve() (which routes through the helper)
-        # must agree with the handler path within float tolerance.
+        # StaticSolver.solve() eliminates the prescribed DOFs instead. A
+        # flat ply under uniform strain has an exact solution, which it
+        # meets to round-off and the penalty to about five digits.
         solver = StaticSolver(small_mesh, single_ply_laminate)
-        results = solver.solve(bcs)
-        u_solver = results.displacement.ravel()
-        # The solver constrains and solves the same system A; agreement
-        # should be tight (the only difference is post-processing).
-        assert np.allclose(u_solver, u_a, rtol=1e-10, atol=1e-12)
+        u_solver = solver.solve(bcs).displacement
+        ply = single_ply_laminate.plies[0].material
+        x, y, z = (small_mesh.nodes - small_mesh.nodes.min(axis=0)).T
+        exact = -0.001 * np.column_stack([x, -ply.nu12 * y, -ply.nu13 * z])
+        np.testing.assert_allclose(u_solver, exact, atol=1e-14)
+        np.testing.assert_allclose(u_a.reshape(-1, 3), exact, atol=3e-7)
 
         # Sanity: the computed alpha is within the textbook range,
         # i.e. _PENALTY_SCALE * max(|diag(K)|) — not a fixed 1e20.

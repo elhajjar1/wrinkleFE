@@ -10,10 +10,9 @@ Caching it is only safe because of two things that are easy to get
 wrong, and both are tested here rather than assumed:
 
 1. **Callers mutate what they receive.** ``assemble_tangent`` adds the
-   cohesive contribution into it, and ``StaticSolver._apply_penalty_bcs``
-   applies displacement BCs with ``in_place=True``. So every call must
-   return a fresh copy; handing out the cached object would let one
-   solve's penalty terms leak into the next.
+   cohesive contribution into it. So every call must return a fresh
+   copy; handing out the cached object would let one solve's terms leak
+   into the next.
 2. **The element matrices are not immutable after construction.**
    ``update_element`` rebuilds one as the progressive-damage solver
    degrades materials, precisely so the next assembly sees the change. A
@@ -121,9 +120,7 @@ class TestCallersCannotCorruptTheCache:
     def test_two_solves_in_a_row_see_the_same_stiffness(
         self, mesh_and_laminate
     ):
-        """The concrete failure this prevents: ``_apply_penalty_bcs``
-        applies BCs with ``in_place=True``, so without the copy the
-        second solve would inherit the first solve's penalty terms."""
+        """A solve must not change the stiffness the next one starts from."""
         from wrinklefe.solver.static import StaticSolver
 
         mesh, laminate = mesh_and_laminate

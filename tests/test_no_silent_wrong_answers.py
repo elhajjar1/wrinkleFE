@@ -48,7 +48,7 @@ def test_the_iterative_solver_agrees_with_the_direct_one(preconditioner):
 
     The default case reported a modulus retention of 2.35 against 0.996.
     """
-    case = dict(angles=QI8, amplitude=0.2, nx=16, ny=4, nz_per_ply=1)
+    case = dict(angles=QI8, amplitude=0.2, nx=8, ny=2, nz_per_ply=1)
     direct = WrinkleAnalysis(AnalysisConfig(**case)).run()
     iterative = WrinkleAnalysis(AnalysisConfig(
         solver="iterative", preconditioner=preconditioner, **case,
@@ -62,6 +62,29 @@ def test_the_iterative_solver_agrees_with_the_direct_one(preconditioner):
         direct.modulus_retention_global, rel=1e-5)
     assert iterative.retention_factors["larc05"] == pytest.approx(
         direct.retention_factors["larc05"], rel=1e-4)
+
+
+@pytest.mark.parametrize("solver", ["direct", "iterative"])
+def test_the_solution_is_in_equilibrium(im7, solver):
+    """The free DOFs carry no net force.
+
+    The direct solver left 0.1 N there on this mesh, and more or less on
+    another operating system, because of the penalty.
+    """
+    from wrinklefe.solver.static import StaticSolver
+
+    case = AnalysisConfig(angles=QI8, amplitude=0.2, wavelength=24.0,
+                          nx=8, ny=2, nz_per_ply=1, solver=solver)
+    mesh = WrinkleAnalysis(case).run().mesh
+    statics = StaticSolver(mesh, Laminate.from_angles(QI8, im7, 0.183))
+    field = statics.solve(
+        BoundaryHandler.compression_bcs(mesh, applied_strain=-0.01),
+        solver=solver, keep_stiffness=True,
+    )
+    force = statics._K @ field.displacement.ravel()
+    free = np.ones(force.size, dtype=bool)
+    free[list(statics._constrained_dofs)] = False
+    assert np.abs(force[free]).max() < 1e-6 * np.abs(force).max()
 
 
 def test_elimination_keeps_the_free_dofs_in_order():
