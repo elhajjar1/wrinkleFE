@@ -341,12 +341,20 @@ class ProgressiveDamageSolver:
             reaction = float(np.sum(internal[xmax_dofs]))
             return abs(reaction) / area if area > 0 else 0.0
 
+        # Until something fails the coupon is linear elastic, so the stress
+        # between two increments is known and first failure can be located
+        # exactly rather than by interpolating the index.
+        exact: float | None = None
+        undamaged = self._effective_materials()
+        previous: tuple[np.ndarray, float] | None = None
+
         for i in range(1, self.n_increments + 1):
             eps = self.applied_strain * (i / self.n_increments)
             bcs = BoundaryHandler.compression_bcs(
                 mesh, applied_strain=eps + self.thermal_end_strain
             )
 
+            intact = not override
             field = None
             first_sigma = 0.0
             first_fi = 0.0
@@ -355,6 +363,7 @@ class ProgressiveDamageSolver:
                     bcs, solver=self.solver, keep_stiffness=True,
                     verbose=False,
                 )
+                elastic_stress = field.stress_local if it == 0 else None
                 if self.crack_band:
                     # Both arrays are allocated whenever crack_band is set.
                     assert r_hist is not None and char_len is not None
@@ -370,6 +379,14 @@ class ProgressiveDamageSolver:
                     # Pre-(new-)degradation elastic state at this strain.
                     first_sigma = _sigma(field)
                     first_fi = max_fi
+                    assert elastic_stress is not None
+                    if exact is None and max_fi >= 1.0 and intact:
+                        if previous is None:
+                            previous = self._unloaded_state(static, elastic_stress)
+                        exact = self._first_failure_stress(
+                            previous, (elastic_stress, first_sigma), undamaged
+                        )
+                    previous = (elastic_stress, first_sigma)
                 if not new_failures:
                     break
             else:
@@ -388,7 +405,7 @@ class ProgressiveDamageSolver:
                     len(degraded_families),
                 )
 
-        peak, failed_at = self._resolve_peak(elastic, history)
+        peak, failed_at = self._resolve_peak(elastic, history, exact)
 
         if self.crack_band:
             assert r_hist is not None
@@ -405,6 +422,52 @@ class ProgressiveDamageSolver:
         )
 
     # ------------------------------------------------------------------
+    def _unloaded_state(
+        self, static: StaticSolver, like: np.ndarray
+    ) -> tuple[np.ndarray, float]:
+        """Stress field and carried stress before the first increment:
+        zero, or the cure stress when there is a thermal load."""
+        if self.delta_T == 0.0:
+            return np.zeros_like(like), 0.0
+        bcs = BoundaryHandler.compression_bcs(
+            self.mesh, applied_strain=self.thermal_end_strain
+        )
+        field = StaticSolver(
+            self.mesh, self.laminate, delta_T=self.delta_T
+        ).solve(bcs, solver=self.solver)
+        return field.stress_local, 0.0
+
+    def _first_failure_stress(
+        self,
+        before: tuple[np.ndarray, float],
+        after: tuple[np.ndarray, float],
+        undamaged: tuple[list[OrthotropicMaterial], np.ndarray, list[dict]],
+    ) -> float:
+        """Carried stress at which the largest index reaches 1.
+
+        *before* and *after* are the elastic stress field and the carried
+        stress at the increments either side of first failure. Kinking is
+        not linear in the load: a straight line between the two indices
+        overstated the first-failure load by 5 % with two increments.
+        """
+        from scipy.optimize import brentq
+
+        materials, ids, contexts = undamaged
+
+        def excess(fraction: float) -> float:
+            stress = before[0] + fraction * (after[0] - before[0])
+            fields, _modes = self._evaluator.evaluate_field(
+                stress, materials, ids, contexts=contexts
+            )
+            return max(
+                float(np.nanmax(index)) for index in fields.values()
+            ) - 1.0
+
+        if excess(0.0) >= 0.0:
+            return before[1]
+        fraction = float(brentq(excess, 0.0, 1.0, xtol=1e-6, rtol=1e-6))
+        return before[1] + fraction * (after[1] - before[1])
+
     def _element_x_extent(self) -> np.ndarray:
         """Per-element extent in x (mm) — the crack-band length for the
         fibre-compression kink mode (band normal to the fibre/x axis)."""
@@ -512,6 +575,7 @@ class ProgressiveDamageSolver:
     def _resolve_peak(
         elastic: list[tuple[float, float, float]],
         history: list[tuple[float, float]],
+        first_failure_stress: float | None = None,
     ) -> tuple[float, int | None]:
         """Increment-robust ultimate strength.
 
@@ -520,7 +584,9 @@ class ProgressiveDamageSolver:
         1. **First-failure load** — interpolating the elastic carried
            stress (``elastic`` = ``(|strain|, pre-degradation carried
            stress, global max failure index)`` per increment) to the
-           strain where the global failure index first reaches 1.0.  For a
+           strain where the global failure index first reaches 1.0, or
+           *first_failure_stress* where the caller has located it exactly
+           (:meth:`_first_failure_stress`).  For a
            uniform (pristine) UD coupon this is the exact compressive
            allowable ``Xc`` and is *independent of the increment count*,
            removing the load-step-alignment artefact that otherwise makes
@@ -554,7 +620,10 @@ class ProgressiveDamageSolver:
                 # overstates the first-failure load by the factor the
                 # index had already passed 1 by.
                 frac = (1.0 - prev_fi) / (fi - prev_fi)
-                first_failure = prev_sigma + frac * (sigma - prev_sigma)
+                first_failure = (
+                    prev_sigma + frac * (sigma - prev_sigma)
+                    if first_failure_stress is None else first_failure_stress
+                )
                 failed_at = k + 1
                 break
             prev_fi, prev_sigma = fi, sigma
