@@ -8,6 +8,9 @@ Evaluator
    :members: FailureEvaluator, LaminateFailureReport
    :show-inheritance:
 
+.. automodule:: wrinklefe.failure.load_factors
+   :members: ply_load_factors
+
 Criteria
 --------
 

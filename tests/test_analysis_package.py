@@ -39,9 +39,9 @@ _DEFINED = """
     _iterative_solver_kwargs _laminate_modulus_knockdown
     _material_from_jsonable _material_to_jsonable
     _max_consecutive_zero_plies _mechanical_bcs
-    _plane_stress_qbar_tilted _ply_load_factors
+    _plane_stress_qbar_tilted
     _profile_modulus_knockdown _profile_proportional_kd
-    _proportional_load_factor _reaction_solve_duplicates_mechanical
+    _reaction_solve_duplicates_mechanical
     _reject_fe_only_under_analytical _replace_swept
     _resolve_sweep_workers _sweep_run_one _ud_kink_strain_budget
     _zero_ply_fraction estimate_wavelength_from_amplitude

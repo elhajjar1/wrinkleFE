@@ -14,6 +14,29 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Fixed
+- Load factors — **one definition everywhere.** A run with a `load_state`
+  reported two different first-failure factors, up to a third apart:
+  `load_state_factor` was taken from the most loaded integration point, the
+  FE report's from element means. `load_state_factor` is now the report's
+  first-ply factor.
+- Load factors with a cure stress (`delta_T`) — **the cure stress is held
+  fixed** while the load is scaled, in the laminate report and both FE
+  reports. They scaled it with the load, although it is there before the
+  load is applied. A ply that the cure alone has failed has a factor of 0.
+- Cohesive zones — **the reported dissipated energy is the area under the
+  traction law.** It was `GIc x area x damage`, up to hundreds of times too
+  high at first damage, and used the mode-I toughness in shear.
+
+### Numerical results
+- `load_state_factor`, its pristine value and its knockdown change for
+  every run with a `load_state`.
+- First-ply load factors and FE strength retention change for runs with a
+  `delta_T`. Runs without one are unchanged.
+- `czm_energy_dissipated` and `czm_energy_per_interface` fall wherever an
+  interface has not failed completely. Damage, stresses and loads do not
+  change.
+
 ## [1.6.0] - 2026-12-22
 
 The finite-element strength path, corrected. **FE strength numbers from

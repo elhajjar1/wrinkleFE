@@ -256,8 +256,10 @@ class AnalysisResults:
     This is the combined-load generalisation of a strength: scaling the
     whole state proportionally is what "how much of this load can it
     take" means when the load is not a single number.  For a uniaxial
-    state it reduces to the usual definition.  ``None`` when no load
-    state was given, or when the root could not be bracketed.
+    state it reduces to the usual definition.  It is the first-ply load
+    factor of :attr:`fe_failure_report`, the smallest over the criteria,
+    with any cure stress held fixed.  ``None`` when no load state was
+    given, or when no ply can fail.
 
     NOTE the name: ``load_factor`` alone is already taken in this package
     for the **CLT first-ply-failure** factor (``1 / FI``, see
