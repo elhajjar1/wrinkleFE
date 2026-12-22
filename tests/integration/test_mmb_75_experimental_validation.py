@@ -7,8 +7,8 @@ lever fixture is not published in the TM, so the specimen is driven by a
 hand-calibrated ratio of opening to midspan displacement instead of by
 the lever; the TM's displacement axis is a laser reading near the lever
 pivot, not the specimen's deflection; and the predicted peak loads are
-off by +75 % (MMR 25 %) and -51 % (MMR 75 %). The match at MMR 50 %
-(-2 %) is not evidence on its own. The test is kept to catch changes in
+off by +75 % (MMR 25 %) and -51 % (MMR 75 %). At MMR 50 % the predicted
+peak depends on the processor: 530 N (-2 %) or 404 N (-26 %). The test is kept to catch changes in
 the cohesive-zone solver (crack-tip mode mixity, damage propagation) and
 no longer draws a comparison figure. See ``docs/internal/VALIDATION.md``,
 "Mixed-mode bending: attempted, not matched".

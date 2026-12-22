@@ -40,7 +40,7 @@ The relative error (P_FE - P_exp) / P_exp varies systematically with B:
     B = 0.00  → +12 %  (FE over-predicts peak by 1 sigma of scatter)
     B = 0.25  → +75 %  (large over-prediction; MMB fixture geometry not
                         published, lever calibration uncertain)
-    B = 0.50  →  -2 %  (excellent — both load AND BK envelope landed)
+    B = 0.50  →  -2 %  (not reproducible: -26 % on some processors)
     B = 0.75  → -51 %  (large under-prediction; BK envelope at B = 0.75
                         misses experimental Gc by 50 %)
     B = 1.00  →  +5 %  (ENF, beam-theory-consistent)
@@ -613,7 +613,7 @@ def test_mmb_mixity_synthesis_nasa_tm():
         f"                  uncertain.  BK envelope vs measured Gc is within\n"
         f"                  ~2 % here (BK rises slowly at low B, matching the\n"
         f"                  experimental anchor closely).\n"
-        f"  Mid-B (0.50)  : FE peak agrees within 2.5 %.  BK envelope under-\n"
+        f"  Mid-B (0.50)  : FE peak -2 % or -26 %, by processor.  BK envelope under-\n"
         f"                  predicts Gc(0.5) by ~20 % (0.490 vs 0.611 N/mm),\n"
         f"                  but the predicted peak still falls in band — the\n"
         f"                  load-vs-toughness coupling is sub-linear at this\n"

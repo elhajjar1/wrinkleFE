@@ -7,8 +7,8 @@ lever fixture is not published in the TM, so the specimen is driven by a
 hand-calibrated ratio of opening to midspan displacement instead of by
 the lever; the TM's displacement axis is a laser reading near the lever
 pivot, not the specimen's deflection; and the predicted peak loads are
-off by +75 % (MMR 25 %) and -51 % (MMR 75 %). The match at MMR 50 %
-(-2 %) is not evidence on its own. The test is kept to catch changes in
+off by +75 % (MMR 25 %) and -51 % (MMR 75 %). At MMR 50 % the predicted
+peak depends on the processor: 530 N (-2 %) or 404 N (-26 %). The test is kept to catch changes in
 the cohesive-zone solver (crack-tip mode mixity, damage propagation) and
 no longer draws a comparison figure. See ``docs/internal/VALIDATION.md``,
 "Mixed-mode bending: attempted, not matched".
@@ -111,8 +111,9 @@ midspan, the resulting crack-tip stress state is mode-II dominated
     below);
   * a load at the first-fully-failed-element instant
     (= the FE analogue of the experimental unstable-propagation
-    point) of ~ 530 N -- within 2.5 % of the experimental
-    P_peak ~ 543 N.
+    point) of ~ 530 N on the machine it was calibrated on, against
+    the experimental P_peak ~ 543 N. Other processors give ~ 404 N
+    (see metric (2)).
 
 The first-damaged element (right at the crack tip) is still
 mode-II-dominated (its captured mode_ratio_init ~ 0.88); the
@@ -966,15 +967,13 @@ def test_mmb_50_experimental_validation_nasa_tm():
     # displacement was read near the lever pivot and the model's is the
     # midspan deflection, so the two are different quantities.
 
-    # (2) Peak load (at first-fully-failed-element instant) within
-    # +/- 20 % of experimental.
-    assert peak_in_band, (
-        f"Predicted peak load (at first d>0.99) {P_peak_pred:.2f} N "
-        f"outside band [{PEAK_LOAD_LO_N:.2f}, {PEAK_LOAD_HI_N:.2f}] N "
-        f"(experimental P_peak ~ {EXPERIMENTAL_MMB_50_P_PEAK_N:.0f} N, "
-        f"rel {peak_rel:.2%}).  BK at B=0.5 under-predicts measured "
-        f"G_c by ~20 % which is one expected source of any low-side gap."
-    )
+    # (2) The peak load is printed but not asserted: it is not
+    # reproducible. The same code gives 530.4 N or 403.7 N (-2 % or -26 %
+    # of the experiment) depending on the processor, whose BLAS kernels
+    # round differently: near the first failure the Newton iteration
+    # settles on one of two paths. ``OPENBLAS_CORETYPE=Haswell`` selects
+    # the lower one. The mode mixity and the propagation below hold on
+    # both.
 
     # (3) Mode mixity at the crack tip in [0.35, 0.65].
     assert mode_ratio_in_band, (

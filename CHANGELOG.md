@@ -145,6 +145,11 @@ a cohesive-zone run that stopped early, repeat those runs.
   `test_enf_experimental_validation.py` covers the case on the real
   specimen. The other four assert what holds and pin each known
   disagreement at its measured value.
+- Validation record — **the 50 % mixed-mode bending peak load is not
+  reproducible.** It was quoted as a −2 % match with the NASA test. The
+  same code gives 530 N on some processors and 404 N on others, against
+  543 N measured, which showed as soon as the test could fail. Mixed-mode
+  bending was already listed as not validated.
 - `tests/test_independent_checks.py` checks results against hand formulas:
   thermal stress in wrinkled plies, the incompatible-mode element,
   geometric stiffness, the cohesive law, in-situ strengths, transverse
