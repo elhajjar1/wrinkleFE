@@ -14,6 +14,8 @@ version produced a given file.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
 The finite-element strength path, corrected. **FE strength numbers from
 earlier versions should be recalculated**; most fall, some by half. The
 closed-form knockdowns of the validation set are unchanged.
@@ -4317,7 +4319,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.6.0
 [1.5.1]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.1
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
 [1.4.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.4.0
