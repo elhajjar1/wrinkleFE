@@ -14,6 +14,17 @@ version produced a given file.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-22
+
+Fixes from an audit of the code. The closed-form knockdowns of the
+validation set are unchanged. Some inputs that used to return a wrong or
+misleading number now **stop with a message**, listed under Changed:
+wrinkled layups with plies away from 0, ±45 and 90 degrees, strength
+targets in MPa for layups that are not unidirectional, and custom
+materials with misspelt or missing properties. If you used
+`solver="iterative"`, multiple wrinkles in tension, or a load factor from
+a cohesive-zone run that stopped early, repeat those runs.
+
 ### Changed
 - Closed-form models — **a layup with plies away from 0, ±45 and 90
   degrees is refused.** Such plies were left out of the load-share factor
@@ -134,6 +145,11 @@ version produced a given file.
   `test_enf_experimental_validation.py` covers the case on the real
   specimen. The other four assert what holds and pin each known
   disagreement at its measured value.
+- Validation record — **the 50 % mixed-mode bending peak load is not
+  reproducible.** It was quoted as a −2 % match with the NASA test. The
+  same code gives 530 N on some processors and 404 N on others, against
+  543 N measured, which showed as soon as the test could fail. Mixed-mode
+  bending was already listed as not validated.
 - `tests/test_independent_checks.py` checks results against hand formulas:
   thermal stress in wrinkled plies, the incompatible-mode element,
   geometric stiffness, the cohesive law, in-situ strengths, transverse
@@ -4228,7 +4244,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.1
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
 [1.4.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.4.0
 [1.2.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.2.0

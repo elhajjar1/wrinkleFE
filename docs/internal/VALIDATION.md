@@ -1333,15 +1333,18 @@ the evidence above in December 2026:
   specimen's midspan deflection, so the load-displacement curves cannot
   be compared; the FE looked about five times stiffer.
 - **The peak loads are off.** Test against FE: 222 against 389 N at 25 %
-  (+75%), 543 against 530 N at 50 % (−2%), 1,224 against 603 N at 75 %
-  (−51%). The 50 % match is not evidence on its own, given the two
-  points above.
+  (+75%) and 1,224 against 603 N at 75 % (−51%).
+- **The 50 % peak load is not reproducible.** Against 543 N in the test,
+  the same code gives 530 N (−2%) on some processors and 404 N (−26%) on
+  others. Their math libraries round differently, and near the first
+  failure the Newton iteration settles on one of two paths. The −2% was
+  quoted here as a match until 1.5.1.
 
 What the tests do check is that the crack-tip mode mixity lands on its
 target (0.25, 0.50, 0.72 against 0.75) and that damage propagates. They
 stay in the suite as regression checks on the cohesive-zone solver, with
 the 25 % and 75 % peak loads pinned at the values above, and no longer
-draw comparison figures. (Until 1.5.1 they were marked as expected
+draw comparison figures. The 50 % peak load is not checked. (Until 1.5.1 they were marked as expected
 failures, so that nothing they did could fail.)
 
 The synthesis figure below, produced by
@@ -1350,7 +1353,7 @@ side by side. Read its panel (a) as the Benzeggagh-Kenane toughness
 envelope against the measured toughness at each mixity, which misses
 the 75 % point by about half, and panel (d) as the mode-mixity check.
 Its MMB peak loads in panels (b) and (c) carry the problems listed
-above.
+above; the 50 % point is drawn at 530 N.
 
 ![Mixity synthesis — predicted vs experimental](../../figures/phase7_mmb_mixity_synthesis.png)
 
