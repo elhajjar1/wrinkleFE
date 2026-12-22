@@ -401,6 +401,7 @@ def test_material_fields_accept_cards_and_none():
 def test_non_finite_custom_material_rejected_from_dict():
     """A config file / permalink with a custom card is checked on load."""
     data = AnalysisConfig().to_dict()
-    data["material"] = {"custom": {"Xc": float("nan")}}
+    card = MaterialLibrary().get("IM7_8552").to_dict()
+    data["material"] = {"custom": {**card, "Xc": float("nan")}}
     with pytest.raises(ValueError, match="Xc must be finite"):
         AnalysisConfig.from_dict(data)

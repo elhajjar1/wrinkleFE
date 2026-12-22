@@ -27,6 +27,28 @@ from wrinklefe.solver.results import FieldResults
 # Results
 # ======================================================================
 
+def _wrinkle_geometry_lines(cfg: AnalysisConfig) -> list[str]:
+    """The wrinkle dimensions a run used, for :meth:`AnalysisResults.summary`.
+
+    A multi-wrinkle run lists its wrinkles; its scalar ``amplitude``,
+    ``wavelength`` and ``width`` describe none of them.
+    """
+    if cfg.wrinkles is None:
+        return [
+            f"    Amplitude:       {cfg.amplitude:.3f} mm",
+            f"    Wavelength:      {cfg.wavelength:.1f} mm",
+            f"    Width:           {cfg.width:.1f} mm",
+        ]
+    lines = [f"    Wrinkles:        {len(cfg.wrinkles)}"]
+    lines += [
+        f"      {i}: amplitude {spec.amplitude:.3f} mm, wavelength "
+        f"{spec.wavelength:.1f} mm, width {spec.width:.1f} mm, "
+        f"interface {spec.ply_interface}"
+        for i, spec in enumerate(cfg.wrinkles, start=1)
+    ]
+    return lines
+
+
 @dataclass
 class AnalysisResults:
     """Aggregated results from a complete wrinkle analysis.
@@ -543,9 +565,7 @@ class AnalysisResults:
             "",
             "  Configuration:",
             f"    Morphology:      {cfg.morphology}",
-            f"    Amplitude:       {cfg.amplitude:.3f} mm",
-            f"    Wavelength:      {cfg.wavelength:.1f} mm",
-            f"    Width:           {cfg.width:.1f} mm",
+            *_wrinkle_geometry_lines(cfg),
             f"    Amplitude profile: {cfg.amplitude_profile} "
             f"(d={cfg.amplitude_profile_decay_length}, "
             f"axis={cfg.amplitude_profile_axis})",

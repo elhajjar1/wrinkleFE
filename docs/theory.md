@@ -96,6 +96,12 @@ with $Q^{0}_{11}=E_{11}$, $Q^{45}_{11}=E_{11}/4 + E_{22}/4 + G_{12}/2$,
 $Q^{90}_{11}=E_{22}$. The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
 off-axis plies riding through at $\mathrm{KD}=1$.
 
+The models know these three kinds of ply only: 0° (within 5°), ±45° (40°
+to 50°) and 90° (from 85°). A wrinkled laminate with a ply at any other
+angle is refused with a message naming it. The models were calibrated and
+validated on such layups and have no rule for how much load, say, a 30°
+ply carries or whether it kinks.
+
 ### 2.2 Layup-dependent yield strain (confinement)
 
 The matrix shear-yield strain is not a constant — it depends on how much

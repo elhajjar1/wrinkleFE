@@ -181,6 +181,35 @@ def _effective_gamma_Y(angles: list[float]) -> float:
     return max(gamma_Y, _GAMMA_Y_FLOOR)
 
 
+def _check_closed_form_angles(angles: Sequence[float]) -> None:
+    """Refuse a layup the closed-form strength models have no rule for.
+
+    The models know three kinds of ply: 0 (within 5 degrees), +/-45 (40
+    to 50) and 90 (from 85). Any other angle used to be left out of the
+    axial-stiffness share ``f_0`` without a message, so ``[5/90/90/5]``
+    reported no strength loss where ``[4.9/90/90/4.9]`` lost 18 %. Such a
+    layup is now refused.
+
+    Raises
+    ------
+    ValueError
+        If a ply is none of the three.
+    """
+    unsupported = sorted({
+        a for a in angles
+        if not (abs(a) < 5.0 or 40.0 < abs(a) < 50.0 or abs(a) > 85.0)
+    })
+    if unsupported:
+        listed = ", ".join(f"{a:g}" for a in unsupported)
+        raise ValueError(
+            "The closed-form strength models support plies at 0 (within 5 "
+            "degrees), +/-45 (40 to 50) and 90 (from 85) only; this layup "
+            f"also has plies at {listed} degrees. They were calibrated and "
+            "validated on such layups, and have no rule for how much load "
+            "another ply carries or whether it kinks."
+        )
+
+
 def _zero_ply_fraction(angles: Sequence[float], tol: float = 5.0) -> float:
     """Fraction of plies that are 0-degree (axial) plies within ``tol``.
 

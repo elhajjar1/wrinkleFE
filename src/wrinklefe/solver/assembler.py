@@ -426,10 +426,9 @@ class GlobalAssembler:
 
         **A fresh copy is returned every call, and that is required, not
         defensive.** Callers mutate what they receive:
-        :meth:`assemble_tangent` adds the cohesive contribution into it,
-        and ``StaticSolver._apply_penalty_bcs`` applies displacement BCs
-        with ``in_place=True``. Handing out the cached object would let
-        the first solve's penalty terms leak into every later one.
+        :meth:`assemble_tangent` adds the cohesive contribution into it.
+        Handing out the cached object would let that leak into every
+        later solve.
 
         The cache is invalidated by :meth:`update_element`, which is how
         the progressive-damage solver's degraded materials still reach

@@ -53,6 +53,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _THETA_CRIT,
     _UD_DOMINATED_FRACTION,
     ONSET_ESTIMATE_CAVEAT,
+    _check_closed_form_angles,
     _confined_fraction,
     _effective_gamma_Y,
     _is_ud_dominated,
@@ -82,13 +83,18 @@ from wrinklefe.analysis._common import (  # noqa: F401
 )
 from wrinklefe.analysis._config import (  # noqa: F401
     _DEFAULT_STRAIN_MAGNITUDE,
+    _REQUIRED_MATERIAL_KEYS,
+    _UNUSED_WITH_WRINKLES,
     CONFIG_VERSION,
     AnalysisConfig,
     _gate_from_jsonable,
     _gate_to_jsonable,
     _material_from_jsonable,
     _material_to_jsonable,
+    _mid_interfaces,
     _UnsetStrain,
+    check_field_in_use,
+    replace_config,
 )
 from wrinklefe.analysis._czm_path import _CzmPathMixin  # noqa: F401
 from wrinklefe.analysis._evaluation import (  # noqa: F401
@@ -114,6 +120,7 @@ from wrinklefe.analysis._pipeline import (  # noqa: F401
 )
 from wrinklefe.analysis._results import (  # noqa: F401
     AnalysisResults,
+    _wrinkle_geometry_lines,
 )
 from wrinklefe.analysis._validation import (  # noqa: F401
     _DELTA_T_MAX,
