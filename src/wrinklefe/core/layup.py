@@ -32,6 +32,19 @@ __all__ = ["parse_layup", "to_contracted_layup", "validate_ply_angle"]
 
 _MAX_PLY_ANGLE = 90.0
 
+#: Most plies a layup string or shared link may describe. Notation expands:
+#: ``[0_300/90_300]_100`` is 20 characters and 60,000 plies, enough to
+#: exhaust the memory of the machine that opens it.
+MAX_PLIES = 1000
+
+
+def check_ply_count(n_plies: int) -> None:
+    """Raise ``ValueError`` when *n_plies* exceeds :data:`MAX_PLIES`."""
+    if n_plies > MAX_PLIES:
+        raise ValueError(
+            f"Layup has more than {MAX_PLIES} plies, the most supported here."
+        )
+
 _CANONICAL_RANGE_MSG = (
     "Ply angle {angle:g}° is outside the canonical fibre-angle range [-90, 90]."
 )
@@ -110,6 +123,7 @@ def _expand_ply_token(token: str) -> list[float]:
         raise ValueError(f"Could not parse ply token: {token!r}")
     angle_str = m.group("angle")
     rep = int(m.group("rep")) if m.group("rep") else 1
+    check_ply_count(rep)
 
     # Leading-zero integer tokens (02, 045) are never an angle — almost
     # always a bare-digit repeat the user meant to write as `0_n`.
@@ -160,9 +174,11 @@ def _parse_contracted_layup(s: str) -> list[float]:
     plies: list[float] = []
     for tok in m.group("inner").split("/"):
         plies.extend(_expand_ply_token(tok))
+        check_ply_count(len(plies))
     if not plies:
         raise ValueError("Contracted layup contains no plies.")
     repeat = int(m.group("rep")) if m.group("rep") else 1
+    check_ply_count(len(plies) * repeat * (2 if m.group("sym") else 1))
     plies = plies * repeat
     if m.group("sym"):
         plies = plies + plies[::-1]
@@ -189,6 +205,7 @@ def parse_layup(s: str) -> list[float]:
     out: list[float] = []
     for tok in s.replace(";", ",").replace("\n", ",").split(","):
         out.extend(_expand_ply_token(tok))
+        check_ply_count(len(out))
     if not out:
         raise ValueError("Layup is empty.")
     return out

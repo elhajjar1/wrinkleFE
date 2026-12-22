@@ -39,7 +39,11 @@ pytest.importorskip(
 pytestmark = pytest.mark.viz
 
 _RUN_BUTTON = "Run analysis"
-_CFG = {"material_tuple": (("name", "IM7/8552"), ("E1", 171420.0))}
+_CFG = {
+    "material_tuple": (("name", "IM7/8552"), ("E1", 171420.0)),
+    # Unidirectional, so the laminate's modulus is the ply's.
+    "angles_tuple": (0.0,) * 8, "ply_thickness": 0.183,
+}
 
 
 def _app_path() -> str:
@@ -320,7 +324,7 @@ class TestResultsView:
             for text in _texts(at, "caption")
         )
         assert (
-            f"Strength · **{card['pristine_strength_MPa']:,.0f} MPa**"
+            f"0° ply strength · **{card['pristine_strength_MPa']:,.0f} MPa**"
             in _texts(at, "markdown")
         )
 

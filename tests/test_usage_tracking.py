@@ -59,7 +59,8 @@ def test_render_gate_noop_for_bare_import(monkeypatch):
 
 def test_log_event_noop_without_configuration():
     """log_event swallows the missing dependency/secret case without raising."""
-    usage_tracking.log_event("run", email="", props={"morphology": "stack"})
+    usage_tracking.log_event("run", props={"morphology": "stack"})
+    usage_tracking.log_email("someone@example.com")
 
 
 def test_gate_copy_is_professionally_framed():

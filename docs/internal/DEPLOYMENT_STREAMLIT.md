@@ -152,10 +152,19 @@ The sheet gets one row per event with columns
 
 | event    | when                              | useful columns                              |
 |----------|-----------------------------------|---------------------------------------------|
-| `signup` | visitor clicks **Enter the app**  | `email` (blank if they skipped it)          |
+| `signup` | visitor clicks **Enter the app**  | none                                        |
 | `run`    | an analysis completes             | `props` → morphology, loading, n_plies, …   |
 | `goalseek` | an acceptable-limit search finishes | `props` → parameter, objective, status, … |
 | `compare_morphologies` | a morphology comparison finishes | `props` → morphologies, loading, … |
+
+The `email` column is always blank; it is kept so that sheets made before
+1.5.1 still line up. An email, when given, goes to a second tab named
+`emails` (`date_utc, email`), which the app creates. It carries no session id
+and no time of day, so an address cannot be matched to a visitor's analyses.
+
+**Sheets made before 1.5.1:** their `signup` rows hold the email and the
+session id together. To make the old log anonymous too, move the addresses
+to the `emails` tab and clear the `email` column.
 
 `session_id` is a random per-session token (no identity, no IP) so you can
 tell repeat runs from distinct visits. Logging is **fail-soft**: a missing
@@ -163,8 +172,10 @@ dependency, unshared sheet, or network blip is swallowed and never interrupts
 an analysis. The required `gspread` / `google-auth` packages are already in
 `requirements.txt`.
 
-> **Privacy:** you're storing emails and basic usage. The gate shows a short
-> notice, keeps email optional, and collects nothing else — keep it that way.
+> **Privacy:** you're storing emails and basic usage, separately. The gate's
+> notice says that the usage log is anonymous and that an email is not linked
+> to the analyses. Don't add an email or anything else that identifies a
+> person to a usage row.
 
 ## App features
 

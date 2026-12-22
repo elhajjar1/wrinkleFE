@@ -48,13 +48,14 @@ import io
 import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import fields, is_dataclass
+from dataclasses import asdict, fields, is_dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from wrinklefe.core.margins import margin_for_results
+from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.io.export import build_provenance
 
 if TYPE_CHECKING:
@@ -201,6 +202,13 @@ def _config_to_dict(cfg: AnalysisConfig) -> dict:
         value = getattr(cfg, f.name)
         if f.name == "material":
             out[f.name] = value.name if value is not None else None
+        elif isinstance(value, OrthotropicMaterial):
+            out[f.name] = value.name
+        elif is_dataclass(value) and not isinstance(value, type):
+            # A penetration gate or a load state.
+            out[f.name] = asdict(value)
+        elif f.name == "wrinkles" and value is not None:
+            out[f.name] = [asdict(spec) for spec in value]
         elif isinstance(value, np.ndarray):
             out[f.name] = value.tolist()
         elif isinstance(value, (list, tuple)):
