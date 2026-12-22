@@ -117,6 +117,28 @@ version produced a given file.
   reason is shown as plain text.
 - Layups — **at most 1000 plies** in a layup string, shared link or
   uploaded file, checked before the notation is expanded.
+- Saved results — **an archive with a through-width wrinkle can be opened
+  again.** It saved without complaint and failed on loading. Archives
+  written before this release do not hold the profile and say so.
+- `Laminate.H` — **the coupling term had the wrong sign**, as if every ply
+  were at minus its angle. Nothing in the package uses it.
+- `CohesiveProperties.beta` — values other than 1 are refused. The law's
+  strength was then not `tau_max`.
+- `scripts/validate.py` fails when a prediction is NaN; it passed.
+
+### Tests
+- **Five cohesive-zone tests that could not fail now can.** They were
+  marked as expected failures as a whole, so a crash counted as a pass,
+  and one had been crashing: `test_enf_monotonic.py` stopped in the solver
+  before its first check. It is removed, since
+  `test_enf_experimental_validation.py` covers the case on the real
+  specimen. The other four assert what holds and pin each known
+  disagreement at its measured value.
+- `tests/test_independent_checks.py` checks results against hand formulas:
+  thermal stress in wrinkled plies, the incompatible-mode element,
+  geometric stiffness, the cohesive law, in-situ strengths, transverse
+  shear stiffness and the severity index. An audit had planted bugs there
+  that no test caught.
 
 ### Privacy
 - App — **an email left at the entry page is no longer stored next to the

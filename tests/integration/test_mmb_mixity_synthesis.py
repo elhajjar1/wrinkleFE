@@ -3,8 +3,10 @@ across the six NASA/TM-2020-220498 CZM validation tests.
 
 This test does NOT re-run any expensive FE solve.  It synthesises the
 already-published diagnostic numbers from the six per-coupon Phase 7
-validation tests and produces ONE summary figure plus three lightweight
-mode-mixity assertions.
+validation tests and produces ONE summary figure.  Its assertions on
+those recorded numbers check the table, not the package; what it checks
+of the package is that the cohesive element dissipates the toughness of
+the envelope drawn here (:func:`_dissipated`).
 
 Per-test sources (commit SHAs on branch claude/czm-phase7-dcb-validation)
 -------------------------------------------------------------------------
@@ -462,6 +464,42 @@ def _format_table() -> str:
 # ----------------------------------------------------------------------
 # The synthesis test
 # ----------------------------------------------------------------------
+
+
+def _dissipated(B: float) -> float:
+    """Energy (N/mm) the package's element dissipates at mode ratio *B*.
+
+    Opens a unit element along a straight path to failure with
+    ``d_shear**2 / (d_normal**2 + d_shear**2) = B``.
+    """
+    from wrinklefe.elements.cohesive8 import (
+        Cohesive8Element,
+        CohesiveProperties,
+        make_initial_state,
+    )
+
+    face = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], float)
+    element = Cohesive8Element(np.vstack([face, face]), CohesiveProperties(
+        K=1.0e5, sigma_max=25.0, tau_max=60.0,
+        GIc=0.324, GIIc=0.777, eta_BK=ETA_BK_DEFAULT))
+    state = make_initial_state(element.n_gp)
+    direction = np.zeros((8, 3))
+    direction[4:] = [np.sqrt(B), 0.0, np.sqrt(1.0 - B)]
+    path = np.linspace(0.0, 0.05, 5001)
+    force = []
+    for opening in path:
+        _K, f, state = element.tangent_and_force(
+            (opening * direction).ravel(), state)
+        force.append(float(f @ direction.ravel()))
+    assert state[0].d == 1.0
+    return float(np.trapezoid(force, path))
+
+
+def test_the_package_dissipates_the_envelope():
+    """The envelope drawn below is the one the element implements."""
+    for B in (0.0, 0.25, 0.5, 0.75, 1.0):
+        assert _dissipated(B) == pytest.approx(
+            float(bk_envelope(B)), rel=2e-3), B
 
 
 def test_mmb_mixity_synthesis_nasa_tm():

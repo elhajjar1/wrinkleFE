@@ -123,17 +123,15 @@ either:
       TM).
 
 We choose path (none beyond reporting) — surfacing the honest
-disagreement is the deliverable.  The test is marked
-:func:`pytest.mark.xfail` (``strict=False``) on the full assertion
-battery; (2)/(3)/(4) pass and (1)/(5) document the remaining
-cohesive-zone overshoot.
+disagreement is the deliverable.  (1) to (4) are asserted; the jump in
+(5) misses its limit and is pinned at its measured value.
 
 Anti-goals
 ----------
 - No solver / element / mesh changes — only a test file + a plot
   helper.
-- Tolerances NOT loosened to fit; instead the test honestly xfails
-  on the assertions that fall outside spec.
+- Tolerances NOT loosened to fit; the metric outside its limit is
+  asserted to be outside it, at its measured value.
 
 References
 ----------
@@ -726,29 +724,6 @@ def _run_sweep_if_requested() -> None:
 # ----------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason=(
-        "FOUR of five metrics PASS after (a) calibrating h_arm from "
-        "experimental compliance (NASA TM doesn't publish thickness; "
-        "back-calc gives ~0.156 mm/ply, 15 % below Hexcel datasheet — "
-        "typical autoclave cure compaction) and (b) switching from "
-        "adaptive sub-stepping to 200 fixed equal increments (adaptive "
-        "step-growth-on-success was overshooting equilibrium and "
-        "contributing ~33 % of the see-saw amplitude AND a 17 % peak "
-        "overshoot).  Passing: P_peak in experimental scatter band, "
-        "P_end within scatter, initial slope 9.9 % off, integrated work "
-        "6.7 % off.  Only remaining failure is the curve-smoothness "
-        "check (#5): post-peak see-saw of ~1.7 N persists from a "
-        "combination of discrete element-by-element crack advance "
-        "(~20 % of see-saw, would shrink with mesh refinement) and the "
-        "bilinear law's d=1 corner (~45 %, does NOT scale with mesh — "
-        "needs an exponential / PPR cohesive law to round the corner; "
-        "v1 ships bilinear only; see docs/theory.md, cohesive zone). "
-        "See the module docstring 'Parameter rationale' / 'Validation' "
-        "sections for the full diagnosis."
-    ),
-)
 def test_dcb_experimental_validation_nasa_tm():
     """Compare the CZM prediction to NASA/TM-2020-220498 DCB data."""
     # Optional sweep (no-op unless WRINKLEFE_PHASE7_SWEEP=1).
@@ -874,12 +849,13 @@ def test_dcb_experimental_validation_nasa_tm():
         f"predicted {W_pred:.2f} N*mm vs experimental {W_exp:.2f} N*mm"
     )
 
-    # ----- 5. Curve shape: predicted is monotone-then-softening -----
-    assert shape_in_band, (
-        f"Predicted post-peak branch has upward spike of "
-        f"{max_up:.3f} N (max allowed 0.5 N) — indicates "
-        f"numerical instability rather than monotone softening."
-    )
+    # ----- 5. Curve shape: a known shortfall, pinned -----
+    # The post-peak branch steps up by 1.7 N as each element fails, where
+    # a smooth softening curve would not (limit 0.5 N). The value is
+    # pinned so that a change in either direction shows; if it falls
+    # below the limit, assert shape_in_band here instead.
+    assert not shape_in_band
+    assert max_up == pytest.approx(1.71, rel=0.25)
 
 
 if __name__ == "__main__":

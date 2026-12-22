@@ -372,7 +372,7 @@ def _build_mesh(
         damaged to ``d = 1`` in :func:`_build_assembler` to act as
         frictionless contact (penalty in compression, zero traction
         in opening, zero shear) -- exactly the treatment validated in
-        ``test_enf_monotonic.py`` / ``test_enf_experimental_validation.py``.
+        ``test_enf_experimental_validation.py``.
 
     Returns
     -------
