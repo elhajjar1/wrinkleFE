@@ -184,6 +184,40 @@ class CohesiveProperties:
                 f"(2 GIIc)) = {k_min:g}."
             )
 
+    def envelope(self, mode_ratio: float) -> tuple[float, float, float, float]:
+        """Toughness, strength and the openings at damage onset and at
+        failure, for the Benzeggagh-Kenane mode ratio ``G_II / G``."""
+        weight = mode_ratio ** self.eta_BK
+        toughness = self.GIc + (self.GIIc - self.GIc) * weight
+        strength_sq = (
+            (self.sigma_max ** 2)
+            + ((self.tau_max ** 2) - (self.sigma_max ** 2)) * weight
+        )
+        strength = float(np.sqrt(max(strength_sq, 1.0e-30)))
+        return toughness, strength, strength / self.K, 2.0 * toughness / strength
+
+    def dissipated_energy(self, state: CohesiveState) -> float:
+        """Energy per unit area a point has dissipated to reach *state*.
+
+        The area between the loading path of the bilinear law and the
+        elastic unloading line back to the origin.  With ``r`` the ratio
+        of the openings at onset and at failure,
+
+            ``G_c * d * r / (1 - d * (1 - r))``,
+
+        which is 0 undamaged and the mixed-mode toughness at ``d = 1``.
+        It is far below ``G_c * d`` in between: a stiff interface at
+        ``d = 0.9`` has lost 90 % of its stiffness but dissipated only a
+        few per cent of its toughness.
+        """
+        if state.d <= 0.0:
+            return 0.0
+        toughness, _strength, onset, final = self.envelope(
+            max(state.mode_ratio_init, 0.0))
+        ratio = onset / final
+        return float(toughness * state.d * ratio / (
+            1.0 - state.d * (1.0 - ratio)))
+
 
 # ----------------------------------------------------------------------
 # Per Gauss-point state
@@ -464,19 +498,6 @@ class Cohesive8Element:
         shear_sq = d_s * d_s + d_t * d_t
         delta_eff = float(np.sqrt(d_n_pos * d_n_pos + (beta * beta) * shear_sq))
 
-        # Helper: evaluate (Gc_mixed, sigma_mixed, delta_0, delta_f) at a
-        # given BK mode ratio.  Used to test initiation against the current
-        # ratio and again with the frozen ratio after initiation.
-        def _bk_at(mode_ratio: float) -> tuple[float, float, float, float]:
-            Gc_m = p.GIc + (p.GIIc - p.GIc) * (mode_ratio ** p.eta_BK)
-            sigma_m_sq = (
-                (p.sigma_max ** 2)
-                + ((p.tau_max ** 2) - (p.sigma_max ** 2))
-                * (mode_ratio ** p.eta_BK)
-            )
-            sigma_m = float(np.sqrt(max(sigma_m_sq, 1.0e-30)))
-            return Gc_m, sigma_m, sigma_m / K, 2.0 * Gc_m / sigma_m
-
         # Current mode ratio from the opening (BK ratio of shear energy
         # to total energy).  With Macaulay-bracketed d_n_pos, closed
         # contact + shear gives mode_ratio = 1.0 (pure mode-II),
@@ -497,7 +518,7 @@ class Cohesive8Element:
         else:
             mode_ratio_use = mode_ratio_current
 
-        _Gc_mixed, _sigma_mixed, delta_0, delta_f = _bk_at(mode_ratio_use)
+        _Gc_mixed, _sigma_mixed, delta_0, delta_f = p.envelope(mode_ratio_use)
 
         if delta_eff <= delta_0:
             d_new = state_prev.d
@@ -548,6 +569,15 @@ class Cohesive8Element:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def dissipated_energy(self, states: list[CohesiveState]) -> float:
+        """Energy (N mm) the element has dissipated at its Gauss-point
+        *states* (:meth:`CohesiveProperties.dissipated_energy`)."""
+        return float(sum(
+            self.properties.dissipated_energy(state) * weight * det_j
+            for state, weight, det_j in zip(
+                states, self._gp_weights, self._detJ_gp, strict=True)
+        ))
 
     def tangent_and_force(
         self,

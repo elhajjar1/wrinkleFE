@@ -110,8 +110,6 @@ from wrinklefe.analysis._fe_report import (  # noqa: F401
     _NUMERICAL_ERRORS,
     _elements_failed_at,
     _fe_failure_report,
-    _ply_load_factors,
-    _proportional_load_factor,
 )
 from wrinklefe.analysis._mesh_zones import _MeshZonesMixin  # noqa: F401
 from wrinklefe.analysis._pipeline import (  # noqa: F401

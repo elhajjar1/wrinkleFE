@@ -610,8 +610,10 @@ chart.
 - `min_RF` in each per-ply row is that ply's own load factor. It is not
   `1 / max_FI` when the governing index is not linear in the load, as for
   LaRC05 fibre kinking.
-- With a thermal load (`delta_T`), the cure residual stress is superposed
-  and the factor scales the combined stress.
+- With a thermal load (`delta_T`), the cure stress is there before the
+  load, so it is added to the ply stresses and held fixed while the load
+  is scaled. The FE reports and `load_state_factor` do the same. (Up to
+  version 1.6 the reports scaled the cure stress with the load.)
 
 It does **not** include the wrinkle: the same laminate gives the same
 report for any wrinkle. For the wrinkled laminate, read

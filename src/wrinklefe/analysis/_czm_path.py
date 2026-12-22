@@ -495,7 +495,8 @@ class _CzmPathMixin(_EvaluationMixin):
             mesh=mesh,
             laminate=laminate,
         )
-        self._evaluate_failure(results, laminate, results.field_results, mesh)
+        self._evaluate_failure(
+            results, laminate, results.field_results, mesh, linear=False)
         self._express_at_full_load(results)
 
         # ----- Extract per-Gauss-point CZM state -----
@@ -562,11 +563,6 @@ class _CzmPathMixin(_EvaluationMixin):
         results.czm_traction = traction
 
         # ----- Per-interface energy + crack length -----
-        # Per-element dissipated energy (approximate):
-        # E_e ≈ 0.5 * sigma_max * delta_f * area_e * d_avg, where
-        # delta_f is mode-dependent.  We use the simpler bound
-        # GIc * area * d_avg which is accurate for mode-I-dominated
-        # failure and gives the right total in the fully-failed limit.
         energy_per_iface: dict[int, float] = {}
         crack_len_per_iface: dict[int, float] = {}
         damage_per_iface: dict[int, np.ndarray] = {}
@@ -583,18 +579,16 @@ class _CzmPathMixin(_EvaluationMixin):
             d_iface = damage[rows]
             damage_per_iface[iface_idx] = d_iface
 
-            # Energy: sum per element of GIc * area * d_mean (mode-I
-            # bound).  Mode-mixity refines this in principle but the
-            # mode-I approximation suffices for the v1 reporter.
+            # The area under the traction law up to each point's damage,
+            # at the mode mix it started in.
             e_iface = 0.0
             crack_area = 0.0
-            for row, gid in enumerate(rows):
-                _, c_elem = cohesive_elements[gid]
-                area_e = c_elem.area
-                d_avg = float(d_iface[row].mean())
-                e_iface += cohesive_props.GIc * area_e * d_avg
+            for row, position in enumerate(rows):
+                gid, c_elem = cohesive_elements[position]
+                e_iface += c_elem.dissipated_energy(assembler.cohesive_state.get(
+                    gid, make_initial_state(c_elem.n_gp)))
                 if d_iface[row].max() > 0.99:
-                    crack_area += area_e
+                    crack_area += c_elem.area
             energy_per_iface[iface_idx] = float(e_iface)
             crack_len_per_iface[iface_idx] = float(crack_area / Ly)
 

@@ -34,6 +34,7 @@ import numpy as np
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.failure.base import FailureCriterion, FailureResult
+from wrinklefe.failure.load_factors import ply_load_factors
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,15 @@ def _bends(laminate: Laminate, load: LoadState) -> bool:
     bending = float(np.abs(strains[3:]).max()) * laminate.total_thickness / 2.0
     membrane = float(np.abs(strains[:3]).max())
     return bending > 1.0e-9 * max(membrane, bending)
+
+
+def _has_fixed_stress(load: LoadState) -> bool:
+    """Whether *load* combines resultants with a temperature or moisture
+    change, whose stresses do not grow with the resultants."""
+    return bool(
+        (load.delta_T != 0.0 or load.delta_C != 0.0)
+        and np.any(load.to_vector() != 0.0)
+    )
 
 
 @dataclass
@@ -334,6 +344,12 @@ class FailureEvaluator:
         fi: dict[str, np.ndarray] = {}
         rf: dict[str, np.ndarray] = {}
         modes: dict[str, np.ndarray] = {}
+        # Loads with a cure stress: it stays as it is when the load grows.
+        fixed = {
+            i: self._fixed_stress(laminate, load, position)
+            for i, load in enumerate(loads)
+            if _has_fixed_stress(load)
+        }
         for criterion in self.criteria:
             name = criterion.name
             fi[name] = np.zeros((n_loads, n_plies))
@@ -355,6 +371,8 @@ class FailureEvaluator:
                         np.array([str(x) for x in m], dtype=object),
                         (n_loads, len(plies)),
                     )
+                self._hold_fixed_stress(
+                    criterion, stress, fixed, materials, contexts, fi, rf)
                 continue
             for i in range(n_loads):
                 for k in range(n_plies):
@@ -364,7 +382,44 @@ class FailureEvaluator:
                     fi[name][i, k] = res.index
                     rf[name][i, k] = res.reserve_factor
                     modes[name][i, k] = res.mode
+            self._hold_fixed_stress(
+                criterion, stress, fixed, materials, contexts, fi, rf)
         return fi, rf, modes
+
+    @staticmethod
+    def _fixed_stress(
+        laminate: Laminate,
+        load: LoadState,
+        position: Literal["top", "mid", "bottom"],
+    ) -> np.ndarray:
+        """Local ply stresses of *load* without its force and moment
+        resultants, shape ``(n_plies, 6)``."""
+        cure = LoadState(delta_T=load.delta_T, delta_C=load.delta_C)
+        stress = np.zeros((laminate.n_plies, 6))
+        for k in range(laminate.n_plies):
+            s2d = laminate.ply_stresses_local(cure, k, position=position)
+            stress[k, [0, 1, 5]] = s2d
+        return stress
+
+    @staticmethod
+    def _hold_fixed_stress(
+        criterion: FailureCriterion,
+        stress: np.ndarray,
+        fixed: dict[int, np.ndarray],
+        materials: list[OrthotropicMaterial],
+        contexts: list[dict],
+        fi: dict[str, np.ndarray],
+        rf: dict[str, np.ndarray],
+    ) -> None:
+        """Replace the reserve factors of the loads in *fixed* by the factor
+        on the resultants alone (the criterion's own scales the cure stress
+        with them)."""
+        plies = np.arange(len(materials))
+        for i, cure in fixed.items():
+            rf[criterion.name][i] = ply_load_factors(
+                criterion, stress[i][:, None, :], materials, plies,
+                fi[criterion.name][i], contexts, cure[:, None, :],
+            )
 
     def evaluate_laminate(
         self,
@@ -386,9 +441,12 @@ class FailureEvaluator:
            that would cause FI >= 1) and the ply with the maximum failure
            index at the applied load.
 
-        The load factor is the criterion's reserve factor: the factor on
-        the stresses at which the index reaches 1.  A load factor < 1 means
-        the laminate has already failed at the current load level.
+        The load factor is the factor on the force and moment resultants at
+        which the index reaches 1.  The stresses of ``delta_T`` and
+        ``delta_C`` are there before the load and are held fixed; when the
+        load is only ``delta_T`` or ``delta_C``, the factor is on that.  A
+        load factor < 1 means the laminate has already failed at the
+        current load level.
 
         Parameters
         ----------

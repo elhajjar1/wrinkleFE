@@ -122,8 +122,10 @@ class TestSolveCount:
     def test_reusable_run_performs_two_solves_not_four(self):
         assert _count_solves(_config()) == 2
 
-    def test_thermal_run_still_performs_four(self):
-        assert _count_solves(_config(delta_T=-155.0)) == 4
+    def test_thermal_run_adds_the_cure_stress_of_each_mesh(self):
+        """Four, and one per mesh for the cure stress on its own, which the
+        load factors hold fixed."""
+        assert _count_solves(_config(delta_T=-155.0)) == 6
 
     def test_load_state_run_still_performs_four(self):
         assert _count_solves(_config(load_state=LoadState(Nx=-1200.0))) == 4

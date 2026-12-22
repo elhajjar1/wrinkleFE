@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from wrinklefe.analysis._common import (
+    _free_thermal_strain,
     _iterative_solver_kwargs,
     _mechanical_bcs,
     _reaction_solve_duplicates_mechanical,
@@ -24,7 +25,6 @@ from wrinklefe.analysis._common import (
 from wrinklefe.analysis._fe_report import (
     _NUMERICAL_ERRORS,
     _fe_failure_report,
-    _proportional_load_factor,
 )
 from wrinklefe.analysis._mesh_zones import _MeshZonesMixin
 from wrinklefe.analysis._results import (
@@ -32,7 +32,7 @@ from wrinklefe.analysis._results import (
 )
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.mesh import MeshData
-from wrinklefe.failure.evaluator import FailureEvaluator
+from wrinklefe.failure.evaluator import FailureEvaluator, LaminateFailureReport
 from wrinklefe.failure.larc05 import UNCONSTRAINED
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.results import FieldResults
@@ -61,8 +61,15 @@ class _EvaluationMixin(_MeshZonesMixin):
         laminate: Laminate,
         field_results: FieldResults,
         mesh: MeshData,
+        *,
+        linear: bool = True,
     ) -> None:
-        """Evaluate failure criteria on the FE stress field."""
+        """Evaluate failure criteria on the FE stress field.
+
+        *linear* is whether the field came from one linear solve, so that
+        the cure stress can be solved for on its own and held fixed in the
+        load factors.  The cohesive-zone path's field did not.
+        """
         evaluator, materials, eval_ply_ids, contexts = (
             self._failure_eval_inputs(laminate, mesh)
         )
@@ -80,6 +87,7 @@ class _EvaluationMixin(_MeshZonesMixin):
             evaluator, field_results.stress_local, materials, eval_ply_ids,
             mesh.ply_ids, laminate.n_plies, fi_fields, mode_fields,
             contexts, mesh.gauge_elements(),
+            self._residual_stress(mesh, laminate) if linear else None,
         )
 
         # Laminate-level (CLT) evaluation of the pristine laminate at the
@@ -215,65 +223,26 @@ class _EvaluationMixin(_MeshZonesMixin):
                 exc_info=True,
             )
 
-    def _compute_load_factors(
-        self,
-        results: AnalysisResults,
-        laminate: Laminate,
-        flat_field: FieldResults,
-        flat_mesh: MeshData,
-    ) -> None:
+    @staticmethod
+    def _compute_load_factors(results: AnalysisResults) -> None:
         """Proportional load factors for the wrinkled coupon and baseline.
 
-        See :func:`_proportional_load_factor` for the definition and for
-        why scaling the stored field (rather than re-solving) is exact
-        here.  Both sides are scaled from fields solved under the *same*
-        load state, so the ratio is a like-for-like knockdown.
-
-        With ``delta_T`` the stored field is the cure stress plus the
-        mechanical stress, and only the latter grows with the load. The
-        cure stress is solved for on its own (:meth:`_residual_stress`)
-        and held fixed in the search.
+        The first-ply load factors of the two reports, over all criteria.
+        They used to be searched for separately, from the most loaded
+        integration point instead of the element mean, so one run gave two
+        factors for the same thing, up to a third apart.
         """
-        assert results.field_results is not None
-        wrinkled_mesh = results.mesh
-        if wrinkled_mesh is None:
-            return
+        def smallest(report: LaminateFailureReport | None) -> float | None:
+            factors = [
+                float(entry["load_factor"])
+                for entry in (report.fpf.values() if report else ())
+            ]
+            finite = [f for f in factors if math.isfinite(f)]
+            return min(finite) if finite else None
 
-        w_eval, w_mats, w_ids, w_contexts = self._failure_eval_inputs(
-            laminate, wrinkled_mesh,
-        )
-        p_eval = FailureEvaluator.default_criteria()
-        p_mats = [ply.material for ply in laminate.plies]
-
-        def _max_fi(evaluator, mesh, stress, materials, ply_ids, contexts):
-            residual = self._residual_stress(mesh, laminate)
-            gauge = mesh.gauge_elements()
-            stress, ply_ids = stress[gauge], np.asarray(ply_ids)[gauge]
-            if residual is not None:
-                residual = residual[gauge]
-
-            def at(lam: float) -> float:
-                fields, _modes = evaluator.evaluate_field(
-                    lam * stress if residual is None
-                    else residual + lam * (stress - residual),
-                    materials, ply_ids, contexts=contexts,
-                )
-                best = 0.0
-                for arr in fields.values():
-                    finite = np.asarray(arr)[np.isfinite(arr)]
-                    if finite.size:
-                        best = max(best, float(finite.max()))
-                return best
-            return at
-
-        results.load_state_factor = _proportional_load_factor(
-            _max_fi(w_eval, wrinkled_mesh, results.field_results.stress_local,
-                    w_mats, w_ids, w_contexts)
-        )
-        results.load_state_factor_pristine = _proportional_load_factor(
-            _max_fi(p_eval, flat_mesh, flat_field.stress_local,
-                    p_mats, flat_mesh.ply_ids, laminate.in_situ_contexts())
-        )
+        results.load_state_factor = smallest(results.fe_failure_report)
+        results.load_state_factor_pristine = smallest(
+            results.fe_failure_report_pristine)
         if (
             results.load_state_factor is not None
             and results.load_state_factor_pristine
@@ -287,7 +256,8 @@ class _EvaluationMixin(_MeshZonesMixin):
     ) -> np.ndarray | None:
         """Local cure stress of *mesh* with the load removed, or ``None``.
 
-        The same constraints as the loaded solve, without its tractions.
+        The same constraints as the loaded solve, without its tractions or
+        with its loaded end where the cooled, unloaded coupon would put it.
         ``None`` when the configuration has no ``delta_T``.
         """
         cfg = self.config
@@ -296,7 +266,10 @@ class _EvaluationMixin(_MeshZonesMixin):
         supports = [
             bc for bc in _mechanical_bcs(cfg, mesh, laminate)
             if bc.bc_type not in ("force", "pressure")
-        ]
+        ] if cfg.load_state is not None else BoundaryHandler.compression_bcs(
+            mesh,
+            applied_strain=_free_thermal_strain(cfg, laminate),
+        )
         solver = StaticSolver(
             mesh, laminate, delta_T=cfg.delta_T,
             **_iterative_solver_kwargs(cfg)
@@ -428,15 +401,12 @@ class _EvaluationMixin(_MeshZonesMixin):
             flat_mesh.ply_ids, laminate.n_plies,
             flat_fi_fields, flat_mode_fields, laminate.in_situ_contexts(),
             flat_mesh.gauge_elements(),
+            self._residual_stress(flat_mesh, laminate),
         )
 
         # Proportional load factors under a general load state (#275).
-        # Done here because this is where the pristine field already
-        # exists, so the knockdown costs no extra solve.
         if cfg.load_state is not None and results.field_results is not None:
-            self._compute_load_factors(
-                results, laminate, flat_field, flat_mesh,
-            )
+            self._compute_load_factors(results)
 
         # Compute retention for each criterion
         retention = {}

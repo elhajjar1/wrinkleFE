@@ -165,7 +165,7 @@ def test_the_load_factor_leaves_the_cure_stress_alone():
     at_failure = run(factor)
     gauge = at_failure.mesh.gauge_elements()
     assert max(
-        float(np.max(fi[gauge]))
+        float(np.max(fi[gauge].mean(axis=1)))
         for fi in at_failure.failure_indices.values()
     ) == pytest.approx(1.0, rel=2e-3)
     assert at_failure.load_state_factor == pytest.approx(1.0, rel=1e-4)
