@@ -1281,17 +1281,18 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 19 of its 31 points fall
-inside the band. The 7 more than 20% unsafe are all first-ply FE onset
-estimates on Dataset M, +26% to +156% against the measured damage
-onset, as the FE warning and the guidance state.
+Mukhopadhyay's analytical onset estimate. 13 of its 31 points fall
+inside the band. The 3 more than 20% unsafe are all first-ply FE onset
+estimates on Dataset M, +29% to +74% against the measured damage
+onset, as the FE warning and the guidance state; the other 15 outside
+it are conservative.
 
 No analytical point falls outside the band on the unsafe side. On
 Dataset H's one-sided troughs, scored on the specimens' `tool_flat`
 geometry (issue #461), the analytical path is conservative except +5%
 on the deepest multidirectional trough, which it flags as
 bending-dominated (run FE: on that half the FE retention, on the
-specimen's own geometry, is within −13% to −5%). A one-sided trough is
+specimen's own geometry, is within −22% to +12%). A one-sided trough is
 nonetheless outside the closed-form scope: one laboratory's six cases
 support no model or bound for it yet, so the guidance is FE on the
 measured profile (issue #461). The most severe
@@ -1303,30 +1304,30 @@ are recorded in [CHANGELOG.md](CHANGELOG.md) and
 
 Dataset L, a low-quality wet lay-up laminate, is **quarantined**
 (issue #445): it is plotted with hollow markers and left out of that
-count. On its own, 8 of its 36 points fall inside the band; the
-kink-band is conservative on all 18 cases, and the FE over-predicts its
-embedded (mid-plane) wrinkles by up to +100%.
+count. On its own, 13 of its 36 points fall inside the band; the
+kink-band is conservative on all 18 cases, and the FE runs from −48% to
++11%.
 
 > **FE strength is indicative, not an allowable.** The analytical
 > knockdown (the penetration gate for UD) is the validated strength path.
 > The FE strength outputs — `retention_factors` and
-> `progressive_knockdown` — were first checked on six UD glass/epoxy
-> specimens, and there they missed on the unsafe side exactly where it
-> matters most: FE LaRC05 over-predicted retained strength
-> on the two most severe wrinkles, by up to +40% (while under-predicting
-> the four milder ones), and the progressive-damage model over-predicted
-> the most severe wrinkle by +31% (+40% on a refined mesh). On
-> multidirectional laminates in compression FE LaRC05 has erred both
-> ways: conservative (−13% to −1%) on Shi et al. 2025 and Thor et al.
-> 2021 (Datasets H and J), but unsafe on Datasets A, C and D, by up to
-> +100% (the head-to-head in
-> `validation/strength_error_summary.py`, section 4). In tension the
-> first-ply FE is an onset estimate: against Dataset M's measured damage
-> onset it was unsafe on 10 of 12 coupons, by up to +156%. For an
+> `progressive_knockdown` — have been checked against published tests,
+> and how good they are depends on the laminate and the loading. On
+> multidirectional laminates in compression FE LaRC05 is within 22% of
+> the measurement on four studies (21 coupons, worst +16%) but up to
+> +54% unsafe on a fifth (Dataset D), where it does not tell a concave
+> pair of wrinkles from a convex one. On unidirectional laminates in
+> compression it is conservative on all 25 coupons of five studies, by
+> 11% to 66%, because it sees a wrinkle's angle and not its size. In
+> tension the first-ply FE is an onset estimate: −45% to +74% against
+> Dataset M's measured damage onset, unsafe on 3 of 12 coupons. The
+> progressive-damage model reads 25% to 28% low on the milder of three UD
+> wrinkles; its fracture energy has not been refitted to the corrected
+> failure criterion. For an
 > embedded wrinkle under flat surfaces no FE strength path is offered at
 > all: the two size-aware candidates (progressive peak load,
-> cohesive-zone delamination onset) stayed unsafe on every such dataset,
-> by up to +109% and +139% (issue #453). The app and the NCR summary show this
+> cohesive-zone delamination onset) were unsafe by up to +74% and +139%
+> in compression (issue #453). The app and the NCR summary show this
 > warning beside the FE numbers; the per-case figures are in
 > [Interpreting results](docs/interpreting_results.md#how-far-to-trust-each-number)
 > and `python validation/strength_error_summary.py` regenerates them.
@@ -1343,12 +1344,12 @@ scores the FE value and the script's own CLT estimate against the UD
 datasets that report a *measured modulus* — **F** (Li 2025, S-glass),
 **G** (Hsiao & Daniel 1996, carbon — the `IM6G_3501_6` card), and the
 indicative **E** (Li 2024): the script's estimate lands at 3.9 % MAE (F)
-/ 1.2 % (G) and the FE at 7.2 % (F) / 5.7 % (G). The shipped
+/ 1.2 % (G) and the FE at 7.1 % (F) / 5.7 % (G). The shipped
 `analytical_modulus_knockdown`, pinned for every ledger case, is at
 7.5 % MAE on F (see `docs/internal/VALIDATION.md`). The data
 and both models agree that stiffness is far more wrinkle-tolerant than
 strength: the modulus knockdown stays ≈0.81–0.98 for the S-glass cases
-and only reaches ≈0.52–0.57 for a carbon uniform wrinkle at θ = 15°. The
+and only reaches ≈0.51–0.57 for a carbon uniform wrinkle at θ = 15°. The
 script
 [`validation/plot_modulus_validation.py`](validation/plot_modulus_validation.py)
 renders the comparison as `validation/fig_modulus_validation.png` —

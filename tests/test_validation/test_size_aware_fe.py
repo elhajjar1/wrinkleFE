@@ -113,62 +113,59 @@ def test_neither_measure_meets_the_fifteen_percent_bar():
 
 
 def test_the_worst_cases_sit_where_the_exclusion_says():
-    # Multidirectional compression (C, D): both measures as unsafe as, or
-    # worse than, the first-ply FE they would replace.
-    assert 100.0 <= max(_worst(ds, "progressive_peak") for ds in "CD") <= 120.0
-    assert 130.0 <= max(_worst(ds, "czm_initiation") for ds in "CD") <= 150.0
+    # Multidirectional compression (C, D): both measures unsafe on every
+    # case, and worse than the first-ply FE they would replace.
+    assert _worst("D", "progressive_peak") == pytest.approx(73.9, abs=2.0)
+    assert _worst("D", "czm_initiation") == pytest.approx(138.7, abs=2.0)
+    assert _worst("C", "first_ply") < 0.0
+    assert _worst("D", "first_ply") == pytest.approx(54.4, abs=2.0)
     for ds in "CD":
-        for m in _MEASURES:
+        for m in ("progressive_peak", "czm_initiation"):
             assert _unsafe(ds, m) == len(_DATASETS[ds]["cases"]), (ds, m)
-    # Wet lay-up (quarantined) L-WM: every case unsafe under every measure.
-    assert 55.0 <= _worst("L-WM", "progressive_peak") <= 75.0
-    assert 65.0 <= _worst("L-WM", "czm_initiation") <= 85.0
-    assert all(_unsafe("L-WM", m) == 6 for m in _MEASURES)
+            assert _worst(ds, m) > _worst(ds, "first_ply"), (ds, m)
+    # Wet lay-up (quarantined) L-WM.
+    assert _worst("L-WM", "progressive_peak") == pytest.approx(23.1, abs=2.0)
+    assert _unsafe("L-WM", "progressive_peak") == 2
+    assert _worst("L-WM", "czm_initiation") == pytest.approx(74.0, abs=2.0)
+    assert _unsafe("L-WM", "czm_initiation") == 6
     # Tension damage onset (M, on the rod-wrinkle geometry of issue #469):
     # a peak load is not an onset (every coupon unsafe); the CZM onset is
-    # conservative on average but still unsafe on the deepest dip.  The
-    # worst case was +227 % while the tension ramp was sized from the
-    # compressive failure strain (issue #531).
-    assert 300.0 <= _worst("M", "progressive_peak") <= 330.0
+    # conservative on average but unsafe on four coupons.
+    assert _worst("M", "progressive_peak") == pytest.approx(535.8, abs=10.0)
     assert _unsafe("M", "progressive_peak") == 12
-    assert 55.0 <= _worst("M", "czm_initiation") <= 70.0
-    assert _unsafe("M", "czm_initiation") == 2
-    assert sum(_errors("M", "czm_initiation")) / 12 < -15.0
-    # UD glass (E): the one set where the peak load stays within the bar.
-    assert _worst("E", "progressive_peak") <= 15.0
-    assert _unsafe("E", "progressive_peak") <= 3
+    assert _worst("M", "czm_initiation") == pytest.approx(83.2, abs=2.0)
+    assert _unsafe("M", "czm_initiation") == 4
+    assert sum(_errors("M", "czm_initiation")) / 12 < -10.0
+    # UD glass (E): the one set where the peak load is never unsafe.
+    assert _worst("E", "progressive_peak") < -20.0
     assert _worst("E", "czm_initiation") > 15.0
 
 
 def test_most_of_dataset_m_has_no_progressive_peak():
-    """In tension the wrinkled coupons keep taking load to the end of the
-    ramp, so what is scored as their "peak" is the stress there.  The
-    figure quoted for Dataset M therefore depends on where the ramp ends
-    (issue #531 moved it from 2.08 % to 3.13 % strain and the worst case
-    from +227 % to +315 %); the pin says which rows that is true of."""
+    """In tension many wrinkled coupons keep taking load to the end of the
+    ramp, so what is scored as their "peak" is the stress there and
+    depends on where the ramp ends (issue #531). The pin says which rows
+    that is true of."""
     rows = _DATASETS["M"]["cases"]
     assert all(isinstance(r["progressive_reached_peak"], bool) for r in rows)
-    rising = [r for r in rows if not r["progressive_reached_peak"]]
-    assert len(rising) == 10
-    assert len({r["progressive_peak_MPa"] for r in rising}) == 5
-    assert {r["case"] for r in rows if r["progressive_reached_peak"]} == {
-        "M-MD-1", "M-MD-2",
+    rising = {r["case"] for r in rows if not r["progressive_reached_peak"]}
+    assert rising == {
+        "M-MD-1", "M-MD-2", "M-MD-3", "M-MD-4", "M-MD-5",
+        "M-UD-10", "M-UD-11",
     }
 
 
-def test_the_peak_load_does_not_respond_to_depth_on_dataset_e():
+def test_no_measure_responds_to_depth_on_dataset_e():
     """On E's fixed-angle cases (15.8-16.7 deg) the measured knockdown
-    falls from 0.76 to 0.52 with depth; every FE measure moves by less
-    than a fifth of that, and the peak load goes the wrong way."""
+    falls from 0.76 to 0.52 with depth; no FE measure falls with it."""
     rows = [r for r in _DATASETS["E"]["cases"] if 15.5 <= r["theta_deg"] <= 17.0]
     assert len(rows) == 6
     rows.sort(key=lambda r: r["size"])
-    meas_spread = rows[0]["measured"] - rows[-1]["measured"]
-    assert meas_spread > 0.2
+    assert rows[0]["measured"] - rows[-1]["measured"] > 0.2
     for m in _MEASURES:
+        assert abs(rows[0][m] - rows[-1][m]) < 0.02, m
         vals = [r[m] for r in rows]
-        assert max(vals) - min(vals) < 0.2 * meas_spread, m
-    assert rows[-1]["progressive_peak"] >= rows[0]["progressive_peak"]
+        assert max(vals) - min(vals) < 0.1, m
 
 
 def test_czm_initiation_cannot_see_the_wrinkle_on_multidirectional_coupons():
@@ -190,14 +187,13 @@ def test_czm_initiation_cannot_see_the_wrinkle_on_multidirectional_coupons():
 
 
 def test_the_caveat_quotes_the_pinned_numbers():
-    """The exclusion quotes six worst cases ("about 110% and 140%", ...)
-    in a fixed order, then the bar and Dataset E's worst."""
+    """The exclusion quotes six worst cases ("about 74% and 139%", ...)
+    in a fixed order, then Dataset E's range."""
     from wrinklefe.io.export import FE_STRENGTH_CAVEAT
 
     tail = FE_STRENGTH_CAVEAT.split("no FE strength path is offered")[1]
     numbers = [int(m) for m in re.findall(r"(\d+)%", tail)]
-    assert len(numbers) == 8, numbers
-    quoted = numbers[:6]
+    glass = sorted(-e for e in _errors("E", "progressive_peak"))
     expected = [
         max(_worst(ds, "progressive_peak") for ds in "CD"),
         max(_worst(ds, "czm_initiation") for ds in "CD"),
@@ -205,12 +201,9 @@ def test_the_caveat_quotes_the_pinned_numbers():
         _worst("L-WM", "czm_initiation"),
         _worst("M", "progressive_peak"),
         _worst("M", "czm_initiation"),
+        glass[0], glass[-1],
     ]
-    for q, e in zip(quoted, expected, strict=True):
-        assert abs(q - e) <= 6.0, (q, e)
-    assert numbers[6] == _STUDY["bar_worst_error_pct"]
-    assert numbers[7] == round(_worst("E", "progressive_peak"))
-    assert f"(worst +{numbers[7]}%)" in tail
+    assert numbers == [round(e) for e in expected]
     assert "Use the analytical knockdown there." in FE_STRENGTH_CAVEAT
 
 

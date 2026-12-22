@@ -4902,8 +4902,7 @@ def _render_fe_results(fe: dict) -> None:
     """The FE solve: retention, per-ply failure, fields and mesh."""
     st.subheader("FE solution")
     # Above the metrics, not below them or behind an expander: the
-    # strength-retention number sits right next to it, and the
-    # validated direction of its error is the unsafe one. Same words
+    # strength-retention number sits right next to it. Same words
     # as the NCR summary (FE_STRENGTH_CAVEAT), so the app and the
     # attachment cannot disagree.
     st.warning(f"**Caveat:** {FE_STRENGTH_CAVEAT}")
@@ -4928,9 +4927,8 @@ def _render_fe_results(fe: dict) -> None:
             "fails, as a fraction of the flat laminate's, under the "
             "*worst* of the failure criteria evaluated. `1.0` = no "
             "loss. It does not depend on the applied strain. "
-            "Indicative only — see the caveat above: against "
-            "measured strength it over-predicted the most severe "
-            "wrinkles."
+            "Indicative only — see the caveat above for where it "
+            "has matched measured strength and where it has not."
         ),
     )
     f3.metric(

@@ -504,16 +504,16 @@ class _EvaluationMixin(_MeshZonesMixin):
         #
         #   modulus_retention        — LOCAL σ₁₁ proxy: E_eff = <σ₁₁> /
         #     ε_applied, the mean element-frame fibre-direction stress over
-        #     the coupon divided by the applied strain.  A local proxy that
-        #     over-predicts the retention (issue #328).
+        #     the coupon divided by the applied strain.  Misses the load
+        #     carried across inclined fibres (issue #328).
         #
         #   modulus_retention_global — GLOBAL reaction response: E_eff =
         #     σ_nominal / ε_applied with σ_nominal = R / A, the total axial
         #     reaction on the loaded (x_max) face over that face's
         #     area.  A true coupon-level stiffness that captures load
         #     redistribution around the wrinkle, so it tracks the measured
-        #     modulus knockdown more closely (and is lower than the local
-        #     proxy for a wrinkled coupon).
+        #     modulus knockdown more closely, and equals the mean axial
+        #     stress over the coupon's volume.
         try:
             results.modulus_retention = self._local_modulus_retention(
                 results, flat_field, cfg.applied_strain

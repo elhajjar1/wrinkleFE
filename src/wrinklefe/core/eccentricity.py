@@ -17,8 +17,8 @@ angle-based analytical knockdown was never more than 15 % unsafe. Above
 it the analytical model missed on the unsafe side by up to +115 % (Shi's
 one-sided troughs, scored then on an embedded ``graded`` recipe; +52 %,
 on Thor's whole-thickness wave, once issue #461 scored them as
-``tool_flat``), while first-ply FE on the specimen's own geometry did
-not. The ratio is
+``tool_flat``); first-ply FE on the specimen's own geometry missed by at
+most +16 %. The ratio is
 therefore reported with every analysis, and compression analyses above
 the threshold are flagged as bending-dominated.
 
@@ -91,8 +91,9 @@ BENDING_REGIME_CAVEAT = (
     "not credit the straighter plies near that face with the load the "
     "wavy plies shed. It is not always conservative: on the deepest "
     "multidirectional trough it was 5% unsafe. First-ply FE on the measured "
-    "geometry resolves both effects and was conservative by 1% to 40%. "
-    "Prefer FE on the measured wrinkle profile (issues #439, #452, #461)."
+    "geometry resolves both effects and came closer, from about 40% "
+    "conservative to 12% unsafe. Prefer FE on the measured wrinkle profile, "
+    "with margin (issues #439, #452, #461)."
 )
 
 #: Warning for a bending-dominated whole-thickness wave, where the

@@ -605,43 +605,42 @@ _CRITICAL_LIMIT_BASIS = (
 # app. The figures behind it are in docs/interpreting_results.md
 # ("How far to trust each number") and docs/internal/VALIDATION.md.
 #
-# The direction matters more than the magnitude: the FE strength paths'
-# unsafe misses fall on the most severe wrinkles, which is exactly where a
-# disposition is least tolerant of one. Plain text, no Markdown, so JSON
+# Said in full, because where the FE is accurate and where it is not depends
+# on the laminate and the loading. Plain text, no Markdown, so JSON
 # consumers and the PDF get the same words. tests/test_fe_strength_caveat.py
 # re-derives every number quoted here and fails if one stops being true.
 FE_STRENGTH_CAVEAT = (
     "FE strength retention is indicative, not an allowable, and should not "
-    "be used to override the analytical knockdown. Checked against measured "
-    "strength (six unidirectional glass/epoxy specimens) it over-predicted "
-    "retained strength on the two most severe wrinkles, by up to about 40%, "
-    "while under-predicting the milder ones: it responds to a wrinkle's "
-    "angle but not its size, so it cannot tell a severe wrinkle from a mild "
-    "one at the same angle. On multidirectional laminates in compression "
-    "it has erred both ways: about -13% to -1% (conservative) on two CFRP "
-    "studies, but over-predicting retained strength on three others, by "
-    "up to about 100%. On a low-quality wet lay-up unidirectional carbon "
-    "laminate with embedded wrinkles it over-predicted retained strength by "
-    "up to about 100%. In tension it is a first-ply (damage-onset) "
-    "estimate: against the measured damage onset of one study's coupons "
-    "it was unsafe on 10 of 12, by up to about 150%. For an embedded "
-    "wrinkle under flat surfaces no FE strength path is offered at all: "
-    "the two size-aware candidates, the progressive-damage peak load and "
-    "the load at cohesive-zone delamination onset, were scored on the same "
-    "cases and stayed unsafe, by up to about 110% and 140% on two "
-    "multidirectional compression studies, about 65% and 75% on the wet "
-    "lay-up laminate, and about 315% and 60% against the measured tension "
-    "damage onset; only on the UD glass series did the peak load stay "
-    "within 15% (worst +6%), by a conservative offset rather than by "
-    "responding to the wrinkle's depth. Use the analytical knockdown there."
+    "be used to override the analytical knockdown. On multidirectional "
+    "laminates in compression it came within about 22% of measured strength "
+    "on four studies (21 coupons, over-predicting by at most about 16%), "
+    "but on a fifth it over-predicted retained strength by up to about 54%: "
+    "it does not tell a concave pair of wrinkles from a convex one. On "
+    "unidirectional laminates in compression it was conservative on all 25 "
+    "coupons of five studies, by up to about 66%: it responds to a "
+    "wrinkle's angle but not its size, so it cannot tell a severe wrinkle "
+    "from a mild one at the same angle. In tension it is a first-ply "
+    "(damage-onset) estimate: against the measured damage onset of one "
+    "study's coupons it was unsafe on 3 of 12, by up to about 74%, and up "
+    "to about 45% low on the others. For an embedded wrinkle under flat "
+    "surfaces no FE strength path is offered at all: the two size-aware "
+    "candidates, the progressive-damage peak load and the load at "
+    "cohesive-zone delamination onset, were scored on the same cases and "
+    "were unsafe by up to about 74% and 139% on two multidirectional "
+    "compression studies, about 23% and 74% on a wet lay-up unidirectional "
+    "carbon laminate, and about 536% and 83% against the measured tension "
+    "damage onset; on the UD glass series the peak load was conservative "
+    "throughout, by 25% to 51%, without responding to the wrinkle's depth. "
+    "Use the analytical knockdown there."
 )
 
 PROGRESSIVE_DAMAGE_CAVEAT = (
     "Progressive-damage strength is a research output, not an allowable. "
-    "Its fracture-energy calibration holds only at the mesh density it was "
-    "fitted at (nx = 16, nz_per_ply = 2), and against measured strength it "
-    "over-predicted the most severe wrinkle (+31%, or +40% on a refined "
-    "mesh); the milder wrinkles came out within a few per cent."
+    "Its fracture energy was fitted with an earlier failure criterion, at "
+    "one mesh density (nx = 16, nz_per_ply = 2), and has not been refitted: "
+    "against measured strength it now reads 7% low on the most severe "
+    "wrinkle (4% high on a refined mesh) and 25% to 28% low on the milder "
+    "ones."
 )
 
 
