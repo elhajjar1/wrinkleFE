@@ -497,8 +497,8 @@ class _EvaluationMixin(_MeshZonesMixin):
         #
         #   modulus_retention_global — GLOBAL reaction response: E_eff =
         #     σ_nominal / ε_applied with σ_nominal = R / A, the total axial
-        #     reaction on the loaded (x_max) face over the cross-section
-        #     area Ly·Lz.  A true coupon-level stiffness that captures load
+        #     reaction on the loaded (x_max) face over that face's
+        #     area.  A true coupon-level stiffness that captures load
         #     redistribution around the wrinkle, so it tracks the measured
         #     modulus knockdown more closely (and is lower than the local
         #     proxy for a wrinkled coupon).
@@ -597,8 +597,8 @@ class _EvaluationMixin(_MeshZonesMixin):
         Solves the compression problem on ``mesh`` (retaining the
         unmodified stiffness ``K``) and returns the effective axial modulus
         ``E_eff = σ_nominal / ε_applied`` where the nominal stress is the
-        total axial reaction on the loaded ``x_max`` face divided by the
-        cross-section area ``Ly·Lz``.
+        total axial reaction on the loaded ``x_max`` face divided by that
+        face's area.
 
         Reuses the exact reaction-extraction pattern of the
         progressive-damage solver: ``reaction = sum((K @ u)[xmax_dofs])``
@@ -645,8 +645,7 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         xmax_nodes = mesh.nodes_on_face("x_max")
         xmax_dofs = 3 * xmax_nodes  # ux DOFs on the loaded face
-        _Lx, Ly, Lz = mesh.domain_size
-        area = Ly * Lz
+        area = mesh.loaded_face_area()
         if area <= 0.0:
             return None
 

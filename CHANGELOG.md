@@ -14,6 +14,21 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Fixed
+- FE stiffness and stress — **the reaction is divided by the area of the
+  loaded face, not by the bounding box of the mesh.** A wrinkle that moves
+  an outer surface makes the box taller than the laminate. A long, gentle
+  wave (0.5 mm over 60 mm, 8 plies) reported a modulus retention of 0.61;
+  it is 0.987. The same area is used for progressive-damage strengths and
+  cohesive-zone nominal stresses.
+
+### Numerical results
+- FE modulus retention, progressive-damage strength and cohesive-zone
+  nominal stress rise for the `uniform` and `tool_flat` morphologies and
+  for any wrinkle that moves an outer surface, by the ratio of the box
+  height to the laminate thickness. Morphologies with flat faces and all
+  closed-form predictions are unchanged.
+
 ## [1.5.1] - 2026-12-22
 
 Fixes from an audit of the code. The closed-form knockdowns of the

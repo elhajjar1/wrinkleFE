@@ -298,6 +298,21 @@ class MeshData:
         extent = maxs - mins
         return (float(extent[0]), float(extent[1]), float(extent[2]))
 
+    def loaded_face_area(self) -> float:
+        """Area (mm^2) of the ``x_max`` face: the section that carries the
+        axial load, for turning a reaction force into a nominal stress.
+
+        Not ``Ly * Lz`` from :attr:`domain_size`. That is the bounding box,
+        which a wrinkle that moves an outer surface makes taller than the
+        laminate: a long 0.5 mm wave in an 8-ply laminate read as 1.6
+        times too thick, and its stiffness as 0.61 of the flat laminate's.
+        """
+        corners = self.nodes[self.face_elements("x_max")]
+        diagonals = np.cross(
+            corners[:, 2] - corners[:, 0], corners[:, 3] - corners[:, 1]
+        )
+        return float(0.5 * np.linalg.norm(diagonals, axis=1).sum())
+
     # ---- element queries ---------------------------------------------------
 
     def element_nodes(self, elem_idx: int) -> np.ndarray:

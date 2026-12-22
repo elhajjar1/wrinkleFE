@@ -435,12 +435,11 @@ class _CzmPathMixin(_EvaluationMixin):
 
         # Per-increment damage record (issue #453): cheap next to a Newton
         # iteration, observational only, so it is always taken.
-        _lx, ly, lz = mesh.domain_size
         recorder = CzmDamageRecorder(
             assembler,
             applied_strain=float(cfg.applied_strain),
             reaction_dofs=3 * mesh.nodes_on_face("x_max"),
-            area=ly * lz,
+            area=mesh.loaded_face_area(),
             n_increments=int(cfg.czm_n_load_increments),
         )
         solver = NewtonRaphsonSolver(

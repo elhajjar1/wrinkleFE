@@ -309,7 +309,7 @@ class AnalysisResults:
     """FE axial-modulus retention from the **global** reaction response:
     ``E_eff = σ_nominal / ε_applied`` with
     ``σ_nominal = R / A`` — the total axial reaction on the loaded
-    (``x_max``) face over the cross-section area ``Ly·Lz`` — computed
+    (``x_max``) face over the area of that face — computed
     wrinkled vs pristine to give a true coupon-level ``E_x / E_x0``.
 
     This reuses the same reaction-based nominal-stress pattern as the

@@ -297,8 +297,7 @@ class ProgressiveDamageSolver:
         # reaction-force / nominal-stress computation.
         xmax_nodes = mesh.nodes_on_face("x_max")
         xmax_dofs = 3 * xmax_nodes  # ux DOFs
-        _Lx, Ly, Lz = mesh.domain_size
-        area = Ly * Lz
+        area = mesh.loaded_face_area()
 
         # Crack-band characteristic length per element: the kink crack for
         # fibre compression is a band roughly normal to the fibre (x) axis,
