@@ -27,6 +27,17 @@ version produced a given file.
 - Cohesive zones — **the reported dissipated energy is the area under the
   traction law.** It was `GIc x area x damage`, up to hundreds of times too
   high at first damage, and used the mode-I toughness in shear.
+- Penetration gate — **a gate used in tension or on a laminate that is not
+  unidirectional is flagged** (`gate_out_of_scope`), whether it is a preset
+  or your own calibration. It is a model of unidirectional compression, and
+  gave no warning.
+- `graded` with `decay_floor` near 1 warns in compression. It is the
+  geometry of `uniform` but not its knockdown (0.82 against 0.59 in one
+  case), although the theory page said the two were the same.
+- `probabilistic_analysis` and `wrinklefe stochastic` labelled statistics of the
+  analytical knockdown "full FE" when the FE had also run.
+- `plot_dual_wrinkle_profiles` drew the convex and concave morphologies as
+  stack: it left out the phase offset.
 
 ### Numerical results
 - `load_state_factor`, its pristine value and its knockdown change for

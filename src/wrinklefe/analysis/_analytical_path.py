@@ -422,6 +422,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
             else:
                 # Profile-proportional compression knockdown
                 # (graded/embedded).
+                if cfg.decay_floor >= 0.9 and cfg.amplitude > 0.0:
+                    logger.warning(
+                        "morphology='graded' with decay_floor=%.2g is a wave "
+                        "through the whole thickness, but its compression "
+                        "knockdown is averaged over the wrinkle and comes out "
+                        "too high for one. Use morphology='uniform'.",
+                        cfg.decay_floor,
+                    )
                 kd_profile = _profile_proportional_kd(
                     amplitude=cfg.amplitude,
                     wavelength=cfg.wavelength,
@@ -954,6 +962,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
         material_name = getattr(cfg.material, "name", None)
         results.gate_scope_caveat = gate_scope_caveat(
             cfg.penetration_gate, material_name, cfg.manufacturing_process,
+            loading=cfg.loading,
+            unidirectional=_is_ud_dominated(cfg.angles or []),
         )
         results.gate_out_of_scope = results.gate_scope_caveat is not None
         # INFO, not WARNING, for the reason _compute_eccentricity gives.
@@ -965,7 +975,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             )
         if results.gate_out_of_scope:
             logger.info(
-                "Penetration-gate preset %r is applied outside the material "
-                "system or process it was fitted to (issue #445).",
+                "Penetration gate %r is applied outside its scope: %s",
                 cfg.penetration_gate.name if cfg.penetration_gate else None,
+                results.gate_scope_caveat,
             )

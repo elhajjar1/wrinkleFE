@@ -303,7 +303,7 @@ def _dataset_H_fe(prefix: str):
 
 
 def dataset_I():
-    """Calvo (2023) MD CFRP tension, 7 distributed waves -- 3-mechanism."""
+    """Calvo (2023) MD CFRP tension, 7 distributed waves -- two-mechanism."""
     sys.path.insert(0, str(REPO / "scripts"))
     from validate import case_config
 
@@ -424,10 +424,10 @@ def dataset_H_md_fe():
 # Dataset -> (cases, colour, marker, method label, method family).
 DATASETS = {
     "A Elhajjar comp": (dataset_A, "#1f77b4", "o", "BF kink-band"),
-    "B Elhajjar tens": (dataset_B, "#17becf", "s", "3-mechanism"),
+    "B Elhajjar tens": (dataset_B, "#17becf", "s", "2-mechanism"),
     "C Mukhopadhyay comp": (dataset_C_comp, "#2ca02c", "o", "BF kink-band"),
-    "C Mukhopadhyay tens": (dataset_C_tens, "#98df8a", "s", "3-mechanism"),
-    "C Mukhopadhyay onset": (dataset_C_onset, "#bcbd22", "P", "3-mech onset"),
+    "C Mukhopadhyay tens": (dataset_C_tens, "#98df8a", "s", "2-mechanism"),
+    "C Mukhopadhyay onset": (dataset_C_onset, "#bcbd22", "P", "analytical onset"),
     "D Wang conc/conv": (dataset_D, "#9467bd", "^", "BF + morphology"),
     "E Li2024 UD comp": (dataset_E, "#ff7f0e", "D", "penetration gate"),
     "F Li2025 UD comp": (dataset_F, "#d62728", "*", "penetration gate (+pos)"),
@@ -437,7 +437,7 @@ DATASETS = {
                           "FE LaRC05 retention"),
     "H Shi2025 MD comp (FE)": (dataset_H_md_fe, "#e377c2", "X",
                           "FE LaRC05 retention"),
-    "I Calvo2023 MD tens": (dataset_I, "#7f7f7f", "h", "3-mechanism"),
+    "I Calvo2023 MD tens": (dataset_I, "#7f7f7f", "h", "2-mechanism"),
     "I Calvo2023 MD tens (FE)": (dataset_I_fe, "#7f7f7f", "X",
                                  "FE LaRC05 retention"),
     "J Thor2021 QI comp": (dataset_J_qi, "#393b79", "p", "BF kink-band"),
@@ -453,9 +453,9 @@ DATASETS = {
     "L Krishnappa2024 UD comp (FE)": (dataset_L_fe, "#000000", "X",
                                       "FE LaRC05 retention"),
     "M ElhajjarShams2016 MD tens": (dataset_M_md, "#006d77", "s",
-                                    "3-mechanism"),
+                                    "2-mechanism"),
     "M ElhajjarShams2016 UD tens": (dataset_M_ud, "#83c5be", "d",
-                                    "3-mechanism"),
+                                    "2-mechanism"),
     "M ElhajjarShams2016 onset (FE)": (dataset_M_onset_fe, "#006d77", "X",
                                        "FE LaRC05 first-ply onset"),
 }

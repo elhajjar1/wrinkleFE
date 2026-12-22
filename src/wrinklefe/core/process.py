@@ -228,16 +228,43 @@ def gate_scope_caveat(
     gate: GateParameters | None,
     material_name: str | None,
     process: ManufacturingProcess | str,
+    *,
+    loading: str = "compression",
+    unidirectional: bool = True,
 ) -> str | None:
-    """Warning for a penetration-gate preset used outside its fit.
+    """Warning for a penetration gate used outside its scope.
 
-    ``None`` when no gate is set, the gate records no fit (a user's own
-    calibration), or the material and the process both match it. An
-    unspecified process is not held against the gate; a material name
-    outside the gate's fitted material system is.
+    The gate is a model of unidirectional laminates in compression, so any
+    gate, a user's own calibration included, is out of scope in tension or
+    on another layup. A preset is also held to the material and process it
+    was fitted to; an unspecified process is not held against it.
+    ``None`` when no gate is set or nothing is out of scope.
     """
-    if gate is None or (not gate.fitted_materials
-                        and gate.fitted_process is None):
+    if gate is None:
+        return None
+    model = [
+        text for text, applies in (
+            ("in tension", loading == "tension"),
+            ("on a laminate that is not unidirectional", not unidirectional),
+        ) if applies
+    ]
+    misused = (
+        f"The penetration gate is used here {' and '.join(model)}. It is a "
+        f"model of unidirectional laminates in compression and has not been "
+        f"compared with any test outside that: use the default model "
+        f"(remove the gate)."
+    ) if model else ""
+    fit = _gate_fit_caveat(gate, material_name, process)
+    return " ".join(text for text in (misused, fit) if text) or None
+
+
+def _gate_fit_caveat(
+    gate: GateParameters,
+    material_name: str | None,
+    process: ManufacturingProcess | str,
+) -> str | None:
+    """Warning for a preset on another material or process than its fit."""
+    if not gate.fitted_materials and gate.fitted_process is None:
         return None
     p = parse_process(process)
     reasons = []
