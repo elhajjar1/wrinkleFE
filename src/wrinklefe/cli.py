@@ -1447,9 +1447,11 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     each explicitly-passed flag as an override — a flag left off keeps the
     file's value.
     """
-    import dataclasses
-
-    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+    from wrinklefe.analysis import (
+        AnalysisConfig,
+        WrinkleAnalysis,
+        replace_config,
+    )
 
     present = vars(args)
 
@@ -1613,7 +1615,7 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         if base is None:
             config = AnalysisConfig(**overrides)
         else:
-            config = dataclasses.replace(
+            config = replace_config(
                 base, **_strain_follows_loading(base, overrides)
             )
     except (ValueError, KeyError, NotImplementedError) as exc:
@@ -1756,9 +1758,11 @@ def _cmd_compare(args: argparse.Namespace) -> None:
     geometry flag overrides it; the three compared morphologies always drive
     the ``morphology`` field. Without ``--config`` the behaviour is unchanged.
     """
-    import dataclasses
-
-    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+    from wrinklefe.analysis import (
+        AnalysisConfig,
+        WrinkleAnalysis,
+        replace_config,
+    )
 
     present = vars(args)
 
@@ -1777,7 +1781,7 @@ def _cmd_compare(args: argparse.Namespace) -> None:
     try:
         if getattr(args, "config", None):
             base = AnalysisConfig.load(args.config)
-            config = dataclasses.replace(
+            config = replace_config(
                 base, **_strain_follows_loading(base, overrides)
             )
         else:
@@ -1946,9 +1950,11 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
     explicitly-passed geometry flag overrides it; the ``--parameter``/range
     flags drive the variation. Without ``--config`` the behaviour is unchanged.
     """
-    import dataclasses
-
-    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+    from wrinklefe.analysis import (
+        AnalysisConfig,
+        WrinkleAnalysis,
+        replace_config,
+    )
 
     # Validate the range/steps before burning any compute (issue #298).
     if args.sweep_min >= args.sweep_max:
@@ -1990,7 +1996,7 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
     try:
         if getattr(args, "config", None):
             base = AnalysisConfig.load(args.config)
-            config = dataclasses.replace(
+            config = replace_config(
                 base, **_strain_follows_loading(base, overrides)
             )
         else:
@@ -2288,9 +2294,7 @@ def _cmd_critical(args: argparse.Namespace) -> None:
     search produced no answer (including a solver blow-up), ``0`` only
     on a converged, forward-verified result.
     """
-    import dataclasses
-
-    from wrinklefe.analysis import AnalysisConfig
+    from wrinklefe.analysis import AnalysisConfig, replace_config
     from wrinklefe.goalseek import find_critical_value
 
     # Pre-flight the search flags before burning any compute (#298).
@@ -2331,7 +2335,7 @@ def _cmd_critical(args: argparse.Namespace) -> None:
     try:
         if args.config is not None:
             base = AnalysisConfig.load(args.config)
-            config = dataclasses.replace(
+            config = replace_config(
                 base, **_strain_follows_loading(base, geometry)
             )
         else:

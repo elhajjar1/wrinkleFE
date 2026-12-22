@@ -23,6 +23,7 @@ from wrinklefe.analysis._analytical import (
     _N_PROFILE_PTS,
     _THETA_CRIT,
     ONSET_ESTIMATE_CAVEAT,
+    _check_closed_form_angles,
     _effective_gamma_Y,
     _is_ud_dominated,
     _is_unidirectional,
@@ -292,6 +293,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             results.morphology_factor = mf
             results.max_angle_rad = theta_max
             results.effective_angle_rad = theta_eff
+            results.damage_index = self._damage_index(theta_max, mf)
             results.gamma_Y_eff = cfg.penetration_gate.gamma_Y
             results.analytical_knockdown = float(kd_gate)
             material = cfg.material
@@ -301,10 +303,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
             results.analytical_strength_MPa = float(ref) * float(kd_gate)
             return
 
-        # Compute layup-dependent effective gamma_Y from confinement
+        # Compute layup-dependent effective gamma_Y from confinement.
+        # A flat laminate loses nothing whatever its layup, so only a
+        # wrinkled one needs angles the models know.
         angles: list[float] = (
             cfg.angles if cfg.angles else [0.0, 45.0, -45.0, 90.0] * 6
         )
+        if theta_max > 0.0:
+            _check_closed_form_angles(angles)
         gamma_Y_eff = _effective_gamma_Y(angles)
 
         # Compression KD (CLT-weighted Budiansky-Fleck) for compression;
@@ -437,7 +443,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 results.tension_mechanisms = None
         elif cfg.loading == "tension":
             # Non-graded: the two mechanisms at the peak angle.
-            kd, mechanisms = self._tension_knockdown_analytical(theta_max, cfg)
+            kd, mechanisms = self._tension_knockdown_peak(theta_max)
             ref_strength = mat.Xt
             results.tension_mechanisms = mechanisms
         else:
@@ -470,17 +476,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
             results.tension_mechanisms = None
         results.gamma_Y_eff = gamma_Y_eff
 
-        # Damage index (for reporting; not used in knockdown computation)
-        D = (_D0
-             * (cfg.amplitude / _A_REF) ** 1.5
-             * (1.0 + _BETA_ANGLE * max(theta_max - _THETA_CRIT, 0.0))
-             * mf)
-        D = min(D, 0.999)
-
         results.morphology_factor = mf
         results.max_angle_rad = theta_max
         results.effective_angle_rad = theta_eff
-        results.damage_index = D
+        results.damage_index = self._damage_index(theta_max, mf)
         results.analytical_knockdown = kd
 
         # Populate the delamination-onset KD from the tension mechanisms
@@ -505,6 +504,67 @@ class _AnalyticalPathMixin(_AnalysisPart):
 
         results.analytical_strength_MPa = ref_strength * kd
 
+    def _damage_index(self, theta_max: float, mf: float) -> float:
+        """Damage index ``D`` (reporting only; feeds the severity band).
+
+        A multi-wrinkle run takes the worst of its wrinkles, each at its
+        own amplitude and angle. It used to read the unused scalar
+        ``cfg.amplitude``, so the band followed a field that described no
+        wrinkle, and the penetration-gate path left ``D`` at 0
+        ("pristine").
+        """
+        cfg = self.config
+        if cfg.wrinkles is not None:
+            wrinkles = [
+                (
+                    spec.amplitude,
+                    math.atan(2.0 * math.pi * spec.amplitude / spec.wavelength)
+                    if spec.wavelength > 1e-12 else 0.0,
+                )
+                for spec in cfg.wrinkles
+            ]
+        else:
+            wrinkles = [(cfg.amplitude, theta_max)]
+        worst = max(
+            _D0
+            * (amplitude / _A_REF) ** 1.5
+            * (1.0 + _BETA_ANGLE * max(theta - _THETA_CRIT, 0.0))
+            * mf
+            for amplitude, theta in wrinkles
+        )
+        return float(min(worst, 0.999))
+
+    def _tension_knockdown_peak(self, theta_max: float) -> tuple[float, dict]:
+        """Tension knockdown of the peak-angle section.
+
+        For a multi-wrinkle run each wrinkle is evaluated with its own
+        angle, amplitude and wavelength and the lowest knockdown governs,
+        as on the penetration-gate path (issue #342). The curvature term
+        used to come from the unused scalar ``cfg.amplitude`` and
+        ``cfg.wavelength``: the same wrinkle gave 0.746 or 1.000 depending
+        on them.
+        """
+        cfg = self.config
+        if cfg.wrinkles is None:
+            return self._tension_knockdown_analytical(theta_max, cfg)
+        per_wrinkle = [
+            self._tension_knockdown_analytical(
+                math.atan(2.0 * math.pi * spec.amplitude / spec.wavelength)
+                if spec.wavelength > 1e-12 else 0.0,
+                cfg,
+                amplitude=spec.amplitude,
+                wavelength=spec.wavelength,
+            )
+            for spec in cfg.wrinkles
+        ]
+        kd, mechanisms = min(per_wrinkle, key=lambda item: item[0])
+        onsets = [
+            m["kd_onset"] for _, m in per_wrinkle if m["kd_onset"] is not None
+        ]
+        if onsets:
+            mechanisms = {**mechanisms, "kd_onset": min(onsets)}
+        return kd, mechanisms
+
     # ------------------------------------------------------------------
     # Tension analytical model — two-mechanism knockdown
     # ------------------------------------------------------------------
@@ -514,6 +574,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
         theta: float, cfg: AnalysisConfig,
         _return_kd0_only: bool = False,
         amplitude_scale: float = 1.0,
+        *,
+        amplitude: float | None = None,
+        wavelength: float | None = None,
     ) -> tuple[float, dict]:
         """Two-mechanism tension knockdown (LaRC04 + curved-beam OOP).
 
@@ -553,6 +616,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
             it drives) is attenuated consistently with its angle (issue
             #454). ``1.0`` (the peak ply, every non-graded path) leaves
             the result unchanged.
+        amplitude, wavelength : float or None
+            The wrinkle's own dimensions (mm), for a multi-wrinkle run.
+            ``None`` takes ``cfg.amplitude`` and ``cfg.wavelength``.
 
         References
         ----------
@@ -573,6 +639,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
         angles: list[float] = (
             cfg.angles if cfg.angles else [0.0, 45.0, -45.0, 90.0] * 6
         )
+        if theta > 0.0:
+            _check_closed_form_angles(angles)
 
         E11 = mat.E1
         E22 = mat.E2
@@ -628,8 +696,11 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # a ply near a flat face is not charged the crest curvature
         # (issue #454; before, every ply carried the peak σ₃₃ and a flat
         # surface ply of Dataset M kept KD_oop = 0.01-0.24).
-        amplitude = cfg.amplitude * amplitude_scale
-        wavelength = cfg.wavelength
+        if amplitude is None:
+            amplitude = cfg.amplitude
+        amplitude = amplitude * amplitude_scale
+        if wavelength is None:
+            wavelength = cfg.wavelength
 
         # Effective thickness: max consecutive 0-degree plies. With no
         # continuous 0-degree block (n_adj == 0) the curved-beam model

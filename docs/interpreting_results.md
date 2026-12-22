@@ -88,7 +88,8 @@ morphology selects (issue #451):
 
 `AnalysisResults.damage_index` (the interlaminar damage index *D*, 0 =
 pristine, 1 = full loss of load-carrying capacity) is computed from the
-amplitude, the peak misalignment angle and the morphology factor. It is
+amplitude, the peak misalignment angle and the morphology factor; a
+multi-wrinkle run takes the worst of its wrinkles. It is
 **for reporting only and is not used in the knockdown computation** — no
 strength number is derived from it. It matters downstream because the
 severity banding below reads it as a second, independent metric.

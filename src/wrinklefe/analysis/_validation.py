@@ -1107,6 +1107,13 @@ def _validate_wrinkle_list(cfg: AnalysisConfig) -> None:
                 "AnalysisConfig.wrinkles must contain at least one "
                 "WrinkleSpec; pass None to use the default dispatch."
             )
+        if cfg.enable_resin_pocket:
+            raise ValueError(
+                "AnalysisConfig.enable_resin_pocket is not supported with a "
+                "multi-wrinkle 'wrinkles' list: the resin lens is sized "
+                "from the single-wrinkle amplitude and wavelength, which "
+                "describe none of the wrinkles."
+            )
         for i, spec in enumerate(cfg.wrinkles):
             if not isinstance(spec, WrinkleSpec):
                 raise ValueError(

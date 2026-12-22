@@ -63,7 +63,7 @@ from __future__ import annotations
 
 import itertools
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 import numpy as np
@@ -76,6 +76,7 @@ from wrinklefe.analysis import (
     WrinkleAnalysis,
     _resolve_sweep_workers,
     _sweep_run_one,
+    replace_config,
 )
 
 __all__ = [
@@ -408,7 +409,7 @@ def probabilistic_analysis(
             name: float(input_samples[name][i]) for name in names
         }
         try:
-            configs.append(replace(base_config, **overrides))
+            configs.append(replace_config(base_config, **overrides))
         except (ValueError, TypeError) as exc:
             raise ValueError(
                 f"sample {i} ({overrides}) failed AnalysisConfig "

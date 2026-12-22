@@ -23,7 +23,7 @@ import logging
 import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import fields, replace
+from dataclasses import fields
 from typing import Any, Literal, cast
 
 import numpy as np
@@ -38,6 +38,7 @@ from wrinklefe.analysis._common import (
 )
 from wrinklefe.analysis._config import (
     AnalysisConfig,
+    replace_config,
 )
 from wrinklefe.analysis._czm_path import _CzmPathMixin
 from wrinklefe.analysis._results import (
@@ -80,12 +81,8 @@ def _replace_swept(
 ) -> AnalysisConfig:
     """Clone *base_config* with *parameter* set to *value*.
 
-    Resets the ``domain_length`` sentinel when sweeping ``wavelength``
-    from a config that left it auto-derived (``domain_length ==
-    3 * wavelength``) — ``replace`` re-runs ``__post_init__`` but does
-    not clear un-passed fields, so a stale derived ``domain_length``
-    would silently hold the domain fixed while the wavelength moved.
-    An explicitly pinned ``domain_length`` is preserved untouched.
+    Fields derived from *parameter* are derived again unless the user
+    pinned them (:func:`~wrinklefe.analysis._config.replace_config`).
 
     Shared by :meth:`WrinkleAnalysis.parametric_sweep` and
     :mod:`wrinklefe.goalseek` so the two cannot diverge.
@@ -106,16 +103,17 @@ def _replace_swept(
     -------
     AnalysisConfig
         Validated clone (``replace`` re-invokes ``__post_init__``).
+
+    Raises
+    ------
+    ValueError
+        If *parameter* is a scalar geometry field that a multi-wrinkle
+        configuration ignores.
     """
     overrides: dict[str, Any] = {parameter: value}
-    if (
-        parameter == "wavelength"
-        and base_config.domain_length == 3.0 * base_config.wavelength
-    ):
-        overrides["domain_length"] = 0.0
     if analytical_only is not None:
         overrides["analytical_only"] = analytical_only
-    return replace(base_config, **overrides)
+    return replace_config(base_config, **overrides)
 
 
 def _resolve_sweep_workers(n_workers: int) -> int:
@@ -528,7 +526,19 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         -------
         dict[str, AnalysisResults]
             Mapping from morphology name to its results.
+
+        Raises
+        ------
+        ValueError
+            If *base_config* carries a multi-wrinkle ``wrinkles`` list.
         """
+        if base_config.wrinkles is not None:
+            raise ValueError(
+                "compare_morphologies varies the named single- or "
+                "dual-wrinkle morphology, which a multi-wrinkle 'wrinkles' "
+                "list replaces, so every row would describe the same "
+                "wrinkles. Drop 'wrinkles' to compare morphologies."
+            )
         all_results: dict[str, AnalysisResults] = {}
 
         for morph in morphologies:
@@ -539,7 +549,7 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                 # (tool_flat's surface resin pockets) is not then refused
                 # by run(analytical_only=True) (issue #471).
                 changes["analytical_only"] = True
-            cfg = replace(base_config, **changes)
+            cfg = replace_config(base_config, **changes)
             all_results[morph] = WrinkleAnalysis(cfg).run(
                 analytical_only=analytical_only
             )

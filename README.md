@@ -847,14 +847,16 @@ wrinklefe sweep --parameter wrinkle_z_position --min 0.2 --max 0.8 \
 
 ### Iterative solver controls
 
-`solver="iterative"` runs conjugate gradient with an incomplete-LU (ILU)
-preconditioner — memory-efficient for large meshes (>100 k DOFs). Its
-knobs are `AnalysisConfig` fields, reachable through `--config`:
+`solver="iterative"` runs a Krylov solver — BiCGSTAB with the
+incomplete-LU (ILU) preconditioner, conjugate gradient with `"jacobi"` or
+`"none"` — memory-efficient for large meshes (>100 k DOFs). It gives the
+direct solver's answer or raises; releases before 1.5.1 could return a
+wrong one without a warning. Its knobs are `AnalysisConfig` fields, reachable through `--config`:
 
 | Config field | Default | Meaning |
 | --- | --- | --- |
-| `iterative_rtol` | `1e-10` | CG relative-residual convergence tolerance (> 0) |
-| `iterative_maxiter` | `10000` | CG iteration cap (≥ 1) |
+| `iterative_rtol` | `1e-10` | Relative-residual convergence tolerance (> 0) |
+| `iterative_maxiter` | `10000` | Iteration cap (≥ 1) |
 | `ilu_drop_tol` | `1e-4` | ILU drop tolerance — the main quality/memory knob; larger = sparser, cheaper, weaker (≥ 0) |
 | `ilu_fill_factor` | `None` | Upper bound on ILU fill; `None` keeps SciPy's default (≥ 1 when set) |
 | `preconditioner` | `"ilu"` | `"ilu"`, `"jacobi"` (diagonal — much lower memory for huge meshes), or `"none"` |

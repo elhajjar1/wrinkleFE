@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import platform
 import warnings
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -154,6 +155,12 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
             "n_plies": len(cfg.angles) if cfg.angles else 0,
             "applied_strain": cfg.applied_strain,
             "solver": cfg.solver,
+            # The wrinkles of a multi-wrinkle run, whose scalar geometry
+            # above describes none of them; null otherwise.
+            "wrinkles": (
+                None if cfg.wrinkles is None
+                else [asdict(spec) for spec in cfg.wrinkles]
+            ),
         },
         "analytical_predictions": {
             "morphology_factor": float(results.morphology_factor),

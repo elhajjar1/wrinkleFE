@@ -14,6 +14,61 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Changed
+- Closed-form models — **a layup with plies away from 0, ±45 and 90
+  degrees is refused.** Such plies were left out of the load-share factor
+  `f_0` without a message, so `[5/90/90/5]` reported no strength loss
+  where `[4.9/90/90/4.9]` lost 18 %, and `[±30]` was treated as
+  unidirectional. The message names the angles. Laminate theory, meshing
+  and the FE classes still take any angle, but `WrinkleAnalysis.run()`
+  computes the closed-form knockdown on every path and so refuses the
+  layup too. A flat laminate (no wrinkle) is accepted whatever its layup.
+- Multi-wrinkle runs — **fields that `wrinkles` replaces can no longer be
+  varied.** A sweep, Monte Carlo run or `--config` override of
+  `amplitude`, `wavelength`, `width` or `phase` changed nothing: the sweep
+  gave identical rows and the Monte Carlo run reported zero scatter. All
+  of them now raise, as goal seek already did for two of the fields.
+  `compare_morphologies` and `enable_resin_pocket` are refused with
+  `wrinkles` for the same reason.
+- Custom materials — **a configuration's `custom` material must spell its
+  properties correctly and state its elastic constants and strengths.**
+  Unknown keys were dropped and missing ones took the IM7/8552 value:
+  `"XC": 700` ran at 1200 MPa.
+
+### Fixed
+- Iterative solver — **`solver="iterative"` returned wrong results without
+  a warning.** Prescribed displacements were imposed with a penalty that
+  dominated the convergence test, so conjugate gradient stopped far from
+  the solution: the default configuration reported a modulus retention of
+  2.35 (direct solver: 0.996) and a strength retention of 0.47 (0.95).
+  The prescribed DOFs are now eliminated and the true residual is checked.
+  Measured honestly, conjugate gradient does not converge with the default
+  incomplete-LU preconditioner, which is not symmetric; that combination
+  now uses BiCGSTAB, which takes under ten iterations.
+- Multi-wrinkle runs — **the tension knockdown, the delamination onset and
+  the damage index read the unused scalar `amplitude` and `wavelength`.**
+  The same wrinkle gave a tension knockdown of 0.746 or 1.000 depending on
+  them. Each wrinkle is now evaluated with its own dimensions and the
+  worst governs. `summary()` and the JSON export list the wrinkles.
+- Penetration gate — **the damage index is computed.** It was left at 0
+  ("pristine"), so the severity band ignored it.
+- Configuration — **option names are stored in their canonical spelling.**
+  `loading="Tension"` passed validation and then ran the compression
+  model; `solver="Iterative"` and `amplitude_profile="Gaussian"` failed
+  during the run.
+- Configuration — **overriding a saved configuration gives the same answer
+  as writing it out.** `--config case.json --wavelength 30` kept the
+  domain length of the old wavelength, and a new `--angles` kept the old
+  mid-plane interfaces, so the wrinkle was off centre. Monte Carlo samples
+  of `wavelength` had the same fault. Values the user pinned are kept. A
+  saved `tool_flat` case can now be compared with other morphologies.
+
+### Numerical results
+- No validation-ledger prediction changes (85 cases, compared at full
+  precision). The changes above affect `solver="iterative"` runs, tension
+  and severity in multi-wrinkle runs, severity on the penetration-gate
+  path, and runs that overrode a saved configuration.
+
 ## [1.5.0] - 2026-12-20
 
 Two changes in this release are **breaking**, and both are described

@@ -12,8 +12,9 @@ from __future__ import annotations
 import json
 import logging
 import math
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -66,6 +67,14 @@ def _material_to_jsonable(mat: OrthotropicMaterial | None) -> dict | None:
     return {"custom": mat.to_dict()}
 
 
+#: Properties a custom material in a configuration must state. The others
+#: (toughnesses, expansion coefficients, and so on) keep their defaults.
+_REQUIRED_MATERIAL_KEYS = (
+    "E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23",
+    "Xt", "Xc", "Yt", "Yc", "Zt", "Zc", "S12", "S13", "S23",
+)
+
+
 def _material_from_jsonable(
     value: dict | None, *, field: str
 ) -> OrthotropicMaterial | None:
@@ -89,7 +98,31 @@ def _material_from_jsonable(
                 f"AnalysisConfig.from_dict: {field} references unknown "
                 f"material preset {value['preset']!r}"
             ) from exc
-    return OrthotropicMaterial.from_dict(value["custom"])
+    custom = value["custom"]
+    if not isinstance(custom, dict):
+        raise ValueError(
+            f"AnalysisConfig.from_dict: {field} 'custom' must be an object "
+            f"of material properties, got {custom!r}"
+        )
+    # The dataclass defaults are the IM7/8552 card, so a misspelt or
+    # missing property would silently take that material's value ("XC" for
+    # "Xc" ran a 700 MPa material at 1200 MPa).
+    known = {f.name for f in fields(OrthotropicMaterial)}
+    unknown = sorted(set(custom) - known)
+    if unknown:
+        raise ValueError(
+            f"AnalysisConfig.from_dict: {field} has unknown material "
+            f"propert{'y' if len(unknown) == 1 else 'ies'} {unknown}; "
+            f"valid names are {sorted(known)}"
+        )
+    missing = [name for name in _REQUIRED_MATERIAL_KEYS if name not in custom]
+    if missing:
+        raise ValueError(
+            f"AnalysisConfig.from_dict: {field} is missing material "
+            f"propert{'y' if len(missing) == 1 else 'ies'} {missing}. A "
+            "custom material must state its elastic constants and strengths."
+        )
+    return OrthotropicMaterial.from_dict(custom)
 
 
 def _gate_to_jsonable(gate: GateParameters | None) -> dict | None:
@@ -405,11 +438,11 @@ class AnalysisConfig:
     solver : str
         Linear solver: ``'direct'`` or ``'iterative'``.  Default ``'direct'``.
     iterative_rtol : float
-        Relative-residual convergence tolerance for the iterative (CG)
+        Relative-residual convergence tolerance for the iterative
         solver.  Default ``1e-10``.  Must be > 0.  Ignored on the direct
         path.
     iterative_maxiter : int
-        Maximum CG iterations for the iterative solver.  Default
+        Maximum iterations for the iterative solver.  Default
         ``10000``.  Must be >= 1.  Ignored on the direct path.
     ilu_drop_tol : float
         Drop tolerance for the ILU preconditioner (``scipy`` ``spilu``);
@@ -566,8 +599,8 @@ class AnalysisConfig:
     # ``StaticSolver._solve_iterative`` bit-for-bit, so the default
     # iterative solve is unchanged.
     #
-    # ``iterative_rtol``   — CG relative-residual convergence tolerance.
-    # ``iterative_maxiter``— CG iteration cap.
+    # ``iterative_rtol``   — relative-residual convergence tolerance.
+    # ``iterative_maxiter``— iteration cap.
     # ``ilu_drop_tol``     — ILU drop tolerance (the main preconditioner
     #                        quality/memory knob; larger = sparser/cheaper
     #                        factor, weaker preconditioner).
@@ -810,8 +843,18 @@ class AnalysisConfig:
     czm_newton_tol: float = 1.0e-4
 
     def __post_init__(self) -> None:
+        # Store the canonical spelling. Validation accepts any case and
+        # surrounding spaces, but the pipeline compares with ``==``, so
+        # ``loading="Tension"`` used to pass and then run compression.
+        for name in (
+            "loading", "solver", "preconditioner", "morphology",
+            "amplitude_profile", "amplitude_profile_axis",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, str):
+                setattr(self, name, value.lower().strip())
         if type(self.applied_strain) is _UnsetStrain:
-            tension = str(self.loading).lower().strip() == "tension"
+            tension = self.loading == "tension"
             self.applied_strain = (
                 _DEFAULT_STRAIN_MAGNITUDE if tension
                 else -_DEFAULT_STRAIN_MAGNITUDE
@@ -849,11 +892,11 @@ class AnalysisConfig:
         # ``_validate`` (issues #154 / #156).
         n_plies = len(self.angles) if self.angles is not None else 0
         if n_plies > 0:
-            mid = n_plies // 2
+            lower, upper = _mid_interfaces(n_plies)
             if self.interface_1 is None:
-                self.interface_1 = max(0, mid - 1)
+                self.interface_1 = lower
             if self.interface_2 is None:
-                self.interface_2 = min(n_plies - 1, mid)
+                self.interface_2 = upper
 
         # Surface resin pockets ARE the physics of the ``tool_flat``
         # morphology (the flat pinned surface would otherwise silently
@@ -1101,5 +1144,78 @@ class AnalysisConfig:
         return cls.load_json(path)
 
 
+#: Scalar geometry fields that describe no wrinkle once ``wrinkles`` is set.
+_UNUSED_WITH_WRINKLES = ("amplitude", "wavelength", "width", "phase")
 
 
+def _mid_interfaces(n_plies: int) -> tuple[int, int]:
+    """The interface pair ``AnalysisConfig`` derives for ``n_plies``."""
+    mid = n_plies // 2
+    return max(0, mid - 1), min(n_plies - 1, mid)
+
+
+def check_field_in_use(config: AnalysisConfig, name: str) -> None:
+    """Refuse to vary a field that a multi-wrinkle configuration ignores.
+
+    Raises
+    ------
+    ValueError
+        If ``config.wrinkles`` is set and *name* is one of the scalar
+        geometry fields. A sweep of one returned the same result on every
+        row, and a Monte Carlo run reported no scatter.
+    """
+    if config.wrinkles is not None and name in _UNUSED_WITH_WRINKLES:
+        raise ValueError(
+            f"AnalysisConfig.{name} is ignored when 'wrinkles' is set: each "
+            f"WrinkleSpec carries its own geometry, so changing {name} "
+            "would change nothing. Edit the 'wrinkles' list, or drop it to "
+            "use the single-wrinkle fields."
+        )
+
+
+def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
+    """Copy *base* with *overrides*, re-deriving what they invalidate.
+
+    ``dataclasses.replace`` copies fields that ``__post_init__`` filled in,
+    so a new wavelength kept the old domain length and a new layup kept the
+    old mid-plane interfaces. Every place that varies a configuration (the
+    command line, sweeps, goal seek, Monte Carlo) uses this instead, so
+    they give the same answer as a configuration written from scratch.
+
+    A value the user pinned is kept: only a ``domain_length`` or an
+    interface pair equal to the derived one is derived again.
+
+    Raises
+    ------
+    ValueError
+        If an override names a field that *base* ignores
+        (:func:`check_field_in_use`), or the result is not valid.
+    """
+    if "wrinkles" not in overrides:
+        for name in overrides:
+            check_field_in_use(base, name)
+    changes = dict(overrides)
+    if (
+        "wavelength" in changes
+        and "domain_length" not in changes
+        and base.domain_length == 3.0 * base.wavelength
+    ):
+        changes["domain_length"] = 0.0
+    if "angles" in changes and base.angles is not None:
+        derived = _mid_interfaces(len(base.angles))
+        if (
+            (base.interface_1, base.interface_2) == derived
+            and "interface_1" not in changes
+            and "interface_2" not in changes
+        ):
+            changes["interface_1"] = None
+            changes["interface_2"] = None
+    if (
+        str(changes.get("morphology", base.morphology)).lower().strip()
+        != "tool_flat"
+        and base.morphology == "tool_flat"
+        and "enable_surface_resin_pockets" not in changes
+    ):
+        # Switched on by the tool_flat morphology, and refused by the others.
+        changes["enable_surface_resin_pockets"] = False
+    return replace(base, **changes)

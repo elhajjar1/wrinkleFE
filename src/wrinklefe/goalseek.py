@@ -58,6 +58,7 @@ from wrinklefe.analysis import (
     AnalysisResults,
     WrinkleAnalysis,
     _replace_swept,
+    check_field_in_use,
 )
 from wrinklefe.core.mesh import mesh_shear_diagnostics
 from wrinklefe.core.morphology import tool_flat_amplitude_bounds
@@ -1144,15 +1145,7 @@ def find_critical_value(
             base_config, objective_name, resolved_analytical
         )
 
-    if base_config.wrinkles is not None and parameter in (
-        "amplitude", "wavelength",
-    ):
-        raise ValueError(
-            f"AnalysisConfig.{parameter} is ignored when 'wrinkles' is "
-            f"set — both analytical pathways read only the per-spec "
-            f"values. Goal-seek on wrinkles[i].{parameter} is not "
-            f"supported; drop 'wrinkles', or search a different field."
-        )
+    check_field_in_use(base_config, parameter)
 
     if resolved_analytical is False and objective_name in (
         "knockdown", "strength_MPa", "modulus_knockdown", "onset_knockdown",

@@ -208,21 +208,33 @@ class StaticSolver:
         if self.delta_T != 0.0:
             F = F + self.assembler.assemble_thermal_force()
 
-        # 3. Apply displacement BCs via penalty method
+        # 3. Apply displacement BCs, then 4. solve
         self._constrained_dofs = bc_handler.get_constrained_dofs(
             boundary_conditions
         )
-        K, F = self._apply_penalty_bcs(K, F, self._constrained_dofs, verbose)
-
-        # 4. Solve
         logger.info(
             "Solving system (%d DOFs, solver=%s)...", self.mesh.n_dof, solver
         )
 
         if solver == "direct":
+            K, F = self._apply_penalty_bcs(
+                K, F, self._constrained_dofs, verbose
+            )
             u = self._solve_direct(K, F, verbose=verbose)
         elif solver == "iterative":
-            u = self._solve_iterative(K, F, verbose=verbose)
+            # Eliminate the prescribed DOFs rather than penalise them. CG
+            # stops on ||K u - F|| / ||F||, and the penalty puts
+            # alpha * u_prescribed (alpha = 1e8 * max diag K) into F, so
+            # the test passed while the physical residual was still of the
+            # order of the load: the default configuration reported a
+            # modulus retention of 2.35 against 0.996 from the direct
+            # solver, without a warning.
+            K_ff, F_free, free, fixed, fixed_values = (
+                bc_handler.apply_elimination(K, F, self._constrained_dofs)
+            )
+            u = np.zeros(K.shape[0])
+            u[fixed] = fixed_values
+            u[free] = self._solve_iterative(K_ff, F_free, verbose=verbose)
         else:
             raise ValueError(
                 f"Unknown solver '{solver}'. Use 'direct' or 'iterative'."
@@ -413,12 +425,14 @@ class StaticSolver:
         maxiter: int | None = None,
         verbose: bool = False,
     ) -> np.ndarray:
-        """Iterative CG solver with a configurable preconditioner.
+        """Iterative Krylov solver with a configurable preconditioner.
 
-        Uses ``scipy.sparse.linalg.cg`` with the preconditioner selected
-        by ``self.preconditioner`` (an incomplete-LU factorisation by
-        default), wrapped in a ``LinearOperator``.  Suitable for large
-        problems (>100 k DOFs).
+        With the incomplete-LU preconditioner (the default) the solver is
+        BiCGSTAB; with ``"jacobi"`` or ``"none"`` it is conjugate
+        gradients.  CG needs a symmetric preconditioner and an incomplete
+        LU is not symmetric: on real meshes it ran to the iteration cap
+        without converging, where BiCGSTAB takes under ten iterations.
+        Suitable for large problems (>100 k DOFs).
 
         The convergence tolerance, iteration cap, and preconditioner
         controls come from the instance attributes set on
@@ -431,14 +445,18 @@ class StaticSolver:
         Parameters
         ----------
         K : scipy.sparse.csc_matrix
-            Global stiffness matrix with BCs applied.
+            Stiffness matrix of the free DOFs (prescribed DOFs
+            eliminated). Do not pass a penalty-augmented matrix: the
+            penalty dominates ``||F||`` and the relative-residual test
+            then accepts an unconverged solution.
         F : np.ndarray
-            Shape ``(n_dof,)`` global force vector.
+            Shape ``(n_free,)`` force vector, including the contribution
+            of the prescribed displacements.
         tol : float or None, optional
-            Override for the CG relative-residual tolerance.  ``None``
+            Override for the relative-residual tolerance.  ``None``
             (default) uses ``self.iterative_rtol``.
         maxiter : int or None, optional
-            Override for the CG iteration cap.  ``None`` (default) uses
+            Override for the iteration cap.  ``None`` (default) uses
             ``self.iterative_maxiter``.
         verbose : bool, optional
             Deprecated and ignored; progress is reported through the
@@ -447,12 +465,12 @@ class StaticSolver:
         Returns
         -------
         np.ndarray
-            Shape ``(n_dof,)`` displacement vector.
+            Shape ``(n_free,)`` displacements of the free DOFs.
 
         Raises
         ------
         RuntimeError
-            If the CG solver fails to converge.  The message names the
+            If the solver fails to converge.  The message names the
             active preconditioner, the iterations used, the iteration cap,
             and the final relative residual.
         """
@@ -471,19 +489,25 @@ class StaticSolver:
 
         callback = _callback
 
+        if active_preconditioner == "ilu":
+            method, krylov = "BiCGSTAB", spla.bicgstab
+        else:
+            method, krylov = "CG", spla.cg
         # SciPy >=1.12 deprecated ``tol=`` in favour of ``rtol=``.
-        u, info = spla.cg(K, F, rtol=tol, maxiter=maxiter, M=M_op,
-                          callback=callback)
+        u, info = krylov(K, F, rtol=tol, maxiter=maxiter, M=M_op,
+                         callback=callback)
 
-        if info != 0:
-            b_norm = float(np.linalg.norm(F))
-            rel_residual = (
-                float(np.linalg.norm(K @ u - F)) / b_norm
-                if b_norm > 0.0
-                else float(np.linalg.norm(K @ u - F))
-            )
+        # Both methods stop on a residual they update recursively, so the
+        # answer is accepted on the true one. The allowance is round-off:
+        # the recursion drifts from the true residual by about
+        # cond(K) * eps.
+        b_norm = float(np.linalg.norm(F))
+        rel_residual = float(np.linalg.norm(K @ u - F))
+        if b_norm > 0.0:
+            rel_residual /= b_norm
+        if info != 0 or not rel_residual <= max(100.0 * tol, 1.0e-7):
             raise RuntimeError(
-                f"CG solver did not converge: info={info} "
+                f"{method} solver did not converge: info={info} "
                 f"(preconditioner={active_preconditioner!r}, "
                 f"iterations={iter_count[0]}, maxiter={maxiter}, "
                 f"rtol={tol}, final relative residual="
@@ -491,11 +515,10 @@ class StaticSolver:
             )
 
         if logger.isEnabledFor(logging.INFO):
-            residual = np.linalg.norm(K @ u - F)
             logger.info(
-                "CG converged in %d iterations (preconditioner=%s), "
-                "residual: %.4e",
-                iter_count[0], active_preconditioner, residual,
+                "%s converged in %d iterations (preconditioner=%s), "
+                "relative residual: %.4e",
+                method, iter_count[0], active_preconditioner, rel_residual,
             )
 
         return u

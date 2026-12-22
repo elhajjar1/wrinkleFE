@@ -624,18 +624,15 @@ class BoundaryHandler:
             Prescribed values corresponding to ``constrained_dof_indices``.
         """
         n_dof = K.shape[0]
-        all_dofs = np.arange(n_dof, dtype=np.intp)
-
         # Sort constrained DOFs for consistent ordering
         c_dofs_sorted = np.array(sorted(constrained_dofs.keys()), dtype=np.intp)
         c_vals = np.array([constrained_dofs[d] for d in c_dofs_sorted],
                           dtype=np.float64)
 
         # Free DOFs = all DOFs minus constrained DOFs
-        constrained_set = set(c_dofs_sorted)
-        free_dofs = np.array(
-            [d for d in all_dofs if d not in constrained_set], dtype=np.intp
-        )
+        is_free = np.ones(n_dof, dtype=bool)
+        is_free[c_dofs_sorted] = False
+        free_dofs = np.flatnonzero(is_free).astype(np.intp)
 
         # Extract sub-matrices using sparse indexing
         # K_ff: free x free, K_fc: free x constrained
