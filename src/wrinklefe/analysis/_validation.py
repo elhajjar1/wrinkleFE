@@ -91,7 +91,9 @@ _FE_ONLY_FEATURES: tuple[tuple[str, Callable[[AnalysisConfig], bool], str], ...]
     ),
     (
         "enable_surface_resin_pockets",
-        lambda c: bool(c.enable_surface_resin_pockets),
+        # Part of the tool_flat morphology, which has a closed-form knockdown.
+        lambda c: bool(c.enable_surface_resin_pockets)
+        and str(c.morphology).lower().strip() != "tool_flat",
         "the surface pockets are an isotropic resin zone in the mesh",
     ),
     (

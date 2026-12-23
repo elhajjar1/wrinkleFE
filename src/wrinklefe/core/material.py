@@ -723,11 +723,13 @@ class MaterialLibrary:
         MaterialLibrary
         """
         lib = cls()
-        p = Path(source) if len(str(source)) < 1024 else None
-        if p is not None and p.is_file():
-            text = p.read_text(encoding="utf-8")
-        else:
-            text = str(source)
+        text = str(source)
+        # Text is recognised by its brace: asking the file system about it
+        # fails when it is longer than a file name may be.
+        if isinstance(source, Path) or not text.lstrip().startswith("{"):
+            path = Path(source)
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
         data = json.loads(text)
         for name, mat_dict in data.items():
             mat_dict.setdefault("name", name)

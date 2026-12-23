@@ -140,7 +140,8 @@ class PlyDiscount(ProgressiveDamageModel):
 
         - ``fiber_tension`` / ``fiber_compression``:
           E1, nu12, nu13 are multiplied by *residual_factor*.
-        - ``matrix_tension`` / ``matrix_compression``:
+        - ``matrix_tension`` / ``matrix_compression``, also as
+          ``matrix_transverse_...``:
           E2, E3, G12, G23, nu23 are multiplied by *residual_factor*.
         - ``shear`` / ``shear_12``:
           G12 is multiplied by *residual_factor*.
@@ -148,7 +149,8 @@ class PlyDiscount(ProgressiveDamageModel):
           G13 is multiplied by *residual_factor*.
         - ``shear_23``:
           G23 is multiplied by *residual_factor*.
-        - ``through_thickness_tension`` / ``through_thickness_compression``:
+        - ``through_thickness_tension`` / ``through_thickness_compression``,
+          also as ``matrix_thickness_...``:
           E3, G13, G23 are multiplied by *residual_factor*.
 
         If the failure index is below 1.0 (no failure), the original
@@ -181,7 +183,9 @@ class PlyDiscount(ProgressiveDamageModel):
             props["nu12"] = material.nu12 * r
             props["nu13"] = material.nu13 * r
 
-        elif mode in ("matrix_tension", "matrix_compression"):
+        elif mode in ("matrix_tension", "matrix_compression",
+                      "matrix_transverse_tension",
+                      "matrix_transverse_compression"):
             props["E2"] = material.E2 * r
             props["E3"] = material.E3 * r
             props["G12"] = material.G12 * r
@@ -198,7 +202,9 @@ class PlyDiscount(ProgressiveDamageModel):
             props["G23"] = material.G23 * r
 
         elif mode in ("through_thickness_tension",
-                       "through_thickness_compression"):
+                      "through_thickness_compression",
+                      "matrix_thickness_tension",
+                      "matrix_thickness_compression"):
             props["E3"] = material.E3 * r
             props["G13"] = material.G13 * r
             props["G23"] = material.G23 * r
@@ -321,12 +327,16 @@ class ContinuumDamage(ProgressiveDamageModel):
         if mode in ("fiber_tension", "fiber_compression"):
             # Fibre failure is typically catastrophic
             self.d_fiber = max(self.d_fiber, self._MAX_DAMAGE)
-        elif mode in ("matrix_tension", "matrix_compression"):
+        elif mode in ("matrix_tension", "matrix_compression",
+                      "matrix_transverse_tension",
+                      "matrix_transverse_compression"):
             self.d_matrix = max(self.d_matrix, d_increment)
         elif mode in ("shear", "shear_12", "shear_13", "shear_23"):
             self.d_shear = max(self.d_shear, d_increment)
         elif mode in ("through_thickness_tension",
-                       "through_thickness_compression"):
+                      "through_thickness_compression",
+                      "matrix_thickness_tension",
+                      "matrix_thickness_compression"):
             # Through-thickness failure damages both matrix and shear
             self.d_matrix = max(self.d_matrix, d_increment)
             self.d_shear = max(self.d_shear, d_increment)

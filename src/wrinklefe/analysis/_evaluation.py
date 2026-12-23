@@ -289,11 +289,11 @@ class _EvaluationMixin(_MeshZonesMixin):
     ) -> None:
         """Fill both modulus retentions from two linear solves.
 
-        For the cohesive-zone path, which returned before they were
-        computed and so reported the default, 1.0 ("no stiffness loss").
-        *wrinkled_mesh* is the mesh before the cohesive layers go in: the
-        values are the stiffness of the undamaged, bonded coupon, as on
-        the linear path.
+        For the runs whose own solution is not that of the uniaxially
+        strained, bonded coupon at constant temperature: a cohesive-zone
+        run (*wrinkled_mesh* is then the mesh before the cohesive layers go
+        in), a general load state or a thermal load. The mean fibre stress
+        of those is not proportional to the stiffness.
         """
         cfg = self.config
         if cfg.applied_strain == 0.0:
@@ -323,9 +323,9 @@ class _EvaluationMixin(_MeshZonesMixin):
             results.modulus_retention_global = abs(modulus / modulus_flat)
         except _NUMERICAL_ERRORS:
             logger.warning(
-                "Modulus-retention computation failed on the cohesive-zone "
-                "path; both retentions keep the 1.0 fallback and are "
-                "flagged as failed", exc_info=True,
+                "Modulus-retention computation failed; both retentions "
+                "keep the 1.0 fallback and are flagged as failed",
+                exc_info=True,
             )
             results.modulus_retention_failed = True
             results.modulus_retention_global_failed = True
@@ -505,6 +505,10 @@ class _EvaluationMixin(_MeshZonesMixin):
         #     redistribution around the wrinkle, so it tracks the measured
         #     modulus knockdown more closely, and equals the mean axial
         #     stress over the coupon's volume.
+        if not reuse and results.mesh is not None:
+            self._compute_elastic_modulus_retention(
+                results, laminate, results.mesh)
+            return
         try:
             results.modulus_retention = self._local_modulus_retention(
                 results, flat_field, cfg.applied_strain
@@ -532,8 +536,7 @@ class _EvaluationMixin(_MeshZonesMixin):
                 )
                 E_p_global = self._reaction_modulus(
                     flat_mesh, laminate, applied_strain,
-                    K=flat_solver._K if reuse else None,
-                    field=flat_field if reuse else None,
+                    K=flat_solver._K, field=flat_field,
                 )
                 if E_w_global is not None and E_p_global is not None and (
                     abs(E_p_global) > 1e-12

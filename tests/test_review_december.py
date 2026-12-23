@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 import numpy as np
@@ -12,13 +13,17 @@ from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
 from wrinklefe.analysis._fe_report import _fe_failure_report
 from wrinklefe.core.fit import fit_profile
 from wrinklefe.core.laminate import Laminate, LoadState
-from wrinklefe.core.material import MaterialLibrary
+from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial
 from wrinklefe.core.mesh import WrinkleMesh
 from wrinklefe.core.morphology import WrinkleConfiguration
 from wrinklefe.core.wrinkle import GaussianSinusoidal
 from wrinklefe.failure.evaluator import FailureEvaluator
 from wrinklefe.failure.larc05 import LaRC05Criterion, with_resin
+from wrinklefe.failure.max_strain import MaxStrainCriterion
 from wrinklefe.failure.max_stress import MaxStressCriterion
+from wrinklefe.failure.progressive import PlyDiscount
+from wrinklefe.failure.tsai_hill import TsaiHillCriterion
+from wrinklefe.goalseek import find_critical_value
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.progressive_damage import ProgressiveDamageSolver
 
@@ -183,3 +188,87 @@ def test_analysing_a_dip_says_to_turn_the_part_over(caplog):
         assert not caplog.text
         fit_profile(x, z).to_config_kwargs()
     assert "reverse the ply order" in caplog.text
+
+
+# --- options that did something else ----------------------------------
+
+def test_a_taper_across_the_width_is_centred():
+    mesh = _run(
+        amplitude_profile="gaussian", amplitude_profile_axis="y", ny=4).mesh
+    y = mesh.nodes[:, 1].round(6)
+    steepest = np.array([
+        np.abs(mesh.fiber_angles[y == row]).max() for row in np.unique(y)])
+    np.testing.assert_allclose(steepest, steepest[::-1], rtol=1e-9)
+    assert steepest.argmax() == 2
+    assert steepest[0] < 0.6 * steepest[2]
+
+
+@pytest.mark.parametrize("fields", [
+    {"delta_T": -155.0},
+    {"delta_T": -155.0, "applied_strain": -0.001},
+    {"load_state": LoadState(Nx=-500.0)},
+])
+def test_modulus_retention_is_a_stiffness_ratio_for_any_load(fields):
+    plain, other = _run(), _run(**fields)
+    assert other.modulus_retention == pytest.approx(
+        plain.modulus_retention, rel=1e-6)
+    assert other.modulus_retention_global == pytest.approx(
+        plain.modulus_retention_global, rel=1e-6)
+    assert not other.modulus_retention_failed
+
+
+def test_a_tool_flat_config_runs_and_sweeps_analytically():
+    config = AnalysisConfig(morphology="tool_flat", amplitude=0.2)
+    assert config.enable_surface_resin_pockets
+    alone = WrinkleAnalysis(config).run(analytical_only=True)
+    swept = WrinkleAnalysis.parametric_sweep(
+        config, "amplitude", [0.1, 0.2], analytical_only=True)
+    assert swept[-1].analytical_knockdown == alone.analytical_knockdown
+    direct = AnalysisConfig(
+        morphology="tool_flat", amplitude=0.2, analytical_only=True)
+    assert WrinkleAnalysis(direct).run().analytical_knockdown == (
+        alone.analytical_knockdown)
+
+
+@pytest.mark.parametrize("criterion", [
+    MaxStrainCriterion(), TsaiHillCriterion()])
+@pytest.mark.parametrize(("component", "lowered", "kept"), [
+    (1, "E2", "G13"), (2, "G13", "E2")])
+def test_ply_discount_knows_the_labels_of_every_criterion(
+        criterion, component, lowered, kept):
+    stress = np.zeros(6)
+    stress[component] = 100.0
+    failure = criterion.evaluate(stress, IM7)
+    assert failure.index > 1.0
+    after = PlyDiscount(0.01).degrade(IM7, failure)
+    assert getattr(after, lowered) == pytest.approx(
+        0.01 * getattr(IM7, lowered))
+    assert getattr(after, kept) == getattr(IM7, kept)
+    assert after.E3 == pytest.approx(0.01 * IM7.E3)
+
+
+@pytest.mark.parametrize("length", [0, 300, 900, 5000])
+def test_a_library_is_read_from_text_of_any_length(length, tmp_path):
+    card = {**OrthotropicMaterial(name="MINE").to_dict(), "E1": 123456.0}
+    text = " " * 2 + json.dumps({"MINE": card}) + " " * length
+    assert MaterialLibrary.from_json(text).get("MINE").E1 == 123456.0
+    short = json.dumps({"MINE": {"E1": 123456.0}}) + " " * length
+    assert MaterialLibrary.from_json(short).get("MINE").E1 == 123456.0
+    path = tmp_path / "library.json"
+    path.write_text(text, encoding="utf-8")
+    assert MaterialLibrary.from_json(path).get("MINE").E1 == 123456.0
+    assert MaterialLibrary.from_json(str(path)).get("MINE").E1 == 123456.0
+
+
+@pytest.mark.parametrize("wavelength", [16, 16.0, np.float64(16.0)])
+def test_a_whole_number_length_can_be_searched(wavelength):
+    found = find_critical_value(
+        AnalysisConfig(wavelength=wavelength, morphology="uniform"),
+        parameter="wavelength", target_knockdown=0.8).critical_value
+    assert found == pytest.approx(59.0, abs=0.1)
+
+
+def test_a_count_still_cannot_be_searched():
+    with pytest.raises(ValueError, match="integer"):
+        find_critical_value(
+            AnalysisConfig(), parameter="nx", target_knockdown=0.8)

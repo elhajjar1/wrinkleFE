@@ -76,6 +76,22 @@ version produced a given file.
 - `plot_dual_wrinkle_profiles` drew the convex and concave morphologies as
   stack: it left out the phase offset.
 
+- `amplitude_profile_axis="y"` — **the taper is centred in the width.** Its
+  peak was at one edge of the laminate, so the wrinkle faded across the
+  whole part (1.46 degrees at one edge, 0.09 at the other).
+- `modulus_retention` is a stiffness ratio for every run. With a
+  `load_state` or a `delta_T` it was a ratio of mean fibre stresses (0.9995
+  in one case, where the coupon keeps 0.967).
+- `tool_flat` can be run, swept and sampled with `analytical_only=True`. It
+  was refused because of the surface resin pockets it switches on itself.
+- Ply discount of the thickness and transverse modes named by the maximum
+  strain and Tsai-Hill criteria reduces the stiffness that failed. It
+  reduced `E2` for a failure through the thickness.
+- `MaterialLibrary.from_json` reads JSON text of any length; text of 256 to
+  1023 characters raised "File name too long".
+- `find_critical_value` accepts `wavelength=16` and NumPy numbers for fields
+  that take any number.
+
 ### Numerical results
 - `load_state_factor`, its pristine value and its knockdown change for
   every run with a `load_state`.
@@ -83,6 +99,9 @@ version produced a given file.
   `delta_T`. Runs without one are unchanged.
 - FE strengths change for runs with a resin pocket or `enable_vf_gradient`
   on laminates that are not unidirectional.
+- FE results change for `amplitude_profile_axis="y"` with
+  `transverse_mode="uniform"`, and `modulus_retention` for runs with a
+  `load_state` or a `delta_T`.
 - Crack-band strengths change (library users only). The fracture energy
   fitted to the Li (2025) coupons is 20 N/mm (3 before, fitted to the old
   behaviour); the fit is loose.

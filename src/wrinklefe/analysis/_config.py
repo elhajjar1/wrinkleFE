@@ -309,7 +309,8 @@ class AnalysisConfig:
         provided.  Ignored when ``amplitude_profile == "constant"``.
     amplitude_profile_axis : {"x", "y"}
         In-plane axis along which the amplitude modulation runs.
-        Default ``"x"``.  Pick ``"y"`` (transverse axis) for an
+        Default ``"x"``.  Pick ``"y"`` (transverse axis, with the peak
+        in the middle of the width) for an
         independent in-plane tapering of *A* that does not stack with
         the existing longitudinal envelope on *x*.
     transverse_mode : {"uniform", "gaussian_decay", "sinusoidal_y", "elliptical"}
