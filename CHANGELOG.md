@@ -27,6 +27,16 @@ version produced a given file.
 - Cohesive zones — **the reported dissipated energy is the area under the
   traction law.** It was `GIc x area x damage`, up to hundreds of times too
   high at first damage, and used the mode-I toughness in shear.
+- `ProgressiveDamageSolver(crack_band=True)` — **the softening follows its
+  documented law.** Damage was driven by the stress of the already softened
+  element and applied on top of earlier damage, so a bar in compression
+  carried its full strength for ever. It now fails and dissipates
+  `Gc_fiber`, on any mesh; elements too long for that are reported. It also
+  runs about five times faster. Analyses do not use this option.
+- The progressive-damage warning in the app and the NCR summary quoted the
+  accuracy of the crack-band variant. It now quotes the model an analysis
+  runs: +7 % to +74 % on multidirectional compression, -25 % to -51 % on
+  unidirectional glass.
 - Penetration gate — **a gate used in tension or on a laminate that is not
   unidirectional is flagged** (`gate_out_of_scope`), whether it is a preset
   or your own calibration. It is a model of unidirectional compression, and
@@ -44,6 +54,9 @@ version produced a given file.
   every run with a `load_state`.
 - First-ply load factors and FE strength retention change for runs with a
   `delta_T`. Runs without one are unchanged.
+- Crack-band strengths change (library users only). The fracture energy
+  fitted to the Li (2025) coupons is 20 N/mm (3 before, fitted to the old
+  behaviour); the fit is loose.
 - `czm_energy_dissipated` and `czm_energy_per_interface` fall wherever an
   interface has not failed completely. Damage, stresses and loads do not
   change.

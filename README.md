@@ -1321,9 +1321,9 @@ kink-band is conservative on all 18 cases, and the FE runs from −48% to
 > 11% to 66%, because it sees a wrinkle's angle and not its size. In
 > tension the first-ply FE is an onset estimate: −45% to +74% against
 > Dataset M's measured damage onset, unsafe on 3 of 12 coupons. The
-> progressive-damage model reads 25% to 28% low on the milder of three UD
-> wrinkles; its fracture energy has not been refitted to the corrected
-> failure criterion. For an
+> progressive-damage model over-predicted all seven multidirectional
+> coupons it was compared with in compression (+7% to +74%) and
+> under-predicted all nine UD glass ones (−25% to −51%). For an
 > embedded wrinkle under flat surfaces no FE strength path is offered at
 > all: the two size-aware candidates (progressive peak load,
 > cohesive-zone delamination onset) were unsafe by up to +74% and +139%

@@ -108,31 +108,16 @@ def test_the_calibrated_mesh_reproduces_the_measured_amplitude_ordering():
     )
 
 
-def test_refinement_still_changes_the_answer_materially():
-    """The documented mesh-sensitivity finding, pinned.
-
-    If this ever stops holding, the crack band has become mesh-objective
-    and the caveat in VALIDATION.md should be rewritten — loudly, not by
-    someone noticing a stale paragraph months later.
-    """
+def test_refinement_does_not_change_the_answer():
+    """What the crack band is for. The strengths moved by a tenth, and the
+    order of the wrinkles inverted, before the softening followed its law."""
     coarse = next(r for r in _PD["recipes"] if r["name"] == "nx16_calibrated")
     fine = next(r for r in _PD["recipes"] if r["name"] == "nx36_refined")
-    shared = {c["case"] for c in coarse["cases"]} & {
-        c["case"] for c in fine["cases"]
-    }
-    assert shared, "no case is pinned at both meshes"
-
-    for name in shared:
-        a = next(c for c in coarse["cases"] if c["case"] == name)
-        b = next(c for c in fine["cases"] if c["case"] == name)
-        gap = abs(
-            b["expected_progressive_kd"] - a["expected_progressive_kd"]
-        )
-        assert gap > 0.05, (
-            f"{name}: nx=16 and nx=36 now agree to within {gap:.3f}. That "
-            f"would be good news, but VALIDATION.md documents them as "
-            f"materially different — update it."
-        )
+    assert coarse["Gf_fiber"] == fine["Gf_fiber"]
+    by_case = {c["case"]: c for c in coarse["cases"]}
+    for case in fine["cases"]:
+        assert case["expected_progressive_kd"] == pytest.approx(
+            by_case[case["case"]]["expected_progressive_kd"], rel=0.06)
 
 
 def test_every_pinned_case_records_its_full_recipe():

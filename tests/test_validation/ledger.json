@@ -1666,7 +1666,7 @@
     }
   ],
   "progressive_damage": {
-    "_comment": "Crack-band progressive-damage FE predictions, pinned so they stop drifting silently. These were previously only in validation/li_progressive_*.csv artefacts (since removed), which nothing checked; between 2026-07-04 and 2026-09-29 they moved by up to 0.034 per case with nothing to catch it. Unlike the analytical cases above, these numbers are MESH- AND Gf-LOCKED: the calibration is only valid at the recipe recorded per mesh below, and refining the mesh changes the answer materially (that is the point of the nx=36 entry, which is evidence, not a second calibration). Recompute with validation/validate_li_progressive.py.",
+    "_comment": "Crack-band progressive-damage FE predictions, pinned so they stop drifting silently. Since the softening follows its documented law (after version 1.6) the strengths change by at most 6 % between nx = 16 and 36 at any fracture energy from 3 to 100 N/mm. Gf = 20 N/mm is a loose fit to the three coupons: the mean error is 17 to 18 % anywhere from 10 to 100. Recompute with validation/validate_li_progressive.py --with-f --crack-band --gf-f 20.",
     "dataset": "li_2025_multi_wrinkle_compression",
     "reference": "Li, Li, Ge & Liang (2025), Polymer Composites 46(16):15176-15187, DOI 10.1002/pc.30121",
     "material": "AC318_S6C10_vacbag",
@@ -1678,11 +1678,11 @@
     "recipes": [
       {
         "name": "nx16_calibrated",
-        "role": "calibration point \u2014 the mesh Gf was fitted at",
+        "role": "calibration point: the mesh Gf was fitted at (20 N/mm, fitted to these three coupons: not a check of the model)",
         "nx": 16,
         "ny": 2,
         "nz_per_ply": 2,
-        "Gf_fiber": 3.0,
+        "Gf_fiber": 20.0,
         "crack_band": true,
         "n_increments": 18,
         "residual_factor": 0.1,
@@ -1694,7 +1694,7 @@
             "wavelength_mm": 12.9,
             "z_frac": 0.5,
             "measured_kd": 0.629,
-            "expected_progressive_kd": 0.588
+            "expected_progressive_kd": 0.715
           },
           {
             "case": "S-M-4",
@@ -1702,7 +1702,7 @@
             "wavelength_mm": 8.6,
             "z_frac": 0.5,
             "measured_kd": 0.943,
-            "expected_progressive_kd": 0.675
+            "expected_progressive_kd": 0.749
           },
           {
             "case": "S-M-5",
@@ -1710,17 +1710,17 @@
             "wavelength_mm": 4.3,
             "z_frac": 0.5,
             "measured_kd": 1.0,
-            "expected_progressive_kd": 0.749
+            "expected_progressive_kd": 0.801
           }
         ]
       },
       {
         "name": "nx36_refined",
-        "role": "mesh-sensitivity sentinel \u2014 NOT a calibration. Pinned so the documented finding that refinement changes the answer cannot silently stop being true. One case only, to keep the slow lane affordable.",
+        "role": "refined mesh: the crack band should give the same strength on both meshes, within 6 %. One case only, to keep the slow lane affordable.",
         "nx": 36,
         "ny": 2,
         "nz_per_ply": 2,
-        "Gf_fiber": 3.0,
+        "Gf_fiber": 20.0,
         "crack_band": true,
         "n_increments": 18,
         "residual_factor": 0.1,
@@ -1732,7 +1732,7 @@
             "wavelength_mm": 12.9,
             "z_frac": 0.5,
             "measured_kd": 0.629,
-            "expected_progressive_kd": 0.655
+            "expected_progressive_kd": 0.741
           }
         ]
       }

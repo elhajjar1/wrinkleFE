@@ -1576,12 +1576,30 @@ journal, year, and specimens; same material system).
   - FE LaRC05: S-M-1 −51.6 %, S-M-2 −46.6 %, S-M-3 −35.9 %, S-M-4
     −63.4 %, S-M-5 −66.1 %, S-A-2 −65.8 %; the four 20° cases sit near
     0.34. Conservative on all six, and still blind to amplitude.
-  - Progressive damage: S-M-2 0.588 (−6.5 %), S-M-4 0.675 (−28.4 %) and
-    S-M-5 0.749 (−25.1 %) at nx = 16, and S-M-2 0.655 (+4.1 %) at
-    nx = 36. The amplitude ordering holds at nx = 16. Gf = 3.0 was fitted
-    with the earlier criterion and has not been refitted, so neither the
-    agreement on S-M-2 nor the gap on the others says anything about the
-    crack-band model itself.
+  - Progressive damage with the crack band, since its softening follows
+    the documented law (after version 1.6; before, damage was driven by the
+    stress of the softened element, and a bar in compression never failed).
+    Knockdowns, and error against 0.629 / 0.943 / 1.000:
+
+    | Gf (N/mm) | nx | S-M-2 | S-M-4 | S-M-5 | Mean abs. error |
+    |---|---|---|---|---|---|
+    | 3 | 16 | 0.588 (−6.5 %) | 0.598 (−36.6 %) | 0.667 (−33.3 %) | 25.5 % |
+    | 3 | 36 | 0.576 (−8.4 %) | 0.619 (−34.4 %) | 0.700 (−30.0 %) | 24.3 % |
+    | 10 | 16 | 0.667 (+6.0 %) | 0.709 (−24.8 %) | 0.758 (−24.2 %) | 18.3 % |
+    | 10 | 36 | 0.688 (+9.4 %) | 0.728 (−22.8 %) | 0.791 (−20.9 %) | 17.7 % |
+    | **20** | 16 | 0.715 (+13.7 %) | 0.749 (−20.6 %) | 0.801 (−19.9 %) | 18.1 % |
+    | **20** | 36 | 0.741 (+17.8 %) | 0.782 (−17.1 %) | 0.838 (−16.2 %) | 17.0 % |
+    | 30 | 16 | 0.735 (+16.9 %) | 0.769 (−18.5 %) | 0.844 (−15.6 %) | 17.0 % |
+    | 30 | 36 | 0.772 (+22.7 %) | 0.813 (−13.8 %) | 0.862 (−13.8 %) | 16.8 % |
+    | 100 | 16 | 0.845 (+34.3 %) | 0.880 (−6.7 %) | 0.905 (−9.5 %) | 16.8 % |
+    | 100 | 36 | 0.857 (+36.2 %) | 0.881 (−6.6 %) | 0.893 (−10.7 %) | 17.8 % |
+
+    The mesh changes a strength by at most 6 %, and the order of the
+    wrinkles is right in every row, so the "not mesh-objective" caveat
+    above was the implementation's, not the method's. Gf = 20 is pinned
+    because its errors are the most even (within 21 % on both meshes); the
+    data hardly constrain it, and it was fitted to the same three coupons.
+    The model understates how much the size of a wrinkle matters.
 
   Treat FE
   strength numbers as indicative, not as allowables; the app and the NCR

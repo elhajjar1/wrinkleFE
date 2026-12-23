@@ -40,6 +40,12 @@ equals the fibre-kink fracture energy `Gf` regardless of mesh.
   the strength mesh-objective. Refining the mesh changes the answer and
   inverted the amplitude ordering, so `Gf` holds only at the mesh it was
   fitted at (VALIDATION.md, the Li (2025) caveat).
+- *December 2026:* the cause was the implementation, not the method. Damage
+  was driven by the stress of the softened element, so the law was never
+  followed and **every number in this section came from something closer to
+  yielding**. Corrected, the strengths agree within 6 % between nx = 16
+  and 36 and the ordering holds on both; the fitted `Gf` for the Li (2025)
+  coupons is 20 N/mm. Dataset E has not been run again.
 
 ## D.3 — Two-parameter (θ, D/T) penetration gate — **adopted (best predictor)**
 

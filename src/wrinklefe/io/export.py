@@ -636,11 +636,11 @@ FE_STRENGTH_CAVEAT = (
 
 PROGRESSIVE_DAMAGE_CAVEAT = (
     "Progressive-damage strength is a research output, not an allowable. "
-    "Its fracture energy was fitted with an earlier failure criterion, at "
-    "one mesh density (nx = 16, nz_per_ply = 2), and has not been refitted: "
-    "against measured strength it now reads 7% low on the most severe "
-    "wrinkle (4% high on a refined mesh) and 25% to 28% low on the milder "
-    "ones."
+    "Against measured compressive strength it over-predicted all seven "
+    "multidirectional coupons of two studies, by 7% to 74%, and "
+    "under-predicted all nine unidirectional glass/epoxy coupons of a third, "
+    "by 25% to 51%. In tension it often finds no peak at all and is then the "
+    "stress at the end of the load ramp."
 )
 
 

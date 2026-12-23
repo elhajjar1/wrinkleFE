@@ -438,7 +438,7 @@ non-quarantined ledger cases only):
 | kink-band · compression · multidirectional · bending-dominated | 8 | insufficient evidence | — | — | 0.869 |
 | penetration gate · compression · UD-dominated | 6 | insufficient evidence | — | — | 0.866 |
 | two-mechanism · tension · UD-dominated | 4 | insufficient evidence | — | — | 0.850 |
-| progressive damage (crack band) · compression · UD-dominated | 3 | insufficient evidence | — | — | 1.070 |
+| progressive damage (crack band) · compression · UD-dominated | 3 | insufficient evidence | — | — | 0.880 |
 | FE first-ply retention (LaRC05), any regime | 0 | insufficient evidence | — | — | — |
 
 Reading it:
@@ -719,15 +719,13 @@ failure. Read `progressive_knockdown` against
 ultimate. They are different loads and the gap between them is real.
 
 `enable_progressive_damage` runs plain ply discount, with no
-fracture-energy regularization. The variant scored against measured
-strength in the validation ledger adds the crack band
-(`ProgressiveDamageSolver(crack_band=True)`, `Gf = 3.0`, run by
-`validation/validate_li_progressive.py`). That calibration is only
-valid at the mesh it was fitted at, `nx = 16`, `nz_per_ply = 2`:
-refining the mesh changes the answer. It was also fitted with the
-failure criterion of version 1.5 and **has not been refitted** to the
-corrected one, so it now reads 25% to 28% low on the two milder wrinkles
-(table below). Either way it is a research output, not an allowable.
+fracture-energy regularization. Against measured compressive strength it
+over-predicted all seven multidirectional coupons of two studies, by 7%
+to 74%, and under-predicted all nine UD glass coupons of a third, by 25%
+to 51% (the size-aware study below). A second variant, for library users,
+adds the crack band (`ProgressiveDamageSolver(crack_band=True)`), which
+makes the result independent of the mesh; its scores are below too.
+Either way it is a research output, not an allowable.
 
 The peak is only as trustworthy as the ramp that brackets it: if
 `progressive_max_strain` is too small the history never reaches the peak
@@ -1025,15 +1023,23 @@ validation ledger:
 
 | Mesh | Case | Predicted | Measured | Error |
 |---|---|---|---|---|
-| nx = 16 (calibrated) | S-M-2 | 0.588 | 0.629 | −6.5% |
-| nx = 16 (calibrated) | S-M-4 | 0.675 | 0.943 | −28.4% |
-| nx = 16 (calibrated) | S-M-5 | 0.749 | 1.000 | −25.1% |
-| nx = 36 (refined) | S-M-2 | 0.655 | 0.629 | +4.1% |
+| nx = 16 | S-M-2 | 0.715 | 0.629 | **+13.7%** |
+| nx = 16 | S-M-4 | 0.749 | 0.943 | −20.6% |
+| nx = 16 | S-M-5 | 0.801 | 1.000 | −19.9% |
+| nx = 36 | S-M-2 | 0.741 | 0.629 | **+17.8%** |
 
-The fracture energy was fitted with the failure criterion of version 1.5.
-With the corrected one these predictions still rise as the wrinkle gets
-smaller, as the measurements do, but they start lower. The calibration
-has not been redone, so read the agreement on S-M-2 as coincidence.
+The fracture energy, 20 N/mm, was fitted to these three coupons, so this
+is a fit and not a check. It is also a loose one: anywhere from 10 to
+100 N/mm the mean error is 17% to 18%, and a higher value only trades a
+milder underestimate of the small wrinkles for a larger overestimate of the
+big one. The model puts the wrinkles in the measured order but understates
+how much their size matters. On the finer mesh the strengths differ by at
+most 6%.
+
+Up to version 1.6 the crack band did not follow its own law. Damage was
+driven by the stress of the softened element, which stops growing, so a
+bar in compression carried its full strength for ever, and the fracture
+energy fitted then (3 N/mm) described something else.
 The analytical knockdown (the penetration gate for UD) is the validated
 strength path; carry the usual design margin on it, and more for severe
 wrinkles.
