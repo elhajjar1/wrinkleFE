@@ -54,6 +54,7 @@ from wrinklefe.core.layup import check_ply_count, parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
 from wrinklefe.core.mesh import (  # noqa: E402
+    bending_mesh_warning,
     mesh_resolution_warning,
     mesh_shear_diagnostics,
 )
@@ -2896,8 +2897,12 @@ def _run_analysis(
         ),
         "analytical_strength_MPa": float(result.analytical_strength_MPa),
         "analytical_strength_basis": result.analytical_strength_basis,
-        "mesh_warning": mesh_resolution_warning(
-            cfg.nx, cfg.domain_length, [cfg.wavelength]
+        "mesh_warning": (
+            mesh_resolution_warning(
+                cfg.nx, cfg.domain_length, [cfg.wavelength])
+            or bending_mesh_warning(
+                cfg.nx, cfg.domain_length,
+                len(cfg.angles or ()) * cfg.ply_thickness)
         ) if fe is not None and cfg.amplitude > 0.0 else None,
         "damage_index": float(result.damage_index),
         "load_path_eccentricity_ratio": float(
@@ -4730,7 +4735,7 @@ def _render_before_after(r: dict) -> None:
             )
         else:
             st.markdown(
-                "Stiffness (E₁) · _run with FE on to compute_"
+                "Stiffness (Eₓ) · _run with FE on to compute_"
             )
 
     if stiffness_loss is not None:

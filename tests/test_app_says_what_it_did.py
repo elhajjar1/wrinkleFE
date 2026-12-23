@@ -269,3 +269,29 @@ def test_an_email_is_not_linked_to_the_analyses(monkeypatch):
         "email", "someone@example.com", "other@example.com"]
     # The date only: a time of day would match the signup row's.
     assert all(len(row[0]) == 10 for row in emails.rows[1:])
+
+
+@pytest.mark.parametrize("nx, warns", [(12, True), (124, False)])
+def test_elements_too_long_for_a_thin_part_are_reported(nx, warns):
+    """A 60 mm wave in 1.46 mm: the analysis logs it, which no visitor
+    sees."""
+    from wrinklefe.core.mesh import bending_mesh_warning
+
+    config = AnalysisConfig(
+        amplitude=0.5, wavelength=60.0, width=60.0, morphology="uniform",
+        angles=QI8, nx=nx, ny=4)
+    text = bending_mesh_warning(nx, config.domain_length, 8 * 0.183)
+    assert (text is not None) is warns
+    if not warns:
+        return
+    at = _open(config)
+    for button in at.button:
+        if button.label == "Run analysis":
+            button.click()
+            break
+    at.run()
+    assert not at.exception, [str(e.value) for e in at.exception]
+    if at.session_state["results"].get("fe") is None:
+        pytest.fail("the case ran without the FE")
+    assert any(text in w.value for w in at.warning), [
+        w.value for w in at.warning]
