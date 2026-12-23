@@ -98,7 +98,12 @@ version produced a given file.
 - First-ply load factors and FE strength retention change for runs with a
   `delta_T`. Runs without one are unchanged.
 - FE strengths change for runs with a resin pocket or `enable_vf_gradient`
-  on laminates that are not unidirectional.
+  on laminates that are not unidirectional, `tool_flat` ones included. Two
+  validation sets move: Shi's multidirectional troughs to -16 % to +15 % of
+  the measurement (-22 % to +12 %), and the tension damage onset of Elhajjar
+  and Shams to -32 % to +224 %, unsafe on 10 of 12 coupons (-45 % to +74 %,
+  unsafe on 3). The earlier agreement on the second came from the fault. The
+  FE warning in the app and the NCR summary quotes the new figures.
 - FE results change for `amplitude_profile_axis="y"` with
   `transverse_mode="uniform"`, and `modulus_retention` for runs with a
   `load_state` or a `delta_T`.

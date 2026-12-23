@@ -236,8 +236,8 @@ Current sources:
     advice to run FE. On the `graded` recipe it used before issue #461
     it over-predicted badly (+5.8/+55.6/+115.2%). The docs steer
     multidirectional users to the FE in this regime.
-    **First-ply FE retention: −21.6/−0.3/+11.9%** (−5.3/−12.9/−7.6%
-    with the version 1.5 criterion): within 22%, unsafe on the deepest
+    **First-ply FE retention: −15.7/+0.3/+15.2%** (−5.3/−12.9/−7.6%
+    with the version 1.5 criterion): within 16%, unsafe on the deepest
     trough (`FE_STRENGTH_CAVEAT` carries this; the slow
     test in `tests/test_fe_strength_caveat.py` keeps it true). The card's GIc/GIIc are literature-typical
     T700/epoxy values, not from the paper; they set LaRC05's in-situ
@@ -353,7 +353,7 @@ Current sources:
     first-ply in tension is off-axis matrix cracking, while the measured
     ultimate is fibre-governed after those plies crack. Against a
     measured damage *onset* it is not conservative: on Dataset M it was
-    unsafe on 3 of 12 coupons (−45% to +74%, issues #436 and #469). Sensitive to the unmeasured
+    unsafe on 10 of 12 coupons (−32% to +224%, issues #436 and #469). Sensitive to the unmeasured
     decay floor (0.45–0.62 over floors 0.25–0.75 at the literal
     geometry).
   - **Caveats:** effectively one strength point (a batch mean of
@@ -649,16 +649,23 @@ Current sources:
       only on the non-graded UD path, so it never moved Dataset M's
       floor. Tension no longer reads the kink-band value at all, so no
       compression recalibration can move a tension result.
-  - **First-ply FE against the onset:** unsafe on 3 of 12 scored
-    coupons, from −45.1% to +73.8%, median −25.7% (mean −7.4%). With the
-    version 1.5 criterion it was unsafe on 10 of 12, from −10.2% to
+  - **First-ply FE against the onset:** unsafe on 10 of 12 scored
+    coupons, from −31.7% to +223.9%, median +42.5% (mean +52.1%). With the
+    version 1.5 criterion it was also unsafe on 10 of 12, from −10.2% to
     +155.7%.
-    - +29% and +74% on the 30° multidirectional pair (A = 0.8 mm), and
-      +71% on the larger UD wrinkle; −13% to −45% on the rest.
+    - +140% and +224% on the 30° multidirectional pair (A = 0.8 mm), +5%
+      to +63% on the other multidirectional coupons, and +71% on the
+      larger UD wrinkle; −29% and −32% on the smaller UD one.
+    - Version 1.6.0 read −45% to +74%, unsafe on
+      3. That was an artefact: elements of the 90° plies with a share of
+      pocket resin (7% to 18% in the two geometries examined) were given
+      the strength of an unconstrained ply and failed at half the load of
+      their resin-free neighbours. The in-situ strength now fades with the
+      resin share.
     - The limit point marks interlaminar damage, which an intralaminar
       first-ply criterion does not represent.
   - **First-ply FE retention against the ultimate:** conservative on all
-    13 (−51% to −80%), as on Dataset I.
+    13 (−41% to −75%), as on Dataset I.
   - **Sensitivity** (measured with the version 1.5 criterion and mesh).
     - The unmeasured far-face bump: with none (`f = 0`) every coupon is
       unsafe (mean +71.9%, worst +202%); with half the wrinkle height
@@ -1051,7 +1058,7 @@ closer on average (+4% against −9%) but unsafe on 8 of 12, by up to 25%. Above
 amplitude-to-thickness (Thor +15% with the bending bound below, +52%
 without it; Shi up to +115% while its troughs were scored as `graded`,
 +5% on `tool_flat` since issue #461). The FE is
-within 22% there on 12 of 13 cases, and +54% unsafe on Wang's deeper
+within 16% there on 12 of 13 cases, and +54% unsafe on Wang's deeper
 concave pair. Datasets J and K add the UD-carbon blind gate test: the shipped
 presets are unsafe on 7 of 10 UD carbon cases. In the high
 amplitude-to-thickness regime (issue #439) whole-thickness waves now
@@ -1106,13 +1113,15 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 | D | 4 | +20.9%, +54.4%, 3 | +35.8%, +73.9%, 4 | +70.3%, +138.7%, 4 |
 | E | 9 | −32.8%, −23.9%, 0 | −36.3%, −24.8%, 0 | +0.5%, +17.7%, 6 |
 | L-WM [Q] | 6 | −4.0%, +11.3%, 3 | −3.6%, +23.1%, 2 | +41.4%, +74.0%, 6 |
-| M onset | 12 | −7.4%, +73.8%, 3 | +193.7%, +535.8%, 12 | −12.3%, +83.2%, 4 |
+| M onset | 12 | +52.1%, +223.9%, 10 | +174.5%, +535.8%, 12 | −12.3%, +83.2%, 4 |
 
 These are the figures since version 1.6 corrected the ply strengths, the
 mesh and the stress area. The ones they replace, with the version 1.5
 criterion: first-ply +37.2 / +50.5 / +33.8 / +61.1 / +47.2% mean, (a)
 +38.8 / +57.9 / −12.9 / +42.0 / +129.0%, (b) +39.4 / +70.3 / +4.9 /
-+53.6 / −21.8%. The decision is unchanged.
++53.6 / −21.8%. Dataset M's first two columns moved again when the
+in-situ strength was made to fade with the share of pocket resin (version
+1.6.0: −7.4% and +193.7% mean). The decision is unchanged.
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
@@ -1157,7 +1166,7 @@ Findings:
     the first measure conservative on average against the DIC limit
     point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
     82 MPa).
-- Dataset M's (a) is not a peak load on 7 of its 12 rows (3 of its 6
+- Dataset M's (a) is not a peak load on 9 of its 12 rows (4 of its 6
   geometries; `progressive_reached_peak` in the ledger). In tension
   the wrinkled coupons were still taking load at the end of the ramp,
   so the value scored is the stress there.

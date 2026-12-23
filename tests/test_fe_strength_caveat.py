@@ -253,19 +253,19 @@ def _errors(label: str) -> dict[str, float]:
 @pytest.mark.parametrize(("label", "n", "low", "high"), [
     ("A Elhajjar comp", 13, -3.2, 8.6),
     ("C Mukhopadhyay comp", 3, -4.5, -2.8),
-    ("shi", 3, -21.6, 11.9),
+    ("shi", 3, -15.7, 15.2),
     ("thor_2021_qi", 2, 2.1, 15.7),
 ])
-def test_four_multidirectional_studies_are_within_22_percent(
+def test_four_multidirectional_studies_are_within_16_percent(
         label, n, low, high):
-    """"came within about 22% of measured strength on four studies (21
+    """"came within about 16% of measured strength on four studies (21
     coupons, over-predicting by at most about 16%)"."""
     errs = [e for k, e in _errors(label).items() if not k.startswith("H-UD")]
     assert len(errs) == n
     assert min(errs) == pytest.approx(low, abs=1.0)
     assert max(errs) == pytest.approx(high, abs=1.0)
-    assert -22.5 < min(errs) and max(errs) < 16.5
-    assert "within about 22% of measured strength on four studies (21 " in (
+    assert -16.5 < min(errs) and max(errs) < 16.5
+    assert "within about 16% of measured strength on four studies (21 " in (
         FE_STRENGTH_CAVEAT)
     assert "over-predicting by at most about 16%" in FE_STRENGTH_CAVEAT
 

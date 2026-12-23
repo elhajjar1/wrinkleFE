@@ -92,7 +92,7 @@ BENDING_REGIME_CAVEAT = (
     "wavy plies shed. It is not always conservative: on the deepest "
     "multidirectional trough it was 5% unsafe. First-ply FE on the measured "
     "geometry resolves both effects and came closer, from about 40% "
-    "conservative to 12% unsafe. Prefer FE on the measured wrinkle profile, "
+    "conservative to 15% unsafe. Prefer FE on the measured wrinkle profile, "
     "with margin (issues #439, #452, #461)."
 )
 
