@@ -37,6 +37,16 @@ version produced a given file.
   accuracy of the crack-band variant. It now quotes the model an analysis
   runs: +7 % to +74 % on multidirectional compression, -25 % to -51 % on
   unidirectional glass.
+- Fitting a measured wrinkle — **a fitted bump keeps its own angle.**
+  `to_config_kwargs` passed the length of the scan as the wavelength of a
+  `gaussian_bump`, so one bump read as 6.0, 3.0 or 1.5 degrees on scans of
+  30, 60 and 120 mm (it is 4.1). A `pure_sinusoidal` fit no longer gets an
+  envelope that fades with the scan.
+- Fitting a measured wrinkle — **a wrinkle that dips can be fitted.** It is
+  fitted mirrored and marked `downward`; the fit was poor and gave half the
+  amplitude.
+- App — the warning that the elements are too long for the bending of a thin
+  part is shown with the FE results.
 - Penetration gate — **a gate used in tension or on a laminate that is not
   unidirectional is flagged** (`gate_out_of_scope`), whether it is a preset
   or your own calibration. It is a model of unidirectional compression, and

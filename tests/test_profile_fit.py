@@ -578,3 +578,53 @@ class TestLoadTrace:
         x, z = load_trace(path, scale=0.01)
         fit = fit_profile(x, z, "gaussian_sinusoidal")
         npt.assert_allclose(fit.amplitude, TRUTH["amplitude"], rtol=1e-3)
+
+
+class TestWhatReachesTheAnalysis:
+    """The geometry handed to the analysis is the measured wrinkle's."""
+
+    @pytest.mark.parametrize("half", [15.0, 30.0, 60.0])
+    def test_a_bump_keeps_its_angle_however_long_the_scan(self, half):
+        """The wavelength was a placeholder, the length of the scan: this
+        bump read as 6.0, 3.0 and 1.5 degrees."""
+        from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+
+        x = np.linspace(-half, half, 400)
+        fit = fit_profile(x, 0.5 * np.exp(-(x / 6.0) ** 2), "gaussian_bump")
+        result = WrinkleAnalysis(
+            AnalysisConfig(**fit.to_config_kwargs())
+        ).run(analytical_only=True)
+        fine = np.linspace(-half, half, 200001)
+        steepest = np.abs(
+            np.gradient(0.5 * np.exp(-(fine / 6.0) ** 2), fine)).max()
+        assert np.tan(result.max_angle_rad) == pytest.approx(
+            steepest, rel=1e-3)
+
+    def test_the_modelled_bump_looks_like_the_measured_one(self):
+        x = np.linspace(-20.0, 20.0, 801)
+        z = 0.5 * np.exp(-(x / 6.0) ** 2)
+        kwargs = fit_profile(x, z, "gaussian_bump").to_config_kwargs()
+        modelled = GaussianSinusoidal(center=0.0, **kwargs).displacement(x)
+        assert np.abs(modelled - z).max() < 0.05 * 0.5
+
+    def test_a_pure_sinusoid_does_not_fade(self):
+        x = np.linspace(0.0, 48.0, 400)
+        z = 0.4 * np.cos(2.0 * np.pi * (x - 24.0) / 16.0)
+        kwargs = fit_profile(x, z, "pure_sinusoidal").to_config_kwargs()
+        assert kwargs["width"] > 100.0
+
+    @pytest.mark.parametrize("family", ["gaussian_sinusoidal", "gaussian_bump"])
+    def test_a_dip_is_fitted_and_named(self, family):
+        """Amplitudes are positive, so a dip fitted with an R^2 of 0.56."""
+        x = np.linspace(-30.0, 30.0, 400)
+        ripple = (1.0 if family == "gaussian_bump"
+                  else np.cos(2.0 * np.pi * x / 16.0))
+        z = -0.5 * ripple * np.exp(-(x / 8.0) ** 2) + 0.01 * x + 0.2
+        fit = fit_profile(x, z, family)
+        assert fit.downward
+        assert fit.r_squared > 0.999
+        assert fit.amplitude == pytest.approx(0.5, rel=0.01)
+        assert fit.center == pytest.approx(0.0, abs=0.05)
+        assert fit.trend_coeffs == pytest.approx((0.01, 0.2), abs=1e-3)
+        assert "(dips)" in fit.summary()
+        assert not fit_profile(x, -z, family).downward

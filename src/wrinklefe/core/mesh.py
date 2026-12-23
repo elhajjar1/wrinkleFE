@@ -837,6 +837,27 @@ def mesh_resolution_warning(
     )
 
 
+def bending_mesh_warning(
+    nx: int, length: float, thickness: float
+) -> str | None:
+    """Warn when *nx* elements over *length* are longer than the laminate
+    is thick.
+
+    A wrinkle that carries the whole laminate straightens by bending, and
+    such elements are too stiff for that: a 0.5 mm wave over 60 mm in an
+    8-ply laminate kept 0.90 of its modulus with 36 elements along it,
+    against 0.855 with 288 and by beam theory.
+    """
+    if length <= nx * thickness * (1.0 + 1.0e-9):
+        return None
+    return (
+        f"The elements are {length / nx:.2g} mm long in a laminate "
+        f"{thickness:.2g} mm thick: too coarse for the bending of a wrinkled "
+        f"part. Stiffness comes out too high and strength retention too low. "
+        f"Use nx >= {math.ceil(length / thickness)}."
+    )
+
+
 class WrinkleMesh:
     """Generate a structured hexahedral mesh for a wrinkled composite laminate.
 

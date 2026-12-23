@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import itertools
 import logging
-import math
 import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -47,7 +46,7 @@ from wrinklefe.analysis._results import (
 )
 from wrinklefe.analysis._validation import _reject_fe_only_under_analytical
 from wrinklefe.core.laminate import Laminate
-from wrinklefe.core.mesh import MeshData, WrinkleMesh
+from wrinklefe.core.mesh import MeshData, WrinkleMesh, bending_mesh_warning
 from wrinklefe.core.morphology import (
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,
@@ -161,26 +160,14 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
     # ------------------------------------------------------------------
 
     def _warn_if_too_coarse_for_bending(self, mesh: MeshData) -> None:
-        """Say so when the elements are longer than the laminate is thick.
-
-        A wrinkle that carries the whole laminate straightens by bending,
-        and elements longer than the thickness are too stiff for that: a
-        0.5 mm wave over 60 mm in an 8-ply laminate kept 0.90 of its
-        modulus with 36 elements along it, against 0.855 with 288 and by
-        beam theory. Laminates whose faces stay flat bend less, but the
-        rule is the same.
-        """
-        cfg = self.config
-        thickness = mesh.loaded_face_area() / mesh.domain_size[1]
-        length = mesh.domain_size[0]
-        if cfg.amplitude > 0.0 and length > cfg.nx * thickness * (1.0 + 1e-9):
-            logger.warning(
-                "The elements are %.2g mm long in a laminate %.2g mm thick: "
-                "too coarse for the bending of a wrinkled part. Stiffness "
-                "comes out too high and strength retention too low. Use "
-                "nx >= %d.",
-                length / cfg.nx, thickness, math.ceil(length / thickness),
+        """Log :func:`~wrinklefe.core.mesh.bending_mesh_warning`."""
+        if self.config.amplitude > 0.0:
+            text = bending_mesh_warning(
+                self.config.nx, mesh.domain_size[0],
+                mesh.loaded_face_area() / mesh.domain_size[1],
             )
+            if text is not None:
+                logger.warning("%s", text)
 
     def run(
         self,

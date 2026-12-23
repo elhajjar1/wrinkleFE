@@ -41,7 +41,7 @@ True
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -136,6 +136,11 @@ class FitResult:
         The fitted ``(slope, offset)`` of the measurement tilt and
         datum, or ``None`` when trend fitting was off.  Reported so a
         user can see how much tilt their digitization carried.
+    downward : bool
+        Whether the wrinkle dips instead of rising.  ``amplitude`` is
+        positive either way and ``profile`` is the mirrored, rising
+        wrinkle, because the analysis models rising ones: turn the part
+        over, that is reverse the ply order, to analyse a dip.
     """
 
     profile: WrinkleProfile
@@ -152,6 +157,7 @@ class FitResult:
     bic: float = math.inf
     n_points: int = 0
     trend_coeffs: tuple[float, float] | None = None
+    downward: bool = False
 
     def to_config_kwargs(self) -> dict[str, float]:
         """Geometry keyword arguments for :class:`AnalysisConfig`.
@@ -160,11 +166,31 @@ class FitResult:
 
             fit = rank_families(x, z)[0]
             cfg = AnalysisConfig(**fit.to_config_kwargs(), angles=[0.0] * 8)
+
+        The analysis models a cosine under a Gaussian envelope.  Two
+        families lack one of its parameters, and get the values that make
+        it the same wrinkle:
+
+        - ``gaussian_bump`` has no wavelength.  It gets the one whose peak
+          angle, ``atan(2 pi A / wavelength)``, is the bump's own, and the
+          width that keeps the curvature of the crest.
+        - ``pure_sinusoidal`` has no envelope.  It gets a width far beyond
+          the modelled length.
+
+        They used to get a placeholder taken from the length of the scan,
+        so a longer scan of the same bump gave a milder wrinkle.
         """
+        wavelength, width = self.wavelength, self.width
+        if self.family == "gaussian_bump":
+            # Steepest slope of A exp(-(x/w)^2): A sqrt(2/e) / w.
+            wavelength = 2.0 * math.pi * self.width / math.sqrt(2.0 / math.e)
+            width = self.width / math.sqrt(1.0 - 1.0 / math.e)
+        elif self.family == "pure_sinusoidal":
+            width = 20.0 * self.wavelength
         return {
             "amplitude": self.amplitude,
-            "wavelength": self.wavelength,
-            "width": self.width,
+            "wavelength": wavelength,
+            "width": width,
         }
 
     def summary(self) -> str:
@@ -178,7 +204,8 @@ class FitResult:
                 + (f"+/-{s:.2g}" if math.isfinite(s) else "+/-?")
             )
         return (
-            f"{self.family}: " + ", ".join(parts)
+            f"{self.family}{' (dips)' if self.downward else ''}: "
+            + ", ".join(parts)
             + f" | RMS={self.rms_residual:.4g} mm, R^2={self.r_squared:.4f}"
         )
 
@@ -427,8 +454,6 @@ def fit_profile(
     RuntimeError
         If the optimiser fails to converge.
     """
-    from scipy.optimize import curve_fit
-
     if family == "auto":
         ranked = rank_families(x, z, detrend=detrend, max_nfev=max_nfev)
         if not ranked:
@@ -452,6 +477,29 @@ def fit_profile(
     x, z = x[finite], z[finite]
     order = np.argsort(x)
     x, z = x[order], z[order]
+
+    rising = _fit_rising(x, z, family, bool(detrend), max_nfev)
+    if rising.r_squared > 0.98:
+        return rising
+    try:
+        dip = _fit_rising(x, -z, family, bool(detrend), max_nfev)
+    except RuntimeError:
+        return rising
+    # A sinusoid fits either way; a dip has to fit clearly better.
+    if rising.rms_residual - dip.rms_residual <= 0.02 * float(np.std(z)):
+        return rising
+    trend = dip.trend_coeffs
+    return replace(
+        dip, downward=True,
+        trend_coeffs=None if trend is None else (-trend[0], -trend[1]),
+    )
+
+
+def _fit_rising(
+    x: np.ndarray, z: np.ndarray, family: str, detrend: bool, max_nfev: int,
+) -> FitResult:
+    """:func:`fit_profile` for a wrinkle that rises, on a clean trace."""
+    from scipy.optimize import curve_fit
 
     cls, free = FAMILIES[family]
     trend = bool(detrend)
