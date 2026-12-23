@@ -2,9 +2,10 @@
 
 Strength and stiffness knockdown of composite laminates with
 fibre-waviness (wrinkle) defects — analytical Budiansky–Fleck and
-two-mechanism knockdown, 3-D FE with LaRC05 ply failure, cohesive-zone
-delamination, and unidirectional wrinkle-defect models (resin-pocket
-zone, progressive-damage FE, and a (θ, D/T, z) penetration gate).
+two-mechanism knockdown, 3-D FE with LaRC05 ply failure, and
+unidirectional wrinkle-defect models (resin-pocket zone and a (θ, D/T, z)
+penetration gate). Cohesive-zone delamination and progressive-damage FE are
+included as [research outputs](interpreting_results.md#research-outputs).
 
 ```{toctree}
 :maxdepth: 2

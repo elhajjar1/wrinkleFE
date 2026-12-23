@@ -400,7 +400,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--enable-czm", action="store_true", default=False,
         dest="enable_czm",
         help=(
-            "Enable cohesive zone modelling (delamination prediction). "
+            "Research output, not a design value: enable cohesive zone "
+            "modelling of delamination. "
             "Inserts zero-thickness cohesive interface elements at ply "
             "boundaries and switches the FE solve from the linear "
             "StaticSolver to Newton-Raphson. Run time is ~5-20x longer; "
@@ -646,8 +647,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--progressive", action="store_true", default=False,
         dest="progressive",
         help=(
-            "Run the progressive-damage load-stepping solve to an ultimate "
-            "compressive strength (FE-only). Populates the progressive "
+            "Research output, not a design value: run the progressive-damage "
+            "load-stepping solve to an ultimate strength (FE-only). Populates the progressive "
             "strength/knockdown fields; this is the only path that carries "
             "UD compression past first-ply failure. Forces the FE path; not "
             "combinable with --enable-czm."
@@ -1755,7 +1756,7 @@ def _print_czm_extras(result) -> None:
     crack_per_iface = result.czm_crack_length_per_interface or {}
 
     print()
-    print("  Cohesive Zone Modeling extras:")
+    print("  Cohesive Zone Modeling extras (research output):")
     print(f"    Elements with damage > 0.5: {n_above_half}")
     if crack_per_iface:
         for iface, length in sorted(crack_per_iface.items()):

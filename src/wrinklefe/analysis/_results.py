@@ -714,6 +714,13 @@ class AnalysisResults:
         if fpf_lines:
             lines.extend(["", *fpf_lines])
 
+        if self.progressive_history is not None or self.czm_damage is not None:
+            lines.extend([
+                "",
+                "  RESEARCH OUTPUTS - not design values, see",
+                "  docs/interpreting_results.md (Research outputs):",
+            ])
+
         if self.progressive_history is not None:
             lines.extend([
                 "",

@@ -658,6 +658,42 @@ The caveats on FE strength above apply to these numbers too. They are
 first-ply quantities from a linear solve, and a first failure at a loaded
 end of the model reflects the boundary condition, not the wrinkle.
 
+### The acceptance limit — a safe-side inverse answer
+
+`find_critical_value` (CLI: `wrinklefe critical`) inverts the forward
+model: *given this allowable, what is the largest wrinkle we can
+accept?* The acceptable set is always `{x : objective(x) >= target}`, so
+a larger objective is safer. For a decreasing objective the answer is
+the **largest** acceptable value.
+
+The semantics that matter for a disposition:
+
+- `critical_value` is **verified by a real forward evaluation**, not by
+  the root tolerance. The engine backs the raw root off to the safe
+  side and re-evaluates, so the returned value satisfies the criterion
+  when you re-run it.
+- `critical_value_root` is the raw `brentq` root. It is diagnostic only —
+  never quote it as the limit.
+- A refusal is a returned outcome, not an exception. Check
+  `result.status` (`"converged"` or otherwise) and read `result.message`,
+  which names the measurement behind the refusal and the knob that has
+  to move. A non-monotonic or flat objective means there is no single
+  crossing to report.
+
+The NCR summary states this basis verbatim: *"Largest value still
+satisfying the target under a real forward evaluation: the root-find is
+backed off to the safe side and re-verified, so this is not an
+interpolation of the scan curve."*
+
+## Research outputs
+
+The two results below are for studying how a wrinkle fails, not for setting
+a design value or a disposition. Both were scored against published tests
+and neither did better than the simple first-ply FE in compression
+([the scores](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)).
+The app, the text summary and the NCR summary show them last, under this
+heading.
+
 ### `progressive_knockdown` — ultimate strength from load-stepping FE
 
 With `AnalysisConfig.enable_progressive_damage = True` (or
@@ -804,33 +840,6 @@ and energy fields are the state of a solve that did not complete and
 must not be quoted. `czm_failure_diagnostics` records the first
 non-converged increment and `czm_failure_hint` names the knob to reach
 for (`czm_n_load_increments`, `czm_newton_tol`, the applied strain).
-
-### The acceptance limit — a safe-side inverse answer
-
-`find_critical_value` (CLI: `wrinklefe critical`) inverts the forward
-model: *given this allowable, what is the largest wrinkle we can
-accept?* The acceptable set is always `{x : objective(x) >= target}`, so
-a larger objective is safer. For a decreasing objective the answer is
-the **largest** acceptable value.
-
-The semantics that matter for a disposition:
-
-- `critical_value` is **verified by a real forward evaluation**, not by
-  the root tolerance. The engine backs the raw root off to the safe
-  side and re-evaluates, so the returned value satisfies the criterion
-  when you re-run it.
-- `critical_value_root` is the raw `brentq` root. It is diagnostic only —
-  never quote it as the limit.
-- A refusal is a returned outcome, not an exception. Check
-  `result.status` (`"converged"` or otherwise) and read `result.message`,
-  which names the measurement behind the refusal and the knob that has
-  to move. A non-monotonic or flat objective means there is no single
-  crossing to report.
-
-The NCR summary states this basis verbatim: *"Largest value still
-satisfying the target under a real forward evaluation: the root-find is
-backed off to the safe side and re-verified, so this is not an
-interpolation of the scan curve."*
 
 ## Which number governs
 
