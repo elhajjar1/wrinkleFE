@@ -12,6 +12,9 @@ name: Release
 #        |
 #        +--> version-check ... tag == version in the BUILT WHEEL's metadata
 #        |
+#        +--> ci-green ........ CI and Lint passed on the tagged commit
+#        |                      (waits for them)
+#        |
 #        +--> wheel-test ...... install the wheel on 3.10 / 3.11 / 3.12 /
 #        |                      3.13 and
 #        |                      smoke-test the INSTALLED package
@@ -21,8 +24,12 @@ name: Release
 #        v
 #   github-release  GitHub Release for the tag with dist/* attached
 #
-# Nothing publishes until both checks pass: `publish` needs version-check
-# AND wheel-test, and `github-release` needs `publish`.
+# Nothing publishes until all three checks pass: `publish` needs
+# version-check, ci-green AND wheel-test, and `github-release` needs
+# `publish`.
+#
+# The two actions that hold more than read access are pinned to a commit:
+# a moved tag there could publish something else. Dependabot updates them.
 
 on:
   push:
@@ -126,6 +133,23 @@ jobs:
           fi
           echo "OK: tag and wheel metadata agree on ${built}."
 
+  # The full test run takes half an hour, longer than building the package:
+  # version 1.5.0 was on PyPI before its tests had finished.
+  ci-green:
+    name: CI passed on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Wait for CI and Lint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/require_green_ci.sh "${GITHUB_REPOSITORY}" "$(git rev-parse HEAD)"
+
   wheel-test:
     name: Smoke-test installed wheel (py${{ matrix.python-version }})
     needs: build
@@ -203,7 +227,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: [version-check, wheel-test]
+    needs: [version-check, ci-green, wheel-test]
     runs-on: ubuntu-latest
     # Trusted publishing (OIDC): PyPI mints a short-lived token from this
     # workflow's identity. `id-token: write` is what lets the runner
@@ -227,7 +251,7 @@ jobs:
           path: dist
 
       - name: Publish
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   github-release:
     name: GitHub Release
@@ -248,7 +272,7 @@ jobs:
       # (issue #284) — a Zenodo webhook fires on the release event and
       # mints a version DOI under the project's concept DOI.
       - name: Create or update the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: dist/*
           generate_release_notes: true
