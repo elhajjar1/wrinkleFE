@@ -80,6 +80,10 @@ from wrinklefe.analysis import (
     strength_basis,
 )
 
+#: What a study that also ran the FE reports: its statistics are still of
+#: the analytical knockdown.
+_WITH_FE = "analytical (the FE also ran for each sample; see results)"
+
 __all__ = [
     "ProbabilisticResults",
     "probabilistic_analysis",
@@ -223,7 +227,7 @@ class ProbabilisticResults:
             f"  Samples:            {self.n_samples} "
             f"({self.method}, seed={self.seed})",
             f"  Path:               "
-            f"{'analytical' if self.analytical_only else 'full FE'}",
+            f"{'analytical' if self.analytical_only else _WITH_FE}",
             "  Sampled inputs:",
         ]
         label = (
@@ -336,8 +340,10 @@ def probabilistic_analysis(
         variance per sample; ``"mc"`` — plain Monte-Carlo.
     analytical_only : bool
         Run only the analytical path per sample (default; recommended).
-        ``False`` runs the full FE pipeline per sample — prohibitive
-        beyond small ``n_samples``; combine with ``n_workers``.
+        ``False`` also runs the FE pipeline per sample — prohibitive
+        beyond small ``n_samples``; combine with ``n_workers``.  The
+        statistics are of the analytical knockdown either way: read the FE
+        results of each sample from ``results`` (*keep_results*).
     n_workers : int
         Worker processes for the per-sample runs (``0`` = all cores,
         default ``1`` = in-process), reusing the sweep parallelism of

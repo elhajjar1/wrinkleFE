@@ -220,7 +220,11 @@ centred at $z_c = \texttt{wrinkle\_z\_position}\cdot T$ (mid-plane by
 default) with decay scale $\sigma = \texttt{through\_thickness\_decay\_scale}$
 (auto default $\max(\lambda/2, A)$). `decay_floor` $=0$ is a fully
 embedded wrinkle that fades to flat at the surfaces; `decay_floor` $=1$
-collapses to `uniform`. The **tension** graded path uses an analogous
+gives the geometry of `uniform`, but **not its compression knockdown**:
+`graded` averages the kink-band knockdown over the wrinkle's profile and
+`uniform` takes the peak angle, which is lower (0.82 against 0.59 for
+$A = 0.4$ mm, $\lambda = 16$ mm in the default laminate). Model a wave
+through the whole thickness as `uniform`. The **tension** graded path uses an analogous
 *linear* through-thickness taper instead of the Gaussian.
 
 ### 2.5 Eccentric-column bending bound (whole-thickness waves)

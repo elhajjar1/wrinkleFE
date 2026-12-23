@@ -205,8 +205,12 @@ def plot_dual_wrinkle_profiles(
     xhi = max(xhi_u, xhi_l)
     x = np.linspace(xlo, xhi, n_points)
 
-    z_upper = p_upper.displacement(x)
-    z_lower = p_lower.displacement(x)
+    # The phase offset moves a wrinkle along x, as the mesh does.
+    z_upper, z_lower = (
+        profile.displacement(
+            x - placement.phase_offset * profile.wavelength / (2.0 * np.pi))
+        for profile, placement in ((p_upper, w_upper), (p_lower, w_lower))
+    )
 
     ax.plot(x, z_upper, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5, label="Upper wrinkle")
     ax.plot(x, z_lower, color=MORPHOLOGY_COLORS["concave"], linewidth=1.5, label="Lower wrinkle")
