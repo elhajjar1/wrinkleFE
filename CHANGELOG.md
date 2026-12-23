@@ -14,6 +14,24 @@ version produced a given file.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-23
+
+The first release since 1.5.0. Versions 1.5.1 and 1.6.0 were prepared but
+not published; their changes, listed below under those numbers, are part
+of this one.
+
+**Coming from 1.5.0, recalculate every finite-element strength.** Most
+fall, some by half. The closed-form knockdowns of the validation set are
+unchanged. Repeat closed-form runs only if they used `solver="iterative"`
+or several wrinkles in tension. Some inputs that used to give a wrong
+number now stop with a message (see 1.5.1).
+
+Against measured strength, FE retention is within 20 % on 23 of the 25
+multidirectional compression coupons of five studies and up to 54 % unsafe
+on the other two, and conservative on all 25 unidirectional ones, by 11 %
+to 66 %. In tension it does not predict damage onset: -32 % to +224 % on 12
+coupons, unsafe on 10.
+
 ### Fixed
 - Load factors — **one definition everywhere.** A run with a `load_state`
   reported two different first-failure factors, up to a third apart:
@@ -75,7 +93,6 @@ version produced a given file.
   analytical knockdown "full FE" when the FE had also run.
 - `plot_dual_wrinkle_profiles` drew the convex and concave morphologies as
   stack: it left out the phase offset.
-
 - `amplitude_profile_axis="y"` — **the taper is centred in the width.** Its
   peak was at one edge of the laminate, so the wrinkle faded across the
   whole part (1.46 degrees at one edge, 0.09 at the other).
@@ -115,6 +132,8 @@ version produced a given file.
   change.
 
 ## [1.6.0] - 2026-12-22
+
+*Not published; released as part of 1.7.0.*
 
 The finite-element strength path, corrected. **FE strength numbers from
 earlier versions should be recalculated**; most fall, some by half. The
@@ -190,6 +209,8 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
   figures are rewritten to the new figures.
 
 ## [1.5.1] - 2026-12-22
+
+*Not published; released as part of 1.7.0.*
 
 Fixes from an audit of the code. The closed-form knockdowns of the
 validation set are unchanged. Some inputs that used to return a wrong or
@@ -4419,9 +4440,10 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.6.0...HEAD
-[1.6.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.6.0
-[1.5.1]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.1
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.7.0
+[1.6.0]: https://github.com/elhajjar1/wrinkleFE/tree/c48f9873b28a4b9c41e6fd914d31e7f8c5f4d614
+[1.5.1]: https://github.com/elhajjar1/wrinkleFE/tree/6c457277301d823deb6e0329e580a1b8eab9f6f7
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
 [1.4.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.4.0
 [1.2.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.2.0
