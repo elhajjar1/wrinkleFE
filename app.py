@@ -70,6 +70,7 @@ from wrinklefe.goalseek import (  # noqa: E402
     find_critical_value,
 )
 from wrinklefe.io.export import (  # noqa: E402
+    COHESIVE_ZONE_CAVEAT,
     FE_STRENGTH_CAVEAT,
     build_analysis_summary,
     render_summary_markdown,
@@ -2058,7 +2059,7 @@ def _render_sidebar() -> SidebarInputs:
         # ------------------------------------------------------------------
         if expert_mode:
             with st.expander(
-                "Cohesive Zone Modeling (delamination)", expanded=False,
+                "Research: Cohesive Zone Modeling (delamination)", expanded=False,
             ):
                 enable_czm = st.checkbox(
                     "Enable Cohesive Zone Modeling (delamination prediction)",
@@ -2995,7 +2996,10 @@ def _render_czm_results(czm: dict) -> None:
     produced no damage data (e.g. ``czm_damage`` is empty), the function
     surfaces a clear warning instead of crashing on the missing figure.
     """
+    st.subheader("Research outputs")
+    st.caption("Not design values: do not use them for a disposition.")
     with st.expander("Cohesive Zone Modeling Results", expanded=True):
+        st.warning(f"**Caveat:** {COHESIVE_ZONE_CAVEAT}")
         result_obj = czm.get("_result")
         # Sentinel: enable_czm=True but no damage array was populated.
         # This usually means the solve failed before reaching the

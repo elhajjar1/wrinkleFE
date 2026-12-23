@@ -14,6 +14,16 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Changed
+- Progressive-damage strength and the cohesive-zone results are presented
+  as **research outputs**: last in the app, the text summary and the NCR
+  summary, under a heading that says they are not design values, and in a
+  section of their own in the guidance. The app shows the validation errors
+  of the delamination-onset load beside it. No number, option or field name
+  changes.
+- The NCR summary cited the progressive-damage strength as "crack-band". An
+  analysis uses ply discount.
+
 ## [1.7.0] - 2026-12-23
 
 The first release since 1.5.0. Versions 1.5.1 and 1.6.0 were prepared but

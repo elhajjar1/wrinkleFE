@@ -25,7 +25,8 @@ The FE path deforms a structured hexahedral mesh to the wrinkle profile
 and evaluates ply failure with the LaRC05 criterion (Hashin, Puck,
 Tsai–Wu and others are available through
 {class}`~wrinklefe.failure.evaluator.FailureEvaluator`), with optional
-cohesive-zone modelling (CZM) for delamination. Six morphologies are
+cohesive-zone modelling (CZM) for studying delamination (a
+[research output](interpreting_results.md#research-outputs)). Six morphologies are
 supported — `stack`, `convex`, and `concave` (dual wrinkles
 distinguished by phase) and `uniform`, `graded`, and `tool_flat` (single
 wrinkles distinguished by their through-thickness amplitude profile).
@@ -76,7 +77,7 @@ three capabilities aimed at unidirectional laminates:
 - **Progressive-damage FE.** `wrinklefe.solver.progressive_damage`
   (`ProgressiveDamageSolver`) load-steps a ply-discount FE solve to
   ultimate load — the only FE route that carries UD compression past
-  first-ply failure; a research output, not an allowable. Controlled by
+  first-ply failure; a [research output](interpreting_results.md#research-outputs), not an allowable. Controlled by
   `AnalysisConfig.enable_progressive_damage`,
   `progressive_n_increments`, `progressive_residual_factor`, and
   `progressive_max_strain`.

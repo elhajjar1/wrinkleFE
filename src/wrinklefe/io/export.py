@@ -634,6 +634,15 @@ FE_STRENGTH_CAVEAT = (
     "Use the analytical knockdown there."
 )
 
+#: Shown with the results of a cohesive-zone run in the app.
+#: tests/test_research_outputs.py re-derives its numbers from the ledger.
+COHESIVE_ZONE_CAVEAT = (
+    "The load at delamination onset is a research output, not an allowable. "
+    "Against measured compressive strength it was unsafe on all seven "
+    "multidirectional coupons of two studies, by up to 139%, and against "
+    "measured tension damage onset on 4 of 12 coupons, by up to 83%."
+)
+
 PROGRESSIVE_DAMAGE_CAVEAT = (
     "Progressive-damage strength is a research output, not an allowable. "
     "Against measured compressive strength it over-predicted all seven "
@@ -811,8 +820,8 @@ def build_analysis_summary(
             "caveat": PROGRESSIVE_DAMAGE_CAVEAT,
         }
         criteria.append(
-            "Progressive-damage (crack-band) finite-element strength "
-            "prediction — peak carried nominal stress, wrinkled vs "
+            "Progressive-damage (ply-discount) finite-element strength, a "
+            "research output — peak carried nominal stress, wrinkled vs "
             "pristine coupon."
         )
 
@@ -1230,31 +1239,6 @@ def render_summary_markdown(summary: dict) -> str:
         lines.append(
             f"> **Caveat:** {fe_block.get('caveat', FE_STRENGTH_CAVEAT)}"
         )
-    prog_block = ea.get("progressive_damage")
-    if prog_block:
-        lines.append("")
-        lines.append("**Progressive-damage evaluation**")
-        lines.append("")
-        lines.append(
-            f"- Progressive knockdown: "
-            f"**{_fmt(prog_block['knockdown'])}**"
-        )
-        lines.append(
-            f"- Predicted strength: "
-            f"{_fmt(prog_block['strength_MPa'])} MPa"
-        )
-        lines.append(
-            f"- Pristine strength: "
-            f"{_fmt(prog_block['pristine_strength_MPa'])} MPa"
-        )
-        for warning in prog_block.get("warnings") or []:
-            lines.append("")
-            lines.append(f"> **Warning:** {warning[:1].upper()}{warning[1:]}")
-        lines.append("")
-        lines.append(
-            "> **Caveat:** "
-            f"{prog_block.get('caveat', PROGRESSIVE_DAMAGE_CAVEAT)}"
-        )
     # Acceptance limit (issue #280). Rendered as a sub-block of section 3
     # rather than a section of its own: it is only present when a limit was
     # computed, and a conditionally-renumbered section would make two
@@ -1299,6 +1283,35 @@ def render_summary_markdown(summary: dict) -> str:
         lines.append(f"- Basis: {_fmt(cl_block['basis'])}")
         lines.append("")
         lines.append(f"> {cl_block['note']}")
+    # Last in the section: a research output (its caveat says why).
+    prog_block = ea.get("progressive_damage")
+    if prog_block:
+        lines.append("")
+        lines.append(
+            "**Research output, not for the disposition: "
+            "Progressive-damage evaluation**"
+        )
+        lines.append("")
+        lines.append(
+            f"- Progressive knockdown: "
+            f"**{_fmt(prog_block['knockdown'])}**"
+        )
+        lines.append(
+            f"- Predicted strength: "
+            f"{_fmt(prog_block['strength_MPa'])} MPa"
+        )
+        lines.append(
+            f"- Pristine strength: "
+            f"{_fmt(prog_block['pristine_strength_MPa'])} MPa"
+        )
+        for warning in prog_block.get("warnings") or []:
+            lines.append("")
+            lines.append(f"> **Warning:** {warning[:1].upper()}{warning[1:]}")
+        lines.append("")
+        lines.append(
+            "> **Caveat:** "
+            f"{prog_block.get('caveat', PROGRESSIVE_DAMAGE_CAVEAT)}"
+        )
     lines.append("")
     lines.append("## 4. Criteria cited")
     lines.append("")

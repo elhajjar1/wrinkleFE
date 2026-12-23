@@ -84,7 +84,7 @@ class TestNcrSummary:
         )
         fe_at = md.index("**Finite-element evaluation**")
         caveat_at = md.index(f"> **Caveat:** {FE_STRENGTH_CAVEAT}")
-        next_block_at = md.index("**Progressive-damage evaluation**")
+        next_block_at = md.index("**Research output, not for the disposition: ")
         # Inside the FE block: after its numbers, before the next block.
         assert fe_at < caveat_at < next_block_at
 
