@@ -40,6 +40,7 @@ True
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -55,6 +56,8 @@ from wrinklefe.core.wrinkle import (
     TriangularSinusoidal,
     WrinkleProfile,
 )
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "FAMILIES",
@@ -180,6 +183,12 @@ class FitResult:
         They used to get a placeholder taken from the length of the scan,
         so a longer scan of the same bump gave a milder wrinkle.
         """
+        if self.downward:
+            logger.warning(
+                "The fitted wrinkle dips. The analysis models a rising one, "
+                "so this geometry is the part turned over: reverse the ply "
+                "order, and measure positions from the other face."
+            )
         wavelength, width = self.wavelength, self.width
         if self.family == "gaussian_bump":
             # Steepest slope of A exp(-(x/w)^2): A sqrt(2/e) / w.
@@ -478,15 +487,27 @@ def fit_profile(
     order = np.argsort(x)
     x, z = x[order], z[order]
 
-    rising = _fit_rising(x, z, family, bool(detrend), max_nfev)
-    if rising.r_squared > 0.98:
+    rising, failure = None, None
+    try:
+        rising = _fit_rising(x, z, family, bool(detrend), max_nfev)
+    except RuntimeError as exc:
+        failure = exc
+    # The size of the wrinkle, without the tilt: against the whole of a
+    # tilted trace, any fit looks good.
+    level = z - np.polyval(np.polyfit(x, z, 1), x) if detrend else z
+    size = float(np.std(level))
+    if rising is not None and rising.rms_residual < math.sqrt(0.02) * size:
         return rising
     try:
         dip = _fit_rising(x, -z, family, bool(detrend), max_nfev)
     except RuntimeError:
+        if rising is None:
+            assert failure is not None
+            raise failure from None
         return rising
     # A sinusoid fits either way; a dip has to fit clearly better.
-    if rising.rms_residual - dip.rms_residual <= 0.02 * float(np.std(z)):
+    if (rising is not None
+            and rising.rms_residual - dip.rms_residual <= 0.02 * size):
         return rising
     trend = dip.trend_coeffs
     return replace(

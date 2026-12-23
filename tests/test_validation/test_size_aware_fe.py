@@ -151,7 +151,7 @@ def test_most_of_dataset_m_has_no_progressive_peak():
     rising = {r["case"] for r in rows if not r["progressive_reached_peak"]}
     assert rising == {
         "M-MD-1", "M-MD-2", "M-MD-3", "M-MD-4", "M-MD-5",
-        "M-UD-10", "M-UD-11",
+        "M-MD-8", "M-MD-9", "M-UD-10", "M-UD-11",
     }
 
 

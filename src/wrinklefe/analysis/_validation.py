@@ -91,7 +91,9 @@ _FE_ONLY_FEATURES: tuple[tuple[str, Callable[[AnalysisConfig], bool], str], ...]
     ),
     (
         "enable_surface_resin_pockets",
-        lambda c: bool(c.enable_surface_resin_pockets),
+        # Part of the tool_flat morphology, which has a closed-form knockdown.
+        lambda c: bool(c.enable_surface_resin_pockets)
+        and str(c.morphology).lower().strip() != "tool_flat",
         "the surface pockets are an isotropic resin zone in the mesh",
     ),
     (
@@ -413,19 +415,16 @@ def _validate_loading(cfg: AnalysisConfig) -> None:
                     f"AnalysisConfig.load_state.{name} must be finite, "
                     f"got {value}."
                 )
-        # Membrane-only: the BC mapping refuses to superpose a
-        # prescribed-displacement curvature with membrane tractions
-        # (they act on the same faces), and Qx/Qy have no mapping.
+        # Membrane-only: the solver can apply Mx and My, but a wrinkled
+        # coupon under a moment has not been checked against anything, and
+        # Mxy, Qx and Qy have no mapping.
         for name in ("Mx", "My", "Mxy"):
             if float(getattr(ls, name)) != 0.0:
                 raise ValueError(
                     f"AnalysisConfig.load_state.{name}="
-                    f"{getattr(ls, name)} is not supported yet: "
-                    "curvature resultants are applied as prescribed "
-                    "displacements on the same faces a membrane state "
-                    "loads with traction, so the two cannot be "
-                    "superposed (issue #275). Use a membrane-only "
-                    "state (Nx/Ny/Nxy)."
+                    f"{getattr(ls, name)} is not supported yet: a wrinkled "
+                    "laminate under a moment has not been checked (issue "
+                    "#275). Use a membrane-only state (Nx/Ny/Nxy)."
                 )
         for name in ("Qx", "Qy"):
             if float(getattr(ls, name)) != 0.0:

@@ -356,6 +356,7 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         # is centred here (0.5 = mid-plane).  Off-mid values place the
         # wrinkle nearer a surface (Li 2025 S-A-2).
         wrinkle_config.wrinkle_z_position = float(cfg.wrinkle_z_position)
+        wrinkle_config.amplitude_profile_y_center = cfg.domain_width / 2.0
         results.wrinkle_config = wrinkle_config
 
         _report("Computing analytical predictions", 0.05)

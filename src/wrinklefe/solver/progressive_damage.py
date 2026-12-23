@@ -45,7 +45,7 @@ from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.failure.base import FailureResult
 from wrinklefe.failure.evaluator import FailureEvaluator
-from wrinklefe.failure.larc05 import UNCONSTRAINED
+from wrinklefe.failure.larc05 import UNCONSTRAINED, with_resin
 from wrinklefe.failure.load_factors import ply_load_factors
 from wrinklefe.failure.progressive import PlyDiscount
 from wrinklefe.solver.boundary import BoundaryHandler
@@ -819,7 +819,7 @@ class ProgressiveDamageSolver:
         pocket, then the host ply.  Returns a deduplicated material list
         and an index array suitable for ``FailureEvaluator.evaluate_field``.
         The third element gives each entry's context: the thickness and
-        position of its ply, or none for pocket resin. No wrinkle angle is
+        position of its ply and its share of pocket resin. No wrinkle angle is
         passed: the local stress is already in the wrinkled fibre frame
         (see ``WrinkleAnalysis._failure_eval_inputs``).
 
@@ -833,11 +833,15 @@ class ProgressiveDamageSolver:
         override = {**(mesh.element_material_override or {}), **(instead or {})}
 
         plies = self.laminate.in_situ_contexts()
-        in_resin = np.zeros(n_elem, dtype=bool)
+        in_pocket: dict[int, dict] = {}
         if mesh.resin_blend_materials:
-            in_resin[list(mesh.resin_blend_materials)] = True
+            in_pocket = {
+                e: with_resin(plies[int(mesh.ply_ids[e])], mesh.resin_fraction(e))
+                for e in mesh.resin_blend_materials
+            }
         elif mesh.resin_mask is not None:
-            in_resin = np.asarray(mesh.resin_mask, dtype=bool)
+            in_pocket = dict.fromkeys(
+                (int(e) for e in np.flatnonzero(mesh.resin_mask)), UNCONSTRAINED)
 
         materials: list[OrthotropicMaterial] = []
         contexts: list[dict] = []
@@ -847,9 +851,7 @@ class ProgressiveDamageSolver:
             mat = override.get(e)
             if mat is None:
                 mat = mesh.element_material(e, self._ply_material(e))
-            context = (
-                UNCONSTRAINED if in_resin[e] else plies[int(mesh.ply_ids[e])]
-            )
+            context = in_pocket.get(e) or plies[int(mesh.ply_ids[e])]
             key = (id(mat), id(context))
             idx = index_of.get(key)
             if idx is None:

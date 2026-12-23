@@ -23,7 +23,13 @@ version produced a given file.
 - Load factors with a cure stress (`delta_T`) — **the cure stress is held
   fixed** while the load is scaled, in the laminate report and both FE
   reports. They scaled it with the load, although it is there before the
-  load is applied. A ply that the cure alone has failed has a factor of 0.
+  load is applied. A ply that the cure alone has failed has a factor of 0,
+  and if that is the flat laminate, the strength retention is flagged as
+  undefined.
+- Resin pockets and `enable_vf_gradient` — **an element keeps the strength
+  its ply has in the laminate, less its share of pocket resin.** Since
+  1.6.0 any element with a trace of resin, or with a material adjusted for
+  its fibre volume, was treated as a ply that nothing constrains.
 - Cohesive zones — **the reported dissipated energy is the area under the
   traction law.** It was `GIc x area x damage`, up to hundreds of times too
   high at first damage, and used the mode-I toughness in shear.
@@ -44,9 +50,20 @@ version produced a given file.
   envelope that fades with the scan.
 - Fitting a measured wrinkle — **a wrinkle that dips can be fitted.** It is
   fitted mirrored and marked `downward`; the fit was poor and gave half the
-  amplitude.
+  amplitude. Handing such a fit to an analysis warns that the ply order has
+  to be reversed.
 - App — the warning that the elements are too long for the bending of a thin
   part is shown with the FE results.
+- Solver classes — **`LoadState.Mx` and `My` apply that moment.** They were
+  a displacement prescribed on one face: `Mx = 20` gave 22.8 N mm/mm and a
+  stray axial force in one laminate, `My = 20` gave 5.3. They can now be
+  combined with membrane loads. `Mxy`, `Qx` and `Qy`, which were ignored,
+  are refused. Analyses take membrane loads only, as before.
+- `FieldResults.equivalent_resultants` and `strain_energy` — **right on
+  wrinkled meshes.** They used the box around each element, and read up to
+  68 % and 52 % too high in one case. The energy no longer counts free
+  thermal strain, the moment is taken about the middle of the section, and
+  `reaction_forces` takes the applied (thermal) force.
 - Penetration gate — **a gate used in tension or on a laminate that is not
   unidirectional is flagged** (`gate_out_of_scope`), whether it is a preset
   or your own calibration. It is a model of unidirectional compression, and
@@ -59,11 +76,37 @@ version produced a given file.
 - `plot_dual_wrinkle_profiles` drew the convex and concave morphologies as
   stack: it left out the phase offset.
 
+- `amplitude_profile_axis="y"` — **the taper is centred in the width.** Its
+  peak was at one edge of the laminate, so the wrinkle faded across the
+  whole part (1.46 degrees at one edge, 0.09 at the other).
+- `modulus_retention` is a stiffness ratio for every run. With a
+  `load_state` or a `delta_T` it was a ratio of mean fibre stresses (0.9995
+  in one case, where the coupon keeps 0.967).
+- `tool_flat` can be run, swept and sampled with `analytical_only=True`. It
+  was refused because of the surface resin pockets it switches on itself.
+- Ply discount of the thickness and transverse modes named by the maximum
+  strain and Tsai-Hill criteria reduces the stiffness that failed. It
+  reduced `E2` for a failure through the thickness.
+- `MaterialLibrary.from_json` reads JSON text of any length; text of 256 to
+  1023 characters raised "File name too long".
+- `find_critical_value` accepts `wavelength=16` and NumPy numbers for fields
+  that take any number.
+
 ### Numerical results
 - `load_state_factor`, its pristine value and its knockdown change for
   every run with a `load_state`.
 - First-ply load factors and FE strength retention change for runs with a
   `delta_T`. Runs without one are unchanged.
+- FE strengths change for runs with a resin pocket or `enable_vf_gradient`
+  on laminates that are not unidirectional, `tool_flat` ones included. Two
+  validation sets move: Shi's multidirectional troughs to -16 % to +15 % of
+  the measurement (-22 % to +12 %), and the tension damage onset of Elhajjar
+  and Shams to -32 % to +224 %, unsafe on 10 of 12 coupons (-45 % to +74 %,
+  unsafe on 3). The earlier agreement on the second came from the fault. The
+  FE warning in the app and the NCR summary quotes the new figures.
+- FE results change for `amplitude_profile_axis="y"` with
+  `transverse_mode="uniform"`, and `modulus_retention` for runs with a
+  `load_state` or a `delta_T`.
 - Crack-band strengths change (library users only). The fracture energy
   fitted to the Li (2025) coupons is 20 N/mm (3 before, fitted to the old
   behaviour); the fit is loose.

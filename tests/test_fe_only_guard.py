@@ -49,8 +49,11 @@ FEATURE_KWARGS: dict[str, dict] = {
     "enable_vf_gradient": dict(enable_vf_gradient=True),
 }
 
-# The two material-zone features that only make sense on a tool-flat coupon.
-TOOL_FLAT_ONLY = {"enable_surface_resin_pockets", "enable_vf_gradient"}
+# The material-zone feature that only makes sense on a tool-flat coupon.
+# (Surface pockets are part of ``tool_flat``, which has a closed-form
+# knockdown and runs on both paths; on a decaying morphology they are an
+# FE-only option like the others.)
+TOOL_FLAT_ONLY = {"enable_vf_gradient"}
 
 
 def _base(feature: str) -> dict:
@@ -65,7 +68,9 @@ def _base(feature: str) -> dict:
             nx=40, ny=2, nz_per_ply=1,
         )
     return dict(
-        amplitude=0.15, wavelength=12.0, width=8.0, morphology="graded",
+        amplitude=0.15, wavelength=12.0, width=8.0,
+        morphology="stack" if feature == "enable_surface_resin_pockets"
+        else "graded",
         material=material,
         angles=[0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0],
         ply_thickness=0.125, domain_length=16.0, domain_width=8.0,

@@ -362,10 +362,9 @@ like-for-like knockdown and is invariant to how hard you push.
 `load_state=None` (the default) leaves the `applied_strain` path
 bit-identical.
 
-**Membrane components only.** `Mx`/`My`/`Mxy` are rejected: the boundary
-mapping applies curvature as a prescribed displacement on the same faces a
-membrane state loads with traction, so the two cannot be superposed.
-`Qx`/`Qy` have no mapping. A load state is also refused with
+**Membrane components only.** `Mx`/`My`/`Mxy` are rejected: a wrinkled
+laminate under a moment has not been checked against anything. (The solver
+classes do apply `Mx` and `My`.) `Qx`/`Qy` have no mapping. A load state is also refused with
 `analytical_only=True`, `enable_czm`, or `enable_progressive_damage` —
 each builds its own uniaxial boundary conditions, so the state would be
 silently ignored. Set the temperature on `AnalysisConfig.delta_T`, not on
@@ -1281,10 +1280,10 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 13 of its 31 points fall
-inside the band. The 3 more than 20% unsafe are all first-ply FE onset
-estimates on Dataset M, +29% to +74% against the measured damage
-onset, as the FE warning and the guidance state; the other 15 outside
+Mukhopadhyay's analytical onset estimate. 14 of its 31 points fall
+inside the band. The 8 more than 20% unsafe are all first-ply FE onset
+estimates on Dataset M, +37% to +224% against the measured damage
+onset, as the FE warning and the guidance state; the other 9 outside
 it are conservative.
 
 No analytical point falls outside the band on the unsafe side. On
@@ -1292,7 +1291,7 @@ Dataset H's one-sided troughs, scored on the specimens' `tool_flat`
 geometry (issue #461), the analytical path is conservative except +5%
 on the deepest multidirectional trough, which it flags as
 bending-dominated (run FE: on that half the FE retention, on the
-specimen's own geometry, is within −22% to +12%). A one-sided trough is
+specimen's own geometry, is within −16% to +15%). A one-sided trough is
 nonetheless outside the closed-form scope: one laboratory's six cases
 support no model or bound for it yet, so the guidance is FE on the
 measured profile (issue #461). The most severe
@@ -1313,14 +1312,14 @@ kink-band is conservative on all 18 cases, and the FE runs from −48% to
 > The FE strength outputs — `retention_factors` and
 > `progressive_knockdown` — have been checked against published tests,
 > and how good they are depends on the laminate and the loading. On
-> multidirectional laminates in compression FE LaRC05 is within 22% of
+> multidirectional laminates in compression FE LaRC05 is within 16% of
 > the measurement on four studies (21 coupons, worst +16%) but up to
 > +54% unsafe on a fifth (Dataset D), where it does not tell a concave
 > pair of wrinkles from a convex one. On unidirectional laminates in
 > compression it is conservative on all 25 coupons of five studies, by
 > 11% to 66%, because it sees a wrinkle's angle and not its size. In
-> tension the first-ply FE is an onset estimate: −45% to +74% against
-> Dataset M's measured damage onset, unsafe on 3 of 12 coupons. The
+> tension the first-ply FE is an onset estimate: −32% to +224% against
+> Dataset M's measured damage onset, unsafe on 10 of 12 coupons. The
 > progressive-damage model over-predicted all seven multidirectional
 > coupons it was compared with in compression (+7% to +74%) and
 > under-predicted all nine UD glass ones (−25% to −51%). For an

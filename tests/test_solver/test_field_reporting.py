@@ -233,3 +233,68 @@ class TestInterlaminarStresses:
         for arr in res.interlaminar_stresses():
             assert arr.shape == (n_interfaces,)
             assert np.all(np.isfinite(arr))
+
+
+# --------------------------------------------------------------------------- #
+# Wrinkled and cured parts
+# --------------------------------------------------------------------------- #
+
+
+class TestWrinkledAndCured:
+    """Both helpers used the box around each element, which in a wrinkled
+    mesh is taller than the element: the energy came out 52 % and the
+    section force 68 % too high in this case. The energy also counted the
+    free thermal strain of a cured part."""
+
+    @pytest.fixture(scope="class", params=[0.0, -150.0], ids=["dry", "cured"])
+    @classmethod
+    def run(cls, request):
+        from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+
+        return WrinkleAnalysis(AnalysisConfig(
+            angles=QI, amplitude=0.4, morphology="uniform", nx=24, ny=2,
+            delta_T=request.param)).run()
+
+    @staticmethod
+    def _volumes(mesh):
+        """Element volumes from five tetrahedra each."""
+        corners = mesh.nodes[mesh.elements]
+        tets = [(0, 1, 3, 4), (1, 2, 3, 6), (1, 3, 4, 6), (1, 4, 5, 6),
+                (3, 4, 6, 7)]
+        return sum(
+            np.abs(np.linalg.det(corners[:, t[1:]] - corners[:, t[:1]])) / 6.0
+            for t in tets)
+
+    def test_the_section_force_is_the_stress_over_the_section(self, run):
+        mesh, field = run.mesh, run.field_results
+        x = mesh.nodes[mesh.elements][:, :, 0].mean(axis=1)
+        length = mesh.domain_size[0]
+        slab = np.isclose(x, x[np.argmin(np.abs(x - length / 2.0))])
+        stress = field.stress_global[slab][:, :, 0].mean(axis=1)
+        expected = (stress * self._volumes(mesh)[slab]).sum() / (
+            length / 24 * mesh.domain_size[1])
+        force, _moment = field.equivalent_resultants()
+        assert force[0] == pytest.approx(expected, rel=2e-3)
+
+    def test_the_energy_is_the_elastic_energy(self, run):
+        mesh, field = run.mesh, run.field_results
+        compliance = run.laminate.plies[0].material.compliance_matrix
+        density = 0.5 * np.einsum(
+            "egi,ij,egj->eg", field.stress_local, compliance,
+            field.stress_local).mean(axis=1)
+        assert field.strain_energy() == pytest.approx(
+            float((density * self._volumes(mesh)).sum()), rel=1e-3)
+
+    def test_the_reactions_leave_out_the_thermal_load(self):
+        """A coupon that cools freely pushes on nothing."""
+        from wrinklefe.solver.boundary import BoundaryHandler
+        from wrinklefe.solver.static import StaticSolver
+
+        mesh, laminate = _flat(QI, 1)
+        solver = StaticSolver(mesh, laminate, delta_T=-100.0)
+        anchors = BoundaryHandler._rigid_body_bcs(mesh)
+        field = solver.solve(anchors, keep_stiffness=True)
+        fixed = BoundaryHandler(mesh).get_constrained_dofs(anchors)
+        thermal = solver.assembler.assemble_thermal_force()
+        free = field.reaction_forces(solver._K, fixed, applied_force=thermal)
+        assert np.abs(free[:, 1:]).max() < 1e-4 * np.abs(thermal).max()

@@ -446,6 +446,13 @@ class MeshData:
             return self.resin_material
         return ply_material
 
+    def resin_fraction(self, elem_idx: int) -> float:
+        """Share of pocket resin in an element, in [0, 1]. Zero for a ply
+        whose material was only adjusted for its local fibre volume."""
+        if self.resin_blend is not None:
+            return float(self.resin_blend[elem_idx])
+        return 1.0 if self.is_resin(elem_idx) else 0.0
+
     def resin_angle_scale(self, elem_idx: int) -> float:
         """Fibre-misalignment retention factor for an element, in [0, 1].
 
@@ -455,13 +462,7 @@ class MeshData:
         Used by the assembler and stress recovery so the wrinkle defect is
         represented once.
         """
-        if self.resin_blend is not None:
-            return float(1.0 - self.resin_blend[elem_idx])
-        if self.is_resin(elem_idx):
-            return 0.0
-        return 1.0
-
-    # ---- boundary / set queries --------------------------------------------
+        return 1.0 - self.resin_fraction(elem_idx)
 
     def nodes_on_face(self, face: str) -> np.ndarray:
         """Return node indices on a boundary face of the domain.

@@ -523,6 +523,10 @@ class WrinkleConfiguration:
             amplitude_profile_decay_length
         )
         self.amplitude_profile_axis: str = amplitude_profile_axis
+        #: Where across the width (mm) a ``"y"`` amplitude profile has its
+        #: peak, for profiles without a width of their own. An analysis
+        #: sets it to the middle of the laminate.
+        self.amplitude_profile_y_center: float = 0.0
 
     # ------------------------------------------------------------------
     # Phase & Morphology (static methods)
@@ -841,8 +845,9 @@ class WrinkleConfiguration:
             the x-axis the centre is ``profile.center + delta_x`` (so the
             phase-offset shift is respected). For the y-axis the centre is
             ``span_y / 2`` for a :class:`WrinkleSurface3D` (matching the
-            transverse modes' convention) and ``0.0`` for a plain 1-D
-            profile (which has no y-extent of its own).
+            transverse modes' convention) and
+            ``amplitude_profile_y_center`` for a plain 1-D profile (which
+            has no y-extent of its own).
         x, y : float
             World-frame coordinates of the node.
 
@@ -874,7 +879,7 @@ class WrinkleConfiguration:
             y_center = profile.span_y / 2.0
         else:
             base_profile = profile
-            y_center = 0.0
+            y_center = self.amplitude_profile_y_center
 
         # Longitudinal centre in the world frame includes the phase shift.
         delta_x = wrinkle.phase_offset * base_profile.wavelength / (2.0 * np.pi)
@@ -961,7 +966,7 @@ class WrinkleConfiguration:
             y_center = profile.span_y / 2.0
         else:
             base_profile = profile
-            y_center = 0.0
+            y_center = self.amplitude_profile_y_center
 
         delta_x = wrinkle.phase_offset * base_profile.wavelength / (2.0 * np.pi)
         x_center = base_profile.center + delta_x

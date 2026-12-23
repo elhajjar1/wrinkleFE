@@ -33,7 +33,7 @@ from wrinklefe.analysis._results import (
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.failure.evaluator import FailureEvaluator, LaminateFailureReport
-from wrinklefe.failure.larc05 import UNCONSTRAINED
+from wrinklefe.failure.larc05 import UNCONSTRAINED, with_resin
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.results import FieldResults
 from wrinklefe.solver.static import StaticSolver
@@ -62,13 +62,13 @@ class _EvaluationMixin(_MeshZonesMixin):
         field_results: FieldResults,
         mesh: MeshData,
         *,
-        linear: bool = True,
+        bonded_mesh: MeshData | None = None,
     ) -> None:
         """Evaluate failure criteria on the FE stress field.
 
-        *linear* is whether the field came from one linear solve, so that
-        the cure stress can be solved for on its own and held fixed in the
-        load factors.  The cohesive-zone path's field did not.
+        The cure stress, held fixed in the load factors, is solved for on
+        *mesh*, or on *bonded_mesh*: the same elements without cohesive
+        interfaces, which the cooled, unloaded coupon has not opened.
         """
         evaluator, materials, eval_ply_ids, contexts = (
             self._failure_eval_inputs(laminate, mesh)
@@ -87,7 +87,7 @@ class _EvaluationMixin(_MeshZonesMixin):
             evaluator, field_results.stress_local, materials, eval_ply_ids,
             mesh.ply_ids, laminate.n_plies, fi_fields, mode_fields,
             contexts, mesh.gauge_elements(),
-            self._residual_stress(mesh, laminate) if linear else None,
+            self._residual_stress(bonded_mesh or mesh, laminate),
         )
 
         # Laminate-level (CLT) evaluation of the pristine laminate at the
@@ -103,8 +103,9 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         Returns ``(evaluator, materials, eval_ply_ids, contexts)``, with
         one context per material: the thickness and position of the ply
-        (:meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`), or
-        :data:`~wrinklefe.failure.larc05.UNCONSTRAINED` for pocket resin.
+        (:meth:`~wrinklefe.core.laminate.Laminate.in_situ_contexts`), with
+        the share of pocket resin in an element that has some, or
+        :data:`~wrinklefe.failure.larc05.UNCONSTRAINED` for neat resin.
         Shared by :meth:`_evaluate_failure` and the proportional
         load-factor search (issue #275) so both evaluate the field
         through exactly the same material routing and misalignment
@@ -136,7 +137,11 @@ class _EvaluationMixin(_MeshZonesMixin):
             base = len(materials)
             mat_index = {e: base + i for i, (e, _m) in enumerate(extra)}
             materials = [*materials, *(m for _e, m in extra)]
-            contexts = [*contexts, *([UNCONSTRAINED] * len(extra))]
+            contexts = [*contexts, *(
+                with_resin(
+                    contexts[int(mesh.ply_ids[e])], mesh.resin_fraction(e))
+                for e, _m in extra
+            )]
             eval_ply_ids = eval_ply_ids.copy()
             for e, idx in mat_index.items():
                 eval_ply_ids[e] = idx
@@ -284,11 +289,11 @@ class _EvaluationMixin(_MeshZonesMixin):
     ) -> None:
         """Fill both modulus retentions from two linear solves.
 
-        For the cohesive-zone path, which returned before they were
-        computed and so reported the default, 1.0 ("no stiffness loss").
-        *wrinkled_mesh* is the mesh before the cohesive layers go in: the
-        values are the stiffness of the undamaged, bonded coupon, as on
-        the linear path.
+        For the runs whose own solution is not that of the uniaxially
+        strained, bonded coupon at constant temperature: a cohesive-zone
+        run (*wrinkled_mesh* is then the mesh before the cohesive layers go
+        in), a general load state or a thermal load. The mean fibre stress
+        of those is not proportional to the stiffness.
         """
         cfg = self.config
         if cfg.applied_strain == 0.0:
@@ -318,9 +323,9 @@ class _EvaluationMixin(_MeshZonesMixin):
             results.modulus_retention_global = abs(modulus / modulus_flat)
         except _NUMERICAL_ERRORS:
             logger.warning(
-                "Modulus-retention computation failed on the cohesive-zone "
-                "path; both retentions keep the 1.0 fallback and are "
-                "flagged as failed", exc_info=True,
+                "Modulus-retention computation failed; both retentions "
+                "keep the 1.0 fallback and are flagged as failed",
+                exc_info=True,
             )
             results.modulus_retention_failed = True
             results.modulus_retention_global_failed = True
@@ -437,14 +442,15 @@ class _EvaluationMixin(_MeshZonesMixin):
             if not math.isfinite(lf_w):
                 # The wrinkled laminate cannot fail: nothing is lost.
                 ratio = 1.0
-            elif not math.isfinite(lf_p):
+            elif not math.isfinite(lf_p) or lf_p == 0.0:
                 ratio = 0.0
             else:
                 ratio = lf_w / lf_p
             retention[crit_name] = min(ratio, 1.0)
 
-            # A pristine baseline that cannot fail makes the ratio
-            # meaningless rather than small.  See
+            # A pristine baseline that cannot fail, or that the cure has
+            # failed before any load, makes the ratio meaningless rather
+            # than small.  See
             # ``AnalysisResults.retention_degenerate``.
             degenerate[crit_name] = ratio < _RETENTION_DEGENERATE_RATIO
 
@@ -452,7 +458,22 @@ class _EvaluationMixin(_MeshZonesMixin):
         results.baseline_fi = baseline
         results.retention_degenerate = degenerate
 
-        bad = sorted(name for name, flag in degenerate.items() if flag)
+        cured_out = sorted(
+            name for name in degenerate
+            if float(pristine_fpf[name]["load_factor"]) == 0.0
+        )
+        if cured_out:
+            logger.warning(
+                "The cure stress of delta_T = %g fails a ply of the flat "
+                "laminate before any load is applied, under %s: there is no "
+                "strength to retain and retention_factors is undefined. "
+                "Check delta_T and the expansion coefficients.",
+                cfg.delta_T, ", ".join(cured_out),
+            )
+        bad = sorted(
+            name for name, flag in degenerate.items()
+            if flag and name not in cured_out
+        )
         if bad:
             logger.warning(
                 "Pristine baseline cannot fail under %s (max FI %.3g at "
@@ -484,6 +505,10 @@ class _EvaluationMixin(_MeshZonesMixin):
         #     redistribution around the wrinkle, so it tracks the measured
         #     modulus knockdown more closely, and equals the mean axial
         #     stress over the coupon's volume.
+        if not reuse and results.mesh is not None:
+            self._compute_elastic_modulus_retention(
+                results, laminate, results.mesh)
+            return
         try:
             results.modulus_retention = self._local_modulus_retention(
                 results, flat_field, cfg.applied_strain
@@ -511,8 +536,7 @@ class _EvaluationMixin(_MeshZonesMixin):
                 )
                 E_p_global = self._reaction_modulus(
                     flat_mesh, laminate, applied_strain,
-                    K=flat_solver._K if reuse else None,
-                    field=flat_field if reuse else None,
+                    K=flat_solver._K, field=flat_field,
                 )
                 if E_w_global is not None and E_p_global is not None and (
                     abs(E_p_global) > 1e-12

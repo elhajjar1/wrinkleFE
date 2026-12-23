@@ -44,6 +44,8 @@ from __future__ import annotations
 
 import logging
 import math
+import numbers
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields
@@ -402,7 +404,19 @@ def _float_field_names(cfg: AnalysisConfig) -> list[str]:
     return sorted(
         f.name
         for f in fields(cfg)
-        if type(getattr(cfg, f.name)) is float
+        if _is_continuous(cfg, f.name)
+    )
+
+
+def _is_continuous(cfg: AnalysisConfig, name: str) -> bool:
+    """Whether field *name* takes any number and holds one. Judged by the
+    field's declared type: ``wavelength=16`` is a length, not a count."""
+    declared = next(str(f.type) for f in fields(cfg) if f.name == name)
+    value = getattr(cfg, name)
+    return (
+        re.fullmatch(r"float( \| None)?", declared) is not None
+        and isinstance(value, numbers.Real)
+        and not isinstance(value, bool)
     )
 
 
@@ -462,9 +476,8 @@ def _resolve_analytical_only(
         raise ValueError(
             "morphology='tool_flat' cannot be searched on the "
             "analytical path: the analytical knockdown for tool_flat "
-            "equals the 'uniform' result, and the FE path auto-enables "
-            "surface resin pockets, which AnalysisConfig rejects under "
-            "analytical_only=True. Pass analytical_only=False to search "
+            "equals the 'uniform' result, without the surface resin "
+            "pockets of the FE path. Pass analytical_only=False to search "
             "tool_flat, or pick a different morphology."
         )
     return resolved
@@ -925,7 +938,7 @@ def _validate_parameter(cfg: AnalysisConfig, parameter: str) -> None:
             f"mesh/ply-count fields are not root-findable)"
         )
     value = getattr(cfg, parameter)
-    if type(value) is float:
+    if _is_continuous(cfg, parameter):
         return
     if type(value) is bool:
         raise ValueError(

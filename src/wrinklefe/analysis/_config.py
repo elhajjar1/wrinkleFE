@@ -309,7 +309,8 @@ class AnalysisConfig:
         provided.  Ignored when ``amplitude_profile == "constant"``.
     amplitude_profile_axis : {"x", "y"}
         In-plane axis along which the amplitude modulation runs.
-        Default ``"x"``.  Pick ``"y"`` (transverse axis) for an
+        Default ``"x"``.  Pick ``"y"`` (transverse axis, with the peak
+        in the middle of the width) for an
         independent in-plane tapering of *A* that does not stack with
         the existing longitudinal envelope on *x*.
     transverse_mode : {"uniform", "gaussian_decay", "sinusoidal_y", "elliptical"}
@@ -429,9 +430,8 @@ class AnalysisConfig:
         and deliberately load-state-independent.
 
         **Membrane components only.**  ``Mx``/``My``/``Mxy`` are
-        rejected: the BC mapping applies curvature as a prescribed
-        displacement on the same faces a membrane state loads with
-        traction, so the two cannot be superposed.  ``Qx``/``Qy`` have no
+        rejected: a wrinkled laminate under a moment has not been checked
+        against anything.  ``Qx``/``Qy`` have no
         mapping at all.  ``delta_T`` must be zero on the load state — set
         the temperature on :attr:`delta_T` instead, so one quantity has
         one owner.

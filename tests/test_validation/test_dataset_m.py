@@ -120,23 +120,23 @@ def fe_onset():
 
 
 @pytest.mark.slow
-def test_fe_first_ply_onset_errs_both_ways(fe_onset):
+def test_fe_first_ply_onset_is_mostly_unsafe(fe_onset):
     """Thirteen FE solves on the rod-wrinkle geometry (issue #469).
-    First-ply FE against the measured onset: unsafe on 3 of the 12 scored
-    coupons, by up to about 74%, and up to about 45% low on the others;
+    First-ply FE against the measured onset: unsafe on 10 of the 12 scored
+    coupons, by up to about 224%, and up to about 32% low on the others;
     the docs and the FE caveat quote this."""
     rows, scored = fe_onset
     errs = {k: _err(fe, meas) for k, (fe, meas, _kd) in rows.items()
             if k in scored}
     assert len(errs) == 12
-    assert {k for k, e in errs.items() if e > 0.5} == {
-        "M-MD-1", "M-MD-2", "M-UD-13"}
-    assert min(errs.values()) == pytest.approx(-45.1, abs=1.5)
-    assert max(errs.values()) == pytest.approx(73.8, abs=2.0)
-    assert statistics.median(errs.values()) == pytest.approx(-25.7, abs=2.0)
+    assert {k for k, e in errs.items() if e <= 0.5} == {
+        "M-UD-10", "M-UD-11"}
+    assert min(errs.values()) == pytest.approx(-31.7, abs=1.5)
+    assert max(errs.values()) == pytest.approx(223.8, abs=4.0)
+    assert statistics.median(errs.values()) == pytest.approx(42.5, abs=2.0)
     from wrinklefe.io.export import FE_STRENGTH_CAVEAT
 
-    assert ("unsafe on 3 of 12, by up to about 74%, and up to about 45% low"
+    assert ("unsafe on 10 of 12, by up to about 224%, and up to about 32% low"
             in FE_STRENGTH_CAVEAT)
 
 
