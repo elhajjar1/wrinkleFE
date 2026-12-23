@@ -178,10 +178,8 @@ wrinkled-mesh FE path. Each is opt-in and composes with the others through
   with the `StaticSolver` and degrading newly-failed elements (ply-discount, by
   failure-mode family) until each increment settles; the peak carried stress
   over the history is the ultimate strength. An optional crack-band (Bažant-Oh)
-  regularization of the dominant fibre-compression mode is meant to make it
-  mesh-objective, but on the Li (2025) coupons the calibrated strength still
-  changes with the mesh, so the calibration holds only at the mesh it was
-  fitted at (`PROGRESSIVE_DAMAGE_CAVEAT`; VALIDATION.md, Li 2025). This is the
+  regularization of the dominant fibre-compression mode makes it
+  mesh-objective (within 6 % on the Li (2025) coupons; VALIDATION.md). This is the
   first FE route to a UD compression knockdown, and a research output rather
   than an allowable.
 

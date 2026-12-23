@@ -434,9 +434,13 @@ $$
 
 so the dissipated energy per crack area equals the fibre-kink fracture
 energy $G_{c,\text{fiber}}$ regardless of mesh, degrading $E_1$,
-$\nu_{12}$, $\nu_{13}$. In practice the predicted strength still changes
-with mesh refinement, so the calibrated $G_{c,\text{fiber}}$ is only valid
-at the mesh it was fitted at (see
+$\nu_{12}$, $\nu_{13}$. The loading variable $r$ is the inverse of the
+factor at which the element fails, taken on its effective stress (the
+fibre stress divided by $1-d$), so it keeps growing with the strain while
+the element sheds load. An element longer than
+$2 G_{c,\text{fiber}} E_1 / X_c^2$ cannot soften and fails at once; a
+warning says so. On the Li (2025) coupons the strengths change by at most
+6% between 16 and 36 elements along the length (see
 [Interpreting results](interpreting_results.md)).
 
 ### 4.4 Linear buckling — a documented negative finding

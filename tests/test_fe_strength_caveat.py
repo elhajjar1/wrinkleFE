@@ -197,38 +197,29 @@ def _pct(text: str) -> list[int]:
 
 
 class TestProgressiveClaimsMatchTheLedger:
-    """Fast: the progressive caveat quotes pinned ledger values."""
+    """Fast: the progressive caveat quotes pinned ledger values, of the
+    model an analysis runs (plain ply discount).  It used to quote the
+    crack-band variant, which only a validation script runs."""
 
-    @pytest.fixture(scope="class")
-    @classmethod
-    def recipes(cls):
+    @staticmethod
+    def _errors(dataset: str) -> list[float]:
         ledger = json.loads(
             (_ROOT / "tests" / "test_validation" / "ledger.json").read_text()
         )
-        return {r["name"]: r for r in ledger["progressive_damage"]["recipes"]}
-
-    @staticmethod
-    def _err(case: dict) -> float:
-        pred, meas = case["expected_progressive_kd"], case["measured_kd"]
-        return (pred - meas) / meas * 100.0
-
-    def test_the_quoted_errors_are_the_pinned_ones(self, recipes):
-        calibrated = {c["case"]: self._err(c)
-                      for c in recipes["nx16_calibrated"]["cases"]}
-        refined = {c["case"]: self._err(c)
-                   for c in recipes["nx36_refined"]["cases"]}
-        low = sorted(-calibrated[c] for c in ("S-M-4", "S-M-5"))
-        assert calibrated["S-M-2"] < 0.0 < refined["S-M-2"]
-        assert _pct(PROGRESSIVE_DAMAGE_CAVEAT) == [
-            round(-calibrated["S-M-2"]), round(refined["S-M-2"]),
-            round(low[0]), round(low[1]),
+        return [
+            (row["progressive_peak"] / row["measured"] - 1.0) * 100.0
+            for row in ledger["size_aware_fe"]["datasets"][dataset]["cases"]
         ]
 
-    def test_the_quoted_mesh_is_the_calibrated_one(self, recipes):
-        r = recipes["nx16_calibrated"]
-        assert f"nx = {r['nx']}, nz_per_ply = {r['nz_per_ply']}" in (
-            PROGRESSIVE_DAMAGE_CAVEAT
-        )
+    def test_the_quoted_errors_are_the_pinned_ones(self):
+        multidirectional = self._errors("C") + self._errors("D")
+        glass = self._errors("E")
+        assert (len(multidirectional), len(glass)) == (7, 9)
+        assert min(multidirectional) > 0.0 > max(glass)
+        assert _pct(PROGRESSIVE_DAMAGE_CAVEAT) == [
+            round(min(multidirectional)), round(max(multidirectional)),
+            round(-max(glass)), round(-min(glass)),
+        ]
 
 
 # Each claim is re-derived from FE solves (slow). When one stops being true

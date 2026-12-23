@@ -46,11 +46,21 @@ from wrinklefe.core.mesh import MeshData
 from wrinklefe.failure.base import FailureResult
 from wrinklefe.failure.evaluator import FailureEvaluator
 from wrinklefe.failure.larc05 import UNCONSTRAINED
+from wrinklefe.failure.load_factors import ply_load_factors
 from wrinklefe.failure.progressive import PlyDiscount
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.static import StaticSolver
 
 logger = logging.getLogger(__name__)
+
+#: Crack-band damage of an element whose fibres have failed completely: it
+#: keeps this little stiffness so that the system stays solvable.
+_CRACK_BAND_FAILED = 0.999
+
+#: An element's loading variable has to pass its stored maximum by this
+#: fraction to count as new damage. Without it the equilibrium loop chases
+#: changes far below the accuracy of the solution.
+_CRACK_BAND_TOL = 1.0e-3
 
 
 def _mode_family(mode: str) -> str:
@@ -308,12 +318,19 @@ class ProgressiveDamageSolver:
         char_len = (
             self._element_x_extent() if self.crack_band else None
         )
+        if char_len is not None:
+            self._warn_if_elements_snap(char_len)
         # Monotonic max-failure-index history per element (the crack-band
         # loading variable); 1.0 = elastic, > 1 = damaging.
         r_hist = np.ones(mesh.n_elements) if self.crack_band else None
         # Per-element matrix/shear modes already ply-discounted (crack-band
         # path only regularises the fibre mode).
         self._matrix_degraded: dict[int, set[str]] = {}
+        # Elements with softened fibres: their material as it would be with
+        # the fibres intact (matrix discounts included).
+        self._fibre_intact: dict[int, OrthotropicMaterial] = {}
+        # The fibre strength each of them failed at (Xc, or Xt in tension).
+        self._fibre_strength: dict[int, float] = {}
         # Degraded materials, shared between the elements that degrade
         # the same way (see ``_discounted``).
         self._discount_cache: dict[
@@ -422,6 +439,21 @@ class ProgressiveDamageSolver:
         )
 
     # ------------------------------------------------------------------
+    def _warn_if_elements_snap(self, char_len: np.ndarray) -> None:
+        """Say so when an element stores more energy at failure than its
+        fracture energy, so it cannot soften and dissipates too much."""
+        longest = min(
+            2.0 * self.Gc_fiber * ply.material.E1 / ply.material.Xc**2
+            for ply in self.laminate.plies
+        )
+        if float(char_len.max()) > longest:
+            logger.warning(
+                "Crack band: elements up to %.3g mm long are too long for "
+                "Gc_fiber = %.3g N/mm, which needs %.3g mm or less. They "
+                "fail at once and the result depends on the mesh; refine it "
+                "along x.", float(char_len.max()), self.Gc_fiber, longest,
+            )
+
     def _unloaded_state(
         self, static: StaticSolver, like: np.ndarray
     ) -> tuple[np.ndarray, float]:
@@ -483,35 +515,46 @@ class ProgressiveDamageSolver:
         char_len: np.ndarray,
         static: StaticSolver,
     ) -> tuple[int, float]:
-        """Crack-band fibre-failure damage update (Bažant-Oh, FI-driven).
+        """Crack-band fibre-failure damage update (Bažant-Oh).
 
-        Initiation and growth are driven by the **failure index** of the
-        combined MaxStress + LaRC05 criteria, so the misalignment-shear
-        coupling that triggers kinking at the wrinkle is included (driving
-        by the axial strain alone would miss it — the wrinkle reduces the
-        local fibre strain).  The monotonic loading variable is
-        ``r = max history of FI`` (1 at initiation).  Damage follows a
-        linear-softening law whose end point ``r_f`` is set by the
-        *energy* per unit crack area:
+        The loading variable of an element is
 
-            r_f = eps_f / eps_0 = 2 Gc_fiber E1 / (Xc^2 h),
+            r = 1 / (factor on its **effective** stress at which it fails),
+
+        the largest it has seen.  In the effective stress the fibre stress
+        is divided by ``1 - d``: it is what intact fibres would carry at
+        that strain, so ``r`` keeps growing with the strain while the
+        element sheds load.  The other components are as they are, so
+        ``r`` includes the misalignment shear that triggers kinking at a
+        wrinkle.
+        ``r`` is 1 at failure and, unlike the index, proportional to the
+        load.  Damage follows linear softening:
+
+            r_f  = 2 Gc_fiber E1 / (X^2 h),
             d(r) = 1 - (r_f - r) / (r (r_f - 1)),   1 <= r <= r_f,
 
-        with ``h`` the element x-extent.  Because ``r_f`` scales as
-        ``1/h``, a finer mesh softens over a longer ``r`` range so the
-        dissipated energy stays ``Gc_fiber`` — i.e. mesh-objective.  Only
-        the dominant fibre mode is crack-band-regularised; matrix/shear
-        modes fall back to the (minor, for UD) ply-discount.  Returns
-        ``(n_newly_damaged, global max FI)`` for the peak detection.
-        """
-        from dataclasses import replace as _replace
+        with ``h`` the element x-extent and ``X`` the fibre strength (``Xc``,
+        or ``Xt`` in tension): a bar in compression then follows
+        a straight line from ``Xc`` down to zero and dissipates
+        ``Gc_fiber`` per unit area in whichever element fails, however
+        long it is.  An element too long for that (``r_f < 1``) fails at
+        once and dissipates more; a warning says so.
 
+        Only the fibre modes are regularised so; matrix and shear modes
+        get the ply discount once per element.  Returns
+        ``(n_newly_damaged, largest index)`` for the peak detection.
+        """
         mesh = self.mesh
-        materials, eval_ply_ids, contexts = self._effective_materials()
+        materials, eval_ply_ids, contexts = self._effective_materials(
+            self._fibre_intact)
+        stress = field.stress_local
+        if self._fibre_intact:
+            stress = stress.copy()
+            for e, intact in self._fibre_intact.items():
+                stress[e, :, 0] *= intact.E1 / override[e].E1
         with np.errstate(invalid="ignore", divide="ignore"):
             fi_fields, mode_fields = self._evaluator.evaluate_field(
-                field.stress_local, materials, eval_ply_ids,
-                contexts=contexts,
+                stress, materials, eval_ply_ids, contexts=contexts,
             )
         n_elem, n_gp = next(iter(fi_fields.values())).shape
         fi_stack = np.stack(list(fi_fields.values()), axis=0)
@@ -523,52 +566,84 @@ class ProgressiveDamageSolver:
         gp_max = np.argmax(fi, axis=1)
         elem_fi = fi[np.arange(n_elem), gp_max]
 
-        n_new = 0
-        for e in range(n_elem):
-            fie = float(elem_fi[e])
-            if fie <= r_hist[e]:
-                continue  # no new loading beyond the stored maximum
-            family = _mode_family(str(modes[e, gp_max[e]]))
-            if "fiber" not in family:
-                # Matrix/shear: keep the instantaneous ply-discount.
-                seen = self._matrix_degraded.setdefault(e, set())
-                if family in seen:
-                    continue
-                seen.add(family)
-                base = mesh.element_material(e, self._ply_material(e))
-                override[e] = self._discount.degrade(
-                    base, FailureResult(index=fie, mode=family,
-                                        reserve_factor=1.0 / max(fie, 1e-12),
-                                        criterion_name="progressive"),
-                )
-                static.assembler.update_element(e)
-                n_new += 1
-                continue
+        failing = np.flatnonzero(elem_fi > 1.0)
+        fibre = np.array([
+            "fiber" in _mode_family(str(modes[e, gp_max[e]])) for e in failing
+        ], dtype=bool)
 
-            # Fibre mode: crack-band softening driven by r = max FI.
-            r_hist[e] = fie
-            ply_mat = self._ply_material(e)
-            Xc, E1 = ply_mat.Xc, ply_mat.E1
-            h = float(char_len[e])
-            r_f = 2.0 * self.Gc_fiber * E1 / (Xc * Xc * h)
-            r_f = max(r_f, 1.001)  # snap-back guard (h too large for Gf/Xc)
-            if fie >= r_f:
-                d = 0.999
-            else:
-                d = 1.0 - (r_f - fie) / (fie * (r_f - 1.0))
-                d = min(max(d, 0.0), 0.999)
-            base = mesh.element_material(e, ply_mat)
-            override[e] = _replace(
-                base,
-                E1=max((1.0 - d) * base.E1, 1.0e-3 * base.E1),
-                nu12=(1.0 - d) * base.nu12,
-                nu13=(1.0 - d) * base.nu13,
-                name=f"{base.name}_cb{d:.3f}",
+        n_new = 0
+        for e in (int(e) for e in failing[~fibre]):
+            family = _mode_family(str(modes[e, gp_max[e]]))
+            seen = self._matrix_degraded.setdefault(e, set())
+            if family in seen:
+                continue
+            seen.add(family)
+            whole = self._fibre_intact.get(
+                e, mesh.element_material(e, self._ply_material(e)))
+            discounted = self._discount.degrade(
+                whole, FailureResult(
+                    index=float(elem_fi[e]), mode=family,
+                    reserve_factor=1.0 / float(elem_fi[e]),
+                    criterion_name="progressive"),
             )
+            if e in self._fibre_intact:
+                self._fibre_intact[e] = discounted
+            override[e] = self._soften_fibres(
+                discounted, float(r_hist[e]), float(char_len[e]),
+                self._fibre_strength.get(e, discounted.Xc))
             static.assembler.update_element(e)
             n_new += 1
 
+        kinking = failing[fibre]
+        if kinking.size:
+            factors = np.full(kinking.size, np.inf)
+            for criterion in self._evaluator.criteria:
+                index = fi_fields[criterion.name][kinking, gp_max[kinking]]
+                factors = np.minimum(factors, ply_load_factors(
+                    criterion, stress[kinking, gp_max[kinking]][:, None, :],
+                    [materials[int(m)] for m in eval_ply_ids[kinking]],
+                    np.arange(kinking.size), index,
+                    [contexts[int(m)] for m in eval_ply_ids[kinking]],
+                ))
+            for e, factor in zip(kinking, factors, strict=True):
+                e, r = int(e), 1.0 / float(factor)
+                if r <= r_hist[e] * (1.0 + _CRACK_BAND_TOL):
+                    continue  # no new loading beyond the stored maximum
+                r_hist[e] = r
+                intact = self._fibre_intact.setdefault(
+                    e, mesh.element_material(e, self._ply_material(e)))
+                tension = "tension" in _mode_family(str(modes[e, gp_max[e]]))
+                strength = self._fibre_strength.setdefault(
+                    e, intact.Xt if tension else intact.Xc)
+                override[e] = self._soften_fibres(
+                    intact, r, float(char_len[e]), strength)
+                static.assembler.update_element(e)
+                n_new += 1
+
         return n_new, float(elem_fi.max()) if n_elem else 0.0
+
+    def _soften_fibres(
+        self, intact: OrthotropicMaterial, r: float, h: float,
+        strength: float,
+    ) -> OrthotropicMaterial:
+        """*intact* with the fibre damage of loading variable *r* in an
+        element *h* long (:meth:`_crack_band_update`)."""
+        from dataclasses import replace as _replace
+
+        if r <= 1.0:
+            return intact
+        r_f = 2.0 * self.Gc_fiber * intact.E1 / (strength**2 * h)
+        damage = (
+            _CRACK_BAND_FAILED if r >= r_f
+            else min(1.0 - (r_f - r) / (r * (r_f - 1.0)), _CRACK_BAND_FAILED)
+        )
+        return _replace(
+            intact,
+            E1=(1.0 - damage) * intact.E1,
+            nu12=(1.0 - damage) * intact.nu12,
+            nu13=(1.0 - damage) * intact.nu13,
+            name=f"{intact.name}_cb{damage:.3f}",
+        )
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -736,6 +811,7 @@ class ProgressiveDamageSolver:
 
     def _effective_materials(
         self,
+        instead: dict[int, OrthotropicMaterial] | None = None,
     ) -> tuple[list[OrthotropicMaterial], np.ndarray, list[dict]]:
         """Build the per-element material list + ply-id index.
 
@@ -746,10 +822,15 @@ class ProgressiveDamageSolver:
         position of its ply, or none for pocket resin. No wrinkle angle is
         passed: the local stress is already in the wrinkled fibre frame
         (see ``WrinkleAnalysis._failure_eval_inputs``).
+
+        *instead* replaces the material of the elements it lists. The
+        crack band gives softened elements their material with intact
+        fibres: the strengths are the same, and one shared material needs
+        one criterion call where a softened one each needs one per element.
         """
         mesh = self.mesh
         n_elem = mesh.n_elements
-        override = mesh.element_material_override or {}
+        override = {**(mesh.element_material_override or {}), **(instead or {})}
 
         plies = self.laminate.in_situ_contexts()
         in_resin = np.zeros(n_elem, dtype=bool)
