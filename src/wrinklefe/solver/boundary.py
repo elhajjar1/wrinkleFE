@@ -753,71 +753,64 @@ class BoundaryHandler:
         return bcs
 
     @staticmethod
+    def _moment_bcs(
+        mesh: MeshData, face: str, dof: int, moment: float
+    ) -> list[BoundaryCondition]:
+        """Nodal forces of a linear traction whose moment about the middle
+        of *face* is *moment* (N mm), and whose resultant is zero.
+
+        The traction is ``c (z - z0)``, integrated over each face quad
+        with its own shape functions.
+        """
+        quads = mesh.face_elements(face)
+        corners = mesh.nodes[quads]                       # (n, 4, 3)
+        g = 1.0 / np.sqrt(3.0)
+        points = np.array([[-g, -g], [g, -g], [g, g], [-g, g]])
+        signs = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], dtype=float)
+        shape = 0.25 * (1.0 + points[:, None, 0] * signs[None, :, 0]) * (
+            1.0 + points[:, None, 1] * signs[None, :, 1])  # (gauss, corner)
+        weight = np.repeat(
+            _quad_areas(mesh.nodes, quads)[:, None] / 4.0, 4, axis=1)
+        z = corners[:, :, 2] @ shape.T                    # (n, gauss)
+        lever = z - (z * weight).sum() / weight.sum()
+        second_moment = float((lever**2 * weight).sum())
+        if second_moment <= 0.0:
+            raise ValueError(
+                f"Cannot apply a moment to {face}: the face has no thickness."
+            )
+        nodal = ((moment / second_moment) * lever * weight) @ shape  # (n, 4)
+        forces = np.zeros(mesh.n_nodes)
+        np.add.at(forces, quads.ravel(), nodal.ravel())
+        return [
+            BoundaryCondition(
+                bc_type="force", node_ids=np.array([node], dtype=np.intp),
+                dofs=[dof], value=float(forces[node]),
+            )
+            for node in np.unique(quads)
+        ]
+
+    @staticmethod
     def _bending_bcs(
         load: LoadState, mesh: MeshData
     ) -> list[BoundaryCondition]:
-        """Curvature (prescribed-displacement) BCs for ``Mx`` / ``My``.
+        """Self-equilibrated end moments for ``Mx`` / ``My``.
 
-        ``kappa_x = Mx / D11`` and ``kappa_y = My / D22`` from the
-        decoupled CLT moment-curvature relation, imposed as a linear
-        through-thickness displacement on the far face.
+        A traction linear in ``z`` on both opposing faces, with opposite
+        signs: tension at positive ``z`` for a positive moment, as in
+        lamination theory.  The moment is then the stated one at every
+        section, whatever the layup, and the laminate is free to curve
+        across it.
         """
-        bcs: list[BoundaryCondition] = []
         Lx, Ly, _Lz = mesh.domain_size
-        bcs.extend(BoundaryHandler._rigid_body_bcs(mesh))
-
-        if abs(load.Mx) > 0:
-            xmax_nodes = mesh.nodes_on_face("x_max")
-            z_coords = mesh.nodes[xmax_nodes, 2]
-            z_mid = 0.5 * (z_coords.min() + z_coords.max())
-            if mesh.laminate is None:
-                raise ValueError(
-                    "Cannot map Mx to a curvature boundary condition: the "
-                    "mesh has no attached laminate.  Use WrinkleMesh.generate() "
-                    "or attach a Laminate to MeshData.laminate."
-                )
-            D11 = float(mesh.laminate.D[0, 0])
-            if D11 == 0.0:
-                raise ValueError(
-                    "Laminate bending stiffness D11 is zero; cannot map Mx "
-                    "to a curvature boundary condition."
-                )
-            kappa_x = load.Mx / D11
-            for nid in xmax_nodes:
-                z = float(mesh.nodes[nid, 2])
-                bcs.append(BoundaryCondition(
-                    bc_type="displacement",
-                    node_ids=np.array([nid], dtype=np.intp),
-                    dofs=[0],
-                    value=kappa_x * (z - z_mid) * Lx,
-                ))
-
-        if abs(load.My) > 0:
-            ymax_nodes = mesh.nodes_on_face("y_max")
-            z_coords = mesh.nodes[ymax_nodes, 2]
-            z_mid = 0.5 * (z_coords.min() + z_coords.max())
-            if mesh.laminate is None:
-                raise ValueError(
-                    "Cannot map My to a curvature boundary condition: the "
-                    "mesh has no attached laminate.  Use WrinkleMesh.generate() "
-                    "or attach a Laminate to MeshData.laminate."
-                )
-            D22 = float(mesh.laminate.D[1, 1])
-            if D22 == 0.0:
-                raise ValueError(
-                    "Laminate bending stiffness D22 is zero; cannot map My "
-                    "to a curvature boundary condition."
-                )
-            kappa_y = load.My / D22
-            for nid in ymax_nodes:
-                z = float(mesh.nodes[nid, 2])
-                bcs.append(BoundaryCondition(
-                    bc_type="displacement",
-                    node_ids=np.array([nid], dtype=np.intp),
-                    dofs=[1],
-                    value=kappa_y * (z - z_mid) * Ly,
-                ))
-
+        bcs: list[BoundaryCondition] = []
+        for value, dof, faces, edge in (
+            (load.Mx, 0, ("x_max", "x_min"), Ly),
+            (load.My, 1, ("y_max", "y_min"), Lx),
+        ):
+            if value != 0.0:
+                for face, sign in zip(faces, (1.0, -1.0), strict=True):
+                    bcs.extend(BoundaryHandler._moment_bcs(
+                        mesh, face, dof, sign * value * edge))
         return bcs
 
     @staticmethod
@@ -834,14 +827,14 @@ class BoundaryHandler:
         combined compression-shear all reproduce ``midplane_strains`` to
         better than 1 % on this package's default mesh density.
 
-        **Curvature states** (``Mx``, ``My``) are applied as prescribed
-        linear through-thickness displacements on the far face, with
-        ``kappa = M / D`` from the decoupled CLT relation.
+        **Moments** (``Mx``, ``My``) are applied the same way, as tractions
+        linear through the thickness (:meth:`_bending_bcs`), alone or with a
+        membrane state.  They used to be prescribed displacements on one
+        face, ``kappa = M / D``, which gave a quarter of ``My`` in one
+        laminate and a stray axial force with ``Mx``.
 
-        Mixing the two is **rejected**: a curvature BC prescribes
-        displacement on ``x_max``/``y_max`` while a membrane state applies
-        traction to those same faces, and superposing the two would report
-        a stress state corresponding to neither load.
+        ``Mxy``, ``Qx`` and ``Qy`` are refused: they were ignored without a
+        message.
 
         Parameters
         ----------
@@ -860,29 +853,22 @@ class BoundaryHandler:
         Raises
         ------
         ValueError
-            If membrane and curvature resultants are combined, or if the
+            If the state has a component that cannot be applied, or if the
             mesh cannot support the required rigid-body anchors.
         """
-        has_membrane = (
-            abs(load.Nx) > 0 or abs(load.Ny) > 0 or abs(load.Nxy) > 0
-        )
-        has_bending = abs(load.Mx) > 0 or abs(load.My) > 0
-
-        if has_membrane and has_bending:
+        unsupported = [
+            name for name in ("Mxy", "Qx", "Qy") if getattr(load, name) != 0.0
+        ]
+        if unsupported:
             raise ValueError(
-                "LoadState combines membrane (Nx/Ny/Nxy) and curvature "
-                "(Mx/My) resultants, which this BC mapping cannot apply "
-                "together: the curvature terms prescribe displacement on "
-                "the same faces the membrane terms load with traction, so "
-                "superposing them would describe neither load. Apply them "
-                "in separate runs, or use a membrane-only / curvature-only "
-                "state."
+                f"LoadState.{', '.join(unsupported)} cannot be applied to a "
+                f"3-D mesh here; Nx, Ny, Nxy, Mx and My can."
             )
-
-        if has_membrane:
-            return BoundaryHandler._membrane_bcs(load, mesh)
-        if has_bending:
-            return BoundaryHandler._bending_bcs(load, mesh)
+        moments = BoundaryHandler._bending_bcs(load, mesh)
+        if load.Nx or load.Ny or load.Nxy:
+            return BoundaryHandler._membrane_bcs(load, mesh) + moments
+        if moments:
+            return BoundaryHandler._rigid_body_bcs(mesh) + moments
         return []
 
     # ------------------------------------------------------------------

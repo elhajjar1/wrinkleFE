@@ -429,9 +429,8 @@ class AnalysisConfig:
         and deliberately load-state-independent.
 
         **Membrane components only.**  ``Mx``/``My``/``Mxy`` are
-        rejected: the BC mapping applies curvature as a prescribed
-        displacement on the same faces a membrane state loads with
-        traction, so the two cannot be superposed.  ``Qx``/``Qy`` have no
+        rejected: a wrinkled laminate under a moment has not been checked
+        against anything.  ``Qx``/``Qy`` have no
         mapping at all.  ``delta_T`` must be zero on the load state — set
         the temperature on :attr:`delta_T` instead, so one quantity has
         one owner.

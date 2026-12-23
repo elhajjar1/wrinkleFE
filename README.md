@@ -362,10 +362,9 @@ like-for-like knockdown and is invariant to how hard you push.
 `load_state=None` (the default) leaves the `applied_strain` path
 bit-identical.
 
-**Membrane components only.** `Mx`/`My`/`Mxy` are rejected: the boundary
-mapping applies curvature as a prescribed displacement on the same faces a
-membrane state loads with traction, so the two cannot be superposed.
-`Qx`/`Qy` have no mapping. A load state is also refused with
+**Membrane components only.** `Mx`/`My`/`Mxy` are rejected: a wrinkled
+laminate under a moment has not been checked against anything. (The solver
+classes do apply `Mx` and `My`.) `Qx`/`Qy` have no mapping. A load state is also refused with
 `analytical_only=True`, `enable_czm`, or `enable_progressive_damage` —
 each builds its own uniaxial boundary conditions, so the state would be
 silently ignored. Set the temperature on `AnalysisConfig.delta_T`, not on

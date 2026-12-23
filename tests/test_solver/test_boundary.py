@@ -29,7 +29,7 @@ import numpy as np
 import pytest
 
 from wrinklefe.core.laminate import Laminate, LoadState
-from wrinklefe.core.material import OrthotropicMaterial
+from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial
 from wrinklefe.core.mesh import WrinkleMesh
 from wrinklefe.solver.boundary import BoundaryHandler
 from wrinklefe.solver.static import StaticSolver
@@ -354,95 +354,114 @@ class TestMembraneAgainstCLT:
 
 
 # ======================================================================
-# Pure Mx bending
+# Moments
 # ======================================================================
 
-class TestPureMx:
-    """Mx -> linear through-thickness ux prescribed on every x_max node."""
-
-    def test_one_displacement_bc_per_xmax_node(self, bending_mesh):
-        bcs = BoundaryHandler.load_state_to_bcs(LoadState(Mx=2.0), bending_mesh)
-        disp = [b for b in bcs if b.bc_type == "displacement"]
-        xmax = bending_mesh.nodes_on_face("x_max")
-        assert len(disp) == len(xmax)
-        assert all(b.dofs == [0] for b in disp)
-
-    def test_linear_through_thickness_profile(self, bending_mesh,
-                                              two_ply_laminate):
-        """ux(z) = kappa_x * (z - z_mid) * Lx with the physically-correct
-        CLT contract kappa_x = Mx / D11 (see #149).  Midplane node ux == 0;
-        top & bottom fibers equal and opposite."""
-        Lx, Ly, Lz = bending_mesh.domain_size
-        Mx = 2.0
-        D11 = float(two_ply_laminate.D[0, 0])
-        bcs = BoundaryHandler.load_state_to_bcs(LoadState(Mx=Mx), bending_mesh)
-        disp = {int(b.node_ids[0]): b.value
-                for b in bcs if b.bc_type == "displacement"}
-        xmax = bending_mesh.nodes_on_face("x_max")
-        z = bending_mesh.nodes[xmax, 2]
-        z_mid = 0.5 * (z.min() + z.max())
-        for nid in xmax:
-            zz = float(bending_mesh.nodes[nid, 2])
-            assert disp[nid] == pytest.approx((Mx / D11) * (zz - z_mid) * Lx)
-        mid = [nid for nid in xmax
-               if abs(float(bending_mesh.nodes[nid, 2]) - z_mid) < 1e-9]
-        assert mid, "expected an exact midplane node row on the bending mesh"
-        for nid in mid:
-            assert disp[nid] == pytest.approx(0.0)
-        top = max(xmax, key=lambda n: bending_mesh.nodes[n, 2])
-        bot = min(xmax, key=lambda n: bending_mesh.nodes[n, 2])
-        assert disp[top] == pytest.approx(-disp[bot])
-
-    def test_curvature_scales_with_D11(self, bending_mesh, two_ply_laminate):
-        """Physically kappa_x must be Mx / D11 (fix for #149)."""
-        Lx, Ly, Lz = bending_mesh.domain_size
-        Mx = 2.0
-        D11 = float(two_ply_laminate.D[0, 0])
-        bcs = BoundaryHandler.load_state_to_bcs(LoadState(Mx=Mx), bending_mesh)
-        disp = {int(b.node_ids[0]): b.value
-                for b in bcs if b.bc_type == "displacement"}
-        xmax = bending_mesh.nodes_on_face("x_max")
-        z = bending_mesh.nodes[xmax, 2]
-        z_mid = 0.5 * (z.min() + z.max())
-        top = max(xmax, key=lambda n: bending_mesh.nodes[n, 2])
-        z_top = float(bending_mesh.nodes[top, 2])
-        assert disp[top] == pytest.approx((Mx / D11) * (z_top - z_mid) * Lx)
-
-    def test_bending_uses_the_same_anchor_set(self, bending_mesh):
-        bcs = BoundaryHandler.load_state_to_bcs(LoadState(Mx=2.0), bending_mesh)
-        assert _anchor_dofs(bcs) == [[0, 1, 2], [1, 2], [2]]
-        for bc in bcs:
-            assert bc.bc_type not in ("symmetry_x", "symmetry_y", "symmetry_z")
+def _section_moment(field, mesh, axis: int) -> float:
+    """Moment per unit width over the middle section, all of its width."""
+    nodes = mesh.nodes[mesh.elements]
+    centre = nodes.mean(axis=1)
+    along = centre[:, axis]
+    middle = along[np.argmin(np.abs(along - mesh.domain_size[axis] / 2.0))]
+    row = np.flatnonzero(np.isclose(along, middle))
+    size = nodes[row].max(axis=1) - nodes[row].min(axis=1)
+    stress = field.stress_global[row][:, :, axis]
+    z0 = 0.5 * (mesh.nodes[:, 2].min() + mesh.nodes[:, 2].max())
+    offset = size[:, 2] / (2.0 * np.sqrt(3.0))
+    lower, upper = stress[:, 0::2].mean(axis=1), stress[:, 1::2].mean(axis=1)
+    lever = centre[row, 2] - z0
+    per_width = 0.5 * size[:, 2] * (
+        lower * (lever - offset) + upper * (lever + offset))
+    across = size[:, 1 - axis]
+    return float((per_width * across).sum() / mesh.domain_size[1 - axis])
 
 
-# ======================================================================
-# Membrane + curvature is refused, not silently superposed
-# ======================================================================
+class TestMoments:
+    """A moment is applied as end tractions, so every section carries it.
 
-class TestMembranePlusBendingRejected:
-    """Prescribed displacement and traction on the same face don't mix.
-
-    The curvature terms prescribe ``ux`` on every ``x_max`` node while a
-    membrane state applies traction to that same face. Superposing them
-    describes neither load, so the mapping refuses rather than returning a
-    BC list whose solve means nothing.
+    It was a displacement prescribed on one face from ``kappa = M / D``:
+    ``Mx = 20`` gave 22.8 and a stray axial force in this laminate, and
+    ``My = 20`` gave 5.3.
     """
 
-    @pytest.mark.parametrize("load", [
-        LoadState(Nx=100.0, Mx=2.0),
-        LoadState(Ny=50.0, My=2.0),
-        LoadState(Nxy=30.0, Mx=2.0),
-    ])
-    def test_combination_raises(self, bending_mesh, load):
-        with pytest.raises(ValueError, match="membrane.*curvature"):
-            BoundaryHandler.load_state_to_bcs(load, bending_mesh)
+    @staticmethod
+    def _model(axis: int = 0, fine: int = 32, coarse: int = 8):
+        """Fine along the bend: longer elements are too stiff in bending."""
+        laminate = Laminate.from_angles(
+            [0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0],
+            MaterialLibrary().get("IM7_8552"), 0.183)
+        nx, ny = (fine, coarse) if axis == 0 else (coarse, fine)
+        mesh = WrinkleMesh(
+            laminate, None, Lx=16.0, Ly=16.0, nx=nx, ny=ny, nz_per_ply=1,
+        ).generate()
+        return mesh, laminate
 
-    def test_message_names_both_groups(self, bending_mesh):
-        with pytest.raises(ValueError) as exc:
+    @staticmethod
+    def _solve(model, load):
+        mesh, laminate = model
+        return StaticSolver(mesh, laminate).solve(
+            BoundaryHandler.load_state_to_bcs(load, mesh))
+
+    @pytest.mark.parametrize(("load", "axis"), [
+        (LoadState(Mx=20.0), 0), (LoadState(My=-20.0), 1)])
+    def test_the_end_forces_are_the_moment(self, load, axis):
+        mesh, _laminate = self._model(axis, fine=6, coarse=4)
+        force = BoundaryHandler(mesh).get_force_dofs(
+            BoundaryHandler.load_state_to_bcs(load, mesh)
+        ).reshape(-1, 3)[:, axis]
+        lever = mesh.nodes[:, 2] - mesh.nodes[:, 2].mean()
+        applied = load.Mx if axis == 0 else load.My
+        for end, sign in ((0.0, -1.0), (16.0, 1.0)):
+            face = np.isclose(mesh.nodes[:, axis], end)
+            assert (force * lever)[face].sum() == pytest.approx(
+                sign * applied * 16.0, rel=1e-12)
+            assert force[face].sum() == pytest.approx(0.0, abs=1e-9)
+
+    @pytest.mark.parametrize(("load", "axis"), [
+        (LoadState(Mx=20.0), 0), (LoadState(My=20.0), 1)])
+    def test_the_laminate_carries_it_and_curves_as_theory_says(
+            self, load, axis):
+        model = mesh, laminate = self._model(axis)
+        field = self._solve(model, load)
+        assert _section_moment(field, mesh, axis) == pytest.approx(
+            20.0, rel=0.03)
+        force, _moment = field.equivalent_resultants()
+        assert np.abs(force).max() < 0.1
+
+        along, across = mesh.nodes[:, axis], mesh.nodes[:, 1 - axis]
+        z = mesh.nodes[:, 2]
+        inside = (np.abs(along - 8.0) < 4.3) & np.isclose(across, 8.0)
+        slope = [
+            np.polyfit(along[inside & np.isclose(z, face)],
+                       field.displacement[inside & np.isclose(z, face), axis],
+                       1)[0]
+            for face in (z.max(), z.min())
+        ]
+        curvature = (slope[0] - slope[1]) / (z.max() - z.min())
+        assert curvature == pytest.approx(
+            laminate.midplane_strains(load)[3 + axis], rel=0.04)
+
+    def test_a_moment_adds_to_a_membrane_load(self):
+        model = self._model(fine=8, coarse=4)
+        together = self._solve(model, LoadState(Nx=100.0, Mx=20.0))
+        parts = [self._solve(model, load) for load in (
+            LoadState(Nx=100.0), LoadState(Mx=20.0))]
+        np.testing.assert_allclose(
+            together.stress_global,
+            parts[0].stress_global + parts[1].stress_global, atol=1e-6)
+
+    def test_the_anchors_carry_no_load(self, bending_mesh):
+        bcs = BoundaryHandler.load_state_to_bcs(LoadState(Mx=2.0), bending_mesh)
+        assert _anchor_dofs(bcs) == [[0, 1, 2], [1, 2], [2]]
+        force = BoundaryHandler(bending_mesh).get_force_dofs(bcs).reshape(-1, 3)
+        np.testing.assert_allclose(force.sum(axis=0), 0.0, atol=1e-12)
+
+    @pytest.mark.parametrize("name", ["Mxy", "Qx", "Qy"])
+    def test_a_component_with_no_mapping_is_refused(self, bending_mesh, name):
+        """They were left out without a message."""
+        with pytest.raises(ValueError, match=name):
             BoundaryHandler.load_state_to_bcs(
-                LoadState(Nx=100.0, Mx=2.0), bending_mesh)
-        msg = str(exc.value)
-        assert "Nx/Ny/Nxy" in msg and "Mx/My" in msg
+                LoadState(Nx=100.0, **{name: 2.0}), bending_mesh)
 
 
 # ======================================================================

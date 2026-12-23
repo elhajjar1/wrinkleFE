@@ -25,6 +25,7 @@ from scipy import sparse
 
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.mesh import MeshData
+from wrinklefe.elements.gauss import gauss_points_hex
 
 
 @dataclass
@@ -351,9 +352,12 @@ class FieldResults:
         -----
         Useful for comparing 3-D FE results with CLT predictions.
 
-        The integration is a **midpoint rule over each element's own
-        through-thickness extent**, which is exact for the
-        piecewise-constant stress the recovery produces.
+        Each element is integrated over its own height with the two Gauss
+        levels the recovery produces, which is exact for a stress linear in
+        ``z``.  The height is that of the element's middle, not of the box
+        around it: in a wrinkled mesh the box of a sloping element is
+        taller, and overstated the force by two thirds in one case.  The
+        moment is taken about the middle of the column.
 
         **This replaces a trapezoid over element centroids, which violated
         equilibrium.**  Sampling at centroids spans only ``h - t`` rather
@@ -389,41 +393,40 @@ class FieldResults:
             return np.zeros(3), np.zeros(3)
         column = column[np.argsort(centres[column, 2])]
 
-        # Each element's OWN through-thickness extent, from its nodes.
-        z_mid = np.empty(column.size)
-        dz = np.empty(column.size)
-        for i, e in enumerate(column):
-            z_nodes = self.mesh.element_nodes(int(e))[:, 2]
-            lo, hi = float(z_nodes.min()), float(z_nodes.max())
-            z_mid[i] = 0.5 * (lo + hi)
-            dz[i] = hi - lo
-        if not np.all(dz > 0.0):
+        # Each element's own height at its middle: the lower and upper faces
+        # are nodes 0-3 and 4-7.
+        z_nodes = self.mesh.nodes[self.mesh.elements[column]][:, :, 2]
+        bottom = z_nodes[:, :4].mean(axis=1)
+        top = z_nodes[:, 4:].mean(axis=1)
+        height = top - bottom
+        if not np.all(height > 0.0):
             return np.zeros(3), np.zeros(3)
+        middle = 0.5 * (bottom + top)
 
-        # sigma_11, sigma_22, tau_12, averaged over each element's Gauss points
-        sigma = self.stress_global[column][:, :, [0, 1, 5]].mean(axis=1)
+        # sigma_11, sigma_22, tau_12 on the lower and upper Gauss levels
+        # (the points alternate, zeta = -/+ 1/sqrt(3)).
+        stress = self.stress_global[column][:, :, [0, 1, 5]]
+        if stress.shape[1] == 8:
+            lower = stress[:, 0::2].mean(axis=1)
+            upper = stress[:, 1::2].mean(axis=1)
+        else:  # pragma: no cover - only 2x2x2 is produced today
+            lower = upper = stress.mean(axis=1)
+        offset = height / (2.0 * np.sqrt(3.0))
 
         # The equidistance test can tie: when the domain centre falls on a
-        # node or an edge, two or four stacks are all "nearest".  Collapse
-        # them by z level, otherwise the sum below counts the thickness
-        # once per tied stack (a clean 2x or 4x on the resultants).
-        levels, inverse = np.unique(
-            np.round(z_mid, 9), return_inverse=True,
-        )
-        n_levels = levels.size
-        counts = np.bincount(inverse, minlength=n_levels).astype(float)
-        sigma_lvl = np.zeros((n_levels, 3))
-        for j in range(3):
-            sigma_lvl[:, j] = (
-                np.bincount(inverse, weights=sigma[:, j], minlength=n_levels)
-                / counts
-            )
-        dz_lvl = np.bincount(inverse, weights=dz, minlength=n_levels) / counts
-
-        # Midpoint rule over each element's own slab: EXACT for the
-        # piecewise-constant field the recovery actually produces.
-        N = (sigma_lvl * dz_lvl[:, None]).sum(axis=0)
-        M = (sigma_lvl * (levels * dz_lvl)[:, None]).sum(axis=0)
+        # node or an edge, two or four stacks are all "nearest".  Each has
+        # the full thickness, so the sums are over all of them and divided
+        # by their number.
+        stacks = column.size / np.unique(self.mesh.ply_ids[column]).size
+        per_ply = max(self.mesh.nz // max(self.laminate.n_plies, 1), 1)
+        stacks /= per_ply
+        centre = float((middle * height).sum() / height.sum())
+        half = 0.5 * height[:, None]
+        N = ((lower + upper) * half).sum(axis=0) / stacks
+        M = (
+            (lower * (middle - offset - centre)[:, None]
+             + upper * (middle + offset - centre)[:, None]) * half
+        ).sum(axis=0) / stacks
         return N, M
 
     # ------------------------------------------------------------------
@@ -536,6 +539,7 @@ class FieldResults:
         self,
         K_global: sparse.csc_matrix,
         constrained_dofs: dict[int, float],
+        applied_force: np.ndarray | None = None,
     ) -> np.ndarray:
         """Compute reaction forces at nodes with constrained DOFs.
 
@@ -545,9 +549,9 @@ class FieldResults:
 
             R = K \\cdot u - F_{ext}
 
-        Since the external force at constrained DOFs is typically zero
-        (displacement BCs), the reaction at those DOFs is simply ``K @ u``
-        restricted to the constrained rows.
+        With displacement BCs only, the external force at the constrained
+        DOFs is zero and the reaction is ``K @ u`` there.  With a thermal
+        load or tractions on those nodes, pass them as *applied_force*.
 
         Results are grouped by node (using the convention ``dof = 3 * node_id + d``
         with ``d in {0, 1, 2}`` for ``Rx, Ry, Rz``).  For a node where only some
@@ -560,6 +564,9 @@ class FieldResults:
             Global stiffness matrix (before BC modification).
         constrained_dofs : dict[int, float]
             Mapping from global DOF index to prescribed displacement value.
+        applied_force : np.ndarray, optional
+            Shape ``(n_dof,)``: the load vector ``F_ext``, thermal part
+            included (``GlobalAssembler.assemble_thermal_force``).
 
         Returns
         -------
@@ -569,6 +576,8 @@ class FieldResults:
         """
         u_flat = self.displacement.ravel()
         R_full = np.asarray(K_global @ u_flat).ravel()  # full residual
+        if applied_force is not None:
+            R_full = R_full - np.asarray(applied_force).ravel()
 
         # Group constrained DOFs by node id (dof = 3 * node + d).
         node_reactions: dict[int, np.ndarray] = {}
@@ -588,48 +597,53 @@ class FieldResults:
         return result
 
     def strain_energy(self) -> float:
-        """Total strain energy of the model.
+        """Elastic strain energy of the model.
 
         .. math::
 
-            U = \\frac{1}{2} \\sum_{\\text{elem}} \\sum_{\\text{gp}}
-                \\boldsymbol{\\sigma}^T \\boldsymbol{\\varepsilon} \\, |J| \\, w
+            U = \\frac{1}{2} \\int \\boldsymbol{\\sigma}^T
+                \\mathbf{S} \\, \\boldsymbol{\\sigma} \\, dV
 
-        For computational efficiency, this approximates the integration
-        weight by dividing the element volume equally among Gauss points.
+        with :math:`\\mathbf{S}` each element's compliance, so the free
+        thermal strain of a cured laminate does not count, and with the
+        elements' own volumes.
 
         Returns
         -------
         float
             Total strain energy (N*mm = mJ).
         """
-        if self.stress_global.size == 0 or self.strain_global.size == 0:
+        n_elem = self.stress_local.shape[0]
+        if self.stress_local.size == 0:
             return 0.0
+        points, weights = gauss_points_hex(2)
+        signs = np.array([
+            [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+            [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+        ], dtype=float)
+        factors = 1.0 + points[:, None, :] * signs[None]    # (gauss, node, 3)
+        gradient = 0.125 * np.stack([
+            signs[:, 0] * factors[..., 1] * factors[..., 2],
+            signs[:, 1] * factors[..., 0] * factors[..., 2],
+            signs[:, 2] * factors[..., 0] * factors[..., 1],
+        ], axis=1)                                          # (gauss, 3, node)
+        corners = self.mesh.nodes[self.mesh.elements]
+        volume = np.abs(np.linalg.det(
+            np.einsum("gan,enb->egab", gradient, corners))) * weights
 
-        n_elem, n_gp, _ = self.stress_global.shape
-
-        # sigma^T * epsilon at each Gauss point
-        # (n_elem, n_gp) via element-wise dot product over the 6 components
-        sigma_eps = np.sum(
-            self.stress_global * self.strain_global, axis=2
-        )  # (n_elem, n_gp)
-
-        # Approximate: distribute element volume equally among Gauss points
-        # For more precise results, the caller should pass Gauss-weighted volumes.
-        # Here we use element volumes computed from mesh geometry.
-        total_energy = 0.0
+        plies = self.laminate.plies
+        by_material: dict[int, tuple[np.ndarray, list[int]]] = {}
         for e in range(n_elem):
-            # Compute element volume from node coordinates using the Hex8Element
-            # volume property would require creating elements.  Instead, estimate
-            # from the 8-node bounding box as a simple approximation.
-            node_coords = self.mesh.element_nodes(e)  # (8, 3)
-            # Simple volume estimate: product of extents (exact for rectangular elements)
-            extents = node_coords.max(axis=0) - node_coords.min(axis=0)
-            vol_approx = float(extents[0] * extents[1] * extents[2])
-            w_gp = vol_approx / n_gp
-            total_energy += float(np.sum(sigma_eps[e]) * w_gp)
-
-        return 0.5 * total_energy
+            material = self.mesh.element_material(
+                e, plies[int(self.mesh.ply_ids[e])].material)
+            by_material.setdefault(
+                id(material), (material.compliance_matrix, []))[1].append(e)
+        return float(sum(
+            0.5 * np.einsum(
+                "egi,ij,egj,eg->", self.stress_local[members], compliance,
+                self.stress_local[members], volume[members])
+            for compliance, members in by_material.values()
+        ))
 
     # ------------------------------------------------------------------
     # Summary

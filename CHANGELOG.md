@@ -47,6 +47,16 @@ version produced a given file.
   amplitude.
 - App — the warning that the elements are too long for the bending of a thin
   part is shown with the FE results.
+- Solver classes — **`LoadState.Mx` and `My` apply that moment.** They were
+  a displacement prescribed on one face: `Mx = 20` gave 22.8 N mm/mm and a
+  stray axial force in one laminate, `My = 20` gave 5.3. They can now be
+  combined with membrane loads. `Mxy`, `Qx` and `Qy`, which were ignored,
+  are refused. Analyses take membrane loads only, as before.
+- `FieldResults.equivalent_resultants` and `strain_energy` — **right on
+  wrinkled meshes.** They used the box around each element, and read up to
+  68 % and 52 % too high in one case. The energy no longer counts free
+  thermal strain, the moment is taken about the middle of the section, and
+  `reaction_forces` takes the applied (thermal) force.
 - Penetration gate — **a gate used in tension or on a laminate that is not
   unidirectional is flagged** (`gate_out_of_scope`), whether it is a preset
   or your own calibration. It is a model of unidirectional compression, and
