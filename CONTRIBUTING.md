@@ -376,9 +376,10 @@ credentials and nothing is uploaded from a laptop.
    they differ. To recover, delete the tag locally and on the remote,
    fix the version, and re-tag.
 
-5. **Watch the release run.** In order: `build` → `version-check` and
-   `wheel-test` (the wheel installed into a clean venv on Python
-   3.10–3.13) → `publish` (PyPI) → `github-release`. If the `pypi`
+5. **Watch the release run.** In order: `build` → `version-check`,
+   `ci-green` (waits for CI and Lint to pass on the tagged commit, so it
+   can take half an hour) and `wheel-test` (the wheel installed into a
+   clean venv on Python 3.10–3.13) → `publish` (PyPI) → `github-release`. If the `pypi`
    environment has required reviewers, `publish` waits for an approval.
 
 6. **Nothing to do for the DOI.** Zenodo archives the GitHub Release and
