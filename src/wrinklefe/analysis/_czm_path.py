@@ -370,10 +370,9 @@ class _CzmPathMixin(_EvaluationMixin):
         linear path would use; we rebuild a *different* mesh here that
         also carries cohesive layers (see
         :meth:`_build_mesh_with_cohesive_interfaces`) and use that for
-        the solve.  The mesh passed in is otherwise unused — it is the
-        sentinel value that the linear-path callers (``_evaluate_failure``,
-        ``_compute_retention_factors``) consume; we overwrite
-        ``results.mesh`` with our enriched mesh below.
+        the solve.  The mesh passed in gives the material zones and the
+        cure stress before any load; ``results.mesh`` becomes the enriched
+        mesh below.
         """
         cfg = self.config
 
@@ -496,7 +495,8 @@ class _CzmPathMixin(_EvaluationMixin):
             laminate=laminate,
         )
         self._evaluate_failure(
-            results, laminate, results.field_results, mesh, linear=False)
+            results, laminate, results.field_results, mesh,
+            bonded_mesh=flat_mesh)
         self._express_at_full_load(results)
 
         # ----- Extract per-Gauss-point CZM state -----

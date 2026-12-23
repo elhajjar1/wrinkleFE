@@ -208,6 +208,15 @@ def _fe_failure_report(
         rows = np.arange(fi.shape[0])
         elem_mode = np.asarray(mode_fields[name])[rows, fi.argmax(axis=-1)]
 
+        # A ply that the cure alone has failed has a factor of 0, also
+        # where the load relieves the element concerned: its worst element
+        # before loading is always a candidate.
+        before_load = None if fixed_stress is None else _elements_failed_at(
+            criterion, stress_local, materials, material_ids, ply_ids,
+            np.zeros(n_plies), np.ones(ply_ids.size, dtype=bool),
+            contexts, fixed_stress,
+        )
+
         ply_fi = np.zeros(n_plies)
         ply_mode = [""] * n_plies
         candidates: list[np.ndarray] = []
@@ -225,6 +234,9 @@ def _fe_failure_report(
                 order[int(np.argmax(modes_in_order == m))]
                 for m in np.unique(modes_in_order)
             ]
+            if before_load is not None:
+                first_of_each_mode.append(
+                    elements[int(np.argmax(before_load[elements]))])
             candidates.append(np.unique(np.concatenate(
                 [order[:_FE_REPORT_CANDIDATES], first_of_each_mode]
             )).astype(int))

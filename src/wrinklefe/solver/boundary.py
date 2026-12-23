@@ -756,29 +756,57 @@ class BoundaryHandler:
     def _moment_bcs(
         mesh: MeshData, face: str, dof: int, moment: float
     ) -> list[BoundaryCondition]:
-        """Nodal forces of a linear traction whose moment about the middle
-        of *face* is *moment* (N mm), and whose resultant is zero.
+        """Nodal forces of a traction linear in ``z`` whose moment about
+        the laminate's middle is *moment* (N mm), spread evenly along
+        *face*, and whose resultant is zero.
 
-        The traction is ``c (z - z0)``, integrated over each face quad
-        with its own shape functions.
+        The lever arm is measured from the middle of the laminate at each
+        station along the face. Measured from the middle of the whole face,
+        it pulled on the crests of a wrinkle and pushed on its troughs.
         """
         quads = mesh.face_elements(face)
+        # Corners in the order low-start, low-end, high-end, high-start:
+        # nodes above each other share their number within a layer.
+        layer, column = np.divmod(quads, (mesh.nx + 1) * (mesh.ny + 1))
+        rows = np.arange(len(quads))[:, None]
+        quads = quads[rows, np.lexsort((column, layer), axis=1)][:, [0, 1, 3, 2]]
+        _columns, station = np.unique(column.min(axis=1), return_inverse=True)
         corners = mesh.nodes[quads]                       # (n, 4, 3)
         g = 1.0 / np.sqrt(3.0)
         points = np.array([[-g, -g], [g, -g], [g, g], [-g, g]])
         signs = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], dtype=float)
         shape = 0.25 * (1.0 + points[:, None, 0] * signs[None, :, 0]) * (
             1.0 + points[:, None, 1] * signs[None, :, 1])  # (gauss, corner)
-        weight = np.repeat(
-            _quad_areas(mesh.nodes, quads)[:, None] / 4.0, 4, axis=1)
+        along = 0.25 * signs[None, :, 0] * (
+            1.0 + points[:, None, 1] * signs[None, :, 1])
+        up = 0.25 * signs[None, :, 1] * (
+            1.0 + points[:, None, 0] * signs[None, :, 0])
+        length = np.linalg.norm(
+            np.einsum("gc,ncd->ngd", along, corners)[..., :2], axis=2)
+        height = np.einsum("gc,nc->ng", up, corners[:, :, 2])
         z = corners[:, :, 2] @ shape.T                    # (n, gauss)
-        lever = z - (z * weight).sum() / weight.sum()
-        second_moment = float((lever**2 * weight).sum())
-        if second_moment <= 0.0:
+
+        # The two Gauss points at each end of a quad's length form a station.
+        end = (points[:, 0] > 0.0).astype(int)
+        where = 2 * station.reshape(-1)[:, None] + end[None, :]
+        n_stations = int(where.max()) + 1
+
+        def through(values: np.ndarray) -> np.ndarray:
+            """Integral through the thickness, back at every Gauss point."""
+            total = np.zeros(n_stations)
+            np.add.at(total, where, values * height)
+            return np.asarray(total[where])
+
+        thickness = through(np.ones_like(z))
+        if not np.all(thickness > 0.0):
             raise ValueError(
                 f"Cannot apply a moment to {face}: the face has no thickness."
             )
-        nodal = ((moment / second_moment) * lever * weight) @ shape  # (n, 4)
+        lever = z - through(z) / thickness
+        edge = float((length * height / thickness).sum())
+        nodal = (
+            (moment / edge) * lever / through(lever**2) * length * height
+        ) @ shape                                         # (n, 4)
         forces = np.zeros(mesh.n_nodes)
         np.add.at(forces, quads.ravel(), nodal.ravel())
         return [

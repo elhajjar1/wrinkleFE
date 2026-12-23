@@ -23,7 +23,13 @@ version produced a given file.
 - Load factors with a cure stress (`delta_T`) — **the cure stress is held
   fixed** while the load is scaled, in the laminate report and both FE
   reports. They scaled it with the load, although it is there before the
-  load is applied. A ply that the cure alone has failed has a factor of 0.
+  load is applied. A ply that the cure alone has failed has a factor of 0,
+  and if that is the flat laminate, the strength retention is flagged as
+  undefined.
+- Resin pockets and `enable_vf_gradient` — **an element keeps the strength
+  its ply has in the laminate, less its share of pocket resin.** Since
+  1.6.0 any element with a trace of resin, or with a material adjusted for
+  its fibre volume, was treated as a ply that nothing constrains.
 - Cohesive zones — **the reported dissipated energy is the area under the
   traction law.** It was `GIc x area x damage`, up to hundreds of times too
   high at first damage, and used the mode-I toughness in shear.
@@ -44,7 +50,8 @@ version produced a given file.
   envelope that fades with the scan.
 - Fitting a measured wrinkle — **a wrinkle that dips can be fitted.** It is
   fitted mirrored and marked `downward`; the fit was poor and gave half the
-  amplitude.
+  amplitude. Handing such a fit to an analysis warns that the ply order has
+  to be reversed.
 - App — the warning that the elements are too long for the bending of a thin
   part is shown with the FE results.
 - Solver classes — **`LoadState.Mx` and `My` apply that moment.** They were
@@ -74,6 +81,8 @@ version produced a given file.
   every run with a `load_state`.
 - First-ply load factors and FE strength retention change for runs with a
   `delta_T`. Runs without one are unchanged.
+- FE strengths change for runs with a resin pocket or `enable_vf_gradient`
+  on laminates that are not unidirectional.
 - Crack-band strengths change (library users only). The fracture energy
   fitted to the Li (2025) coupons is 20 N/mm (3 before, fitted to the old
   behaviour); the fit is loose.

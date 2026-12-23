@@ -97,6 +97,15 @@ PLY_POSITIONS = ("embedded", "outer", "unidirectional")
 #: a pocket: its strengths are used as given.
 UNCONSTRAINED = {"ply_position": "unidirectional"}
 
+
+def with_resin(context: dict, fraction: float) -> dict:
+    """*context* of a ply for an element in which this *fraction* is pocket
+    resin: its in-situ strengthening fades with the ply it belongs to."""
+    if fraction <= 0.0:
+        return context
+    return {**context, "resin_fraction": float(fraction)}
+
+
 #: Misalignment beyond which the kink band is taken to have formed (the
 #: index is then ``1 / reserve factor``; see the module docstring). The
 #: LaRC03 closed form is a small-angle expression; past 45 degrees its
@@ -215,6 +224,7 @@ class LaRC05Criterion(FailureCriterion):
         material: OrthotropicMaterial,
         ply_thickness: float | None = None,
         ply_position: str | None = None,
+        resin_fraction: float = 0.0,
     ) -> tuple[float, float]:
         """In-situ transverse tensile and in-plane shear strengths (MPa).
 
@@ -244,6 +254,10 @@ class LaRC05Criterion(FailureCriterion):
         ply_thickness, ply_position : optional
             Override the instance attributes for one evaluation, without
             changing them (see #192).
+        resin_fraction : float
+            Share of pocket resin in the point's material. The strengths
+            go linearly from the in-situ ones at 0 to the material's own
+            at 1.
         """
         t = self.ply_thickness if ply_thickness is None else ply_thickness
         position = self.ply_position if ply_position is None else ply_position
@@ -281,7 +295,11 @@ class LaRC05Criterion(FailureCriterion):
             phi = max(
                 phi, (48.0 if embedded else 24.0) * material.GIIc / (np.pi * t)
             )
-        return float(Yt_is), shear(phi)
+        in_ply = 1.0 - resin_fraction
+        return (
+            float(Yt + in_ply * (Yt_is - Yt)),
+            float(S12 + in_ply * (shear(phi) - S12)),
+        ) if resin_fraction else (float(Yt_is), shear(phi))
 
     # ------------------------------------------------------------------
     # Fibre tension
@@ -307,6 +325,7 @@ class LaRC05Criterion(FailureCriterion):
         material: OrthotropicMaterial,
         ply_thickness: float | None = None,
         ply_position: str | None = None,
+        resin_fraction: float = 0.0,
     ) -> float | None:
         """The intrinsic fibre misalignment ``φ_C`` (radians), or ``None``.
 
@@ -318,7 +337,7 @@ class LaRC05Criterion(FailureCriterion):
         exact.
         """
         _, S12_is = self._in_situ_strengths(
-            material, ply_thickness, ply_position
+            material, ply_thickness, ply_position, resin_fraction
         )
         phi_c = self._phi_c_array(material, np.array([S12_is]))
         return None if np.isnan(phi_c[0]) else float(phi_c[0])
@@ -767,6 +786,8 @@ class LaRC05Criterion(FailureCriterion):
               path does not pass it.
             - ``'ply_thickness'`` (float) and ``'ply_position'`` (str):
               override the instance attributes.
+            - ``'resin_fraction'`` (float): share of pocket resin
+              (:func:`with_resin`); default 0.
 
         Returns
         -------
@@ -782,8 +803,10 @@ class LaRC05Criterion(FailureCriterion):
         phi_0 = context.get("misalignment_angle", 0.0)
         t_eff = context.get("ply_thickness")
         position = context.get("ply_position")
+        resin = context.get("resin_fraction", 0.0)
 
-        Yt_is, S12_is = self._in_situ_strengths(material, t_eff, position)
+        Yt_is, S12_is = self._in_situ_strengths(
+            material, t_eff, position, resin)
 
         # --- Fibre failure ---
         if s1 >= 0:
@@ -841,7 +864,8 @@ class LaRC05Criterion(FailureCriterion):
             # Caller-supplied extra imperfection, and the intrinsic,
             # Xc-calibrated misalignment (None if it has no real value).
             "phi_0": phi_0,
-            "phi_C": self.intrinsic_misalignment(material, t_eff, position),
+            "phi_C": self.intrinsic_misalignment(
+                material, t_eff, position, resin),
         }
 
         return FailureResult(
@@ -881,7 +905,8 @@ class LaRC05Criterion(FailureCriterion):
             by all N points.
         contexts : list of dict, optional
             Per-point context dicts (``misalignment_angle``,
-            ``ply_thickness``, ``ply_position``), same length as
+            ``ply_thickness``, ``ply_position``, ``resin_fraction``), same
+            length as
             *stress_field*.
 
         Returns
@@ -941,14 +966,18 @@ class LaRC05Criterion(FailureCriterion):
             ctx = (contexts[0] if contexts else None) or {}
             phi_0[:] = ctx.get("misalignment_angle", 0.0)
             Yt_is[:], S12_is[:] = self._in_situ_strengths(
-                material, ctx.get("ply_thickness"), ctx.get("ply_position")
+                material, ctx.get("ply_thickness"), ctx.get("ply_position"),
+                ctx.get("resin_fraction", 0.0),
             )
         else:
             known: dict[tuple, tuple[float, float]] = {}
             for i, point in enumerate(contexts):
                 ctx = point or {}
                 phi_0[i] = ctx.get("misalignment_angle", 0.0)
-                key = (ctx.get("ply_thickness"), ctx.get("ply_position"))
+                key = (
+                    ctx.get("ply_thickness"), ctx.get("ply_position"),
+                    ctx.get("resin_fraction", 0.0),
+                )
                 if key not in known:
                     known[key] = self._in_situ_strengths(material, *key)
                 Yt_is[i], S12_is[i] = known[key]
