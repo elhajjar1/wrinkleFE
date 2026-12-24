@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import reprlib
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
@@ -75,6 +76,13 @@ _REQUIRED_MATERIAL_KEYS = (
 )
 
 
+def _brief(value: Any) -> str:
+    """*value* for an error message, cut to a readable length."""
+    shown = reprlib.Repr()
+    shown.maxlevel, shown.maxstring, shown.maxother = 2, 80, 80
+    return shown.repr(value)
+
+
 def _material_from_jsonable(
     value: dict | None, *, field: str
 ) -> OrthotropicMaterial | None:
@@ -88,7 +96,7 @@ def _material_from_jsonable(
     ):
         raise ValueError(
             f"AnalysisConfig.from_dict: {field} must be null, "
-            f"{{'preset': name}}, or {{'custom': {{...}}}}, got {value!r}"
+            f"{{'preset': name}}, or {{'custom': {{...}}}}, got {_brief(value)}"
         )
     if "preset" in value:
         try:
@@ -96,13 +104,13 @@ def _material_from_jsonable(
         except KeyError as exc:
             raise ValueError(
                 f"AnalysisConfig.from_dict: {field} references unknown "
-                f"material preset {value['preset']!r}"
+                f"material preset {_brief(value['preset'])}"
             ) from exc
     custom = value["custom"]
     if not isinstance(custom, dict):
         raise ValueError(
             f"AnalysisConfig.from_dict: {field} 'custom' must be an object "
-            f"of material properties, got {custom!r}"
+            f"of material properties, got {_brief(custom)}"
         )
     # The dataclass defaults are the IM7/8552 card, so a misspelt or
     # missing property would silently take that material's value ("XC" for
@@ -153,13 +161,13 @@ def _gate_from_jsonable(value: dict | None) -> GateParameters | None:
     if not isinstance(value, dict) or set(value) != {"preset"}:
         raise ValueError(
             "AnalysisConfig.from_dict: penetration_gate must be null or "
-            f"{{'preset': name}}, got {value!r}"
+            f"{{'preset': name}}, got {_brief(value)}"
         )
     name = value["preset"]
     if name not in GATE_PRESETS:
         raise ValueError(
             f"AnalysisConfig.from_dict: unknown penetration_gate preset "
-            f"{name!r}; available {sorted(GATE_PRESETS)}"
+            f"{_brief(name)}; available {sorted(GATE_PRESETS)}"
         )
     return GATE_PRESETS[name]
 
@@ -1028,7 +1036,7 @@ class AnalysisConfig:
         if version != CONFIG_VERSION:
             raise ValueError(
                 f"AnalysisConfig.from_dict: unsupported config_version "
-                f"{version!r} (expected {CONFIG_VERSION})"
+                f"{_brief(version)} (expected {CONFIG_VERSION})"
             )
         valid = {f.name for f in fields(cls)}
         unknown = set(payload) - valid

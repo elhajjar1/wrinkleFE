@@ -218,3 +218,26 @@ class TestPicklability:
         np.testing.assert_array_equal(
             back.field_results.displacement, res.field_results.displacement
         )
+
+
+@pytest.fixture(scope="module")
+def _an_app_was_run():
+    """What an app test leaves behind, from before the test proper."""
+    testing = pytest.importorskip("streamlit.testing.v1")
+
+    def page() -> None:
+        import streamlit as st
+
+        st.write("done")
+
+    testing.AppTest.from_function(page).run()
+
+
+def test_worker_processes_do_not_run_a_leftover_app(_an_app_was_run):
+    """macOS starts workers by running the main module again (``spawn``)."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=context) as pool:
+        assert pool.submit(abs, -3).result(timeout=120) == 3

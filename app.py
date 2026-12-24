@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import math
+import os
 import re
 import sys
 import tempfile
@@ -67,6 +68,7 @@ from wrinklefe.core.wrinkle import GaussianSinusoidal  # noqa: E402
 from wrinklefe.goalseek import (  # noqa: E402
     DEFAULT_SCAN_POINTS,
     CriticalValueResult,
+    _fe_forcing_features,
     find_critical_value,
 )
 from wrinklefe.io.export import (  # noqa: E402
@@ -563,18 +565,37 @@ def _seed_state_from_config(
     )
 
 
+#: Largest config file the app reads. A saved config is about 2 KB, and one
+#: with the longest layup the app accepts about 10 KB.
+MAX_CONFIG_BYTES = 64 * 1024
+
+
 def _parse_uploaded_config(name: str, data: bytes | str) -> AnalysisConfig:
     """Parse uploaded config bytes into an :class:`AnalysisConfig`.
 
     Dispatches on the filename suffix (``.yaml`` / ``.yml`` -> YAML, else
     JSON) and validates through :meth:`AnalysisConfig.from_dict`, so an
     unknown key or a version mismatch raises a :class:`ValueError` the caller
-    surfaces via ``st.error``.
+    surfaces via ``st.error``.  A file over :data:`MAX_CONFIG_BYTES`, or a
+    YAML one that repeats a value by reference (``*name``), is refused.
     """
+    if len(data) > MAX_CONFIG_BYTES:
+        raise ValueError(
+            f"The file is {len(data) / 1024:.0f} KB. A saved config is a few "
+            f"KB; the app reads at most {MAX_CONFIG_BYTES // 1024} KB."
+        )
     text = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else data
     if Path(name).suffix.lower() in (".yaml", ".yml"):
         import yaml  # type: ignore[import-untyped]
 
+        if any(
+            isinstance(event, yaml.AliasEvent)
+            for event in yaml.parse(text, Loader=yaml.SafeLoader)
+        ):
+            raise ValueError(
+                "The file repeats a value by reference (a YAML alias such as "
+                "*name). Write the value out instead."
+            )
         raw = yaml.safe_load(text)
     else:
         raw = json.loads(text)
@@ -2003,6 +2024,15 @@ def _render_sidebar() -> SidebarInputs:
                     if not analytical_only
                     else None
                 )
+                if not analytical_only:
+                    try:
+                        _n_plies_mesh = len(parse_layup(layup_str))
+                    except ValueError:
+                        _n_plies_mesh = 0  # reported when the run is asked for
+                    _too_large = _mesh_size_problem(
+                        _n_plies_mesh, int(nx), int(ny), int(nz_per_ply))
+                    if _too_large is not None:
+                        st.error(_too_large)
                 if mesh_diag is not None:
                     if mesh_diag.will_invert:
                         st.error(
@@ -2710,6 +2740,48 @@ def _run_cache_put(cfg_payload: tuple, result: dict) -> None:
         cache.pop(next(iter(cache)))
 
 
+#: Largest FE model the app solves, in degrees of freedom. Memory grows
+#: with it: about 0.9 GB at this size, on a host that gives the whole app
+#: 2.7 GB. The default mesh of a 24-ply laminate has 13,875.
+MAX_FE_DOF = 30_000
+
+#: Overrides :data:`MAX_FE_DOF`, for someone running the app on their own
+#: machine.
+_MAX_FE_DOF_ENV = "WRINKLEFE_APP_MAX_DOF"
+
+
+def _max_fe_dof() -> int:
+    """The model-size limit in force."""
+    try:
+        return int(os.environ[_MAX_FE_DOF_ENV])
+    except (KeyError, ValueError):
+        return MAX_FE_DOF
+
+
+def _mesh_size_problem(
+    n_plies: int, nx: int, ny: int, nz_per_ply: int
+) -> str | None:
+    """Why the app will not solve this mesh, or ``None``."""
+    dof = 3 * (nx + 1) * (ny + 1) * (n_plies * nz_per_ply + 1)
+    limit = _max_fe_dof()
+    if dof <= limit:
+        return None
+    return (
+        f"This FE model has {dof:,} degrees of freedom ({n_plies} plies, "
+        f"mesh {nx} x {ny} x {nz_per_ply} per ply). The app solves at most "
+        f"{limit:,}: reduce nx, ny or the divisions per ply, tick Analytical "
+        "only, or use the Python package or the command line."
+    )
+
+
+def _refuse_oversized_mesh(cfg: AnalysisConfig) -> None:
+    """Raise ``ValueError`` before a solve the host has no memory for."""
+    problem = _mesh_size_problem(
+        len(cfg.angles or ()), cfg.nx, cfg.ny, cfg.nz_per_ply)
+    if problem is not None:
+        raise ValueError(problem)
+
+
 def _run_analysis(
     cfg_payload: tuple,
     progress_callback: Callable[[str, float], None] | None = None,
@@ -2726,6 +2798,8 @@ def _run_analysis(
     """
     cfg_dict = dict(cfg_payload)
     cfg = _config_from_payload(cfg_payload)
+    if not cfg_dict["analytical_only"]:
+        _refuse_oversized_mesh(cfg)
     result = WrinkleAnalysis(cfg).run(
         analytical_only=cfg_dict["analytical_only"],
         progress_callback=progress_callback,
@@ -4471,6 +4545,16 @@ def _midsurface_profile_figure(
     return fig
 
 
+#: Thickest laminate the preview draws ply by ply. It is redrawn on every
+#: change in the sidebar, and 1000 plies take about ten seconds.
+MAX_PREVIEW_PLIES = 200
+
+_PREVIEW_TOO_THICK = (
+    f"Not drawn for more than {MAX_PREVIEW_PLIES} plies. The analysis is not "
+    "affected."
+)
+
+
 def _render_preview(
     *,
     profile: GaussianSinusoidal,
@@ -4522,6 +4606,8 @@ def _render_preview(
         else:
             if len(_tt_angles) < 1:
                 st.info("Enter a layup to render the cross-section.")
+            elif len(_tt_angles) > MAX_PREVIEW_PLIES:
+                st.info(_PREVIEW_TOO_THICK)
             else:
                 fig_tt = _through_thickness_cross_section(
                     morphology=morphology,
@@ -4587,11 +4673,14 @@ def _render_preview(
             except Exception as e:
                 st.warning(f"Could not parse layup: {e}")
             else:
-                st.pyplot(_layup_stack_figure(_angles), clear_figure=True)
-                st.caption(
-                    f"{len(_angles)} plies · colours hue-mapped on ply angle "
-                    "modulo 180°."
-                )
+                if len(_angles) > MAX_PREVIEW_PLIES:
+                    st.info(_PREVIEW_TOO_THICK)
+                else:
+                    st.pyplot(_layup_stack_figure(_angles), clear_figure=True)
+                    st.caption(
+                        f"{len(_angles)} plies · colours hue-mapped on ply "
+                        "angle modulo 180°."
+                    )
 
         st.subheader("Wrinkle mid-surface profile")
         st.pyplot(_midsurface_profile_figure(profile, width), clear_figure=True)
@@ -5606,8 +5695,11 @@ def _handle_goal_seek(inputs: SidebarInputs) -> None:
             "on the safe side of the root."
         )
         try:
+            _gs_cfg = _config_from_payload(_gs_payload)
+            if _fe_forcing_features(_gs_cfg):
+                _refuse_oversized_mesh(_gs_cfg)
             _gs_result = find_critical_value(
-                _config_from_payload(_gs_payload),
+                _gs_cfg,
                 parameter=str(inputs.gs_parameter),
                 target_knockdown=(
                     None if inputs.gs_strength_mode else float(inputs.gs_target)

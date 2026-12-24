@@ -89,6 +89,7 @@ from wrinklefe.analysis._config import (  # noqa: F401
     _UNUSED_WITH_WRINKLES,
     CONFIG_VERSION,
     AnalysisConfig,
+    _brief,
     _gate_from_jsonable,
     _gate_to_jsonable,
     _material_from_jsonable,

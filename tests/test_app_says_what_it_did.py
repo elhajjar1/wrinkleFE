@@ -236,6 +236,9 @@ class _Tab:
     def append_row(self, row, value_input_option=None):
         self.rows.append(list(row))
 
+    def row_values(self, number):
+        return self.rows[number - 1] if len(self.rows) >= number else []
+
 
 class _Book:
     def __init__(self):
@@ -255,7 +258,7 @@ class _Book:
 def test_an_email_is_not_linked_to_the_analyses(monkeypatch):
     book = _Book()
     monkeypatch.setattr(usage_tracking, "_worksheet", lambda: book.tabs[0])
-    usage_tracking.log_event("signup")
+    usage_tracking.log_event("signup", anonymous=True)
     usage_tracking.log_email("  someone@example.com ")
     usage_tracking.log_email("other@example.com")
     usage_tracking.log_email("   ")
@@ -263,12 +266,29 @@ def test_an_email_is_not_linked_to_the_analyses(monkeypatch):
 
     usage, emails = book.tabs
     assert "example.com" not in json.dumps(usage.rows)
-    session = usage.rows[0][3]
-    assert session and session not in json.dumps(emails.rows)
-    assert [row[1] for row in emails.rows] == [
-        "email", "someone@example.com", "other@example.com"]
-    # The date only: a time of day would match the signup row's.
-    assert all(len(row[0]) == 10 for row in emails.rows[1:])
+    signup, run = usage.rows
+    assert run[3] and run[3] not in json.dumps(emails.rows)
+    # Written on the same click as the email, so it must not lead to the runs.
+    assert signup[3] == ""
+    # Nothing beside the address: a date alone matches it on a quiet day.
+    assert emails.rows == [
+        ["email"], ["someone@example.com"], ["other@example.com"]]
+
+
+def test_an_email_tab_with_a_date_column_gets_no_more_dates(monkeypatch):
+    book = _Book()
+    old = book.add_worksheet("emails", 100, 2)
+    old.rows = [["date_utc", "email"], ["2026-12-01", "old@example.com"]]
+    monkeypatch.setattr(usage_tracking, "_worksheet", lambda: book.tabs[0])
+    usage_tracking.log_email("new@example.com")
+    assert old.rows[-1] == ["", "new@example.com"]
+
+
+def test_the_gate_signs_up_without_the_session():
+    import inspect
+
+    source = inspect.getsource(usage_tracking.render_gate)
+    assert 'log_event("signup", anonymous=True)' in source
 
 
 @pytest.mark.parametrize("nx, warns", [(12, True), (124, False)])
