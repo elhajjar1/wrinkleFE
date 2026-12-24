@@ -1,6 +1,7 @@
 """Shared pytest fixtures for WrinkleFE Phase 1 core module tests."""
 
 import os
+import sys
 
 import pytest
 
@@ -14,6 +15,23 @@ from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.morphology import WrinkleConfiguration
 from wrinklefe.core.wrinkle import GaussianSinusoidal
+
+_MAIN_MODULE = sys.modules["__main__"]
+
+
+@pytest.fixture(autouse=True)
+def _restore_main_module():
+    """Undo what ``AppTest`` does to ``__main__``.
+
+    Running a script leaves it registered as the main module. Where worker
+    processes are spawned (macOS), each one starts by running the main
+    module again, so a parallel sweep later in the same pytest process
+    crashed on a script written for one app test. Restored before the test
+    as well, for apps started by a module- or session-wide fixture.
+    """
+    sys.modules["__main__"] = _MAIN_MODULE
+    yield
+    sys.modules["__main__"] = _MAIN_MODULE
 
 
 @pytest.fixture
