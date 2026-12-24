@@ -23,6 +23,22 @@ version produced a given file.
   changes.
 - The NCR summary cited the progressive-damage strength as "crack-band". An
   analysis uses ply discount.
+- App — **an FE model above 30,000 degrees of freedom is refused**, with the
+  size and what to reduce, before it is meshed. The default mesh of a 24-ply
+  laminate has 13,875. The Python package and the command line have no
+  limit, and `WRINKLEFE_APP_MAX_DOF` raises it for your own copy of the app.
+- App — config files are read up to 64 KB, and the preview is not drawn for
+  more than 200 plies.
+
+### Fixed
+- Loading a configuration with a wrong value for a material or a gate quotes
+  a short form of the value, not all of it.
+
+### Privacy
+- An email left at the app's entry screen is stored without a date, and the
+  `signup` row of the usage log no longer carries the session id. On a day
+  with few sign-ups the two could be matched. The deployment guide says how
+  to clear the dates from an existing sheet.
 
 ## [1.7.0] - 2026-12-23
 

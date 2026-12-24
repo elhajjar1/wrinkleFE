@@ -1,0 +1,6 @@
+# Settings of the public app (Streamlit reads this file at the repository root).
+
+[server]
+# MB. The app's only upload is a config file of a few KB; Streamlit's own
+# default is 200. app.py applies a tighter limit after the upload.
+maxUploadSize = 1

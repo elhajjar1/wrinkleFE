@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Every job only reads the repository.
+permissions:
+  contents: read
+
 concurrency:
   # A newer push replaces a pull request's run. Every commit on main has a
   # group of its own, so its run always finishes: a release waits for the
@@ -197,7 +201,7 @@ jobs:
         run: pytest --tb=short -q -m "not benchmark" -n auto --dist worksteal --durations=15 --cov=wrinklefe --cov-report=xml --cov-report=term
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
         with:
           files: ./coverage.xml
           fail_ci_if_error: false

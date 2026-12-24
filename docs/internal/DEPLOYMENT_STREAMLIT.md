@@ -95,9 +95,13 @@ Apps with no traffic for 12 hours go to sleep until a visitor wakes them.
 
 Implications for WrinkleFE:
 - The default sidebar runs analytical-only. Expert mode turns the full FE
-  solve on, with the mesh capped by the widget ranges (`nx` ≤ 64, `ny` ≤ 32,
-  `nz_per_ply` ≤ 4); dense meshes can still run out of memory, so lower those
-  caps in `app.py` if that happens.
+  solve on. The app refuses a model above `MAX_FE_DOF` in `app.py` (30,000
+  degrees of freedom, about 0.9 GB while it solves). The limit is per solve:
+  several visitors solving large models at once can still use up the memory,
+  so lower it if that happens. On your own machine, raise it with the
+  environment variable `WRINKLEFE_APP_MAX_DOF`.
+- Uploads are limited to 1 MB by `.streamlit/config.toml`, and the app reads
+  config files of at most 64 KB.
 - Don't write user-supplied data anywhere except `tempfile`-scoped paths;
   the filesystem resets on every reboot.
 
@@ -159,12 +163,19 @@ The sheet gets one row per event with columns
 
 The `email` column is always blank; it is kept so that sheets made before
 1.5.1 still line up. An email, when given, goes to a second tab named
-`emails` (`date_utc, email`), which the app creates. It carries no session id
-and no time of day, so an address cannot be matched to a visitor's analyses.
+`emails` (one column), which the app creates. The address is stored alone, and
+the `signup` row written on the same click has no `session_id`, so the sheet
+does not connect an address to a visitor's analyses. (The spreadsheet's own
+version history records when each cell changed. Only people with edit access
+to the sheet can see it; keep that to those who need it.)
 
 **Sheets made before 1.5.1:** their `signup` rows hold the email and the
 session id together. To make the old log anonymous too, move the addresses
 to the `emails` tab and clear the `email` column.
+
+**Sheets made by 1.5.1 to 1.7:** the `emails` tab has a `date_utc` column. Clear
+its cells below the heading, and clear `session_id` on the old `signup` rows.
+New addresses go into the same tab without a date.
 
 `session_id` is a random per-session token (no identity, no IP) so you can
 tell repeat runs from distinct visits. Logging is **fail-soft**: a missing
