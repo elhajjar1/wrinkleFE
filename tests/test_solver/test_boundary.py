@@ -107,10 +107,11 @@ def _face_force(mesh, bcs, face, dof):
     The membrane load set is self-equilibrated, so the *net* force over the
     whole body is zero by construction; the per-face total is the quantity
     that has to equal the CLT resultant times the loaded edge length.
+    Summed over the nodes of the face, so *dof* must be a direction in
+    which the neighbouring faces are not loaded.
     """
-    sel = [b for b in bcs
-           if b.bc_type == "pressure" and b.face == face and b.dofs == [dof]]
-    return BoundaryHandler(mesh).get_force_dofs(sel)[dof::3].sum()
+    forces = BoundaryHandler(mesh).get_force_dofs(bcs)[dof::3]
+    return forces[mesh.nodes_on_face(face)].sum()
 
 
 def _anchor_dofs(bcs):

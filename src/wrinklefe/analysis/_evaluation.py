@@ -86,7 +86,9 @@ class _EvaluationMixin(_MeshZonesMixin):
         results.fe_failure_report = _fe_failure_report(
             evaluator, field_results.stress_local, materials, eval_ply_ids,
             mesh.ply_ids, laminate.n_plies, fi_fields, mode_fields,
-            contexts, mesh.gauge_elements(),
+            contexts,
+            mesh.gauge_elements(
+                side_edges=self.config.load_state is not None),
             self._residual_stress(bonded_mesh or mesh, laminate),
         )
 
@@ -405,7 +407,7 @@ class _EvaluationMixin(_MeshZonesMixin):
             evaluator, flat_field.stress_local, materials, flat_mesh.ply_ids,
             flat_mesh.ply_ids, laminate.n_plies,
             flat_fi_fields, flat_mode_fields, laminate.in_situ_contexts(),
-            flat_mesh.gauge_elements(),
+            flat_mesh.gauge_elements(side_edges=cfg.load_state is not None),
             self._residual_stress(flat_mesh, laminate),
         )
 
@@ -426,7 +428,8 @@ class _EvaluationMixin(_MeshZonesMixin):
 
         for crit_name in results.failure_indices:
             # Pristine max FI at the applied load, reported as the baseline
-            fi_p = flat_fi_fields[crit_name][flat_mesh.gauge_elements()]
+            fi_p = flat_fi_fields[crit_name][flat_mesh.gauge_elements(
+                side_edges=cfg.load_state is not None)]
             fi_p_mean = fi_p.mean(axis=-1)  # avg over Gauss pts
             finite_p = fi_p_mean[np.isfinite(fi_p_mean)]
             baseline[crit_name] = (
