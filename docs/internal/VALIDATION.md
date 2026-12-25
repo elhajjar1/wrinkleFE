@@ -750,12 +750,14 @@ factor of two; corrected 2026-09-29.
 |---|---|---|---|
 | F — Li (2025) | S-glass/epoxy | 3.9 % | 7.1 % |
 | G — Hsiao & Daniel (1996) | carbon/epoxy | 1.2 % | 5.7 % |
-| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.5 % |
+| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.4 % |
 
 The FE column read 6.9 %, 5.1 % and 10.3 % until December 2026: the
 table and `fig_modulus_validation.png` had not been regenerated since
 August, while the README already quoted 7.2 % and 5.7 %. The mesh
-correction of version 1.6 moved Dataset F from 7.2 % to 7.1 %.
+correction of version 1.6 moved Dataset F from 7.2 % to 7.1 %, and the
+full crest amplitude in laminates with an odd number of plies (issue #594)
+Dataset E from 10.5 % to 10.4 %.
 `tests/test_validation/test_modulus_figure.py` now keeps this table and
 the README equal to what the driver produces.
 

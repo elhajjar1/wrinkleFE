@@ -56,8 +56,9 @@ version produced a given file.
   or `wrinkle_z_position` off a ply boundary) reached only part of its
   amplitude in the FE mesh with one element per ply: 75 % in 5 plies, 83 % in
   7. The ply that holds the centre now has all of it, whatever the elements
-  per ply. Even ply counts with the wrinkle at the middle are unchanged
-  (#594).
+  per ply. Even ply counts with the wrinkle at the middle are unchanged.
+  **Published figure:** the mean FE stiffness error of Dataset E (Li 2024)
+  goes from 10.5 % to 10.4 % (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 

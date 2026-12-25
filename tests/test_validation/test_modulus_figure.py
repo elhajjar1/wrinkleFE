@@ -164,5 +164,5 @@ class TestQuotedNumbers:
         them."""
         assert {ds: (n, round(an, 1), round(fe, 1))
                 for ds, (n, an, fe) in maes.items()} == {
-            "F": (6, 3.9, 7.1), "E": (9, 7.7, 10.5), "G": (2, 1.2, 5.7),
+            "F": (6, 3.9, 7.1), "E": (9, 7.7, 10.4), "G": (2, 1.2, 5.7),
         }
