@@ -31,6 +31,12 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- `morphology="uniform"` with a `wrinkles` list was analysed as wrinkles that
+  fade to flat surfaces, a milder defect: on an 8-ply laminate the closed form
+  gave 0.70 and the FE 0.87, where the same wave entered with `amplitude`,
+  `wavelength` and `width` gives 0.55 and 0.73. Each wave of the list now
+  runs through the whole thickness. No published case uses the combination
+  (#592).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 

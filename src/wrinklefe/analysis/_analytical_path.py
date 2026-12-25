@@ -163,7 +163,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # Per-wrinkle slope along x and per-(ply, wrinkle) decay.
         slope_field = np.empty((n_w, _N_PROFILE_PTS), dtype=float)
         ply_decays = np.empty((n_plies, n_w, _N_PROFILE_PTS), dtype=float)
-        use_decay = graded or cfg.wrinkles is not None
+        use_decay = graded or (
+            cfg.wrinkles is not None
+            and cfg.morphology.lower().strip() != "uniform"
+        )
         for w, (amp, lam, wid, z_center, ds, dx_shift) in enumerate(specs):
             dxw = x - dx_shift
             gauss_env = np.exp(-(dxw ** 2) / (wid ** 2))

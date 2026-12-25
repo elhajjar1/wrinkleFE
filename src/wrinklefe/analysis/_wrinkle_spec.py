@@ -30,6 +30,8 @@ class WrinkleSpec:
     ply_interface : int
         Ply interface index passed to :class:`WrinklePlacement`. For a
         laminate with *N* plies valid indices are 0 through N-2 inclusive.
+        Under ``morphology="uniform"`` the wave has the same amplitude in
+        every ply, whatever its interface.
     phase_offset : float, optional
         Phase offset phi [rad] relative to the reference wrinkle.
         Default 0.0.
