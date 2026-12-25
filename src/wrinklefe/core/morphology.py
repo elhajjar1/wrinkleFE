@@ -1056,14 +1056,22 @@ class WrinkleConfiguration:
             # toward the near surface, gradually toward the far one.  At
             # 0.5 this reduces to the symmetric ``1 - |p - p_mid|/p_mid``.
             p_c = float(self.wrinkle_z_position) * (n_plies - 1)
+            # A centre inside a ply gives the whole ply the full amplitude.
+            # The mesh has nodes on the ply boundaries, so a peak in the
+            # middle of a ply reached 75 % of its amplitude in 5 plies with
+            # one element per ply, and all of it with two (issue #594).
+            low = high = p_c
+            if abs(p_c + 0.5 - round(p_c + 0.5)) > 1e-9:
+                low = max(math.floor(p_c + 0.5) - 0.5, 0.0)
+                high = min(math.floor(p_c + 0.5) + 0.5, n_plies - 1.0)
             pf = p.astype(np.float64)
-            below = p_c if p_c > 0 else 1.0          # distance to bottom
-            above = (n_plies - 1 - p_c) or 1.0       # distance to top
-            raw = np.where(
-                pf <= p_c,
-                1.0 - (p_c - pf) / below,
-                1.0 - (pf - p_c) / above,
-            )
+            below = low if low > 0 else 1.0          # distance to bottom
+            above = (n_plies - 1 - high) or 1.0      # distance to top
+            raw = np.minimum(np.where(
+                pf <= low,
+                1.0 - (low - pf) / below,
+                1.0 - (pf - high) / above,
+            ), 1.0)
             decay = self.decay_floor + (1.0 - self.decay_floor) * raw
             return np.asarray(np.maximum(0.0, decay))
 
