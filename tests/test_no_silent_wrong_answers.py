@@ -350,3 +350,37 @@ def test_an_unconverged_iterative_solve_is_an_error():
 def test_the_laminate_helper_is_unaffected(im7):
     """Laminate theory and FE take any angle; only the closed form refuses."""
     assert Laminate.from_angles([30.0, -30.0], im7, 0.183).Ex > 0
+
+
+def test_a_listed_whole_thickness_wave_is_one():
+    """``uniform`` with a list was meshed and scored as an embedded wrinkle
+    under flat surfaces: 0.70 for a wave of 0.55."""
+    base = dict(angles=[0, 45, -45, 90, 90, -45, 45, 0], amplitude=0.2,
+                morphology="uniform", domain_length=48.0, nx=24, ny=2)
+    listed = [WrinkleSpec(amplitude=0.2, wavelength=16.0, width=12.0,
+                          ply_interface=3)]
+    alone = WrinkleAnalysis(AnalysisConfig(**base)).run()
+    in_list = WrinkleAnalysis(AnalysisConfig(**base, wrinkles=listed)).run()
+    assert in_list.whole_thickness_wave and alone.whole_thickness_wave
+    np.testing.assert_allclose(
+        in_list.mesh.nodes, alone.mesh.nodes, rtol=0, atol=1e-12)
+    for name in ("analytical_knockdown", "analytical_modulus_knockdown",
+                 "modulus_retention"):
+        assert getattr(in_list, name) == pytest.approx(
+            getattr(alone, name), rel=1e-6), name
+    assert in_list.retention_factors["larc05"] == pytest.approx(
+        alone.retention_factors["larc05"], rel=1e-9)
+
+
+def test_several_whole_thickness_waves_along_the_length():
+    waves = [WrinkleSpec(amplitude=0.1, wavelength=8.0, width=3.0,
+                         ply_interface=3, phase_offset=shift)
+             for shift in (-4.0 * np.pi, 4.0 * np.pi)]
+    mesh = WrinkleAnalysis(AnalysisConfig(
+        angles=[0.0] * 8, morphology="uniform", wrinkles=waves,
+        domain_length=64.0, nx=64, ny=2)).run().mesh
+    z = mesh.nodes[:, 2].reshape(mesh.nz + 1, mesh.ny + 1, mesh.nx + 1)
+    lift = z[:, 0, :] - z[:, 0, :1]
+    # Both crests, the same in the bottom and the top surface.
+    assert lift[0, [16, 48]] == pytest.approx([0.1, 0.1], abs=1e-6)
+    np.testing.assert_allclose(lift[0], lift[-1], atol=1e-12)

@@ -599,7 +599,8 @@ Real laminates often carry several wrinkles. Passing a list of
 `WrinkleSpec` entries overrides the single/dual-wrinkle dispatch and
 places each wrinkle at its own ply interface with its own geometry and
 longitudinal position (`phase_offset` shifts a crest by
-`phase·λ/2π`):
+`phase·λ/2π`). With `morphology="uniform"` each entry is a wave through
+the whole thickness, and `ply_interface` only places its cohesive surface:
 
 ```python
 import numpy as np

@@ -288,11 +288,14 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                         phase_offset=spec.phase_offset,
                     )
                 )
-            is_graded = cfg.morphology.lower().strip() == "graded"
+            morphology = cfg.morphology.lower().strip()
             wrinkle_config = WrinkleConfiguration(
                 placements,
-                decay_mode="graded" if is_graded else "default",
-                decay_floor=cfg.decay_floor if is_graded else 0.0,
+                decay_mode=(
+                    morphology if morphology in ("graded", "uniform")
+                    else "default"
+                ),
+                decay_floor=cfg.decay_floor if morphology == "graded" else 0.0,
                 amplitude_profile=amp_profile,
                 amplitude_profile_decay_length=cfg.amplitude_profile_decay_length,
                 amplitude_profile_axis=amp_axis,

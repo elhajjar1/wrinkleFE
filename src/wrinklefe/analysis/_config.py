@@ -561,8 +561,8 @@ class AnalysisConfig:
     # Multi-wrinkle override. When non-empty, this overrides the named
     # single/dual-wrinkle dispatch in WrinkleAnalysis.run, allowing
     # arbitrary N-wrinkle configurations (Li et al. 2025 Dataset F).
-    # Each spec contributes one WrinklePlacement; FE solve is currently
-    # out of scope for this path (set analytical_only=True).
+    # Each spec contributes one WrinklePlacement; under ``uniform`` each is
+    # a wave through the whole thickness. Not combinable with ``tool_flat``.
     wrinkles: list[WrinkleSpec] | None = None
 
     # Mesh
