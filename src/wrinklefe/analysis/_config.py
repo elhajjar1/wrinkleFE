@@ -561,8 +561,9 @@ class AnalysisConfig:
     # Multi-wrinkle override. When non-empty, this overrides the named
     # single/dual-wrinkle dispatch in WrinkleAnalysis.run, allowing
     # arbitrary N-wrinkle configurations (Li et al. 2025 Dataset F).
-    # Each spec contributes one WrinklePlacement; under ``uniform`` each is
-    # a wave through the whole thickness. Not combinable with ``tool_flat``.
+    # Each spec contributes one WrinklePlacement. ``graded`` centres each on
+    # its own ply interface; under ``uniform`` each is a wave through the
+    # whole thickness. Not combinable with ``tool_flat``.
     wrinkles: list[WrinkleSpec] | None = None
 
     # Mesh
@@ -1158,7 +1159,9 @@ class AnalysisConfig:
 
 
 #: Scalar geometry fields that describe no wrinkle once ``wrinkles`` is set.
-_UNUSED_WITH_WRINKLES = ("amplitude", "wavelength", "width", "phase")
+_UNUSED_WITH_WRINKLES = (
+    "amplitude", "wavelength", "width", "phase", "wrinkle_z_position",
+)
 
 
 def _mid_interfaces(n_plies: int) -> tuple[int, int]:

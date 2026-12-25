@@ -1144,7 +1144,7 @@ in `validation/head_to_head_cases.csv`.
 | F Li 2025, UD glass (6) | −58.2%, 0 unsafe | +0.4% *(fitted)* | −54.9%, 0 unsafe |
 | H Shi, UD carbon (3) | −66.1%, 0 unsafe | −19.6% *(blind, moulded preset)* | −40.0%, 0 unsafe |
 | H Shi, MD compression (3) | −19.8%, 1 unsafe, worst +5.0% | — | **−0.1%**, 1 unsafe, worst +15.2% |
-| I Calvo, MD tension (1) | **−8.4%** | — | −26.1% |
+| I Calvo, MD tension (1) | **−8.4%** | — | −29.2% |
 | M Elhajjar & Shams, MD tension (9) | **−4.9%**, 3 unsafe, worst +14.2% | — | −50.4% (vs the ultimate); onset: +68.3%, 9 unsafe, worst +224% |
 | M Elhajjar & Shams, UD tension (4) | **−2.8%**, 2 unsafe, worst +17.6% | — | −63.0% (vs the ultimate); onset (3): +3.2%, 1 unsafe, worst +71% |
 | J Thor, quasi-isotropic compression (2) | +3.6%, 1 unsafe, worst +15.1% | — | +8.9%, 2 unsafe, worst +15.7% |

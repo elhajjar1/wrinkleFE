@@ -94,9 +94,9 @@ class TestMultiWrinkleCzmEndToEnd:
             **{**_COMMON, "applied_strain": 0.01,
                "czm_n_load_increments": 4},
             wrinkles=[
-                WrinkleSpec(amplitude=0.3, wavelength=8.0, width=2.0,
+                WrinkleSpec(amplitude=0.15, wavelength=8.0, width=2.0,
                             ply_interface=2, phase_offset=-2.0 * np.pi),
-                WrinkleSpec(amplitude=0.3, wavelength=8.0, width=2.0,
+                WrinkleSpec(amplitude=0.15, wavelength=8.0, width=2.0,
                             ply_interface=5, phase_offset=+2.0 * np.pi),
             ],
         )

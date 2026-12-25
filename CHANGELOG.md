@@ -37,6 +37,14 @@ version produced a given file.
   `wavelength` and `width` gives 0.55 and 0.73. Each wave of the list now
   runs through the whole thickness. No published case uses the combination
   (#592).
+- The wrinkles of a `graded` `wrinkles` list sit at their own `ply_interface`
+  in the FE mesh. They were all centred on the middle of the laminate (or on
+  `wrinkle_z_position`), so the interface changed nothing but the cohesive
+  surface. Lists centred on the middle interface are unchanged, and so is
+  every closed-form strength. **Published figure:** the FE retention of
+  Dataset I (Calvo, seven waves at different depths) goes from 0.622 to 0.595
+  against a measured 0.841, −26 % to −29 %. `wrinkle_z_position` together
+  with a list is refused (#593).
 - `load_state` loads each ply of an edge with its own lamination-theory
   stress. One average stress for all of them made the flat baseline fail at
   the edges, 7 % early under `Nx` and up to 17 % under `Ny`, which made
