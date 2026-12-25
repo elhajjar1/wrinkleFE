@@ -44,12 +44,6 @@ version produced a given file.
   a case that gives 0.835 by strain, and now 0.83. The baseline now matches
   lamination theory on any mesh, and the loaded side edges are left out of
   the gauge section. Runs with `applied_strain` are unchanged (#591).
-- A `graded` wrinkle whose centre lies inside a ply (an odd number of plies,
-  or `wrinkle_z_position` off a ply boundary) reached only part of its
-  amplitude in the FE mesh with one element per ply: 75 % in 5 plies, 83 % in
-  7. The ply that holds the centre now has all of it, whatever the elements
-  per ply. Even ply counts with the wrinkle at the middle are unchanged
-  (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 

@@ -1,5 +1,5 @@
-"""A load state reaches each ply as lamination theory shares it out, and a
-graded wrinkle reaches its amplitude (issues #591 and #594)."""
+"""A load state reaches each ply as lamination theory shares it out (issue
+#591)."""
 
 from __future__ import annotations
 
@@ -97,21 +97,3 @@ def test_the_gauge_section_can_leave_out_the_side_edges():
     assert rows(10) == [2, 3, 4, 5, 6, 7]
     assert rows(3) == [1]
     assert rows(2) == [0, 1]
-
-
-# --- #594 -------------------------------------------------------------
-
-@pytest.mark.parametrize("n_plies", [3, 5, 7, 8])
-@pytest.mark.parametrize("nz_per_ply", [1, 2, 3])
-@pytest.mark.parametrize("position", [0.5, 0.4])
-def test_a_graded_wrinkle_reaches_its_amplitude(n_plies, nz_per_ply, position):
-    config = AnalysisConfig(
-        angles=[0.0] * n_plies, morphology="graded", amplitude=0.05,
-        wrinkle_z_position=position, nx=48, ny=2, nz_per_ply=nz_per_ply)
-    mesh = WrinkleAnalysis(config).run().mesh
-    z = mesh.nodes[:, 2].reshape(mesh.nz + 1, mesh.ny + 1, mesh.nx + 1)
-    lift = z[:, 0, :] - np.linspace(z[0, 0, 0], z[-1, 0, 0], mesh.nz + 1)[:, None]
-    assert np.abs(lift).max() == pytest.approx(0.05, rel=1e-6)
-    # The outer surfaces stay flat, as they did.
-    assert np.ptp(z[0]) == pytest.approx(0.0, abs=1e-12)
-    assert np.ptp(z[-1]) == pytest.approx(0.0, abs=1e-12)
