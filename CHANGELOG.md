@@ -37,6 +37,13 @@ version produced a given file.
   `wavelength` and `width` gives 0.55 and 0.73. Each wave of the list now
   runs through the whole thickness. No published case uses the combination
   (#592).
+- `load_state` loads each ply of an edge with its own lamination-theory
+  stress. One average stress for all of them made the flat baseline fail at
+  the edges, 7 % early under `Nx` and up to 17 % under `Ny`, which made
+  `load_state_factor_knockdown` and the retention factors too high: 0.88 for
+  a case that gives 0.835 by strain, and now 0.83. The baseline now matches
+  lamination theory on any mesh, and the loaded side edges are left out of
+  the gauge section. Runs with `applied_strain` are unchanged (#591).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 

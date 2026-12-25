@@ -313,7 +313,7 @@ class MeshData:
         )
         return float(0.5 * np.linalg.norm(diagonals, axis=1).sum())
 
-    def gauge_elements(self) -> np.ndarray:
+    def gauge_elements(self, *, side_edges: bool = False) -> np.ndarray:
         """Elements clear of the loaded ends, as a boolean mask.
 
         An element counts when all of it lies more than one laminate
@@ -326,6 +326,12 @@ class MeshData:
         its gauge section too, between tabs.
 
         All ``True`` when the mesh is too short to have such elements.
+
+        With *side_edges* the elements also lie two thicknesses from the
+        edges in y, or in the middle row where the mesh has none that far
+        in. A load state is applied on those edges too, where they cross
+        the wrinkle: the index there grew from 0.90 to 1.17 as the mesh was
+        refined, against 0.74 inside.
         """
         x = self.nodes[self.elements, 0]
         start, stop = float(self.nodes[:, 0].min()), float(self.nodes[:, 0].max())
@@ -334,7 +340,20 @@ class MeshData:
         clear = (x.min(axis=1) >= start + margin) & (
             x.max(axis=1) <= stop - margin
         )
-        return clear if clear.any() else np.ones(self.n_elements, dtype=bool)
+        if not clear.any():
+            clear = np.ones(self.n_elements, dtype=bool)
+        if side_edges:
+            y = self.nodes[self.elements, 1]
+            low, high = y.min(axis=1), y.max(axis=1)
+            start, stop = float(y.min()), float(y.max())
+            inside = (low >= start + 2.0 * margin) & (
+                high <= stop - 2.0 * margin
+            )
+            if not inside.any():
+                middle, slack = 0.5 * (start + stop), 1e-9 * width
+                inside = (low <= middle + slack) & (high >= middle - slack)
+            clear = clear & inside
+        return np.asarray(clear)
 
     # ---- element queries ---------------------------------------------------
 

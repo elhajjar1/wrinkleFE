@@ -21,12 +21,12 @@ Cook, R.D. et al. (2002). Concepts and Applications of Finite Element
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy import sparse
 
-from wrinklefe.core.laminate import LoadState
+from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.mesh import MeshData
 
 # ======================================================================
@@ -842,6 +842,73 @@ class BoundaryHandler:
         return bcs
 
     @staticmethod
+    def _ply_stress_bcs(
+        load: LoadState, mesh: MeshData, laminate: Laminate
+    ) -> list[BoundaryCondition]:
+        """Tractions of the lamination-theory stress of each ply.
+
+        On the x faces a ply carries its ``sigma_x`` and ``tau_xy``, on the
+        y faces its ``sigma_y`` and ``tau_xy``, linear through the ply. A
+        flat laminate is then in the lamination-theory state everywhere, on
+        any mesh. One average traction for all the plies has the same
+        resultants, but the plies have to share it out over some distance
+        from the edge, and a flat quasi-isotropic laminate failed there 7 %
+        early under ``Nx`` and 17 % early under ``Ny``.
+
+        The forces belong to the ply, whatever its height on a wrinkled
+        edge, so the resultants are the stated ones.
+        """
+        bcs = BoundaryHandler._rigid_body_bcs(mesh)
+        response = laminate.midplane_strains(load)
+        per_ply = mesh.nz // laminate.n_plies
+        z_ply = laminate.z_coords()
+        layer = np.arange(mesh.nz)
+        ply, part = np.divmod(layer, per_ply)
+        step = np.diff(z_ply)[ply] / per_ply
+        low = z_ply[ply] + part * step
+        q_bar = np.array([p.Q_bar() for p in laminate.plies])[ply]
+
+        def stress(z: np.ndarray) -> np.ndarray:
+            strain = response[:3] + z[:, None] * response[3:]
+            return np.asarray(np.einsum("nij,nj->ni", q_bar, strain))
+
+        bottom, top = stress(low), stress(low + step)
+        # Consistent forces per unit length at the lower and upper edge of a
+        # layer, for a traction linear between *bottom* and *top*.
+        lower = step[:, None] * (2.0 * bottom + top) / 6.0
+        upper = step[:, None] * (bottom + 2.0 * top) / 6.0
+
+        SX, SY, SXY = 0, 1, 2
+        n_layer = (mesh.nx + 1) * (mesh.ny + 1)
+        for faces, along, components in (
+            (("x_max", "x_min"), 1, ((0, SX), (1, SXY))),
+            (("y_max", "y_min"), 0, ((1, SY), (0, SXY))),
+        ):
+            for face, sign in zip(faces, (1.0, -1.0), strict=True):
+                quads = mesh.face_elements(face)
+                quad_layer = quads.min(axis=1) // n_layer
+                coordinate = mesh.nodes[quads, along]
+                length = coordinate.max(axis=1) - coordinate.min(axis=1)
+                is_upper = quads // n_layer > quad_layer[:, None]
+                for dof, component in components:
+                    share = 0.5 * sign * length[:, None] * np.where(
+                        is_upper,
+                        upper[quad_layer, component][:, None],
+                        lower[quad_layer, component][:, None],
+                    )
+                    forces = np.zeros(mesh.n_nodes)
+                    np.add.at(forces, quads.ravel(), share.ravel())
+                    bcs.extend(
+                        BoundaryCondition(
+                            bc_type="force",
+                            node_ids=np.array([node], dtype=np.intp),
+                            dofs=[dof], value=float(forces[node]),
+                        )
+                        for node in np.unique(quads) if forces[node] != 0.0
+                    )
+        return bcs
+
+    @staticmethod
     def load_state_to_bcs(
         load: LoadState, mesh: MeshData
     ) -> list[BoundaryCondition]:
@@ -849,15 +916,15 @@ class BoundaryHandler:
 
         **Membrane states** (``Nx``, ``Ny``, ``Nxy``, in any combination)
         are applied as self-equilibrated tractions on all four in-plane
-        faces, with rigid-body motion removed at three points — see
-        :meth:`_membrane_bcs`.  Verified against the closed-form CLT
-        solution for a flat laminate: uniaxial, biaxial, pure shear and
-        combined compression-shear all reproduce ``midplane_strains`` to
-        better than 1 % on this package's default mesh density.
+        faces, with rigid-body motion removed at three points.  Each ply
+        carries its lamination-theory stress (:meth:`_ply_stress_bcs`), so a
+        flat laminate reproduces lamination theory in every ply.  A mesh
+        without a ``laminate`` gets the average traction over each face
+        instead (:meth:`_membrane_bcs`).
 
-        **Moments** (``Mx``, ``My``) are applied the same way, as tractions
-        linear through the thickness (:meth:`_bending_bcs`), alone or with a
-        membrane state.  They used to be prescribed displacements on one
+        **Moments** (``Mx``, ``My``) are applied the same way, alone or with
+        a membrane state (without a ``laminate``, as tractions linear through
+        the thickness, :meth:`_bending_bcs`).  They used to be prescribed displacements on one
         face, ``kappa = M / D``, which gave a quarter of ``My`` in one
         laminate and a stray axial force with ``Mx``.
 
@@ -892,6 +959,12 @@ class BoundaryHandler:
                 f"LoadState.{', '.join(unsupported)} cannot be applied to a "
                 f"3-D mesh here; Nx, Ny, Nxy, Mx and My can."
             )
+        if not any((load.Nx, load.Ny, load.Nxy, load.Mx, load.My)):
+            return []
+        laminate = mesh.laminate
+        if laminate is not None and mesh.nz % laminate.n_plies == 0:
+            return BoundaryHandler._ply_stress_bcs(
+                replace(load, delta_T=0.0), mesh, laminate)
         moments = BoundaryHandler._bending_bcs(load, mesh)
         if load.Nx or load.Ny or load.Nxy:
             return BoundaryHandler._membrane_bcs(load, mesh) + moments
