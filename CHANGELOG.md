@@ -37,6 +37,14 @@ version produced a given file.
   `wavelength` and `width` gives 0.55 and 0.73. Each wave of the list now
   runs through the whole thickness. No published case uses the combination
   (#592).
+- The wrinkles of a `graded` `wrinkles` list sit at their own `ply_interface`
+  in the FE mesh. They were all centred on the middle of the laminate (or on
+  `wrinkle_z_position`), so the interface changed nothing but the cohesive
+  surface. Lists centred on the middle interface are unchanged, and so is
+  every closed-form strength. **Published figure:** the FE retention of
+  Dataset I (Calvo, seven waves at different depths) goes from 0.622 to 0.595
+  against a measured 0.841, −26 % to −29 %. `wrinkle_z_position` together
+  with a list is refused (#593).
 - `load_state` loads each ply of an edge with its own lamination-theory
   stress. One average stress for all of them made the flat baseline fail at
   the edges, 7 % early under `Nx` and up to 17 % under `Ny`, which made
@@ -44,6 +52,13 @@ version produced a given file.
   a case that gives 0.835 by strain, and now 0.83. The baseline now matches
   lamination theory on any mesh, and the loaded side edges are left out of
   the gauge section. Runs with `applied_strain` are unchanged (#591).
+- A `graded` wrinkle whose centre lies inside a ply (an odd number of plies,
+  or `wrinkle_z_position` off a ply boundary) reached only part of its
+  amplitude in the FE mesh with one element per ply: 75 % in 5 plies, 83 % in
+  7. The ply that holds the centre now has all of it, whatever the elements
+  per ply. Even ply counts with the wrinkle at the middle are unchanged.
+  **Published figure:** the mean FE stiffness error of Dataset E (Li 2024)
+  goes from 10.5 % to 10.4 % (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 

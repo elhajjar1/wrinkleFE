@@ -264,3 +264,42 @@ class TestMultiWrinkleFE:
         r = WrinkleAnalysis(cfg).run(analytical_only=True)
         assert 0.0 < r.analytical_knockdown <= 1.0
 
+
+
+def _crest_height(mesh):
+    """Height of the layer that moves most, as a fraction of the thickness."""
+    z = mesh.nodes[:, 2].reshape(mesh.nz + 1, mesh.ny + 1, mesh.nx + 1)
+    return int(np.ptp(z[:, 0, :], axis=1).argmax()) / mesh.nz
+
+
+def test_a_graded_wrinkle_sits_at_its_own_interface():
+    """Every interface gave the mesh of a mid-plane wrinkle (issue #593)."""
+    def run(*interfaces):
+        return WrinkleAnalysis(AnalysisConfig(
+            angles=[0, 45, -45, 90, 90, -45, 45, 0], morphology="graded",
+            nx=24, ny=2, domain_length=48.0,
+            wrinkles=[WrinkleSpec(amplitude=0.1, wavelength=16.0, width=12.0,
+                                  ply_interface=k) for k in interfaces],
+        )).run()
+
+    low, middle, high = run(1), run(3), run(5)
+    assert [_crest_height(r.mesh) for r in (low, middle, high)] == [
+        0.25, 0.5, 0.75]
+    # Interfaces 1 and 5 are equally far from the two surfaces.
+    lifts = [
+        np.ptp(r.mesh.nodes[:, 2].reshape(9, 3, 25)[:, 0, :], axis=1)
+        for r in (low, high)
+    ]
+    np.testing.assert_allclose(lifts[0], lifts[1][::-1], atol=1e-12)
+    alone = WrinkleAnalysis(AnalysisConfig(
+        angles=[0, 45, -45, 90, 90, -45, 45, 0], morphology="graded",
+        nx=24, ny=2, domain_length=48.0, amplitude=0.1, wavelength=16.0,
+        width=12.0)).run()
+    np.testing.assert_allclose(middle.mesh.nodes, alone.mesh.nodes, atol=1e-12)
+
+
+def test_one_position_for_a_list_of_wrinkles_is_refused():
+    with pytest.raises(ValueError, match="its own ply_interface"):
+        AnalysisConfig(morphology="graded", wrinkle_z_position=0.7, wrinkles=[
+            WrinkleSpec(amplitude=0.1, wavelength=16.0, width=12.0,
+                        ply_interface=3)])

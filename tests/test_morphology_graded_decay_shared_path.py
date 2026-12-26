@@ -65,7 +65,7 @@ def _graded_config() -> WrinkleConfiguration:
     """Single wrinkle, graded decay -- the exact configuration #40/#32 call out."""
     placement = WrinklePlacement(
         profile=_profile(),
-        ply_interface=N_PLIES // 2,
+        ply_interface=N_PLIES // 2 - 1,  # the middle of the laminate
         phase_offset=0.0,
     )
     return WrinkleConfiguration(

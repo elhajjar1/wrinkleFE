@@ -1106,6 +1106,12 @@ def _validate_wrinkle_list(cfg: AnalysisConfig) -> None:
                 "AnalysisConfig.wrinkles must contain at least one "
                 "WrinkleSpec; pass None to use the default dispatch."
             )
+        if cfg.wrinkle_z_position != 0.5:
+            raise ValueError(
+                "AnalysisConfig.wrinkle_z_position does not apply to a "
+                "'wrinkles' list: each wrinkle sits at its own "
+                "ply_interface. Leave it at 0.5."
+            )
         if cfg.enable_resin_pocket:
             raise ValueError(
                 "AnalysisConfig.enable_resin_pocket is not supported with a "

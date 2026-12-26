@@ -349,13 +349,16 @@ Current sources:
     CLT-with-waviness model predicts 0.643 on the same basis, so the
     shipped analytical path lands closer to their test than their model
     does. Closed-form modulus KD 0.945 vs 0.992 initial (−4.7%).
-  - **First-ply FE retention: 0.622, −26.1%** (nx = 200) — conservative against the ultimate by construction:
+  - **First-ply FE retention: 0.595, −29.2%** (nx = 200; 0.590 at nx = 300) — conservative against the ultimate by construction:
     first-ply in tension is off-axis matrix cracking, while the measured
     ultimate is fibre-governed after those plies crack. Against a
     measured damage *onset* it is not conservative: on Dataset M it was
     unsafe on 10 of 12 coupons (−32% to +224%, issues #436 and #469). Sensitive to the unmeasured
-    decay floor (0.45–0.62 over floors 0.25–0.75 at the literal
-    geometry).
+    decay floor: 0.55 at a floor of 0.75, and 0.51 and 0.46 at floors of
+    0.5 and 0.75 with the literal geometry. At 0.25 the outer waves turn
+    elements of the plies above them inside out. (It was 0.622, −26.1%,
+    while the FE mesh put all seven waves at the middle of the laminate,
+    issue #593.)
   - **Caveats:** effectively one strength point (a batch mean of
     interacting waves); waves made by inserted strips (local thickening
     travels with the waviness); decay toward the tool face unmeasured.
@@ -747,12 +750,14 @@ factor of two; corrected 2026-09-29.
 |---|---|---|---|
 | F — Li (2025) | S-glass/epoxy | 3.9 % | 7.1 % |
 | G — Hsiao & Daniel (1996) | carbon/epoxy | 1.2 % | 5.7 % |
-| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.5 % |
+| E — Li (2024), indicative | S-glass/epoxy | 7.7 % | 10.4 % |
 
 The FE column read 6.9 %, 5.1 % and 10.3 % until December 2026: the
 table and `fig_modulus_validation.png` had not been regenerated since
 August, while the README already quoted 7.2 % and 5.7 %. The mesh
-correction of version 1.6 moved Dataset F from 7.2 % to 7.1 %.
+correction of version 1.6 moved Dataset F from 7.2 % to 7.1 %, and the
+full crest amplitude in laminates with an odd number of plies (issue #594)
+Dataset E from 10.5 % to 10.4 %.
 `tests/test_validation/test_modulus_figure.py` now keeps this table and
 the README equal to what the driver produces.
 
