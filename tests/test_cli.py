@@ -329,6 +329,8 @@ def test_sweep_output_csv_and_json(tmp_path, capsys):
     assert len(rows[0]["knockdown"].split(".")[-1]) > 4
     # Analytical-only: FE-derived columns are empty, not bogus.
     assert rows[0]["max_failure_index"] == ""
+    assert rows[0]["governing_criterion"] == ""
+    assert rows[0]["fe_load_factor"] == ""
 
     arr = json.loads(json_path.read_text())
     assert len(arr) == 3
@@ -1022,6 +1024,7 @@ def test_analyze_output_csv(tmp_path):
     cli_main([
         "analyze", "--analytical-only",
         "--amplitude", "0.3", "--wavelength", "16",
+        "--angles", _UD_LAYUP, "--interface-1", "3", "--interface-2", "4",
         "--output-csv", str(csv_path),
     ])
     rows = list(csv.DictReader(csv_path.read_text().splitlines()))
@@ -1029,6 +1032,32 @@ def test_analyze_output_csv(tmp_path):
     assert {"parameter_name", "parameter_value", "morphology",
             "knockdown", "predicted_strength_MPa"} <= set(rows[0])
     assert 0.0 < float(rows[0]["knockdown"]) <= 1.0
+    assert rows[0]["strength_basis"] == "laminate"
+
+
+@pytest.mark.slow
+def test_analyze_csv_matches_wrinkled_first_ply_failure(tmp_path):
+    """The gauge-section index, criterion and factor describe one FE result."""
+    import csv
+    import json
+
+    csv_path = tmp_path / "run.csv"
+    json_path = tmp_path / "run.json"
+    cli_main([
+        "analyze", "--nx", "12", "--ny", "2",
+        "--angles", "[0/45/-45/90]s", "--amplitude", "0.2",
+        "--output-csv", str(csv_path),
+        "--output-json", str(json_path), "--json-schema", "structured",
+    ])
+    row, = csv.DictReader(csv_path.read_text().splitlines())
+    result = json.loads(json_path.read_text())
+    wrinkled = result["fe_first_ply_failure"]["wrinkled"]
+    assert float(row["max_failure_index"]) == wrinkled["failure_index"]
+    assert row["governing_criterion"] == wrinkled["criterion"]
+    assert float(row["fe_load_factor"]) == wrinkled["load_factor"]
+    assert row["knockdown_basis"] == "analytical"
+    assert float(row["knockdown"]) == result["analytical"]["analytical_knockdown"]
+    assert row["strength_basis"] == "0-degree ply"
 
 
 # --------------------------------------------------------------------------- #
@@ -1079,6 +1108,8 @@ def test_stochastic_json_and_csv_outputs(tmp_path):
     assert len(rows) == 64
     assert {"input_amplitude", "input_wavelength", "knockdown",
             "strength_MPa", "modulus_knockdown"} <= set(rows[0])
+    assert {r["strength_basis"] for r in rows} == {payload["strength_basis"]}
+    assert {r["knockdown_basis"] for r in rows} == {"analytical"}
 
 
 def test_stochastic_reproducible_percentile_values(tmp_path):
