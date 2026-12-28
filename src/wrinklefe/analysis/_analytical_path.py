@@ -45,6 +45,7 @@ from wrinklefe.analysis._results import (
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.morphology import (
     WrinkleConfiguration,
+    graded_floor_warning,
 )
 from wrinklefe.core.penetration_gate import (
     penetration_gate_kd,
@@ -425,14 +426,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
             else:
                 # Profile-proportional compression knockdown
                 # (graded/embedded).
-                if cfg.decay_floor >= 0.9 and cfg.amplitude > 0.0:
-                    logger.warning(
-                        "morphology='graded' with decay_floor=%.2g is a wave "
-                        "through the whole thickness, but its compression "
-                        "knockdown is averaged over the wrinkle and comes out "
-                        "too high for one. Use morphology='uniform'.",
-                        cfg.decay_floor,
-                    )
+                floor_warning = graded_floor_warning(
+                    cfg.morphology, cfg.decay_floor, cfg.loading)
+                if floor_warning and cfg.amplitude > 0.0:
+                    logger.warning("%s", floor_warning)
                 kd_profile = _profile_proportional_kd(
                     amplitude=cfg.amplitude,
                     wavelength=cfg.wavelength,

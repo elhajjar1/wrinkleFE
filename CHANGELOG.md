@@ -31,6 +31,28 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- The NCR summary states every setting that sets its numbers. It gave the
+  geometry and the laminate only, so two analyses with knockdowns of 0.88 and
+  0.55 carried the same "as-analyzed" block. A new **Analysis settings** list
+  has the load, the mesh and each setting in use that is not at its default,
+  and the properties of a material that is not a library one. The JSON form
+  carries the whole configuration. `build_analysis_summary` takes it as
+  `config=` (#600).
+- The NCR summary prints the warnings the page shows (a mesh too coarse for
+  the wrinkle, and the two below) above its numbers. They come from
+  `AnalysisResults.validity_warnings()`, and the text summary has them too
+  (#600).
+- App: a `graded` wrinkle with a decay floor of 0.9 or more is reported on
+  the page, in the comparison, in the acceptable-limit search and in the NCR
+  summary. It is a wave through the whole thickness, and its kink-band
+  knockdown reads too high: 0.829 where `uniform` gives 0.606. The help of the
+  slider called the two equivalent (#601).
+- An undefined FE strength retention is shown as "undefined" with its reason,
+  on the page, in the text summary and in the NCR summary. It read 0.000. The
+  app refuses an FE run at 0 % strain, which read 1.000 (#604).
+- The PDF of the NCR summary keeps typed text as it was typed. Two dollar
+  signs in a note were taken for mathematics, and `**` was deleted, so `2**3`
+  read `23` (#586).
 - `morphology="uniform"` with a `wrinkles` list was analysed as wrinkles that
   fade to flat surfaces, a milder defect: on an 8-ply laminate the closed form
   gave 0.70 and the FE 0.87, where the same wave entered with `amplitude`,

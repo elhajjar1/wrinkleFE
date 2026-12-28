@@ -54,13 +54,10 @@ from wrinklefe.core.laminate import Laminate  # noqa: E402
 from wrinklefe.core.layup import check_ply_count, parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
-from wrinklefe.core.mesh import (  # noqa: E402
-    bending_mesh_warning,
-    mesh_resolution_warning,
-    mesh_shear_diagnostics,
-)
+from wrinklefe.core.mesh import mesh_shear_diagnostics  # noqa: E402
 from wrinklefe.core.morphology import (  # noqa: E402
     WrinkleConfiguration,
+    graded_floor_warning,
     tool_flat_amplitude_bounds,
 )
 from wrinklefe.core.process import ManufacturingProcess  # noqa: E402
@@ -1608,10 +1605,18 @@ def _render_sidebar() -> SidebarInputs:
                         "morphology only. Minimum fraction of the wrinkle "
                         "amplitude retained at the laminate outer "
                         "surfaces. 0 = full decay to zero amplitude at the "
-                        "surfaces (pure graded); 1 = no decay (equivalent "
-                        "to uniform)."
+                        "surfaces (pure graded); 1 = the full amplitude in "
+                        "every ply. For a wave through the whole thickness "
+                        "choose **uniform** instead: *graded* averages its "
+                        "compression knockdown over the wrinkle and reads too "
+                        "high."
                     ),
                 )
+                _floor_warning = graded_floor_warning(
+                    morphology, float(decay_floor),
+                    str(st.session_state.get("sb_loading", DEFAULT_LOADING)))
+                if _floor_warning:
+                    st.warning(_floor_warning)
                 st.caption(
                     "*graded* models an embedded wrinkle under flat surfaces. "
                     "For a one-sided surface trough over a flat tool face "
@@ -2774,8 +2779,14 @@ def _mesh_size_problem(
     )
 
 
-def _refuse_oversized_mesh(cfg: AnalysisConfig) -> None:
-    """Raise ``ValueError`` before a solve the host has no memory for."""
+def _refuse_fe_run(cfg: AnalysisConfig) -> None:
+    """Raise ``ValueError`` before a solve the host has no memory for, or
+    one with no load, whose strength retention would read 1."""
+    if cfg.load_state is None and cfg.applied_strain == 0.0:
+        raise ValueError(
+            "The applied strain is 0 %, so the FE model carries no load and "
+            "has no strength to report. Set a strain, or tick Analytical only."
+        )
     problem = _mesh_size_problem(
         len(cfg.angles or ()), cfg.nx, cfg.ny, cfg.nz_per_ply)
     if problem is not None:
@@ -2799,7 +2810,7 @@ def _run_analysis(
     cfg_dict = dict(cfg_payload)
     cfg = _config_from_payload(cfg_payload)
     if not cfg_dict["analytical_only"]:
-        _refuse_oversized_mesh(cfg)
+        _refuse_fe_run(cfg)
     result = WrinkleAnalysis(cfg).run(
         analytical_only=cfg_dict["analytical_only"],
         progress_callback=progress_callback,
@@ -2872,6 +2883,7 @@ def _run_analysis(
                 for name, flag in (result.retention_degenerate or {}).items()
                 if flag
             ),
+            "retention_warnings": result.retention_warnings(),
             "n_nodes": int(mesh.n_nodes),
             "n_elements": int(mesh.n_elements),
             "max_displacement_mm": float(max_disp_mm),
@@ -2972,13 +2984,10 @@ def _run_analysis(
         ),
         "analytical_strength_MPa": float(result.analytical_strength_MPa),
         "analytical_strength_basis": result.analytical_strength_basis,
-        "mesh_warning": (
-            mesh_resolution_warning(
-                cfg.nx, cfg.domain_length, [cfg.wavelength])
-            or bending_mesh_warning(
-                cfg.nx, cfg.domain_length,
-                len(cfg.angles or ()) * cfg.ply_thickness)
-        ) if fe is not None and cfg.amplitude > 0.0 else None,
+        "mesh_warning": result.mesh_warning() if fe is not None else None,
+        "graded_warning": result.graded_warning(),
+        # The same, for the NCR summary to print above its numbers.
+        "validity_warnings": result.validity_warnings(),
         "damage_index": float(result.damage_index),
         "load_path_eccentricity_ratio": float(
             result.load_path_eccentricity_ratio
@@ -3527,6 +3536,7 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
             "strength_basis": res.get(
                 "analytical_strength_basis", "laminate"),
             "bending_dominated": bool(res.get("bending_dominated")),
+            "graded_warning": res.get("graded_warning"),
         })
     return rows
 
@@ -3794,6 +3804,9 @@ def _render_morphology_comparison(
             "bends as well as kinks, so these knockdowns are outside the "
             "validated range. Run the morphology on its own for details."
         )
+    for row in rows:
+        if row.get("graded_warning"):
+            st.warning(f"**`{row['morphology']}`:** {row['graded_warning']}")
 
     # Spread first: it is the answer to the question the view exists for.
     _kds = [r["knockdown"] for r in rows]
@@ -3868,6 +3881,10 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
             "**Bending-dominated wrinkle at this limit:** "
             f"{bending_caveat(True, limit.bending_bound_applied)}"
         )
+    graded = limit.graded_warning()
+    if graded:
+        st.warning(
+            f"**Graded wrinkle through the whole thickness:** {graded}")
     if limit.process_out_of_scope:
         st.warning(
             "**Manufacturing process outside the validated scope:** "
@@ -4107,11 +4124,12 @@ def _retention_details(fe: dict) -> dict[str, dict[str, float | None]]:
     wrinkled_report = fe.get("fe_report")
     pristine_report = fe.get("fe_report_pristine")
     wrinkled_indices = (wrinkled_report or {}).get("ply_failure_indices") or {}
+    undefined = fe.get("retention_degenerate") or []
     details: dict[str, dict[str, float | None]] = {}
     for crit, ret in fe["retention_factors"].items():
         indices = wrinkled_indices.get(crit) or []
         details[crit] = {
-            "retention": ret,
+            "retention": None if crit in undefined else ret,
             "pristine_load_factor": _first_ply_load_factor(pristine_report, crit),
             "wrinkled_load_factor": _first_ply_load_factor(wrinkled_report, crit),
             "pristine_max_fi": (fe.get("baseline_fi") or {}).get(crit),
@@ -4190,6 +4208,7 @@ def _summary_inputs(cfg: dict, results: dict) -> tuple[dict, dict]:
                     "modulus_retention_global"
                 ),
                 "retention_factors": fe.get("retention_factors"),
+                "retention_degenerate": fe.get("retention_degenerate"),
                 "critical_criterion": fe.get("critical_criterion"),
                 "critical_mode": fe.get("critical_mode"),
                 "critical_ply": fe.get("critical_ply"),
@@ -4404,8 +4423,9 @@ def _render_analysis_summary(tool_version: str) -> None:
     if not submitted:
         return
 
+    results = st.session_state["results"]
     defect, engineering = _summary_inputs(
-        dict(st.session_state["cfg_payload"]), st.session_state["results"]
+        dict(st.session_state["cfg_payload"]), results
     )
     summary = build_analysis_summary(
         defect=defect,
@@ -4415,6 +4435,8 @@ def _render_analysis_summary(tool_version: str) -> None:
         notes=notes,
         tool_version=tool_version,
         critical_limit=critical_limit,
+        config=_config_from_payload(st.session_state["cfg_payload"]),
+        warnings=results.get("validity_warnings") or (),
     )
 
     recommendation = summary["disposition_recommendation"]
@@ -4424,7 +4446,8 @@ def _render_analysis_summary(tool_version: str) -> None:
     )
     summary_md = render_summary_markdown(summary)
     with st.expander("Preview summary", expanded=True):
-        st.markdown(summary_md)
+        # Streamlit would typeset "$450 ... $1200" in a note as mathematics.
+        st.markdown(summary_md.replace("$", "\\$"))
 
     stem = _summary_file_stem(reference)
     as_pdf, as_markdown, as_json = st.columns(3)
@@ -4857,6 +4880,11 @@ def _render_analytical_predictions(r: dict) -> None:
             True, bool(r.get("bending_bound_applied")),
         )
         st.warning(f"**Bending-dominated wrinkle:** {_bend_caveat}")
+    if r.get("graded_warning"):
+        st.warning(
+            "**Graded wrinkle through the whole thickness:** "
+            f"{r['graded_warning']}"
+        )
     if r.get("process_out_of_scope"):
         st.warning(
             "**Manufacturing process outside the validated scope:** "
@@ -5013,13 +5041,17 @@ def _render_fe_results(fe: dict) -> None:
             "hurt strength far more than they hurt stiffness."
         ),
     )
-    worst = (
-        min(fe["retention_factors"].values())
-        if fe["retention_factors"] else None
-    )
+    # An undefined retention is stored as 0, which reads as "all lost".
+    undefined = set(fe.get("retention_degenerate") or [])
+    defined = {
+        name: value for name, value in fe["retention_factors"].items()
+        if name not in undefined
+    }
+    worst = min(defined.values()) if defined else None
     f2.metric(
         "Strength retention (worst criterion)",
-        f"{worst:.3f}" if worst is not None else "—",
+        f"{worst:.3f}" if worst is not None
+        else "undefined" if undefined else "—",
         help=(
             "The load at which the wrinkled laminate's first ply "
             "fails, as a fraction of the flat laminate's, under the "
@@ -5038,10 +5070,13 @@ def _render_fe_results(fe: dict) -> None:
         ),
     )
 
-    if fe["retention_factors"]:
+    for text in fe.get("retention_warnings") or []:
+        st.warning(f"**Strength retention undefined:** {text}")
+
+    if defined:
         st.markdown("**Strength retention by failure criterion**")
-        crits = list(fe["retention_factors"].keys())
-        ret_vals = [fe["retention_factors"][c] for c in crits]
+        crits = list(defined)
+        ret_vals = [defined[c] for c in crits]
         fig_ret, ax_ret = plt.subplots(
             figsize=(7, max(1.6, 0.55 * len(crits) + 1.0))
         )
@@ -5697,7 +5732,7 @@ def _handle_goal_seek(inputs: SidebarInputs) -> None:
         try:
             _gs_cfg = _config_from_payload(_gs_payload)
             if _fe_forcing_features(_gs_cfg):
-                _refuse_oversized_mesh(_gs_cfg)
+                _refuse_fe_run(_gs_cfg)
             _gs_result = find_critical_value(
                 _gs_cfg,
                 parameter=str(inputs.gs_parameter),

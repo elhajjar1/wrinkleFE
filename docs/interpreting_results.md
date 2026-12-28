@@ -1264,7 +1264,10 @@ An acceptance limit attached to a summary carries its own note:
   the wrinkle geometry, the laminate, the engineering results, the cited
   criteria and the recommended (non-binding) disposition into a
   structured summary; `export_summary` writes it as Markdown, JSON or
-  PDF. It deliberately carries no QMS/admin fields (NCR number,
+  PDF. Pass it the configuration (`config=`) and the result's warnings
+  (`warnings=result.validity_warnings()`): it then lists every setting
+  that sets the numbers and prints the warnings above them. It
+  deliberately carries no QMS/admin fields (NCR number,
   part/serial, work order, MRB sign-off) — that paperwork lives on the
   NCR itself.
 - **The acceptance limit.** `wrinklefe critical` (or `find_critical_value`)
