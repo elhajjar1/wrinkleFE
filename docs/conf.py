@@ -37,12 +37,6 @@ napoleon_use_ivar = True
 myst_enable_extensions = ["dollarmath", "colon_fence"]
 myst_heading_anchors = 3
 
-# The root markdown docs link to each other by repository-relative
-# paths (e.g. ``[VALIDATION.md](VALIDATION.md)``); those targets resolve
-# on GitHub but not inside the Sphinx tree, so the missing-xref warning
-# is suppressed rather than failing the -W build.
-suppress_warnings = ["myst.xref_missing"]
-
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 # ``docs/internal/*.md`` are repository notes. Each is republished by a
 # one-line shim page (``architecture.md`` etc.); Sphinx skips the

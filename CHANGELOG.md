@@ -31,6 +31,9 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- The published documentation now links to the repository's README,
+  contributing guide and changelog. Broken Markdown page and heading
+  links now fail the documentation build.
 - The NCR summary states every setting that sets its numbers. It gave the
   geometry and the laminate only, so two analyses with knockdowns of 0.88 and
   0.55 carried the same "as-analyzed" block. A new **Analysis settings** list
