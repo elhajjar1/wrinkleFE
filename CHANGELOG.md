@@ -102,6 +102,9 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- The published documentation now links to the repository's README,
+  contributing guide and changelog. Broken Markdown page and heading
+  links now fail the documentation build.
 - **The closed-form strength of a single wrinkle no longer depends on
   `domain_length` (#564).** The `graded` compression knockdown was averaged
   over the model length, so the same wrinkle in `[0]_16` read 0.444 in a

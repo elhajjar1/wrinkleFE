@@ -264,7 +264,8 @@ inherited from the seed material. The custom material is named via a
 free-text **Material name** field and used for the current run only;
 **custom materials do not persist across sessions** (the app's filesystem
 is ephemeral on Streamlit Cloud and the session state resets on reload).
-For permanent additions to the library see [CONTRIBUTING.md](../../CONTRIBUTING.md).
+For permanent additions to the library see
+[CONTRIBUTING.md](https://github.com/elhajjar1/wrinkleFE/blob/main/CONTRIBUTING.md).
 
 ### Acceptable-limit mode ("Find acceptable limit")
 

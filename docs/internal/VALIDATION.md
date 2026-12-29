@@ -2,8 +2,9 @@
 
 This file tracks every external paper assessed for inclusion in the
 WrinkleFE knockdown validation database, with the decision and rationale.
-The **Validation** section of [README.md](../../README.md) summarises the
-active datasets; this file is the evaluation history behind them. A
+The **Validation** section of
+[README.md](https://github.com/elhajjar1/wrinkleFE/blob/main/README.md#validation)
+summarises the active datasets. This file records their evaluation history. A
 passage that records an earlier result says so ("at the time", "before
 issue #N").
 
