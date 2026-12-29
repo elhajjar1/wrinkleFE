@@ -17,10 +17,11 @@ from __future__ import annotations
 import json
 import platform
 import warnings
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
 import scipy
@@ -30,9 +31,10 @@ from wrinklefe.core.eccentricity import BENDING_REGIME_CAVEAT, bending_caveat
 from wrinklefe.core.layup import parse_layup, to_contracted_layup
 from wrinklefe.core.margins import MARGIN_DEFINITION, lookup_margin, regime_for
 from wrinklefe.core.process import parse_process, process_scope_caveat
+from wrinklefe.io._analysis_inputs import describe_inputs
 
 if TYPE_CHECKING:
-    from wrinklefe.analysis import AnalysisResults
+    from wrinklefe.analysis import AnalysisConfig, AnalysisResults
     from wrinklefe.core.laminate import Laminate
     from wrinklefe.core.mesh import MeshData
     from wrinklefe.solver.results import FieldResults
@@ -662,6 +664,8 @@ def build_analysis_summary(
     notes: str | None = None,
     tool_version: str | None = None,
     critical_limit: dict | None = None,
+    config: AnalysisConfig | None = None,
+    warnings: Sequence[str] = (),
 ) -> dict:
     """Assemble a wrinkle-analysis validation summary for an NCR.
 
@@ -733,6 +737,17 @@ def build_analysis_summary(
         ride along on an NCR attachment.  ``critical_value`` must be the
         engine's conservative, forward-verified value, never the raw
         ``brentq`` root.
+    config : AnalysisConfig, optional
+        The configuration that was run.  The summary then lists every
+        setting in use that is not at its default, the load and the mesh of
+        a finite-element run, and carries the whole configuration in its
+        JSON form.  Leave it out only when there is none: without it two
+        different analyses can carry the same inputs section (issue #600).
+    warnings : sequence of str, optional
+        What a reader has to know before using the numbers, printed above
+        them.  Pass
+        :meth:`AnalysisResults.validity_warnings()
+        <wrinklefe.analysis.AnalysisResults.validity_warnings>`.
 
     Returns
     -------
@@ -780,7 +795,12 @@ def build_analysis_summary(
         )
     if fe:
         retention = fe.get("retention_factors") or {}
-        min_ret = min(retention.values()) if retention else None
+        undefined = set(fe.get("retention_degenerate") or [])
+        # An undefined retention is stored as 0. The smallest is taken over
+        # the others, and is ``None`` when there are none.
+        min_ret = min(
+            (value for name, value in retention.items()
+             if name not in undefined), default=None)
         fe_block = {
             "modulus_retention": fe.get("modulus_retention"),
             "modulus_retention_global": fe.get("modulus_retention_global"),
@@ -907,7 +927,13 @@ def build_analysis_summary(
             "layup_contracted": _contracted_or_none(defect.get("layup")),
             "manufacturing_process": process.value,
         },
+        # ``None`` when no configuration was supplied (issue #600).
+        "analysis_inputs": (
+            describe_inputs(config, finite_elements=fe_block is not None)
+            if config is not None else None
+        ),
         "engineering_analysis": {
+            "warnings": [str(text) for text in warnings],
             "analytical_knockdown": kd,
             "residual_strength_pct": round(kd * 100.0, 2),
             "predicted_strength_MPa": engineering.get(
@@ -1076,6 +1102,18 @@ def _fmt(value: Any, default: str = "—") -> str:
     return str(value)
 
 
+class _UserLine(NamedTuple):
+    """A line that ends in text somebody typed.
+
+    The PDF keeps *text* as it is: Markdown markers in a note are the
+    engineer's own characters, not formatting (issue #586).
+    """
+
+    label: str
+    text: str
+    end: str = ""
+
+
 def render_summary_markdown(summary: dict) -> str:
     """Render a :func:`build_analysis_summary` as Markdown.
 
@@ -1093,20 +1131,29 @@ def render_summary_markdown(summary: dict) -> str:
     str
         Markdown text.
     """
+    return "\n".join(
+        line if isinstance(line, str)
+        else f"{line.label}{line.text}{line.end}"
+        for line in _summary_lines(summary)
+    )
+
+
+def _summary_lines(summary: dict) -> list[str | _UserLine]:
+    """The Markdown lines of a summary, those with typed text marked."""
     h = summary["header"]
     geo = summary["wrinkle_geometry"]
     lam = summary["laminate"]
     ea = summary["engineering_analysis"]
     dr = summary["disposition_recommendation"]
 
-    lines: list[str] = []
+    lines: list[str | _UserLine] = []
     lines.append("# Wrinkle Analysis Validation Summary")
     lines.append("")
     lines.append(f"_{summary['intended_use']}_")
     lines.append("")
     lines.append(f"**Date:** {_fmt(h['date'])}  ")
-    lines.append(f"**Reference:** {_fmt(h['reference'])}  ")
-    lines.append(f"**Prepared by:** {_fmt(h['prepared_by'])}  ")
+    lines.append(_UserLine("**Reference:** ", _fmt(h["reference"]), "  "))
+    lines.append(_UserLine("**Prepared by:** ", _fmt(h["prepared_by"]), "  "))
     lines.append(f"**WrinkleFE version:** {_fmt(h['tool_version'])}")
     lines.append("")
     lines.append("## 1. As-analyzed wrinkle geometry")
@@ -1121,7 +1168,7 @@ def render_summary_markdown(summary: dict) -> str:
     lines.append("")
     lines.append("## 2. Affected laminate")
     lines.append("")
-    lines.append(f"- Material: {_fmt(lam['material'])}")
+    lines.append(_UserLine("- Material: ", _fmt(lam["material"])))
     lines.append(
         f"- Ply thickness: {_fmt(lam['ply_thickness_mm'])} mm  "
         f"·  Plies: {_fmt(lam['n_plies'])}"
@@ -1138,8 +1185,28 @@ def render_summary_markdown(summary: dict) -> str:
             f"- Manufacturing process: {parse_process(process_value).label}"
         )
     lines.append("")
+    # Absent from a summary built before it existed.
+    inputs = summary.get("analysis_inputs")
+    if inputs:
+        lines.append("**Analysis settings**")
+        lines.append("")
+        lines.extend(
+            f"- {item['label']}: {item['value']}"
+            for item in inputs["settings"]
+        )
+        lines.append(
+            "- Every other setting in use: the default of WrinkleFE "
+            f"{_fmt(h['tool_version'])}"
+        )
+        lines.append("")
     lines.append("## 3. Engineering analysis (WrinkleFE)")
     lines.append("")
+    # Ahead of the numbers they qualify.
+    for warning in ea.get("warnings") or []:
+        title, _, text = warning.partition(": ")
+        lines.append(
+            f"> **{title}:** {text}" if text else f"> **Warning:** {title}")
+        lines.append("")
     # Issue #445: ahead of the numbers it qualifies.
     if ea.get("process_out_of_scope"):
         lines.append(
@@ -1223,9 +1290,14 @@ def render_summary_markdown(summary: dict) -> str:
                 f"- Modulus retention (global coupon E_x/E_x0): "
                 f"{_fmt(fe_block['modulus_retention_global'])}"
             )
+        undefined = fe_block.get("retention_degenerate") or []
+        smallest = fe_block["min_strength_retention"]
         lines.append(
-            f"- Min strength retention: "
-            f"{_fmt(fe_block['min_strength_retention'])}"
+            "- Min strength retention: "
+            + ("undefined, not zero" if undefined and smallest is None
+               else _fmt(smallest))
+            + (f" (undefined for {', '.join(undefined)})"
+               if undefined and smallest is not None else "")
         )
         lines.append(
             f"- Governing criterion: "
@@ -1332,13 +1404,16 @@ def render_summary_markdown(summary: dict) -> str:
     lines.append("")
     lines.append("## 6. Notes")
     lines.append("")
-    lines.append(_fmt(summary["notes"]))
+    lines.extend(
+        _UserLine("", note)
+        for note in _fmt(summary["notes"]).splitlines()
+    )
     lines.append("")
     lines.append("---")
     lines.append("")
     lines.append(f"_{summary['disclaimer']}_")
     lines.append("")
-    return "\n".join(lines)
+    return lines
 
 
 # A4 portrait page geometry (inches) and 1-inch margins.
@@ -1359,8 +1434,14 @@ _PDF_STYLES = {
 }
 
 
-def _classify_md_line(line: str) -> tuple[str, str]:
+def _classify_md_line(line: str | _UserLine) -> tuple[str, str]:
     """Map one Markdown line to a (style-kind, plain-text) pair."""
+    if isinstance(line, _UserLine):
+        if not (line.label or line.text.strip()):
+            return "blank", ""
+        kind = "bullet" if line.label.startswith("- ") else "normal"
+        label = _strip_md_inline(line.label.removeprefix("- "))
+        return kind, label + line.text
     raw = line.rstrip()
     stripped = raw.strip()
     if stripped == "":
@@ -1438,7 +1519,7 @@ def render_summary_pdf(summary: dict) -> bytes:
     from matplotlib.figure import Figure
     from matplotlib.lines import Line2D
 
-    lines = render_summary_markdown(summary).split("\n")
+    lines = _summary_lines(summary)
     usable_w = _PDF_PAGE_W - 2 * _PDF_MARGIN
     usable_h = _PDF_PAGE_H - 2 * _PDF_MARGIN
 
@@ -1521,6 +1602,8 @@ def render_summary_pdf(summary: dict) -> bytes:
                     family="monospace",
                     va="center",
                     ha="left",
+                    # "$450 ... $1200" is money, not mathematics.
+                    parse_math=False,
                 )
             cursor += line_h
         pdf.savefig(fig)

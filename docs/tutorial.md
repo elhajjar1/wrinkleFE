@@ -305,6 +305,8 @@ summary = build_analysis_summary(
         "n_evaluations": limit.n_evaluations,
         "rtol": limit.rtol,
     },
+    config=config,
+    warnings=result.validity_warnings(),
     reference="NCR-2026-0417",
     prepared_by="R. Stress",
 )
@@ -315,7 +317,8 @@ export_summary(summary, "NCR-2026-0417-wrinkle.md", fmt="md")
 The rendered attachment (sections 3 and 5 shown, with the
 validation-margin definition and the FE-strength caveat notes trimmed
 from section 3; the file also carries the date, tool version,
-provenance, geometry, laminate and cited criteria):
+provenance, geometry, laminate, the analysis settings and cited
+criteria):
 
 ```markdown
 ## 3. Engineering analysis (WrinkleFE)

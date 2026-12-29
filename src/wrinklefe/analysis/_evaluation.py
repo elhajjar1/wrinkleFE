@@ -419,7 +419,6 @@ class _EvaluationMixin(_MeshZonesMixin):
         retention = {}
         baseline = {}
         degenerate = {}
-        wrinkled_factor = {}
 
         # _evaluate_failure fills both together with failure_indices.
         assert results.fe_failure_report is not None
@@ -440,7 +439,6 @@ class _EvaluationMixin(_MeshZonesMixin):
             # ply fails; ``inf`` for a laminate that cannot fail.
             lf_w = float(wrinkled_fpf[crit_name]["load_factor"])
             lf_p = float(pristine_fpf[crit_name]["load_factor"])
-            wrinkled_factor[crit_name] = lf_w
 
             if not math.isfinite(lf_w):
                 # The wrinkled laminate cannot fail: nothing is lost.
@@ -461,36 +459,9 @@ class _EvaluationMixin(_MeshZonesMixin):
         results.baseline_fi = baseline
         results.retention_degenerate = degenerate
 
-        cured_out = sorted(
-            name for name in degenerate
-            if float(pristine_fpf[name]["load_factor"]) == 0.0
-        )
-        if cured_out:
+        for text in results.retention_warnings():
             logger.warning(
-                "The cure stress of delta_T = %g fails a ply of the flat "
-                "laminate before any load is applied, under %s: there is no "
-                "strength to retain and retention_factors is undefined. "
-                "Check delta_T and the expansion coefficients.",
-                cfg.delta_T, ", ".join(cured_out),
-            )
-        bad = sorted(
-            name for name, flag in degenerate.items()
-            if flag and name not in cured_out
-        )
-        if bad:
-            logger.warning(
-                "Pristine baseline cannot fail under %s (max FI %.3g at "
-                "the applied load; the wrinkled laminate's first ply "
-                "fails at a load factor of %.3g), so retention_factors %s "
-                "is not a strength retention — it is an undefined ratio "
-                "reported as ~0. Use the analytical knockdown (or the "
-                "penetration gate for UD) instead; see "
-                "AnalysisResults.retention_degenerate.",
-                ", ".join(bad),
-                min(baseline[n] for n in bad),
-                min(wrinkled_factor[n] for n in bad),
-                {n: retention[n] for n in bad},
-            )
+                "%s See AnalysisResults.retention_degenerate.", text)
 
         # --- Modulus retention from FE ---
         # Two complementary estimators of the axial-modulus knockdown

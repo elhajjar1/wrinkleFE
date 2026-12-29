@@ -275,7 +275,9 @@ class AnalysisConfig:
         fraction of the wrinkle amplitude retained at the laminate outer
         surfaces.  ``0.0`` (default) means full decay to zero amplitude
         at the surfaces (pure graded); ``1.0`` means no decay
-        (equivalent to ``uniform``).  Values outside ``[0, 1]`` are
+        (the shape of ``uniform``, but not its compression knockdown,
+        which *graded* averages over the wrinkle: use ``uniform`` for a
+        wave through the whole thickness).  Values outside ``[0, 1]`` are
         rejected by ``__post_init__``.
     wrinkle_z_position : float
         Through-thickness position of the (single-wrinkle) decay centre,

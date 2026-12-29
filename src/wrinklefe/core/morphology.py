@@ -92,6 +92,27 @@ def gaussian_sinusoid_trough_fraction(wavelength: float, width: float) -> float:
     return float(min(1.0, max(0.0, -float(z.min()))))
 
 
+def graded_floor_warning(
+    morphology: str, decay_floor: float, loading: str
+) -> str | None:
+    """Warn that a ``graded`` wrinkle is really a whole-thickness wave.
+
+    ``None`` unless *morphology* is ``graded``, the load is compression and
+    *decay_floor* is at least 0.9.
+    """
+    if (
+        morphology.lower().strip() != "graded" or loading == "tension"
+        or decay_floor < 0.9
+    ):
+        return None
+    return (
+        f"morphology='graded' with decay_floor={decay_floor:.2g} is a wave "
+        "through the whole thickness, but its kink-band knockdown is "
+        "averaged over the wrinkle and comes out too high for one. Use "
+        "morphology='uniform'."
+    )
+
+
 def tool_flat_amplitude_bounds(
     *,
     tool_side: str,
@@ -354,8 +375,8 @@ class WrinkleConfiguration:
         Dimensionless fraction in ``[0, 1]`` used only by the ``"graded"``
         decay mode: the minimum fraction of the wrinkle amplitude retained
         at the surface plies. ``0.0`` means full decay to zero amplitude
-        at the surfaces (pure graded); ``1.0`` means no decay (equivalent
-        to uniform). Values outside ``[0, 1]`` are clamped. Default 0.0.
+        at the surfaces (pure graded); ``1.0`` means no decay (the shape of
+        uniform). Values outside ``[0, 1]`` are clamped. Default 0.0.
     amplitude_profile : {"constant", "gaussian", "linear"}, optional
         Spatially varying in-plane amplitude modulation applied on top of
         the wrinkle's own longitudinal envelope. ``"constant"`` (default)
