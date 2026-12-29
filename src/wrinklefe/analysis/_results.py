@@ -16,10 +16,16 @@ from wrinklefe.analysis._config import (
     AnalysisConfig,
 )
 from wrinklefe.core.laminate import Laminate
-from wrinklefe.core.mesh import MeshData
+from wrinklefe.core.mesh import (
+    MeshData,
+    bending_mesh_warning,
+    mesh_resolution_warning,
+)
 from wrinklefe.core.morphology import (
     WrinkleConfiguration,
+    graded_floor_warning,
 )
+from wrinklefe.core.process import wrap_warning
 from wrinklefe.failure.evaluator import LaminateFailureReport
 from wrinklefe.solver.czm_history import CzmDamageHistory
 from wrinklefe.solver.results import FieldResults
@@ -483,11 +489,15 @@ class AnalysisResults:
         out = ["  First ply failure (factor on the applied load):"]
         out.extend(f"    {label:<25s}{text}" for label, text in rows)
         if self.retention_factors:
+            undefined = self.retention_degenerate or {}
             ratios = ", ".join(
-                f"{name} {value:.4f}"
+                f"{name} undefined" if undefined.get(name)
+                else f"{name} {value:.4f}"
                 for name, value in self.retention_factors.items()
             )
             out.append(f"    {'FE strength retention:':<25s}{ratios}")
+            for warning in self.retention_warnings():
+                out.extend(wrap_warning("strength retention", warning))
         if self.fe_failure_report is not None:
             out.extend([
                 "    FE strength is indicative, not an allowable: its "
@@ -496,6 +506,92 @@ class AnalysisResults:
                 "docs/interpreting_results.md.",
             ])
         return out
+
+    def retention_warnings(self) -> list[str]:
+        """Why a strength retention is undefined, in words.
+
+        Empty when every criterion has one. A retention flagged in
+        :attr:`retention_degenerate` is reported as 0, which reads as a
+        wrinkle that takes all the strength.
+        """
+        flagged = sorted(
+            name for name, flag in (self.retention_degenerate or {}).items()
+            if flag
+        )
+        if not flagged:
+            return []
+        report = self.fe_failure_report_pristine
+        factors = {
+            name: float(entry["load_factor"])
+            for name, entry in (report.fpf if report else {}).items()
+        }
+        cured_out = [name for name in flagged if factors.get(name) == 0.0]
+        warnings = []
+        if cured_out:
+            warnings.append(
+                f"The cure stress of delta_T = {self.config.delta_T:g} fails "
+                "a ply of the flat laminate before any load is applied "
+                f"({', '.join(cured_out)}). There is no strength to retain, "
+                "so the FE strength retention is undefined, not zero. Check "
+                "delta_T and the expansion coefficients."
+            )
+        rest = [name for name in flagged if name not in cured_out]
+        if rest:
+            warnings.append(
+                "The flat laminate cannot fail under this load by "
+                f"{', '.join(rest)}, so its FE strength retention is "
+                "undefined, not zero. Use the analytical knockdown (or the "
+                "penetration gate for a unidirectional laminate) instead."
+            )
+        return warnings
+
+    def mesh_warning(self) -> str | None:
+        """Whether the elements are too long for this wrinkle, in words.
+
+        ``None`` when they are not, or without a finite-element solution.
+        """
+        cfg = self.config
+        waves = [(s.amplitude, s.wavelength) for s in cfg.wrinkles or ()] or [
+            (cfg.amplitude, cfg.wavelength)]
+        lengths = [length for height, length in waves if height > 0.0]
+        if self.field_results is None or not lengths:
+            return None
+        return mesh_resolution_warning(
+            cfg.nx, cfg.domain_length, lengths
+        ) or bending_mesh_warning(
+            cfg.nx, cfg.domain_length,
+            len(cfg.angles or ()) * cfg.ply_thickness,
+        )
+
+    def graded_warning(self) -> str | None:
+        """Whether a ``graded`` knockdown is too high for the wave it
+        describes (:func:`~wrinklefe.core.morphology.graded_floor_warning`),
+        in words."""
+        cfg = self.config
+        if (
+            cfg.wrinkles is not None or cfg.penetration_gate is not None
+            or cfg.amplitude <= 0.0
+        ):
+            return None
+        return graded_floor_warning(
+            cfg.morphology, cfg.decay_floor, cfg.loading)
+
+    def validity_warnings(self) -> list[str]:
+        """What a reader has to know before using the numbers.
+
+        The warnings about this run's inputs that are not about its
+        accuracy in general: a graded wrinkle that is a whole-thickness
+        wave, a mesh too coarse for the wrinkle and an undefined strength
+        retention. The NCR summary prints them above its numbers.
+        """
+        named = (
+            ("Graded wrinkle through the whole thickness",
+             self.graded_warning()),
+            ("Mesh too coarse for this wrinkle", self.mesh_warning()),
+            *(("Strength retention undefined", text)
+              for text in self.retention_warnings()),
+        )
+        return [f"{title}: {text}" for title, text in named if text]
 
     @property
     def analytical_strength_basis(self) -> str:
@@ -645,9 +741,10 @@ class AnalysisResults:
                 "    Manufacturing process:  "
                 + parse_process(self.manufacturing_process).label
             )
+        graded = self.graded_warning()
+        if graded:
+            lines.extend(wrap_warning("graded wrinkle", graded))
         if self.process_scope_caveat or self.gate_scope_caveat:
-            from wrinklefe.core.process import wrap_warning
-
             if self.process_scope_caveat:
                 lines.extend(wrap_warning(
                     "process out of scope", self.process_scope_caveat,
@@ -709,6 +806,9 @@ class AnalysisResults:
                     else ""
                 ),
             ])
+            coarse = self.mesh_warning()
+            if coarse:
+                lines.extend(wrap_warning("mesh too coarse", coarse))
 
         fpf_lines = self._first_ply_failure_lines()
         if fpf_lines:
