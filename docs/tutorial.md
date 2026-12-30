@@ -351,15 +351,21 @@ criteria):
 
 ## 5. Recommended disposition (NON-BINDING)
 
+> **Load cases covered:** This assessment covers fibre waviness under
+  in-plane compression or tension. Interlaminar (short-beam) shear,
+  bending loads and porosity are not assessed. A wrinkle that is mild in
+  compression can be severe in interlaminar shear, and a passing
+  short-beam shear test does not clear a wrinkle.
+
 - **Severity:** Major
 - **Recommended path:** REPAIR or REWORK per a qualified procedure with
   full MRB substantiation. Customer/DER concurrence is likely required.
 - **Rationale:** Predicted residual strength is 68.7% of pristine
   (≈31.3% strength loss); damage index D = 0.225. Severity is governed
   by residual strength (analytical knockdown). Loading is
-  compression-dominated: fibre wrinkles are least tolerant under
-  compression (kink-band / micro-buckling driven), so treat the
-  recommendation conservatively.
+  compression-dominated: of the in-plane loads this tool covers,
+  compression is the most severe for fibre wrinkles (kink-band /
+  micro-buckling driven), so treat the recommendation conservatively.
 - **Required approvals:** [Design Engineering, Stress, Quality, Customer/DER]
 ```
 

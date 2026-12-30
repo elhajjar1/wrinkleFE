@@ -70,6 +70,7 @@ from wrinklefe.goalseek import (  # noqa: E402
 )
 from wrinklefe.io.export import (  # noqa: E402
     COHESIVE_ZONE_CAVEAT,
+    CRITICAL_LIMIT_SCOPE,
     FE_STRENGTH_CAVEAT,
     build_analysis_summary,
     render_summary_markdown,
@@ -114,7 +115,9 @@ usage_tracking.render_gate()
 st.title("WrinkleFE — Composite Laminate Wrinkle Analysis")
 st.caption(
     "Predicts strength and stiffness knockdown for composite laminates "
-    "containing fiber-waviness defects. Configure parameters in the sidebar "
+    "containing fiber-waviness defects, under in-plane compression or "
+    "tension. Interlaminar shear, bending loads and porosity are not "
+    "assessed. Configure parameters in the sidebar "
     "and click **Run analysis**."
 )
 
@@ -2308,8 +2311,9 @@ def _render_sidebar() -> SidebarInputs:
                 else (
                     "Inverse search: the largest wrinkle these inputs can carry "
                     "while still meeting a target knockdown (or an absolute "
-                    "MPa allowable). The answer is verified by a real forward "
-                    "run on the safe side. Settings are in the expander below."
+                    "MPa allowable), for the analysed load only. The answer is "
+                    "verified by a real forward run on the safe side. Settings "
+                    "are in the expander below."
                 )
             ),
         )
@@ -3955,6 +3959,7 @@ def _render_goalseek_result(
             f"{'—' if _root is None else format(_root, '.6g')}{unit}; the "
             f"conservative value is the one to quote."
         )
+        st.caption(CRITICAL_LIMIT_SCOPE)
         _warn_about_limit(result)
     elif result.status == "no_crossing":
         st.warning(result.message, icon="ℹ️")

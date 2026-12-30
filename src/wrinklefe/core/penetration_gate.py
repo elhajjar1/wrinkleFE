@@ -115,7 +115,7 @@ class GateParameters:
 #   Li 2024 moulded (Dataset E): MAE 2.8 %, 9/9 within +/-20 %.
 #   Li 2025 vacuum-bag (Dataset F): MAE 6.0 %, 5/5 within +/-20 %.
 #: The material cards of the one material system both presets were fitted
-#: to (AC318 S-glass / S6C10 epoxy prepreg, two cure routes).
+#: to (AC318 epoxy / S6C10 glass-fibre prepreg, two cure routes).
 _AC318_S6C10_CARDS = ("AC318_S6C10", "AC318_S6C10_vacbag")
 
 GATE_LI2024_MOULDED = GateParameters(

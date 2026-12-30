@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![GitHub stars](https://img.shields.io/github/stars/elhajjar1/wrinkleFE?style=social)](https://github.com/elhajjar1/wrinkleFE)
 
-An open-source Python finite element package for predicting strength and stiffness knockdown in composite laminates containing fibre waviness defects.
+An open-source Python finite element package for predicting strength and stiffness knockdown in composite laminates containing fibre waviness defects, under in-plane compression or tension. Interlaminar (short-beam) shear, bending loads and porosity are not assessed: a wrinkle that is mild in compression can be severe in interlaminar shear, and a passing short-beam shear test does not clear a wrinkle.
 
 **📖 Documentation: [wrinklefe.readthedocs.io](https://wrinklefe.readthedocs.io)** — getting started, tutorial, theory, how to interpret results, the validation record and the API reference.
 
@@ -975,7 +975,8 @@ allowables (the printed summary carries the disclaimer).
 `wrinklefe critical` inverts the analysis: instead of "given this wrinkle,
 what is the knockdown?", it answers "given this allowable, what is the
 largest wrinkle we can accept?" — the number that goes into an inspection
-criterion or an NCR disposition. Pass `--target-knockdown` (a knockdown
+criterion or an NCR disposition, for the analysed load only (in-plane
+compression or tension). Pass `--target-knockdown` (a knockdown
 factor) or `--target-strength` (an absolute MPa allowable, for
 unidirectional layups only: the MPa value is the knockdown times the 0°
 ply strength), optionally
@@ -1534,7 +1535,7 @@ embedded wrinkle that fades to flat at the surfaces, `1` collapses to
 ## References
 
 - Elhajjar, R. (2025). Scientific Reports, 15:25977. https://doi.org/10.1038/s41598-025-06693-4 (Datasets A and B)
-- Li, Y. et al. (2026). Composites Part A, 205:109719.
+- Li, Y., Li, X., Zhou, Z., Xu, P., Ge, J. & Liang, J. (2026). The mechanism of wrinkle defects affecting the curing process and their coupling with residual stresses on the compressive mechanical properties of UD thick-section composites. Composites Part A, 205:109719. https://doi.org/10.1016/j.compositesa.2026.109719
 - Mukhopadhyay, S., Jones, M.I. & Hallett, S.R. (2015). Composites Part A, 73:132-142. https://doi.org/10.1016/j.compositesa.2015.03.012 (Dataset C, compression)
 - Mukhopadhyay, S., Jones, M.I. & Hallett, S.R. (2015). Composites Part A, 77:219-228. https://doi.org/10.1016/j.compositesa.2015.07.007 (Dataset C, tension)
 - Wang, Y., Zhu, S., Li, H., Zhou, L. & Yi, W. (2021). Polymers, 13(19):3204. https://doi.org/10.3390/polym13193204 (Dataset D)

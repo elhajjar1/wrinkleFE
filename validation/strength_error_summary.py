@@ -440,11 +440,15 @@ def _theta_deg(A: float, lam: float) -> float:
 def _li2024_configs() -> list[tuple[str, float, float, float, object]]:
     """Li (2024), Dataset E, as ledger-style configs.
 
-    Dataset E is a (theta, D/T) grid with no ledger entry. The recipe is
-    Dataset F's ledger recipe (same prepreg, same [0]_14 x 0.44 mm
-    panel) with the moulded card: ``A = (D/T) * T`` is the half-amplitude
-    and ``lambda = 2 pi A / tan(theta)``, the conventions the gate was
-    calibrated on (``penetration_gate.predict_from_geometry``).
+    Dataset E is a (theta, D/T) grid with no ledger entry. E's own
+    laminates are 10, 15 and 20 plies of 0.42 mm (``E_CASES`` in
+    ``validate_modulus.py``). They are not modelled here: each case's
+    reported angle and D/T are scaled onto Dataset F's ledger recipe
+    (same prepreg, [0]_14 x 0.44 mm) with the moulded card. ``A = (D/T) *
+    T`` is the half-amplitude and ``lambda = 2 pi A / tan(theta)``, the
+    conventions the gate was calibrated on
+    (``penetration_gate.predict_from_geometry``), so angle and D/T are
+    E's, but the ply count and the absolute sizes are not.
     """
     import copy
 

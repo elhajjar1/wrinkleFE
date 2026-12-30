@@ -679,6 +679,9 @@ The semantics that matter for a disposition:
   which names the measurement behind the refusal and the knob that has
   to move. A non-monotonic or flat objective means there is no single
   crossing to report.
+- The limit is for the analysed load only. A wrinkle inside a compression
+  limit can still be severe in interlaminar shear: see
+  [Load cases that are not assessed](#load-cases-that-are-not-assessed).
 
 The NCR summary states this basis verbatim: *"Largest value still
 satisfying the target under a real forward evaluation: the root-find is
@@ -1220,9 +1223,40 @@ did, in `governed_by`.
 `recommend_disposition(knockdown, damage_index, loading=…)` returns the
 band label, the recommended path, the required approvals, a rationale
 naming the governing metric, and `is_final: False`. Passing `loading`
-annotates the rationale only — compression-dominated wrinkles are called
-out as the less tolerant case, tension as the more tolerant one — it
-does not move the band.
+annotates the rationale only — compression is called out as the more
+severe of the two in-plane loads covered, tension as the more tolerant
+one — it does not move the band.
+
+### Load cases that are not assessed
+
+Every strength number and severity band here is for fibre waviness under
+**in-plane compression or tension**. Interlaminar (short-beam) shear,
+bending loads and porosity are not assessed. The NCR summary says so above
+its recommended disposition.
+
+A result that is mild in compression can be severe in interlaminar shear.
+Li et al. (2027) measured short-beam strength losses of up to 69% in
+unidirectional glass/epoxy with an embedded wrinkle. Among wrinkles of the
+same height the longest and shallowest lost the most, the reverse of the
+order the compression models here give.
+
+The other direction matters as much: **a passing short-beam shear test does
+not clear a wrinkle.** One wrinkle design that lost about 3% in that
+short-beam test lost about 34% in compression in Dataset E. (Six
+configurations are shared by the two studies; Dataset E's compression
+baseline is indicative, not measured.)
+
+The data are on the [short-beam shear](short_beam_shear.md) page.
+
+These are trends from one study, with designed rather than measured wrinkle
+geometry and a pristine strength taken from earlier work. They show that the
+order of severity depends on the load. They are not a knockdown to apply.
+
+Source: Li, X., Zhang, L., Li, Y., Guo, X., Ge, J., Liang, J. & Zhang, Y.
+(2027). The coupling effects of wrinkle size and material thickness on
+interlaminar shear strength of unidirectional glass fiber-reinforced
+composites. *Acta Mechanica Sinica* 43:760364.
+<https://doi.org/10.1007/s10409-026-60364-x>
 
 ## Scope and authority
 
@@ -1256,7 +1290,9 @@ An acceptance limit attached to a summary carries its own note:
 
 > Decision support only. This limit is advisory and is superseded by the
 > program-specific allowables, drawing requirements, and process
-> specifications applied by the MRB.
+> specifications applied by the MRB. This limit is for the analysed load
+> only: it says nothing about interlaminar shear, bending loads or
+> porosity.
 
 ## Where these numbers end up
 
