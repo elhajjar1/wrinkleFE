@@ -25,8 +25,17 @@ version produced a given file.
   whether a short-beam coupon test would notice a wrinkle. It is fitted to
   that one study and not validated, and it feeds no knockdown, severity,
   disposition or acceptance limit. See `docs/short_beam_shear.md`.
+- The NCR summary (Markdown, PDF and the JSON key `load_case_scope`) says which
+  load cases it covers: fibre waviness under in-plane compression or tension.
+  Interlaminar (short-beam) shear, bending loads and porosity are not
+  assessed, and a passing short-beam test does not clear a wrinkle. The
+  acceptance-limit note, the app, the README and the docs say the same, with
+  the evidence in the results guide.
 
 ### Changed
+- The disposition rationale no longer says that wrinkles are "least tolerant
+  under compression", only that compression is the most severe of the in-plane
+  loads covered. The severity bands are unchanged.
 - Progressive-damage strength and the cohesive-zone results are presented
   as **research outputs**: last in the app, the text summary and the NCR
   summary, under a heading that says they are not design values, and in a
@@ -43,6 +52,9 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- Records, with no value changed: the full reference of Li, Y. et al. (2026);
+  AC318 is the epoxy and S6C10-800 the glass fibre; the laminates and the
+  geometry convention of Dataset E.
 - The NCR summary states every setting that sets its numbers. It gave the
   geometry and the laminate only, so two analyses with knockdowns of 0.88 and
   0.55 carried the same "as-analyzed" block. A new **Analysis settings** list

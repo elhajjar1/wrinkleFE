@@ -176,15 +176,27 @@ Current sources:
   the `T800S_M21` card (the closest to Wang's T800/epoxy, fibre volume
   ratio 56.6%, autoclave cure, ASTM D6641). In the ledger since issue
   #462.
-- Li, Y. et al. (2026), *Composites Part A* 205:109719 — S-glass/epoxy,
-  compression (material `AC318_S6C10`). Its case data are not in the
-  repository, so it is not scored here.
+- Li, Y., Li, X., Zhou, Z., Xu, P., Ge, J. & Liang, J. (2026), "The
+  mechanism of wrinkle defects affecting the curing process and their
+  coupling with residual stresses on the compressive mechanical properties
+  of UD thick-section composites", *Composites Part A* 205:109719, DOI
+  10.1016/j.compositesa.2026.109719 — S-glass/epoxy, compression (material
+  `AC318_S6C10`). Its case data are not in the repository, so it is not
+  scored here. A different paper from Li, X. et al. (2027), *Acta Mech.
+  Sin.* 43:760364, DOI 10.1007/s10409-026-60364-x (short-beam shear on the
+  same prepreg, also not scored).
 - **Dataset E — Li, X. et al. (2024)**, *Composites Science and
   Technology* 256:110762 — UD glass/epoxy single-wrinkle compression,
   9 cases, **moulded** material realization (material card
   `AC318_S6C10`). Normalised ÷830 MPa (indicative — the paper reports
   no measured pristine). Scored by the validation scripts, not in the
-  ledger.
+  ledger. *Geometry convention*: E uses the measured crest height A1, with
+  half-amplitude A = A1/2, and its angle is the slope of the cosine,
+  atan(2πA/λ). Li, X. et al. (2027) tested the same wrinkle designs in
+  short-beam shear but gives the *designed* insert height Aw (E's A1 is
+  about 59 to 71 % of it), and its "maximum wrinkle angle" is the chord
+  angle atan(2 Aw/Lw), which is smaller than the slope of the same cosine,
+  atan(π Aw/Lw). Convert both before comparing the two.
 - **Dataset F — Li, Li, Ge & Liang (2025)**, *Polymer Composites*
   46:15176–15187 — UD glass/epoxy single-wrinkle compression, 6 cases
   (incl. the near-surface position case S-A-2), **vacuum-bag**
@@ -1033,7 +1045,8 @@ would be a first step for infusion.
 
 ### E vs F: two material realizations, no shared normalization
 
-E and F are the **same prepreg system** (AC318 S-glass / S6C10-800) cured
+E and F are the **same prepreg system** (AC318 epoxy resin on S6C10-800
+glass fibre; Li, X. et al. 2027, Sect. 2.1) cured
 two different ways: E **moulded** at 2.9 MPa, F **vacuum-bag** at ~1 bar.
 The lower consolidation gives F roughly half the compressive strength
 (F's measured pristine Xc = 335.5 MPa vs the moulded ÷830 MPa

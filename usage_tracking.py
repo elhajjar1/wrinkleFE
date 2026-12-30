@@ -233,7 +233,8 @@ def render_gate() -> None:
     st.markdown(
         f"""
 **WrinkleFE** predicts strength and stiffness knockdown in composite
-laminates containing fiber-waviness defects. It is built and maintained by
+laminates containing fiber-waviness defects, under in-plane compression or
+tension. It is built and maintained by
 **Rani Elhajjar (University of Wisconsin–Milwaukee)** and released free
 under the MIT license.
 

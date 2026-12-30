@@ -293,6 +293,7 @@ def test_converged_stub_renders_metric_row(monkeypatch):
 
     blob = " ".join(s.value for s in at.success)
     assert "verifies it with an extra forward run" in blob
+    assert any("for the analysed load only" in c.value for c in at.caption)
     assert "conservative value is the one to quote" in blob
 
 
