@@ -379,7 +379,15 @@ class AnalysisConfig:
     nz_per_ply : int
         Mesh divisions per ply in z.  Default 1.
     domain_length : float
-        Domain length in x [mm].  Default ``3 * wavelength``.
+        Model length in x [mm].  Default ``3 * wavelength``.  It is the
+        length of the FE mesh and the gauge length of the closed-form
+        modulus knockdown, which tends to 1 as the model grows around
+        one wrinkle.  It no longer sets the closed-form strength of a
+        single wrinkle: the ``graded`` average and the load-path
+        eccentricity are measured on a window of three wavelengths about
+        the wrinkle, whatever this length (issue #564).  A multi-wrinkle
+        layout (``wrinkles``) is still measured between the ends of the
+        model for its eccentricity.
     domain_width : float
         Domain width in y [mm].  Default 20.0.
     applied_strain : float

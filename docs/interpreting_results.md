@@ -18,10 +18,12 @@ strength knockdown**: the predicted failure stress of the wrinkled
 laminate as a fraction of the pristine one, so `1.0` means no strength
 loss. In compression it is the CLT-weighted Budiansky–Fleck kink-band
 knockdown (with the layup-dependent confinement `gamma_Y_eff` and the
-optional Argon–Fleck quadratic coefficient). A UD-dominated laminate (at
-least 75% 0° plies) on any morphology except `graded` takes its strain
-budget from the material card instead, `gamma_Y_eff = S12 / Xc`
-(issue #451; see "UD laminates: which kink-band budget" below). On a
+optional Argon–Fleck quadratic coefficient). A unidirectional or
+near-unidirectional laminate (at least 87.5% 0° plies) on any morphology
+except `graded` takes its strain budget from the material card instead,
+`gamma_Y_eff = S12 / Xc`, and between 40% and 87.5% the two are blended
+(issues #451 and #569; see "UD laminates: which kink-band budget"
+below). On a
 whole-thickness wave it is the lower of that and the
 eccentric-column bending bound (issues #452 and #565; see
 "`governing_bound`" below). In tension it is the *ultimate* fibre-failure knockdown taken
@@ -70,9 +72,9 @@ It does **not** mean:
 
 ### UD laminates: which kink-band budget
 
-Without a gate, the compression knockdown of a UD-dominated laminate (at
-least 75% 0° plies) depends on which kink-band strain budget its
-morphology selects (issue #451):
+Without a gate, the compression knockdown of a unidirectional or
+near-unidirectional laminate (at least 87.5% 0° plies) depends on which
+kink-band strain budget its morphology selects (issue #451):
 
 | Morphology | Budget (`gamma_Y_eff`) | On validation data |
 |---|---|---|
@@ -92,6 +94,15 @@ morphology selects (issue #451):
 - `AnalysisResults.gamma_Y_eff` reports the budget the run used.
   Multidirectional laminates (at most 40% 0° plies in the validation
   set) keep the layup confinement model on every path.
+- **Between 40% and 87.5% 0° plies the budget is interpolated, and no
+  test checks it** (issue #569). On the peak-angle path it passes
+  linearly from the layup model to `S12 / Xc`; on the `graded` path the
+  layup model's block penalty fades out, up to 0.032. The two ends are
+  set by the gap in the validation layups (none lies between 40% and
+  88.9%), not fitted. The blend replaced two switches, at 75% 0° plies
+  and at pure UD, where one ply changed the knockdown by 0.24 and 0.12.
+  Treat a knockdown in this range as an interpolation between two
+  validated ends, and check it against FE or test.
 
 ### `damage_index` — a reporting-only severity scalar
 
@@ -108,8 +119,14 @@ severity banding below reads it as a second, independent metric.
 `AnalysisResults.load_path_eccentricity_ratio` is e/t: how far the wrinkle
 moves the laminate's load path, as a fraction of the laminate thickness.
 - **e** is the largest offset of the section's axial-stiffness-weighted
-  centroid from the straight line joining its values at the ends of the
-  domain.
+  centroid from the straight line joining its values at two end
+  sections. For a single wrinkle the two sections are 1.5 wavelengths
+  either side of its centre, so the value does not depend on the model
+  length `domain_length` (issue #564; a wave with no envelope used to
+  read 0.08 to 0.17 depending on where the model was cut). For a
+  multi-wrinkle layout (`wrinkles`) they are the ends of the model, and
+  the value still changes with a `domain_length` that cuts through the
+  waves.
 - It is measured on the ply boundaries the FE mesh is built on, in about
   a millisecond and without a solve, so analytical-only runs report it too.
 - `load_path_eccentricity_mm` is the same offset in millimetres.
@@ -402,7 +419,10 @@ each cell of their product is a regime:
 - **Laminate type.** UD-dominated when at least 75% of the plies are
   within 5° of the load axis, otherwise multidirectional. The validation
   layups sit well either side: 89–100% for the UD sets, 25–40% for the
-  multidirectional ones.
+  multidirectional ones. A laminate in between is sorted by the 75% cut
+  into a regime that holds no laminate like it, and its strain budget is
+  an interpolation (issue #569; "UD laminates: which kink-band budget"
+  above).
 - **Bending regime.** `bending_dominated` (compression only; see above).
   For each validation case it is measured on the specimen's own wrinkle
   geometry, which is the case's knockdown recipe. For Dataset H's
@@ -520,7 +540,7 @@ measured coupon modulus:
 
 | Attribute | Source | What it is |
 |-----------|--------|------------|
-| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Available on the analytical path (no mesh needed). |
+| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Averaged over the model length `domain_length`, which is its gauge length: around one wrinkle it tends to 1 as the model grows. Available on the analytical path (no mesh needed). |
 | `modulus_retention` | FE, local proxy | `E_eff = <σ₁₁> / ε_applied` from the mean *element-frame* fibre-direction stress, wrinkled vs pristine. |
 | `modulus_retention_global` | FE, global reaction | `E_eff = σ_nominal / ε_applied` with `σ_nominal = R / A` — the total axial reaction on the loaded face over the cross-section — wrinkled vs pristine. |
 

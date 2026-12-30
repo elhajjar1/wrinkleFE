@@ -33,11 +33,19 @@ the phase offset between two wrinkles: 1 for stack, 0.75 for convex and
 | Confinement coefficient | $a$ | 0.05 | `wrinklefe.analysis._ALPHA_CONF` | as $\gamma_0$ | yes |
 | Penalty per extra contiguous 0° ply | $b$ | 0.01 | `wrinklefe.analysis._BETA_BLOCK` | as $\gamma_0$ | yes |
 | Lower limit of the multidirectional critical strain | $\gamma_0/2$ | 0.016 | `wrinklefe.analysis._GAMMA_Y_FLOOR` | as $\gamma_0$ | yes |
-| Share of 0° plies above which a laminate is UD-dominated | | 0.75 | `wrinklefe.analysis._UD_DOMINATED_FRACTION` | chosen from the validation laminates (none lies between 40% and 89% of 0° plies) | no |
+| Share of 0° plies at which the blend towards the UD strain budget starts | | 0.4 | `wrinklefe.analysis._UD_BLEND_START` | not fitted: the largest share among the multidirectional validation laminates | no |
+| Share of 0° plies at which the blend towards the UD strain budget ends | | 0.875 | `wrinklefe.analysis._UD_BLEND_END` | not fitted: 7 of 8 plies, just below the only near-UD validation laminate (16 of 18, 88.9%) | no |
+| Share of 0° plies above which a laminate is UD-dominated | | 0.75 | `wrinklefe.analysis._UD_DOMINATED_FRACTION` | chosen from the validation laminates (none lies between 40% and 89% of 0° plies); since issue #569 a classification for the scope of the penetration gate only, no longer a switch in the strain budget | no |
 
-For UD-dominated laminates the critical shear strain is read from the
+For unidirectional and near-unidirectional laminates (from 87.5% 0°
+plies) on the peak-angle path the critical shear strain is read from the
 material card, $\gamma_\text{UD} = S_{12}/X_c$, and takes no constant from
-this page.
+this page. Between 40% and 87.5% it is blended linearly with the layup
+value above, and on the `graded` path the block penalty $b$ fades out
+over the same range (issue #569, [theory](theory.md) §2.2). The two ends
+of that range are set by a gap in the validation data, not by data: no
+validation laminate has between 40% and 88.9% 0° plies, so every
+validation case keeps its value and nothing tests the values in between.
 
 ## Compression: eccentric-column bending bound
 
@@ -105,7 +113,7 @@ extrapolated.
 | Components of the Gaussian mixture | | 2 | `wrinklefe.core.margins.N_COMPONENTS` | choice, after Elhajjar (2025) | no |
 | Lower limit of a component's standard deviation, in $\ln r$ | | 0.05 | `wrinklefe.core.margins.SIGMA_FLOOR` | order of the coupon-to-coupon scatter of a strength | no |
 | Fewest cases for which a margin is reported | | 10 | `wrinklefe.core.margins.MIN_CASES` | two per free parameter of the mixture | no |
-| Share of 0° plies above which a regime is UD-dominated | | 0.75 | `wrinklefe.core.margins.UD_DOMINATED_FRACTION` | same criterion as the kink-band model | no |
+| Share of 0° plies above which a regime is UD-dominated | | 0.75 | `wrinklefe.core.margins.UD_DOMINATED_FRACTION` | the cut the kink-band model used until issue #569; any cut between 40% and 89% sorts the validation cases the same way | no |
 
 The mixture is fitted to $\ln r$, the logarithm of the measured over
 predicted knockdown, by maximum likelihood with the
@@ -128,7 +136,15 @@ better summary of how far a prediction can be trusted.
 
 | Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
 |---|---|---|---|---|---|
-| Length of the graded profile average, in wavelengths (default) | $L/\lambda$ | 3 | `wrinklefe.analysis.AnalysisConfig(wavelength=1.0).domain_length` | modelling choice; the graded average depends on it | no |
+| Window about a single wrinkle for the graded strength average and the load-path eccentricity, in wavelengths | $L_s/\lambda$ | 3 | `wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS` | not fitted: the default model length, at which every validation case on these two paths was run; no other window has been compared with a measurement | no |
+| Default model length, in wavelengths | $L/\lambda$ | 3 | `wrinklefe.analysis.AnalysisConfig(wavelength=1.0).domain_length` | modelling choice; the FE mesh length and the gauge length of the closed-form modulus knockdown, which depends on it | no |
+
+Since issue #564 the model length `domain_length` no longer sets the
+closed-form strength of a single wrinkle. The graded average rises
+towards 1 with the length it is taken over, so it is taken over the
+fixed window in the first row, and the load line of the eccentricity
+joins the two ends of the same window. A multi-wrinkle layout is still
+measured between the ends of the model for its eccentricity.
 
 The through-thickness decay length of the graded profile average is
 $s = \max(\lambda/2, A)$, a formula with no fitted constant.

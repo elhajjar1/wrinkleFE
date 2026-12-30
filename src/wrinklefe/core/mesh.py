@@ -1142,7 +1142,9 @@ class WrinkleMesh:
 
         return mesh_data
 
-    def deformed_nodes(self) -> tuple[np.ndarray, np.ndarray]:
+    def deformed_nodes(
+        self, x_origin: float = 0.0
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Node coordinates after the wrinkle deformation, and their ply ids.
 
         Steps 1-3 of :meth:`generate` (regular grid, ply-boundary
@@ -1150,6 +1152,14 @@ class WrinkleMesh:
         validating them, so geometry-only consumers such as
         :func:`wrinklefe.core.eccentricity.load_path_eccentricity` read the
         exact surface the FE mesh is built on.
+
+        Parameters
+        ----------
+        x_origin : float
+            Where the grid starts in x (mm). The default 0 is the FE
+            mesh, from 0 to ``Lx``. Another value moves the grid along x
+            before the wrinkle displaces it, to sample the same wrinkle
+            on a window that is not the model (issue #564).
 
         Returns
         -------
@@ -1161,6 +1171,8 @@ class WrinkleMesh:
             (:meth:`_node_ply_positions`).
         """
         nodes = self._create_regular_grid()
+        if x_origin != 0.0:
+            nodes[:, 0] += x_origin
         node_ply_ids = self._node_ply_positions()
         if self.wrinkle_config is not None:
             nodes = self.wrinkle_config.apply_to_nodes(

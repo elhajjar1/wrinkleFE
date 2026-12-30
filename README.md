@@ -1491,10 +1491,11 @@ wrinkle knockdown far better than a blocked `[0_4/90_4]s`. The optional
 Argon–Fleck quadratic term `c_AF` (`kink_band_quadratic_coeff`) defaults
 to `0` — the pure linear Budiansky–Fleck floor.
 
-UD-dominated laminates (at least 75% 0° plies) are the exception on
-every morphology except `graded` (issue #451). The confinement model
-does not read the material and left UD carbon 58–78% conservative, so
-these laminates take the strain budget from the material card instead:
+Unidirectional and near-unidirectional laminates (at least 87.5% 0°
+plies) are the exception on every morphology except `graded` (issue
+#451). The confinement model does not read the material and left UD
+carbon 58–78% conservative, so these laminates take the strain budget
+from the material card instead:
 
 ```
 gamma_Y_eff = g = S12 / Xc,   KD_BF = g / (g + theta_eff)   (c_AF = 0)
@@ -1503,6 +1504,14 @@ gamma_Y_eff = g = S12 / Xc,   KD_BF = g / (g + theta_eff)   (c_AF = 0)
 This is Budiansky–Fleck with an intrinsic misalignment, normalised by
 the pristine `Xc`. The `graded` path keeps the confinement budget,
 which was calibrated together with its profile average.
+
+Between 40% and 87.5% 0° plies the budget is blended (issue #569):
+linearly from the layup formula to `S12 / Xc` on the peak-angle path,
+and on the `graded` path the block penalty fades out up to 0.032. It
+used to switch at 75% 0° plies and at pure UD, where one ply changed
+the knockdown by up to 0.24. The two ends of the blend are set by a gap
+in the validation layups, none of which lies between 40% and 88.9%:
+they are not fitted, and no test checks the values in between.
 
 ### Tension — two-mechanism minimum, CLT-weighted
 
@@ -1537,6 +1546,12 @@ plies at the surfaces reported no tension loss). In
 both, `decay_floor` sets the surface-ply amplitude: `0` is a fully
 embedded wrinkle that fades to flat at the surfaces, `1` collapses to
 `uniform`.
+
+The longitudinal average of the compression path is taken over three
+wavelengths centred on the wrinkle, whatever the model length
+`domain_length` (issue #564). `domain_length` is the length of the FE
+model and the gauge length of `analytical_modulus_knockdown`; it does
+not change the closed-form strength of a single wrinkle.
 
 ## References
 

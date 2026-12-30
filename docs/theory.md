@@ -128,7 +128,9 @@ $$
 - The result is floored at $0.016$ (half the UD value) so a long block
   cannot drive a degenerate knockdown, and the block penalty is
   suppressed for pure UD `[0]_n` so UD stays at the $0.032$ calibration
-  point.
+  point. Between the two the penalty fades out with the share of 0°
+  plies (issue #569, below), so one off-axis ply no longer halves the
+  budget of a UD laminate.
 
 Net effect: a dispersed `[0/45/90/-45]s` is far more wrinkle-tolerant
 than a blocked `[0_4/90_4]s`.
@@ -136,9 +138,10 @@ than a blocked `[0_4/90_4]s`.
 **UD-dominated laminates: a material-anchored budget (issue #451).** The
 confinement model was calibrated on multidirectional laminates and does
 not read the material. On the peak-angle path (every morphology except
-`graded`) a laminate with at least 75% 0° plies (`_is_ud_dominated`)
-takes its strain budget from the material card instead
-(`_ud_kink_strain_budget`):
+`graded`) a unidirectional or near-unidirectional laminate, with at
+least 87.5% 0° plies, takes its strain budget from the material card
+instead (`_ud_kink_strain_budget`); from 40% to 87.5% the card's budget
+is blended in (issue #569, below):
 
 $$
 \gamma_{Y,\text{eff}} = g = \frac{S_{12}}{X_c},
@@ -166,6 +169,52 @@ the peak-angle path with $g$ (−59% to −71%). The `graded` UD carbon
 cases left are Hsiao & Daniel (−22%) and the quarantined Krishnappa
 mid-plane strips (−7% to −34%). The reported `gamma_Y_eff` is the budget
 the path actually used.
+
+**Between multidirectional and UD: a blend (issue #569).** The two
+rules above used to meet at two switches. The block penalty was skipped
+for pure UD only, so `[0_7/90]` sat on the 0.016 floor where `[0]_8` had
+0.032, and its `graded` retention was 0.44 against 0.56. And $g$
+started at 75% 0° plies, so a 20-ply laminate kept 12% of its strength
+with 14 plies at 0° and 36% with 15. Both are replaced by one weight on
+the share of 0° plies $f$ (`_ud_blend_weight`):
+
+$$
+w = \min\!\Big(\max\!\Big(\frac{f - 0.40}{0.875 - 0.40},\,0\Big),\,1\Big)
+$$
+
+$$
+\gamma_{Y,\text{eff}} =
+\begin{cases}
+(1-w)\,\gamma_{Y,\text{layup}} + w\,g & \text{peak-angle path}\\[2pt]
+\gamma_{Y,\text{layup}} + w\,\max(0.032 - \gamma_{Y,\text{layup}},\,0) & \text{graded path}
+\end{cases}
+$$
+
+where $\gamma_{Y,\text{layup}}$ is the confinement formula at the top
+of this section (`_layup_gamma_Y`; the two lines are
+`_peak_angle_gamma_Y` and `_effective_gamma_Y`). On the `graded` path
+only the block penalty fades: a budget the confinement raises above
+0.032 is kept.
+
+The two constants, 0.40 and 0.875, are **set by a gap in the validation
+data and not fitted to data**. Every multidirectional validation layup
+has at most 40% 0° plies and the only near-UD one (Pilato, 16 of 18
+sub-plies) has 88.9%. The blend starts where the multidirectional data
+end and stops at 7 of 8 plies, just short of Pilato, so $w$ is exactly 0
+or 1 on every validation layup and no validation result moves. What
+this does and does not establish:
+
+- No laminate with between 40% and 88.9% 0° plies has been tested
+  against these models. There the budget is an interpolation between two
+  validated ends. The straight line is the simplest choice; any other
+  monotonic curve across the gap would reproduce the validation set
+  equally well, and would give different numbers inside it.
+- The steps are gone: from 8 to 20 plies at 0° in that 20-ply family the
+  largest change for one ply is 0.022 of knockdown on the peak-angle
+  path and 0.010 on the `graded` path (0.24 and 0.12 before).
+- Up to 40% 0° plies the confinement model is as calibrated. Its block
+  penalty is steep there: in the same family, where every added 0° ply
+  lengthens a block, one ply moves the knockdown by up to 0.12.
 
 ### 2.3 Morphology factor $M_f$
 
@@ -207,8 +256,10 @@ amplitude the caller specifies.) See issue #305.
 For the `graded` morphology the Budiansky–Fleck knockdown is averaged
 over the wrinkle profile rather than evaluated at a single angle
 (`_profile_proportional_kd`). The longitudinal average sweeps 500 points
-along $x$ using the *analytical* slope of $z(x)$; the through-thickness
-average weights each ply $p$ by a Gaussian envelope:
+along $x$ using the *analytical* slope of $z(x)$, over a window of three
+wavelengths centred on the wrinkle (see "The averaging window" below);
+the through-thickness average weights each ply $p$ by a Gaussian
+envelope:
 
 $$
 \Phi_p = \text{decay\_floor} + (1 - \text{decay\_floor})
@@ -230,13 +281,37 @@ The two are different laws for the same input: the linear taper falls
 to zero at the surfaces, where the Gaussian, at its default scale,
 usually leaves most plies near the full angle.
 
+**The averaging window (issue #564).** The longitudinal average depends
+on the length it is taken over: the straight part of a longer window
+pulls it towards 1. The window is therefore part of the model. It is
+three wavelengths, $1.5\lambda$ either side of the wrinkle centre
+(`wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`), whatever the
+model length `domain_length`. Until issue #564 it was `domain_length`
+itself, so the retention of the same wrinkle in `[0]_16` read 0.44 in a
+32 mm model and 0.93 in a 300 mm one; it is now 0.56 in both. Three
+wavelengths is not a fitted value. It is the default model length, at
+which every `graded` compression validation case was run and with which
+the strain budget of §2.2 was calibrated, so it is the only window that
+has been compared with measurements. A model shorter than the window
+does not shorten it: the closed form describes the wrinkle as specified,
+not the part of it the model holds. `domain_length`
+still sets the FE mesh and the gauge length of the modulus knockdown
+(§5), which is a gauge-length effect and does tend to 1 as the model
+grows.
+
 ### 2.5 Eccentric-column bending bound (whole-thickness waves)
 
 A wrinkle that moves the laminate's outer surfaces moves its load path:
 the axial-stiffness-weighted centroid of the section at the wrinkle sits
 a distance $e$ off the line joining the end centroids
 (`wrinklefe.core.eccentricity.load_path_eccentricity`, measured on
-the generated ply boundaries). At $e/t \ge 0.10$ a compression result is
+the generated ply boundaries). For a single wrinkle the two ends are
+those of the three-wavelength window of §2.4, not of the model (issue
+#564): a wave with no envelope has no far field, and its $e/t$ used to
+change with where the model was cut (0.08 to 0.17 for one wave cut at 40
+to 56 mm). A multi-wrinkle layout is still measured between the ends of
+the model, in whose coordinates its waves are placed. At $e/t \ge 0.10$
+a compression result is
 `bending_dominated` (issue #439). When both outer surfaces follow the
 load path (`whole_thickness_wave`), at any $e/t$ (issue #565), the
 section is treated as an eccentric column of thickness $t_c$ at the
@@ -611,7 +686,12 @@ load-stepped) system and evaluates ply failure.
   Hsiao & Daniel 1996); any other layup or multi-wrinkle layout uses its
   laminate (A-matrix) generalization
   (`analysis._laminate_modulus_knockdown`), which reduces to the UD
-  result for $[0]_n$. It is loading-independent. Both are validated against
+  result for $[0]_n$. It is loading-independent. Its average runs over
+  the model length `domain_length`, which is the gauge length of this
+  modulus: around one local wrinkle it tends to 1 as the model grows
+  (0.91 at three wavelengths, 0.98 at 300 mm for the default wrinkle in
+  `[0]_16`), as a longer extensometer would read. The strength average
+  of §2.4 does not follow `domain_length`. Both are validated against
   the UD modulus datasets (Li 2025, Hsiao & Daniel 1996) by
   `validation/validate_modulus.py` — see the
   [validation page](validation.md). Stiffness is consistently far more
@@ -734,7 +814,8 @@ extremum.
   exception is a UD-dominated laminate on the peak-angle path, whose
   budget $S_{12}/X_c$ is read from the material card (§2.2, issue #451);
   the graded path and every multidirectional layup keep the fitted
-  confinement model.
+  confinement model. Between 40% and 87.5% 0° plies the two are blended
+  by a rule that no test supports (§2.2, issue #569).
 - **The quantitative comparison with experiment lives in the
   [validation ledger](validation.md)**, whose pinned predictions
   `tests/test_validation/` checks, and in its two parity figures (the
