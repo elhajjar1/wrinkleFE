@@ -255,33 +255,32 @@ class _Book:
         return self.tabs[-1]
 
 
-def test_an_email_is_not_linked_to_the_analyses(monkeypatch):
+def test_the_usage_log_holds_no_email(monkeypatch):
+    """The app collects no email: nothing is written beside the usage rows,
+    and the signup row does not lead to the runs."""
     book = _Book()
     monkeypatch.setattr(usage_tracking, "_worksheet", lambda: book.tabs[0])
     usage_tracking.log_event("signup", anonymous=True)
-    usage_tracking.log_email("  someone@example.com ")
-    usage_tracking.log_email("other@example.com")
-    usage_tracking.log_email("   ")
     usage_tracking.log_event("run", props={"morphology": "stack"})
 
-    usage, emails = book.tabs
-    assert "example.com" not in json.dumps(usage.rows)
-    signup, run = usage.rows
-    assert run[3] and run[3] not in json.dumps(emails.rows)
-    # Written on the same click as the email, so it must not lead to the runs.
+    assert [tab.title for tab in book.tabs] == ["Sheet1"]
+    signup, run = book.tabs[0].rows
+    # The third column is the "email" column of sheets made before 1.5.1.
+    assert signup[2] == "" and run[2] == ""
     assert signup[3] == ""
-    # Nothing beside the address: a date alone matches it on a quiet day.
-    assert emails.rows == [
-        ["email"], ["someone@example.com"], ["other@example.com"]]
+    assert run[3]
+    assert "@" not in json.dumps(book.tabs[0].rows)
 
 
-def test_an_email_tab_with_a_date_column_gets_no_more_dates(monkeypatch):
+def test_an_emails_tab_left_by_an_earlier_version_is_not_touched(monkeypatch):
     book = _Book()
     old = book.add_worksheet("emails", 100, 2)
     old.rows = [["date_utc", "email"], ["2026-12-01", "old@example.com"]]
     monkeypatch.setattr(usage_tracking, "_worksheet", lambda: book.tabs[0])
-    usage_tracking.log_email("new@example.com")
-    assert old.rows[-1] == ["", "new@example.com"]
+    usage_tracking.log_event("signup", anonymous=True)
+    usage_tracking.log_event("run", props={"morphology": "stack"})
+    assert old.rows == [["date_utc", "email"], ["2026-12-01", "old@example.com"]]
+    assert not hasattr(usage_tracking, "log_email")
 
 
 def test_the_gate_signs_up_without_the_session():
