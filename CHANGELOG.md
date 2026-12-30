@@ -14,6 +14,18 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Added
+- A dataset of short-beam-shear tests on wrinkled laminates,
+  `validation/short_beam_shear.json`, with Li et al. (2027) as its first
+  study: twelve configurations. It is unscored and in no validation count.
+  `validation/short_beam_vs_compression.py` compares six of the wrinkles with
+  the same ones in compression: one that cost 3 % in short-beam shear cost
+  about 34 % in compression.
+- **Experimental:** `wrinklefe.core.short_beam.screen_short_beam` estimates
+  whether a short-beam coupon test would notice a wrinkle. It is fitted to
+  that one study and not validated, and it feeds no knockdown, severity,
+  disposition or acceptance limit. See `docs/short_beam_shear.md`.
+
 ### Changed
 - Progressive-damage strength and the cohesive-zone results are presented
   as **research outputs**: last in the app, the text summary and the NCR

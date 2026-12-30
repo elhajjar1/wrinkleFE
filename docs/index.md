@@ -22,6 +22,7 @@ api/index
 validation
 wrinkle_modeling_findings
 bending_mode_investigation
+short_beam_shear
 architecture
 deployment_streamlit
 contributing
