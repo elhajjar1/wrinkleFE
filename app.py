@@ -3880,11 +3880,17 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
     if result.critical_config is None:
         return
     limit = WrinkleAnalysis(result.critical_config).run(analytical_only=True)
-    if limit.bending_dominated:
-        st.warning(
-            "**Bending-dominated wrinkle at this limit:** "
-            f"{bending_caveat(True, limit.bending_bound_applied)}"
+    _limit_caveat = bending_caveat(
+        limit.bending_dominated, limit.bending_bound_applied,
+        limit.governing_bound,
+    )
+    if _limit_caveat:
+        _limit_label = (
+            "Bending-dominated wrinkle at this limit"
+            if limit.bending_dominated
+            else "Bending bound governs at this limit"
         )
+        st.warning(f"**{_limit_label}:** {_limit_caveat}")
     graded = limit.graded_warning()
     if graded:
         st.warning(
@@ -4880,11 +4886,17 @@ def _render_analytical_predictions(r: dict) -> None:
     # Above the metrics, like the FE caveat: the knockdown next to it is
     # outside its validated regime when this fires (issue #439), and
     # may be the eccentric-column bending bound (issue #452).
-    if r.get("bending_dominated"):
-        _bend_caveat = bending_caveat(
-            True, bool(r.get("bending_bound_applied")),
+    _bend_caveat = bending_caveat(
+        bool(r.get("bending_dominated")),
+        bool(r.get("bending_bound_applied")),
+        r.get("governing_bound"),
+    )
+    if _bend_caveat:
+        _bend_label = (
+            "Bending-dominated wrinkle" if r.get("bending_dominated")
+            else "Bending bound governs"
         )
-        st.warning(f"**Bending-dominated wrinkle:** {_bend_caveat}")
+        st.warning(f"**{_bend_label}:** {_bend_caveat}")
     if r.get("graded_warning"):
         st.warning(
             "**Graded wrinkle through the whole thickness:** "
@@ -4945,9 +4957,9 @@ def _render_analytical_predictions(r: dict) -> None:
             "of its thickness. At or above "
             f"{ECCENTRICITY_REGIME_THRESHOLD:.2f} in compression the "
             "section bends as well as kinks, which the kink-band "
-            "knockdown does not represent; on a whole-thickness wave "
-            "the knockdown is then capped by an eccentric-column "
-            "bending bound."
+            "knockdown does not represent. On a whole-thickness wave "
+            "the knockdown is the lower of the kink-band value and an "
+            "eccentric-column bending bound, at any eccentricity."
         )
     if r.get("bending_knockdown") is not None:
         _governs = (

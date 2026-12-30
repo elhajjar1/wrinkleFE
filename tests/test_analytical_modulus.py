@@ -168,3 +168,43 @@ def test_exported_in_json_payloads():
 def test_summary_reports_modulus_knockdown():
     result = WrinkleAnalysis(_ud_config()).run(analytical_only=True)
     assert "Modulus knockdown" in result.summary()
+
+
+# ----------------------------------------------------------------------
+# Issue #571: a linear-elastic modulus does not depend on the load's sign
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("morphology", [
+    "stack", "convex", "concave", "uniform", "graded", "tool_flat",
+])
+@pytest.mark.parametrize("angles", [[0.0] * 8, None])
+def test_the_modulus_knockdown_is_the_same_in_tension_and_compression(
+        morphology, angles):
+    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+
+    values = {
+        loading: WrinkleAnalysis(AnalysisConfig(
+            angles=angles, morphology=morphology, loading=loading,
+            amplitude=0.25,  # within tool_flat's default transition
+            analytical_only=True)).run().analytical_modulus_knockdown
+        for loading in ("compression", "tension")
+    }
+    assert values["compression"] == values["tension"]
+    assert 0.0 < values["compression"] < 1.0
+
+
+def test_a_dual_wrinkle_has_one_modulus_knockdown_whatever_its_phase():
+    """The morphology factor is a strength factor. It used to scale the
+    slope the modulus estimate uses, so a concave pair read 0.851 in
+    compression and 0.932 in tension where a stack read 0.910 in both."""
+    from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+
+    values = {
+        morphology: WrinkleAnalysis(AnalysisConfig(
+            angles=[0.0] * 8, morphology=morphology,
+            analytical_only=True)).run().analytical_modulus_knockdown
+        for morphology in ("stack", "convex", "concave")
+    }
+    assert values["stack"] == pytest.approx(0.9100, abs=5e-4)
+    assert values["convex"] == values["stack"] == values["concave"]

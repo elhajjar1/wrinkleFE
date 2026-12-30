@@ -234,9 +234,10 @@ the axial-stiffness-weighted centroid of the section at the wrinkle sits
 a distance $e$ off the line joining the end centroids
 (`wrinklefe.core.eccentricity.load_path_eccentricity`, measured on
 the generated ply boundaries). At $e/t \ge 0.10$ a compression result is
-`bending_dominated` (issue #439). When, in addition, both outer surfaces
-follow the load path (`whole_thickness_wave`), the section is treated as
-an eccentric column of thickness $t_c$ at the wrinkle. The outer fibres
+`bending_dominated` (issue #439). When both outer surfaces follow the
+load path (`whole_thickness_wave`), at any $e/t$ (issue #565), the
+section is treated as an eccentric column of thickness $t_c$ at the
+wrinkle. The outer fibres
 carry $\sigma\,(t_0/t_c)(1 + 6e/t_c)$, so
 
 $$
@@ -585,8 +586,8 @@ therefore **measures** the curve rather than assuming it.
   0.151 at $A = 10^{6}$), and a graded $[0]_{24}$ wrinkle at
   $\lambda = 1$ mm, $A = 4.392$ mm reaches $\mathrm{KD} = 0.024$.
   On a whole-thickness wave the bending bound (§2.5) keeps the curve
-  decreasing: it falls with $A$ and switches on at $e/t = 0.10$, where
-  it can only step the knockdown down.
+  decreasing: it falls with $A$ and is compared at every $e/t$, so it
+  adds no step (issue #565).
 - **Wavelength.** Monotonicity **fails** for `morphology="graded"`. The
   through-thickness Gaussian widens with wavelength
   ($\sigma_\text{eff} = \max(\lambda/2, A)$), so decreasing $\lambda$

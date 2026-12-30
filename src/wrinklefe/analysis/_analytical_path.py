@@ -245,8 +245,11 @@ class _AnalyticalPathMixin(_AnalysisPart):
             _mod_angles = (
                 cfg.angles if cfg.angles else [0.0, 45.0, -45.0, 90.0] * 6
             )
+        # Issue #571: geometry alone. The morphology factor is a strength
+        # (kink-band / stress-concentration) factor that depends on the
+        # loading; a linear-elastic modulus does not, so it is not applied.
         results.analytical_modulus_knockdown = (
-            self._analytical_modulus_knockdown(_mod_angles, mf)
+            self._analytical_modulus_knockdown(_mod_angles, 1.0)
         )
 
         # Penetration-gate path (item D.3): when a calibrated gate is
@@ -879,12 +882,13 @@ class _AnalyticalPathMixin(_AnalysisPart):
         and apply the eccentric-column bending bound (#452).
 
         Runs after :meth:`_compute_analytical`. On a compression analysis
-        that is bending-dominated (``e / t`` at or above the threshold)
-        AND a whole-thickness wave (both outer surfaces follow the load
+        of a whole-thickness wave (both outer surfaces follow the load
         path), the analytical knockdown becomes the lower of the
         kink-band (or gate) value and
-        :func:`~wrinklefe.core.eccentricity.bending_knockdown`. Below the
-        threshold, on a one-sided trough, and in tension nothing changes.
+        :func:`~wrinklefe.core.eccentricity.bending_knockdown`, at any
+        eccentricity, so that it is continuous in the amplitude (issue
+        #565). The threshold on ``e / t`` only sets ``bending_dominated``.
+        On a one-sided trough and in tension nothing changes.
         """
         from wrinklefe.core.eccentricity import (
             ECCENTRICITY_REGIME_THRESHOLD,
@@ -911,12 +915,12 @@ class _AnalyticalPathMixin(_AnalysisPart):
         kd_kink = float(results.analytical_knockdown)
         results.kink_band_knockdown = kd_kink
         results.governing_bound = "kink_band"
-        if not results.bending_dominated:
-            return
         # INFO, not WARNING, from here on: the flag and the bound already
         # reach the summary, the exports and the app, and a stochastic or
         # sweep run would otherwise log them once per sample.
         if not ecc.whole_thickness:
+            if not results.bending_dominated:
+                return
             logger.info(
                 "Load-path eccentricity e/t = %.3f is at or above %.2f: "
                 "bending-dominated, outside the regime where the kink-band "
@@ -929,6 +933,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 ecc.e_mm,
             )
             return
+        # Issue #565: the bound is taken on every whole-thickness wave,
+        # not only at and above the threshold, so the knockdown is
+        # continuous in the amplitude. The threshold only sets the
+        # ``bending_dominated`` flag.
         kd_bend = bending_knockdown(ecc)
         results.bending_bound_applied = True
         results.bending_knockdown = kd_bend
@@ -939,9 +947,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
             assert material is not None  # set by AnalysisConfig.__post_init__
             results.analytical_strength_MPa = float(material.Xc) * kd_bend
         logger.info(
-            "Load-path eccentricity e/t = %.3f is at or above %.2f on a "
+            "Load-path eccentricity e/t = %.3f (flag threshold %.2f) on a "
             "whole-thickness wave: eccentric-column bending bound %.4f "
-            "against kink-band %.4f, %s governs (issue #452).",
+            "against kink-band %.4f, %s governs (issues #452, #565).",
             ecc.ratio, ECCENTRICITY_REGIME_THRESHOLD, kd_bend, kd_kink,
             results.governing_bound,
         )
