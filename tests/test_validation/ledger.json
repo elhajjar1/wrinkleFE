@@ -380,7 +380,7 @@
           "measured_kd": 0.841,
           "measured_kd_modulus": 0.992,
           "expected_analytical_kd": 0.770313,
-          "expected_analytical_modulus_kd": 0.945299,
+          "expected_analytical_modulus_kd": 0.93615,
           "note": "Batch means: B5 (7 waves) 930 MPa vs B4 (no waves) 1106 MPa (paper Table 3). measured_kd_modulus is the INITIAL apparent modulus ratio 76.2/76.8; the end-of-test ratio (after off-axis ply cracking) is 64.3/71.0 = 0.906. Calvo's own CLT-with-waviness model predicts strength KD 815/1268 = 0.643 and modulus 0.916 initial."
         }
       ],
@@ -1626,7 +1626,7 @@
           "peak_angle_deg": 5.7,
           "measured_kd": 0.729,
           "expected_analytical_kd": 0.609705,
-          "expected_analytical_modulus_kd": 0.974308,
+          "expected_analytical_modulus_kd": 0.955692,
           "note": "convex dual wrinkle, A = 0.38 mm; measured knockdown 0.729."
         },
         {
@@ -1637,7 +1637,7 @@
           "peak_angle_deg": 11.3,
           "measured_kd": 0.677,
           "expected_analytical_kd": 0.491553,
-          "expected_analytical_modulus_kd": 0.908205,
+          "expected_analytical_modulus_kd": 0.85253,
           "note": "convex dual wrinkle, A = 0.76 mm; measured knockdown 0.677."
         },
         {
@@ -1648,7 +1648,7 @@
           "peak_angle_deg": 5.7,
           "measured_kd": 0.635,
           "expected_analytical_kd": 0.508755,
-          "expected_analytical_modulus_kd": 0.925183,
+          "expected_analytical_modulus_kd": 0.955692,
           "note": "concave dual wrinkle, A = 0.38 mm; measured knockdown 0.635."
         },
         {
@@ -1659,7 +1659,7 @@
           "peak_angle_deg": 11.3,
           "measured_kd": 0.419,
           "expected_analytical_kd": 0.412093,
-          "expected_analytical_modulus_kd": 0.775224,
+          "expected_analytical_modulus_kd": 0.85253,
           "note": "concave dual wrinkle, A = 0.76 mm; measured knockdown 0.419."
         }
       ]

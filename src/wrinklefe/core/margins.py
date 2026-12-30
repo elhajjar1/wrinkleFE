@@ -713,9 +713,13 @@ def lookup_margin(
 
 def margin_for_results(results: AnalysisResults) -> ValidationMargin:
     """The margin that applies to ``results.analytical_knockdown``."""
+    from wrinklefe.core.eccentricity import bending_regime
+
     cfg = results.config
+    # A result the bending bound set below the flag threshold belongs
+    # with the bending regime, not with the kink-band one (issue #565).
     regime = regime_for(
         analytical_path(cfg), cfg.loading, cfg.angles or [0.0],
-        results.bending_dominated,
+        bending_regime(results.bending_dominated, results.governing_bound),
     )
     return lookup_margin(regime)

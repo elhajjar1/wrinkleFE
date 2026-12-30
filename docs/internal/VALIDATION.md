@@ -371,7 +371,8 @@ Current sources:
     conservative, inside ±20%, matrix-mechanism governed. Calvo's own
     CLT-with-waviness model predicts 0.643 on the same basis, so the
     shipped analytical path lands closer to their test than their model
-    does. Closed-form modulus KD 0.945 vs 0.992 initial (−4.7%).
+    does. Closed-form modulus KD 0.936 vs 0.992 initial (−5.6%; 0.945 until
+    issue #571 took the loading-dependent factor out of the modulus).
   - **First-ply FE retention: 0.595, −29.2%** (nx = 200; 0.590 at nx = 300) — conservative against the ultimate by construction:
     first-ply in tension is off-axis matrix cracking, while the measured
     ultimate is fibre-governed after those plies crack. Against a

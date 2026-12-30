@@ -704,7 +704,9 @@ def results_to_dict(results: AnalysisResults) -> dict:
             "bending_dominated": bool(results.bending_dominated),
             # Issue #452. ``governing_bound`` is "kink_band" or "bending"
             # in compression and null in tension; the two knockdowns are
-            # null where they do not apply.
+            # null where they do not apply. Since issue #565
+            # ``bending_bound_applied`` is true on every whole-thickness
+            # compression wave, not only a bending-dominated one.
             "whole_thickness_wave": bool(results.whole_thickness_wave),
             "bending_bound_applied": bool(results.bending_bound_applied),
             "bending_knockdown": (

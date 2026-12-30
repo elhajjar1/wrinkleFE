@@ -102,6 +102,28 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- **The bending bound no longer switches on as a step (#565).** On a
+  whole-thickness wave in compression the analytical knockdown is now the
+  lower of the kink-band value and the eccentric-column bound at every
+  eccentricity; the 0.10 threshold only sets the `bending_dominated` flag.
+  Before, 5 microns of amplitude across the threshold took 16 points of
+  strength off a long wave (0.780 to 0.623). **Long waves with a small peak
+  angle below e/t = 0.10 now return lower knockdowns** (for example 0.706
+  where the kink-band alone gave more, at e/t = 0.07 on a 60 mm wave). No
+  validation case moves: on all 18 whole-thickness validation cases below the
+  threshold the kink-band value is the lower of the two. A result the bound
+  sets below the threshold carries its own warning ("Bending bound governs"),
+  is marked as unvalidated, and takes the bending regime's validation margin.
+  `bending_bound_applied` is now true on every whole-thickness compression
+  wave; `governing_bound` says which value was taken.
+- `analytical_modulus_knockdown` differed between tension and compression for
+  convex and concave wrinkles (0.851 against 0.932 for a concave pair),
+  although a linear-elastic modulus does not depend on the sign of the load
+  (#571). The loading-dependent morphology factor, a strength factor, is no
+  longer applied to it. Five pinned stiffness values move: Dataset D's four
+  cases (0.974, 0.908, 0.925, 0.775 become 0.956, 0.853, 0.956, 0.853; the
+  source reports no stiffness) and Calvo's (0.945 to 0.936, against a measured
+  0.992). No strength prediction depends on it.
 - `validation/bending_mode_cases.csv` still held first-ply FE values from
   before the version 1.6 corrections, while its write-up called them current.
   The table is regenerated and the write-up has a dated update: above an

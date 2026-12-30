@@ -23,6 +23,7 @@ import pytest
 import wrinklefe.core.eccentricity as eccentricity
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis, WrinkleSpec
 from wrinklefe.core.eccentricity import (
+    BENDING_BOUND_BELOW_FLAG_CAVEAT,
     BENDING_BOUND_CAVEAT,
     BENDING_REGIME_CAVEAT,
     ECCENTRICITY_REGIME_THRESHOLD,
@@ -30,6 +31,7 @@ from wrinklefe.core.eccentricity import (
     LoadPathEccentricity,
     bending_caveat,
     bending_knockdown,
+    bending_regime,
     load_path_eccentricity,
 )
 from wrinklefe.core.material import MaterialLibrary
@@ -225,14 +227,19 @@ def test_kink_band_governs_when_it_is_lower():
     assert res.analytical_knockdown == res.kink_band_knockdown
 
 
-def test_below_the_threshold_the_bound_is_not_applied():
-    res = _run(_config(amplitude=0.29, wavelength=14.5))  # J-QI-2
+def test_below_the_threshold_the_bound_is_compared_and_does_not_govern():
+    """Thor's wave 2 (J-QI-2): the bound is compared since issue #565,
+    and the kink-band value is the lower of the two."""
+    res = _run(_config(amplitude=0.29, wavelength=14.5))
     assert res.load_path_eccentricity_ratio < ECCENTRICITY_REGIME_THRESHOLD
-    assert res.whole_thickness_wave
-    assert not res.bending_bound_applied
-    assert res.bending_knockdown is None
+    assert res.whole_thickness_wave and not res.bending_dominated
+    assert res.bending_bound_applied
+    assert res.bending_knockdown == pytest.approx(0.7315, abs=5e-4)
+    assert res.kink_band_knockdown == pytest.approx(0.6250, abs=5e-4)
     assert res.governing_bound == "kink_band"
     assert res.analytical_knockdown == res.kink_band_knockdown
+    assert bending_caveat(res.bending_dominated, res.bending_bound_applied,
+                          res.governing_bound) is None
 
 
 def test_one_sided_trough_keeps_the_kink_band_and_the_warning():
@@ -263,7 +270,8 @@ def test_the_bound_applies_to_the_gate_value_too():
 
 
 # ----------------------------------------------------------------------
-# Properties: nothing below the threshold, nothing in tension
+# Properties: the lower of the two at every eccentricity (issue #565),
+# nothing in tension
 # ----------------------------------------------------------------------
 
 
@@ -272,38 +280,96 @@ def _without_bound(monkeypatch):
     monkeypatch.setattr(eccentricity, "bending_knockdown", lambda ecc: 0.0)
 
 
-@pytest.mark.parametrize("amplitude", [0.05, 0.15, 0.3, 0.45])
-def test_nothing_changes_below_the_threshold(amplitude, monkeypatch):
+@pytest.mark.parametrize("amplitude, governing", [
+    (0.05, "kink_band"), (0.15, "kink_band"), (0.3, "kink_band"),
+    (0.45, "bending"),
+])
+def test_the_lower_of_the_two_below_the_threshold(amplitude, governing):
     """Whole-thickness waves up to just under e/t = 0.10 (Thor QI,
-    t = 5.24 mm): the bound is never consulted."""
-    reference = _run(_config(amplitude=amplitude))
-    assert reference.load_path_eccentricity_ratio < (
-        ECCENTRICITY_REGIME_THRESHOLD)
-    _without_bound(monkeypatch)
+    t = 5.24 mm): the bound is compared on each, and governs the last."""
     res = _run(_config(amplitude=amplitude))
-    assert res.analytical_knockdown == reference.analytical_knockdown
-    assert res.analytical_knockdown == res.kink_band_knockdown
-    assert not res.bending_bound_applied
+    assert res.load_path_eccentricity_ratio < ECCENTRICITY_REGIME_THRESHOLD
+    assert not res.bending_dominated
+    assert res.bending_bound_applied
+    assert res.analytical_knockdown == pytest.approx(
+        min(res.kink_band_knockdown, res.bending_knockdown))
+    assert res.governing_bound == governing
 
 
-def test_the_threshold_is_where_the_bound_switches_on(monkeypatch):
+def test_the_bound_is_reached_on_either_side_of_the_threshold(monkeypatch):
     _without_bound(monkeypatch)
     below = _run(_config(amplitude=0.45))
     above = _run(_config(amplitude=0.6))
     assert below.load_path_eccentricity_ratio < ECCENTRICITY_REGIME_THRESHOLD
     assert above.load_path_eccentricity_ratio >= ECCENTRICITY_REGIME_THRESHOLD
-    assert below.analytical_knockdown > 0.0
+    assert below.analytical_knockdown == 0.0
     assert above.analytical_knockdown == 0.0
 
 
-def test_ledger_cases_below_the_threshold_are_untouched(monkeypatch):
+def test_the_knockdown_has_no_step_at_the_threshold():
+    """Issue #565: 5 microns of amplitude took 16 points of strength off
+    this wave (0.780 at e/t = 0.0997, 0.623 at 0.1009). The flag still
+    switches there; the knockdown no longer does."""
+    def run(amplitude):
+        return WrinkleAnalysis(AnalysisConfig(
+            amplitude=amplitude, morphology="uniform", wavelength=60.0,
+            width=45.0, analytical_only=True)).run()
+
+    below, above = run(0.430), run(0.435)
+    assert not below.bending_dominated and above.bending_dominated
+    assert below.analytical_knockdown == pytest.approx(0.6257, abs=5e-4)
+    assert above.analytical_knockdown == pytest.approx(0.6230, abs=5e-4)
+    scan = [float(run(0.40 + 0.005 * i).analytical_knockdown)
+            for i in range(15)]
+    steps = [a - b for a, b in zip(scan, scan[1:], strict=False)]
+    assert all(0.0 < step < 0.005 for step in steps), steps
+
+
+def test_a_bound_governed_result_below_the_threshold_says_so():
+    """It is no measured case's situation, so it carries its own warning
+    and takes the bending regime's validation margin (issue #565)."""
+    from wrinklefe.core.margins import margin_for_results
+
+    res = _run(_config(amplitude=0.45))
+    assert not res.bending_dominated and res.governing_bound == "bending"
+    caveat = bending_caveat(res.bending_dominated, res.bending_bound_applied,
+                            res.governing_bound)
+    assert caveat == BENDING_BOUND_BELOW_FLAG_CAVEAT
+    assert "No measured case" in caveat and "unvalidated" in caveat
+    text = res.summary()
+    assert "bending bound governs" in text
+    assert "".join(caveat.split())[:60] in "".join(text.split())
+    assert margin_for_results(res).regime.bending_dominated
+    kink_governed = _run(_config(amplitude=0.3))
+    assert not margin_for_results(kink_governed).regime.bending_dominated
+
+    summary = _ncr(bending_dominated=False, bending_bound_applied=True,
+                   governing_bound="bending",
+                   bending_knockdown=res.bending_knockdown,
+                   kink_band_knockdown=res.kink_band_knockdown)
+    assert summary["engineering_analysis"]["bending_regime_caveat"] == caveat
+    markdown = render_summary_markdown(summary)
+    assert "**Bending bound governs:**" in markdown
+    assert "**Bending-dominated:**" not in markdown
+    assert summary["engineering_analysis"]["validation_margin"]["regime"][
+        "bending_dominated"] is True
+    kink = _ncr(bending_dominated=False, bending_bound_applied=True,
+                governing_bound="kink_band", bending_knockdown=0.73,
+                kink_band_knockdown=0.62)
+    assert kink["engineering_analysis"]["bending_regime_caveat"] is None
+    assert kink["engineering_analysis"]["validation_margin"]["regime"][
+        "bending_dominated"] is False
+    assert "Bending bound governs" not in render_summary_markdown(kink)
+
+
+def test_ledger_cases_below_the_threshold_are_untouched():
     """Every compression case in the validation ledger below e/t = 0.10
-    predicts exactly what it did before the bound existed."""
+    predicts exactly what it did before the bound existed: where the
+    bound is compared (a whole-thickness wave) it never governs."""
     sys.path.insert(0, str(_ROOT / "scripts"))
     from validate import case_config
 
-    _without_bound(monkeypatch)
-    checked = 0
+    checked = compared = 0
     for ds in _ledger()["datasets"]:
         if ds["loading"] != "compression":
             continue
@@ -313,9 +379,12 @@ def test_ledger_cases_below_the_threshold_are_untouched(monkeypatch):
                     ECCENTRICITY_REGIME_THRESHOLD):
                 continue
             checked += 1
+            compared += bool(res.bending_bound_applied)
+            assert res.governing_bound == "kink_band", case["case"]
             assert res.analytical_knockdown == pytest.approx(
                 float(case["expected_analytical_kd"]), rel=1e-3), case["case"]
     assert checked >= 25
+    assert compared >= 15
 
 
 def test_tension_is_untouched(monkeypatch):
@@ -406,6 +475,13 @@ def test_results_json_carries_the_bound():
 def test_caveat_choice():
     assert bending_caveat(False, False) is None
     assert bending_caveat(False, True) is None
+    assert bending_caveat(False, True, "kink_band") is None
+    assert bending_caveat(False, True, "bending") == (
+        BENDING_BOUND_BELOW_FLAG_CAVEAT)
+    assert bending_caveat(True, True, "bending") == BENDING_BOUND_CAVEAT
+    assert bending_regime(True, "kink_band") and bending_regime(False, "bending")
+    assert not bending_regime(False, "kink_band")
+    assert not bending_regime(False, None)
     assert bending_caveat(True, False) == BENDING_REGIME_CAVEAT
     assert bending_caveat(True, True) == BENDING_BOUND_CAVEAT
     assert "not applied" in BENDING_REGIME_CAVEAT

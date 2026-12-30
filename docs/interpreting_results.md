@@ -22,9 +22,9 @@ optional Argon–Fleck quadratic coefficient). A UD-dominated laminate (at
 least 75% 0° plies) on any morphology except `graded` takes its strain
 budget from the material card instead, `gamma_Y_eff = S12 / Xc`
 (issue #451; see "UD laminates: which kink-band budget" below). On a
-bending-dominated whole-thickness wave it is the lower of that and the
-eccentric-column bending bound (issue #452; see "`governing_bound`"
-below). In tension it is the *ultimate* fibre-failure knockdown taken
+whole-thickness wave it is the lower of that and the
+eccentric-column bending bound (issues #452 and #565; see
+"`governing_bound`" below). In tension it is the *ultimate* fibre-failure knockdown taken
 as the minimum of the two-mechanism model.
 
 `analytical_strength_MPa` is the knockdown times the material's `Xc`
@@ -154,8 +154,9 @@ morphology, decay setting and multi-wrinkle layout:
 | `tool_flat` (a face pinned flat by the tool: a one-sided trough) | one moves about 2e, the pinned one 0 | `False` |
 | `graded` (floor 0), `stack`, `convex`, `concave`, `tool_flat` pinned on both faces, multi-wrinkle specs | both flat | `False` |
 
-**A bending-dominated whole-thickness wave** (`bending_bound_applied`)
-is treated as an eccentric column (issue #452). The far-field load runs
+**A whole-thickness wave** (`bending_bound_applied`) is treated as an
+eccentric column (issue #452), whether or not it is flagged
+bending-dominated (issue #565). The far-field load runs
 a distance e from the centroid of the section at the wrinkle, whose
 thickness is t_c, so the outer fibres reach the pristine strength at
 
@@ -190,11 +191,18 @@ stands, `governing_bound` is `"kink_band"`, and the advice is to prefer
 FE on the measured profile. The trough has to be modelled with its free
 surface for any of this to happen: see the next section.
 
-Nothing changes below e/t = 0.10: the bound is not consulted there. It
-switches on at the threshold, so a whole-thickness wave whose kink-band
-knockdown is above 1/1.6 = 0.625 at e/t = 0.10 (a long wave with a small peak
-angle) steps down as it crosses it; no validation case sits
-near that step. In tension `governing_bound`,
+The bound is compared at every eccentricity, so the knockdown is
+continuous in the amplitude (issue #565; until then it switched on at
+e/t = 0.10, and a long wave with a small peak angle stepped down by up
+to 16 points as it crossed that value). The threshold now only sets the
+`bending_dominated` flag. Below it the bound governs only where the
+kink-band knockdown is mild for the eccentricity: long waves with a
+small peak angle. None of the 18 whole-thickness
+validation cases below 0.10 is of that kind: the kink-band value is the
+lower of the two on every one, so no validated prediction changed. A
+result the bound sets below the threshold says so ("Bending bound
+governs"), is marked as an unvalidated screening value, and takes the
+bending regime's validation margin. In tension `governing_bound`,
 `kink_band_knockdown` and `bending_knockdown` are `None` and nothing
 changes: an axial pull straightens the wave rather than bending it
 further, and the evidence is compression only. Tension analyses still

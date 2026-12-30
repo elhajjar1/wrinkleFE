@@ -27,7 +27,11 @@ import numpy as np
 import scipy
 
 from wrinklefe import __version__ as _wrinklefe_version
-from wrinklefe.core.eccentricity import BENDING_REGIME_CAVEAT, bending_caveat
+from wrinklefe.core.eccentricity import (
+    BENDING_REGIME_CAVEAT,
+    bending_caveat,
+    bending_regime,
+)
 from wrinklefe.core.layup import parse_layup, to_contracted_layup
 from wrinklefe.core.margins import MARGIN_DEFINITION, lookup_margin, regime_for
 from wrinklefe.core.process import parse_process, process_scope_caveat
@@ -809,10 +813,9 @@ def build_analysis_summary(
     if engineering.get("bending_bound_applied"):
         governing = engineering.get("governing_bound")
         criteria.append(
-            "Eccentric-column bending bound for a bending-dominated "
-            "whole-thickness wave, (t_c/t_0) / (1 + 6 e/t_c); the analytical "
-            "knockdown is the lower of it and the kink-band knockdown "
-            "(issue #452)"
+            "Eccentric-column bending bound for a whole-thickness wave, "
+            "(t_c/t_0) / (1 + 6 e/t_c); the analytical knockdown is the "
+            "lower of it and the kink-band knockdown (issues #452, #565)"
             + (f" — governing: {governing}." if governing else ".")
         )
     if fe:
@@ -976,6 +979,7 @@ def build_analysis_summary(
             "bending_regime_caveat": bending_caveat(
                 bool(engineering.get("bending_dominated")),
                 bool(engineering.get("bending_bound_applied")),
+                engineering.get("governing_bound"),
             ),
             # Issue #452: which compression bound set the knockdown.
             # ``None`` when the caller did not supply them (or tension).
@@ -1050,7 +1054,10 @@ def _summary_validation_margin(
     )
     regime = regime_for(
         path, loading, [float(a) for a in angles],
-        bool(engineering.get("bending_dominated")),
+        bending_regime(
+            bool(engineering.get("bending_dominated")),
+            engineering.get("governing_bound"),
+        ),
     )
     block: dict = {"applies_to": "analytical_knockdown"}
     block.update(lookup_margin(regime).to_dict(knockdown=kd))
@@ -1285,6 +1292,13 @@ def _summary_lines(summary: dict) -> list[str | _UserLine]:
         lines.append(
             "> **Bending-dominated:** "
             f"{ea.get('bending_regime_caveat') or BENDING_REGIME_CAVEAT}"
+        )
+    elif ea.get("bending_regime_caveat"):
+        # Below the flag threshold, but the bending bound set the
+        # knockdown (issue #565).
+        lines.append("")
+        lines.append(
+            f"> **Bending bound governs:** {ea['bending_regime_caveat']}"
         )
     if ea.get("gate_out_of_scope"):
         lines.append("")

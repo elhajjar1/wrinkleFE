@@ -118,10 +118,12 @@ class AnalysisResults:
         (:attr:`~wrinklefe.core.eccentricity.LoadPathEccentricity.whole_thickness`).
         Geometry, loading-independent (issue #452).
     bending_bound_applied : bool
-        ``True`` when the eccentric-column bending bound was applied: a
-        compression analysis that is ``bending_dominated`` on a
-        ``whole_thickness_wave``. ``analytical_knockdown`` is then
-        ``min(kink_band_knockdown, bending_knockdown)``. A
+        ``True`` when the eccentric-column bending bound was compared: a
+        compression analysis of a ``whole_thickness_wave``, at any
+        eccentricity (issue #565; before it, only when
+        ``bending_dominated``). ``analytical_knockdown`` is then
+        ``min(kink_band_knockdown, bending_knockdown)``, and
+        ``governing_bound`` says which of the two it is. A
         bending-dominated result without it (a one-sided trough) keeps
         the advice to run FE on the measured profile (issue #452).
     bending_knockdown : float or None
@@ -721,15 +723,19 @@ class AnalysisResults:
                     f"bending {self.bending_knockdown:.4f})"
                 )
             lines.append(bound)
-        if self.bending_dominated:
-            from wrinklefe.core.eccentricity import bending_caveat
+        from wrinklefe.core.eccentricity import bending_caveat
 
-            caveat = bending_caveat(True, self.bending_bound_applied)
-            label = (
-                "WARNING (bending-dominated, bending bound applied): "
-                if self.bending_bound_applied
-                else "WARNING (bending-dominated): "
-            )
+        caveat = bending_caveat(
+            self.bending_dominated, self.bending_bound_applied,
+            self.governing_bound,
+        )
+        if caveat is not None:
+            if not self.bending_dominated:
+                label = "WARNING (bending bound governs): "
+            elif self.bending_bound_applied:
+                label = "WARNING (bending-dominated, bending bound applied): "
+            else:
+                label = "WARNING (bending-dominated): "
             lines.extend(textwrap.wrap(
                 label + str(caveat),
                 width=61, initial_indent="    ", subsequent_indent="    ",

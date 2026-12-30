@@ -98,7 +98,8 @@ BENDING_REGIME_CAVEAT = (
 
 #: Warning for a bending-dominated whole-thickness wave, where the
 #: analytical knockdown is the lower of the kink-band value and the
-#: eccentric-column bound (issue #452).
+#: eccentric-column bound (issue #452). The bound is compared on every
+#: whole-thickness wave (issue #565); this warning goes with the flag.
 BENDING_BOUND_CAVEAT = (
     "This wrinkle moves the laminate's load path through its whole "
     "thickness (load-path eccentricity e/t at or above "
@@ -109,6 +110,24 @@ BENDING_BOUND_CAVEAT = (
     "this regime the bound brought the worst unsafe miss from +52% to "
     "+15%, so it is a screening bound, not a validated allowable: check "
     "it against FE on the measured wrinkle profile (issue #452)."
+)
+
+
+#: Warning for a whole-thickness wave BELOW the flag threshold whose
+#: knockdown is nevertheless set by the eccentric-column bound (issue
+#: #565): a long, shallow wave, whose kink-band knockdown is mild. No
+#: measured case is of this kind, so the reader is told so.
+BENDING_BOUND_BELOW_FLAG_CAVEAT = (
+    "This wrinkle moves the laminate's load path through its whole "
+    "thickness, and the eccentric-column bending bound, (t_c/t_0) / "
+    "(1 + 6 e/t_c), is lower than the kink-band knockdown, so the bound "
+    "sets the analytical knockdown although the load-path eccentricity "
+    f"e/t is below {ECCENTRICITY_REGIME_THRESHOLD:.2f}. This happens on "
+    "long, shallow waves. No measured case is of this kind: on every "
+    "whole-thickness wave below that eccentricity in the validation set "
+    "the kink-band knockdown was the lower of the two. Treat the result "
+    "as an unvalidated screening value and check it against FE on the "
+    "measured wrinkle profile (issue #565)."
 )
 
 
@@ -130,16 +149,32 @@ ONE_SIDED_TROUGH_ADVICE = (
 )
 
 
-def bending_caveat(bending_dominated: bool, bound_applied: bool) -> str | None:
+def bending_caveat(
+    bending_dominated: bool,
+    bound_applied: bool,
+    governing_bound: str | None = None,
+) -> str | None:
     """The bending warning that goes with a result, or ``None``.
 
-    :data:`BENDING_BOUND_CAVEAT` when the eccentric-column bound was
-    applied, :data:`BENDING_REGIME_CAVEAT` when the result is
-    bending-dominated but the bound does not cover it, ``None`` otherwise.
+    For a bending-dominated result: :data:`BENDING_BOUND_CAVEAT` when the
+    eccentric-column bound was compared (a whole-thickness wave),
+    :data:`BENDING_REGIME_CAVEAT` when the bound does not cover it. Below
+    the flag threshold: :data:`BENDING_BOUND_BELOW_FLAG_CAVEAT` when
+    *governing_bound* is ``"bending"`` (the bound set the knockdown all
+    the same, issue #565), ``None`` otherwise.
     """
-    if not bending_dominated:
-        return None
-    return BENDING_BOUND_CAVEAT if bound_applied else BENDING_REGIME_CAVEAT
+    if bending_dominated:
+        return BENDING_BOUND_CAVEAT if bound_applied else BENDING_REGIME_CAVEAT
+    if governing_bound == "bending":
+        return BENDING_BOUND_BELOW_FLAG_CAVEAT
+    return None
+
+
+def bending_regime(bending_dominated: bool, governing_bound: str | None) -> bool:
+    """Whether a result belongs to the bending regime of the validation
+    margins: flagged bending-dominated, or set by the eccentric-column
+    bound below the flag threshold (issue #565)."""
+    return bool(bending_dominated) or governing_bound == "bending"
 
 
 #: x samples per shortest wavelength when measuring the offset.
