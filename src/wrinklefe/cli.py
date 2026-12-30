@@ -1904,7 +1904,10 @@ def _write_batch_outputs(
     output_csv : str or None
         Path for a tidy CSV (one row per run, full float precision):
         ``parameter_name, parameter_value, morphology, knockdown,
-        predicted_strength_MPa, max_failure_index, governing_criterion``.
+        predicted_strength_MPa, max_failure_index, governing_criterion,
+        strength_basis, knockdown_basis, fe_load_factor``. The index,
+        criterion and load factor refer to first-ply failure of the
+        wrinkled laminate and are empty without an FE report.
     json_schema : {"legacy", "structured"}
         Per-run JSON layout (see :data:`JSON_SCHEMA_CHOICES`).
     """
@@ -1924,10 +1927,13 @@ def _write_batch_outputs(
         _announce_legacy_json(json_schema)
 
     if output_csv is not None:
+        from wrinklefe.io.results import _fe_first_ply_failure
+
         fieldnames = [
             "parameter_name", "parameter_value", "morphology",
             "knockdown", "predicted_strength_MPa",
             "max_failure_index", "governing_criterion",
+            "strength_basis", "knockdown_basis", "fe_load_factor",
         ]
         path = Path(output_csv)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1935,15 +1941,8 @@ def _write_batch_outputs(
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
             for name, value, morphology, r in rows:
-                fi = None
-                if r.failure_indices:
-                    fi = max(
-                        float(np.max(arr))
-                        for arr in r.failure_indices.values()
-                    )
-                crit = getattr(
-                    r.failure_report, "critical_criterion", None
-                ) if r.failure_report is not None else None
+                report = _fe_first_ply_failure(r)
+                wrinkled = report["wrinkled"] if report else {}
                 writer.writerow({
                     "parameter_name": name,
                     "parameter_value": value,
@@ -1954,8 +1953,11 @@ def _write_batch_outputs(
                     "predicted_strength_MPa": repr(
                         float(r.analytical_strength_MPa)
                     ),
-                    "max_failure_index": "" if fi is None else repr(fi),
-                    "governing_criterion": crit or "",
+                    "max_failure_index": wrinkled.get("failure_index"),
+                    "governing_criterion": wrinkled.get("criterion"),
+                    "strength_basis": r.analytical_strength_basis,
+                    "knockdown_basis": "analytical",
+                    "fe_load_factor": wrinkled.get("load_factor"),
                 })
         print(f"\nResults written to: {path}")
 
@@ -2242,6 +2244,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
 
     percentiles = [1.0, 5.0, 10.0, 25.0, 50.0, 75.0, 90.0, 95.0, 99.0]
     input_names = sorted(prob.input_samples)
+    basis = strength_basis(prob.base_config.angles)
 
     if output_json is not None:
         payload = {
@@ -2257,7 +2260,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
                     for q in percentiles
                 },
             },
-            "strength_basis": strength_basis(prob.base_config.angles),
+            "strength_basis": basis,
             "strength_MPa": {
                 "mean": prob.strength_mean,
                 "std": prob.strength_std,
@@ -2289,6 +2292,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
         fieldnames = [
             *(f"input_{name}" for name in input_names),
             "knockdown", "strength_MPa", "modulus_knockdown",
+            "strength_basis", "knockdown_basis",
         ]
         path = Path(output_csv)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -2302,6 +2306,8 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
                 }
                 row["knockdown"] = repr(float(prob.knockdown[i]))
                 row["strength_MPa"] = repr(float(prob.strength_MPa[i]))
+                row["strength_basis"] = basis
+                row["knockdown_basis"] = "analytical"
                 row["modulus_knockdown"] = repr(
                     float(prob.modulus_knockdown[i])
                 )

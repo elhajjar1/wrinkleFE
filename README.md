@@ -1021,6 +1021,23 @@ Streamlit app (see [Streamlit web app](#streamlit-web-app)).
 
 ### Exporting results to CSV / JSON
 
+On the command line, `--output-csv` writes one row per run for
+`analyze`, `sweep`, `compare` and `critical`, or one row per sample for
+`stochastic`. Read the strength and knockdown with their basis columns:
+
+- `strength_basis` tells you whether `predicted_strength_MPa`
+  (`strength_MPa` for `stochastic`) describes the whole `laminate` or a
+  `0-degree ply`. For a mixed layup, apply the knockdown to the pristine
+  strength of that laminate.
+- `knockdown_basis` is `analytical`, including on rows with FE results.
+
+The per-run CSV takes `governing_criterion`, `max_failure_index` and
+`fe_load_factor` from the wrinkled laminate's first-ply failure report
+(`fe_first_ply_failure.wrinkled` in structured JSON). The index is the
+largest gauge-section element value on the first ply to fail. Read the
+factor directly from `fe_load_factor` because the index can be nonlinear
+in the load. All three fields are empty without an FE report.
+
 Numeric outputs (load factor, per-ply failure index, knockdown factors,
 stress-field summary) can be written to a schema-versioned JSON or a
 Pandas-friendly per-ply CSV for downstream comparison and plotting in

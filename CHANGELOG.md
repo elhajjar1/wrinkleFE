@@ -53,6 +53,12 @@ version produced a given file.
 - The PDF of the NCR summary keeps typed text as it was typed. Two dollar
   signs in a note were taken for mathematics, and `**` was deleted, so `2**3`
   read `23` (#586).
+- The command-line CSV labels the strength and knockdown with
+  `strength_basis` and `knockdown_basis`. The per-run CSV now takes
+  `max_failure_index` and `governing_criterion` from the wrinkled
+  laminate's first-ply FE report and adds its `fe_load_factor`. Previously
+  it paired the whole-mesh peak with the flat laminate's criterion.
+  Predictions are unchanged (#580).
 - `morphology="uniform"` with a `wrinkles` list was analysed as wrinkles that
   fade to flat surfaces, a milder defect: on an 8-ply laminate the closed form
   gave 0.70 and the FE 0.87, where the same wave entered with `amplitude`,
