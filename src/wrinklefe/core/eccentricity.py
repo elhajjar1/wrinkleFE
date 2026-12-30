@@ -196,7 +196,7 @@ class LoadPathEccentricity:
     e_mm : float
         Largest offset (mm) of the section's axial-stiffness-weighted
         centroid from the straight line joining the centroids at the two
-        ends of the domain.
+        ends of the measurement window (:func:`load_path_eccentricity`).
     ratio : float
         ``e_mm`` over the laminate thickness: the regime metric.
     thickness_mm : float
@@ -209,8 +209,8 @@ class LoadPathEccentricity:
     top_surface_offset_mm, bottom_surface_offset_mm : float
         How far each outer surface is itself displaced at that position
         (mm), from the straight line joining its own values at the two
-        ends of the domain, signed positive in the direction of the
-        load-path offset (issue #452). A whole-thickness wave moves both
+        ends of the measurement window, signed positive in the direction
+        of the load-path offset (issue #452). A whole-thickness wave moves both
         by about ``e_mm``; a surface pinned flat by the tool gives ~0;
         a negative value means the surface moved the other way.
     """
@@ -295,6 +295,7 @@ def load_path_eccentricity(
     wrinkle_config: WrinkleConfiguration | None,
     domain_length: float,
     domain_width: float,
+    window_length: float | None = None,
 ) -> LoadPathEccentricity:
     """Measure the load-path offset of a wrinkled laminate.
 
@@ -304,10 +305,37 @@ def load_path_eccentricity(
     For each (x, y) column the plies' mid-heights are weighted by their
     thickness and their CLT axial modulus to give the centroid; the result
     is the largest offset of that centroid from the straight line between
-    its values at the two ends of the domain. The two outer surfaces are
-    measured the same way, at that section, so the caller can tell a
-    whole-thickness wave from a one-sided trough
+    its values at the two ends of the measurement window. The two outer
+    surfaces are measured the same way, at that section, so the caller
+    can tell a whole-thickness wave from a one-sided trough
     (:attr:`LoadPathEccentricity.whole_thickness`).
+
+    **The measurement window (issue #564).** A wave with no envelope has
+    no far field, so the line between two end sections depends on where
+    they are: cutting a ``uniform`` wave of 16 mm wavelength at 40, 44,
+    48 or 56 mm gave ``e / t`` of 0.08, 0.14, 0.17 and 0.08, and the
+    bending bound governed at two of the four. What each caller gets:
+
+    * ``WrinkleAnalysis`` on a single-wrinkle configuration (every
+      morphology, ``AnalysisConfig.wrinkles`` unset) passes
+      ``window_length`` =
+      :data:`~wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`
+      wavelengths, so its result does not depend on ``domain_length``.
+      The threshold and the bending bound were validated on that window.
+    * ``WrinkleAnalysis`` on a multi-wrinkle layout
+      (``AnalysisConfig.wrinkles``) passes ``None``. Its wrinkles have
+      their own wavelengths and stations along the model, so there is no
+      one window to centre, and none has been validated (the one
+      validation dataset of this kind places seven waves along its
+      200 mm specimen, in tension). The result is the old one, between
+      the ends of the domain. It is insensitive to ``domain_length``
+      while every wave has faded before the ends, which the default
+      domain ensures (three envelope widths either side of each). It
+      still changes with a ``domain_length`` that cuts through the
+      waves, and the bending bound with it.
+    * A direct call without ``window_length`` measures between the ends
+      of the domain, as this function always did. Pass ``window_length``
+      to get the value ``WrinkleAnalysis`` reports.
 
     Parameters
     ----------
@@ -316,7 +344,15 @@ def load_path_eccentricity(
     wrinkle_config : WrinkleConfiguration or None
         The wrinkle geometry. ``None`` gives a zero offset.
     domain_length, domain_width : float
-        The analysis domain (mm), as used by the FE mesh.
+        The analysis domain (mm), as used by the FE mesh. The wrinkle
+        configuration is laid out in the coordinates of this domain.
+    window_length : float or None
+        Length (mm) of the window the offset is measured on, centred on
+        the middle of the domain, where a single wrinkle sits. ``None``
+        (the default) is the whole domain. The window is not limited to
+        the domain: where it is longer, the wrinkle's profile is read
+        beyond the ends of the model, so the result describes the
+        wrinkle as specified and not the part of it the model holds.
 
     Returns
     -------
@@ -328,18 +364,21 @@ def load_path_eccentricity(
     if wrinkle_config is None or not getattr(wrinkle_config, "wrinkles", ()):
         return LoadPathEccentricity(0.0, 0.0, thickness, 0.0, thickness)
 
+    length = domain_length if window_length is None else float(window_length)
     lam_min = _shortest_wavelength(wrinkle_config)
     nx = _MIN_X_SAMPLES
     if lam_min > 0.0:
-        nx = int(math.ceil(_SAMPLES_PER_WAVELENGTH * domain_length / lam_min))
+        nx = int(math.ceil(_SAMPLES_PER_WAVELENGTH * length / lam_min))
     nx = min(max(nx, _MIN_X_SAMPLES), _MAX_X_SAMPLES)
     ny = _Y_SAMPLES - 1
 
     gen = WrinkleMesh(
         laminate=laminate, wrinkle_config=wrinkle_config,
-        Lx=domain_length, Ly=domain_width, nx=nx, ny=ny, nz_per_ply=1,
+        Lx=length, Ly=domain_width, nx=nx, ny=ny, nz_per_ply=1,
     )
-    nodes, _ = gen.deformed_nodes()
+    # The window is centred on the middle of the domain, in the domain's
+    # own coordinates: with no window this is the FE grid itself.
+    nodes, _ = gen.deformed_nodes(x_origin=0.5 * (domain_length - length))
     n_plies = laminate.n_plies
     # Node order is k (z, slowest) -> j (y) -> i (x, fastest).
     z = nodes[:, 2].reshape(n_plies + 1, ny + 1, nx + 1)
@@ -353,7 +392,8 @@ def load_path_eccentricity(
     weight = moduli * t
     centroid = np.sum(weight * mid, axis=0) / np.sum(weight, axis=0)
 
-    # Straight load line through the end centroids, per y line.
+    # Straight load line through the centroids at the two ends of the
+    # window, per y line.
     frac = (x - x[0]) / (x[-1] - x[0])
 
     def _from_end_line(surface: np.ndarray) -> np.ndarray:

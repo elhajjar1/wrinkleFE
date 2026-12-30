@@ -33,6 +33,22 @@ from scipy.optimize import minimize_scalar
 
 from wrinklefe.core._checks import require_finite
 
+#: Length, in wavelengths, of the window about a single wrinkle on which
+#: the closed-form models measure it (issue #564): the ``graded``
+#: compression knockdown is averaged over it along the load direction,
+#: and the load line of the load-path eccentricity joins the section
+#: centroids at its two ends, 1.5 wavelengths either side of the wrinkle
+#: centre. Both used to take the model's ``domain_length``, so the
+#: strength retention of one local wrinkle rose with the length of the
+#: modelled coupon (0.44 at 32 mm, 0.93 at 300 mm), and the eccentricity
+#: of a wave with no envelope changed with where the model was cut. The
+#: value is not fitted: it is the default model length, at which every
+#: validation case on these two paths was run and at which the graded
+#: strain budget, the bending-dominated threshold and the
+#: eccentric-column bound were set, so it keeps their predictions. No
+#: other window length has been compared with a measurement.
+CLOSED_FORM_WINDOW_WAVELENGTHS = 3.0
+
 # ---------------------------------------------------------------------------
 # Abstract base class
 # ---------------------------------------------------------------------------

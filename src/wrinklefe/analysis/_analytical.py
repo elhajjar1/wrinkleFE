@@ -62,9 +62,12 @@ _BETA_BLOCK = 0.010   # per-extra-ply block penalty on gamma_Y_eff
 _GAMMA_Y_FLOOR = _GAMMA_Y_UD / 2.0  # = 0.016 (UD half-strain floor)
 
 #: Issue #451: a laminate whose 0-deg plies make up at least this fraction
-#: of the plies is *UD-dominated*, and its peak-angle kink-band knockdown
-#: takes the material-anchored strain budget ``S12 / Xc``
-#: (:func:`_ud_kink_strain_budget`) instead of the layup confinement model.
+#: of the plies is *UD-dominated*. Until issue #569 this was also where
+#: the peak-angle kink-band knockdown switched to the material-anchored
+#: strain budget ``S12 / Xc`` (:func:`_ud_kink_strain_budget`); the budget
+#: is now blended in over a range (:data:`_UD_BLEND_START`), and this
+#: fraction only classifies a laminate, for the scope check of the
+#: penetration gate.
 #: Every multidirectional validation layup sits at or below 40 % 0-deg
 #: plies (A, B, M-MD 37.5 %; C and J-QI 25 %; D, H-MD 40 %; I 36 %) and
 #: Pilato's near-UD laminate (Dataset K, 0/90 woven sub-plies) at 89 %,
@@ -72,6 +75,41 @@ _GAMMA_Y_FLOOR = _GAMMA_Y_UD / 2.0  # = 0.016 (UD half-strain floor)
 #: sit next to another 0-deg ply, where the confinement model's
 #: off-axis-neighbour argument no longer applies.
 _UD_DOMINATED_FRACTION = 0.75
+
+
+#: Issue #569: the range of 0-deg ply fraction over which the kink-band
+#: strain budget passes, linearly, from the layup confinement model to
+#: the unidirectional value (:func:`_ud_blend_weight`). It replaces two
+#: switches: the block penalty that was skipped for pure UD only, so one
+#: off-axis ply halved the budget of a UD laminate, and the
+#: material-anchored budget that started at 75 % 0-deg plies, where the
+#: predicted retention tripled from one ply to the next.
+#:
+#: The two numbers are set by a gap in the validation data. They are not
+#: fitted to data. Every multidirectional validation layup has at most
+#: 40 % 0-deg plies, and the only near-UD one (Pilato, 16 of 18 sub-plies)
+#: has 88.9 %; nothing between the two has been tested against these
+#: models. The blend starts where the multidirectional data end and ends
+#: at 7 of 8 plies, just short of Pilato, so every validation case keeps
+#: the budget it had, bit for bit. Between the two a budget is an
+#: interpolation that no measurement checks: the straight line is the
+#: simplest choice, and any other monotonic curve across the gap would
+#: fit the validation set equally well.
+_UD_BLEND_START = 0.40
+_UD_BLEND_END = 0.875
+
+
+def _ud_blend_weight(angles: Sequence[float], tol: float = 5.0) -> float:
+    """Weight of the unidirectional strain budget, 0 to 1 (issue #569).
+
+    ``0`` up to :data:`_UD_BLEND_START` of 0-deg plies (the layup
+    confinement model alone), ``1`` from :data:`_UD_BLEND_END` (the
+    unidirectional budget alone), linear in the 0-deg ply fraction in
+    between. Exactly 0 or 1 on every validation layup.
+    """
+    f0 = _zero_ply_fraction(angles, tol)
+    w = (f0 - _UD_BLEND_START) / (_UD_BLEND_END - _UD_BLEND_START)
+    return min(max(w, 0.0), 1.0)
 
 
 def _confined_fraction(angles: list[float], tol: float = 5.0) -> float:
@@ -110,6 +148,57 @@ def _confined_fraction(angles: list[float], tol: float = 5.0) -> float:
 
 
 def _effective_gamma_Y(angles: list[float]) -> float:
+    """Layup strain budget with the block penalty faded out towards UD.
+
+    The budget of the ``graded`` compression path, and the one a tension
+    run reports. Issue #569: :func:`_layup_gamma_Y`, raised towards
+    ``gamma_Y_UD`` where it is below it, in proportion to
+    :func:`_ud_blend_weight`::
+
+        gamma_Y_eff = gamma_Y_layup + w * max(gamma_Y_UD - gamma_Y_layup, 0)
+
+    The block penalty used to switch off at pure UD only, so ``[0_7/90]``
+    sat on the 0.016 floor where ``[0]_8`` had 0.032. A budget above the
+    UD value (a dispersed layup) is left alone. Up to 40 % 0-deg plies
+    this is :func:`_layup_gamma_Y` exactly, which covers every
+    multidirectional validation layup; pure UD keeps 0.032. In between
+    it is an interpolation with no test behind it (see
+    :data:`_UD_BLEND_START`).
+    """
+    gamma_Y = _layup_gamma_Y(angles)
+    w = _ud_blend_weight(angles)
+    return gamma_Y + w * max(_GAMMA_Y_UD - gamma_Y, 0.0)
+
+
+def _peak_angle_gamma_Y(
+    angles: list[float], material: OrthotropicMaterial
+) -> float:
+    """Strain budget of the peak-angle compression path (issue #569).
+
+    The layup confinement model, blended into the material-anchored
+    unidirectional budget ``g = S12 / Xc``
+    (:func:`_ud_kink_strain_budget`, issue #451) as the 0-deg ply
+    fraction rises::
+
+        gamma_Y_eff = (1 - w) * gamma_Y_layup + w * g
+
+    with ``w`` from :func:`_ud_blend_weight`. Until issue #569 ``g``
+    switched on at 75 % 0-deg plies: 14 of 20 plies at 0 deg kept 12 %
+    of the strength and 15 of 20 kept 36 %. At ``w = 0`` this is
+    :func:`_layup_gamma_Y` and at ``w = 1`` it is ``g``, exactly, so no
+    validation case moves. In between it is an interpolation with no
+    test behind it (see :data:`_UD_BLEND_START`).
+    """
+    w = _ud_blend_weight(angles)
+    if w <= 0.0:
+        return _layup_gamma_Y(angles)
+    g = _ud_kink_strain_budget(material)
+    if w >= 1.0:
+        return g
+    return (1.0 - w) * _layup_gamma_Y(angles) + w * g
+
+
+def _layup_gamma_Y(angles: list[float]) -> float:
     """Compute layup-dependent effective matrix yield strain.
 
     Three-parameter model::
@@ -164,10 +253,13 @@ def _effective_gamma_Y(angles: list[float]) -> float:
                                                      symmetry plane)
     ======================================  =======  ===============  ==========
 
-    A UD-dominated laminate on the peak-angle (non-graded) compression
-    path does not use this model: it takes ``S12 / Xc`` from its material
-    card instead (issue #451, :func:`_ud_kink_strain_budget`). The graded
-    path uses this model for every layup.
+    This is the layup model alone, with the guard that skips the block
+    penalty for pure UD only. Above 40 % 0-deg plies neither path takes
+    it as it stands (issue #569): the graded path goes through
+    :func:`_effective_gamma_Y`, which fades the block penalty out
+    towards UD, and the peak-angle compression path through
+    :func:`_peak_angle_gamma_Y`, which blends into ``S12 / Xc`` from
+    the material card (issue #451, :func:`_ud_kink_strain_budget`).
     """
     fc = _confined_fraction(angles)
     # Guard: pure UD has no off-axis plies; the block penalty would
@@ -229,8 +321,10 @@ def _zero_ply_fraction(angles: Sequence[float], tol: float = 5.0) -> float:
 def _is_ud_dominated(angles: Sequence[float], tol: float = 5.0) -> bool:
     """True when at least :data:`_UD_DOMINATED_FRACTION` of the plies are 0-deg.
 
-    Selects the material-anchored kink-band strain budget (issue #451,
-    :func:`_ud_kink_strain_budget`) on the peak-angle compression path.
+    A classification, used by the scope check of the penetration gate.
+    It no longer selects the kink-band strain budget, which is blended
+    over a range of 0-deg ply fraction instead (issue #569,
+    :func:`_peak_angle_gamma_Y`).
     Pure UD ``[0]_n`` qualifies, and so does a near-UD laminate with a
     few transverse plies (Pilato 2022, 16 of 18 sub-plies at 0 deg);
     quasi-isotropic and other multidirectional layups (at most 40 % 0-deg
@@ -340,7 +434,14 @@ def _profile_proportional_kd(
     width : float
         Gaussian envelope half-width w [mm].
     domain_length : float
-        Specimen / domain length L_s [mm].
+        Length L_s of the averaging window [mm], centred on the wrinkle.
+        The average rises towards 1 as the window grows, because more of
+        it is straight, so the window is part of the model and not a
+        property of the coupon. ``WrinkleAnalysis`` passes
+        :data:`~wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`
+        wavelengths whatever its ``AnalysisConfig.domain_length`` (issue
+        #564); a direct caller chooses the window, and only that value
+        was calibrated.
     ply_thickness : float
         Ply thickness [mm].
     n_plies : int

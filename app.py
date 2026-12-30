@@ -5002,9 +5002,10 @@ def _render_analytical_predictions(r: dict) -> None:
         "Yield strain γ_Y eff", f"{r['gamma_Y_eff']:.4f}",
         help=(
             "Matrix shear-yield strain used by the Budiansky-Fleck "
-            "kink-band model. For a UD-dominated laminate (at least "
-            "75% 0° plies) on any morphology except graded it is the "
-            "material's S12 / Xc. Internal parameter — useful for "
+            "kink-band model. For a laminate with at least 87.5% 0° "
+            "plies on any morphology except graded it is the material's "
+            "S12 / Xc; between 40% and 87.5% it is interpolated, which "
+            "no test checks. Internal parameter — useful for "
             "advanced calibration, less so for first-time interpretation."
         ),
     )
