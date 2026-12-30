@@ -53,6 +53,8 @@ _ADDED_SINCE = """
     _check_closed_form_angles _REQUIRED_MATERIAL_KEYS
     _UNUSED_WITH_WRINKLES _mid_interfaces _wrinkle_geometry_lines
     check_field_in_use replace_config strength_basis PLY_STRENGTH_NOTE _brief
+    _UD_BLEND_START _UD_BLEND_END _ud_blend_weight _layup_gamma_Y
+    _peak_angle_gamma_Y
 """.split()
 
 #: The configuration's checks, one function per concern since the

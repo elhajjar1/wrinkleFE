@@ -102,6 +102,57 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- **The closed-form strength of a single wrinkle no longer depends on
+  `domain_length` (#564).** The `graded` compression knockdown was averaged
+  over the model length, so the same wrinkle in `[0]_16` read 0.444 in a
+  32 mm model, 0.563 at the default 48 mm and 0.928 at 300 mm. The load line
+  of the load-path eccentricity was drawn between the two ends of the model,
+  so a `uniform` wave with no envelope read e/t = 0.08, 0.14, 0.17 and 0.08
+  when cut at 40, 44, 48 and 56 mm, and the governing bound flipped between
+  kink-band and bending. Both are now measured on a window of three
+  wavelengths centred on the wrinkle
+  (`wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`), also when the
+  model is shorter than that. **A single-wrinkle analysis run with a
+  `domain_length` other than the default three wavelengths now returns the
+  value the default gave: expect lower `graded` compression knockdowns from
+  long models (0.563 where a 300 mm model gave 0.928), higher ones from
+  models shorter than three wavelengths, and a different e/t and possibly a
+  different governing bound for waves that reach the ends of the model.**
+  Analyses at the default length do not change, and no validation case
+  moves: every recipe on these paths runs at three wavelengths. Three
+  wavelengths is that default and not a fitted value; no other window has
+  been compared with a measurement. Not changed:
+  - `analytical_modulus_knockdown` still follows `domain_length`, which is
+    its gauge length.
+  - A multi-wrinkle layout (`wrinkles`) still has its eccentricity measured
+    between the ends of the model, and so does a direct call of
+    `load_path_eccentricity` without the new `window_length` argument.
+- **The kink-band strain budget no longer steps with the layup (#569).**
+  Two switches are replaced by one linear blend on the share of 0° plies,
+  from 40% to 87.5%. The block penalty was skipped for pure UD only, so on
+  the `graded` path `[0_7/90]` kept 0.444 of its strength where `[0]_8` kept
+  0.562. The material-anchored budget `S12 / Xc` started at 75% 0° plies, so
+  on the other morphologies a 20-ply laminate kept 0.121 with 14 plies at 0°
+  and 0.361 with 15. **Compression knockdowns of laminates with more than
+  40% 0° plies, short of pure UD, change, in both directions.** Examples at
+  the default wrinkle:
+  - `graded`, where the block penalty held the budget under 0.032: up.
+    `[0_7/90]` 0.444 to 0.566; 14 of 20 plies at 0° 0.453 to 0.537.
+  - Peak-angle path (`stack`, `uniform`, `convex`, `concave`, `tool_flat`),
+    over 40% and under 75%: up where the 0° plies are blocked (14 of 20
+    plies 0.121 to 0.292), and by little either way where they are
+    dispersed (`[0/90]_4s` 0.397 to 0.394).
+  - Peak-angle path, 75% to under 87.5%: down, 15 of 20 plies 0.361 to
+    0.311.
+
+  From 8 to 20 of 20 plies at 0° one ply now moves the knockdown by at most
+  0.022 (0.241 before). Tension knockdowns do not change; a tension run
+  reports the new `gamma_Y_eff`. No validation case moves: the weight is
+  exactly 0 or 1 on every validation layup. **The two ends of the blend are
+  set by that gap in the validation layups (none has between 40% and 88.9%
+  0° plies) and are not fitted, and no test checks a knockdown between
+  them.** Up to 40% the layup model is unchanged, including its steep block
+  penalty (up to 0.12 of knockdown for one more blocked 0° ply).
 - **The bending bound no longer switches on as a step (#565).** On a
   whole-thickness wave in compression the analytical knockdown is now the
   lower of the kink-band value and the eccentric-column bound at every

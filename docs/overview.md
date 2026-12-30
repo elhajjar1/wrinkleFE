@@ -15,7 +15,8 @@ The analytical path reduces a wrinkle to its peak fibre-misalignment
 angle and applies angle-based knockdown models: in compression, a
 CLT-weighted Budiansky–Fleck kink-band law with layup-dependent
 confinement (a UD-dominated laminate takes its strain budget from the
-material card, issue #451), capped on a bending-dominated
+material card, issue #451, blended in from 40% 0° plies, issue #569),
+capped on a bending-dominated
 whole-thickness wave by an eccentric-column bending bound (issue #452);
 in tension, a two-mechanism model (in-situ matrix cracking and
 curved-beam interlaminar delamination). These run
