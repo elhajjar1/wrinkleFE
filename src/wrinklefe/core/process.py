@@ -285,12 +285,14 @@ def _gate_fit_caveat(
         f"The penetration-gate preset {gate.name} was fitted to the "
         f"{materials} material cards (process: {fitted_process}); here "
         f"{' and '.join(reasons)} "
-        f"{'differ' if len(reasons) > 1 else 'differs'}. Used on "
-        f"unidirectional carbon they were not fitted to, the shipped "
-        f"presets over-predicted retained strength on 7 (moulded) and 10 "
-        f"(vacuum-bag) of 10 cases, by up to about 97% and 180% (issue "
-        f"#435). Calibrate the gate on this material and process before "
-        f"relying on its knockdown."
+        f"{'differ' if len(reasons) > 1 else 'differs'}. Used on 10 "
+        f"unidirectional carbon cases they were not fitted to, the two "
+        f"shipped presets missed in opposite directions: the vacuum-bag "
+        f"preset over-predicted retained strength on all 10, by up to "
+        f"about 180%, and the moulded preset over-predicted on none and "
+        f"under-predicted by up to about 82% (issue #435). Calibrate the "
+        f"gate on this material and process before relying on its "
+        f"knockdown."
     )
 
 

@@ -71,20 +71,29 @@ lamina strength $S_{12}$, which bounds the in-situ value from below.
 ## Unidirectional penetration-depth model
 
 Two fitted presets, each on one S-glass/epoxy prepreg cured by one route.
-Both are material- and process-specific: applied without refitting to
-unidirectional carbon laminates, both over-predict the strength.
+Both are material- and process-specific. Applied without refitting to
+ten unidirectional carbon cases, the vacuum-bag preset over-predicts the
+strength on all ten (by up to 179%) and the molded preset on none (it
+under-predicts by up to 82%).
 
 | Parameter | Symbol | Value | Code | Fitted on or source | Material-specific |
 |---|---|---|---|---|---|
-| Angle scale, molded preset | $\gamma_g$ | 0.2577 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.gamma_Y` | Li et al. (2024), molded S-glass/epoxy | yes |
-| Penetration at full effect, molded preset | $d_0$ | 0.0938 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.dt0` | as above | yes |
-| Penetration exponent, molded preset | $p$ | 0.59 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.p` | as above | yes |
+| Angle scale, molded preset | $\gamma_g$ | 0.0408 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.gamma_Y` | Li et al. (2024), molded S-glass/epoxy | yes |
+| Penetration at full effect, molded preset | $d_0$ | 0.3072 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.dt0` | as above | yes |
+| Penetration exponent, molded preset | $p$ | 0.237 | `wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED.p` | as above | yes |
 | Angle scale, vacuum-bag preset | $\gamma_g$ | 0.6215 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.gamma_Y` | Li et al. (2025), vacuum-bag S-glass/epoxy | yes |
 | Penetration at full effect, vacuum-bag preset | $d_0$ | 0.122 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.dt0` | as above | yes |
 | Penetration exponent, vacuum-bag preset | $p$ | 4.31 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.p` | as above | yes |
 | Through-thickness position exponent, vacuum-bag preset | $q$ | 5.26 | `wrinklefe.core.penetration_gate.GATE_LI2025_VACBAG.position_q` | one pair of specimens (Li et al. 2025) | yes |
 
-The molded preset has no position term ($P = 1$).
+The molded preset has no position term ($P = 1$). It was refitted in
+December 2026, when the knockdowns of Li et al. (2024) were put on the
+pristine strength the source papers give (1216 MPa, the prepreg
+supplier's value on 2 mm coupons) in place of 830 MPa, a value in
+neither paper; before, its three constants were 0.2577, 0.0938 and 0.59.
+Its $d_0$ of 0.3072 is above the deepest wrinkle it was fitted to
+($D/T$ = 0.105), so the depth at which the full effect is reached is
+extrapolated.
 
 ## Validation margins (regime factors)
 

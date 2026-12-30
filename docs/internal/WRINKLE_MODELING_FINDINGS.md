@@ -8,6 +8,14 @@ F) controlled `(θ, D/T)` grids. The figures are as measured during the
 programme; later model fixes moved some FE values, and the
 [validation record](../validation.md) holds the current ones.
 
+**Dataset E's baseline changed in December 2026.** Its knockdowns are
+now its strengths over 1216 MPa, the supplier's pristine strength in the
+source papers' material table, where the programme used 830 MPa, a value
+in neither paper. The FE figures for E below (the starting point, D.1
+and the "Net picture" table) are against the ÷830 knockdowns and were
+not run again. The gate figures in D.3 are for the preset refitted to
+the new knockdowns.
+
 ## Starting point
 
 The FE progressive-damage + graded-resin-pocket path (crest-located)
@@ -54,8 +62,10 @@ form.  Captures both axes of the Li grids — the angle response *and* the
 steep penetration drop (KD 1.00→0.94→0.63 over D/T 0.041→0.122) — that
 defeated the angle-only and FE models.
 
-- **E: MAE 2.8 %, 9/9** (`GATE_LI2024_MOULDED`: γ_Y = 0.2577,
-  dt0 = 0.0938, p = 0.59).
+- **E: MAE 2.8 %, 9/9** (`GATE_LI2024_MOULDED`: γ_Y = 0.0408,
+  dt0 = 0.3072, p = 0.237; refitted in December 2026 to E's knockdowns
+  over 1216 MPa. Fitted to the ÷830 knockdowns it was γ_Y = 0.2577,
+  dt0 = 0.0938, p = 0.59, also MAE 2.8 %, 9/9).
 - **F: MAE 6.0 %, 5/5** on the five mid-plane cases used to fit the gate
   (`GATE_LI2025_VACBAG`: γ_Y = 0.6215, dt0 = 0.122, p = 4.31). Adding the
   near-surface S-A-2 case via the D.5 position factor gives the full
@@ -167,8 +177,10 @@ The current totals are in VALIDATION.md, "Consolidated parity chart".
 
 ## Open items
 
-- **E/F unified calibration**: blocked by E's indicative ÷830
-  normalization; needs E's measured moulded pristine from the authors.
+- **E/F unified calibration**: blocked by E's pristine strength. Its
+  knockdowns are over the supplier's 1216 MPa on 2 mm coupons, not over
+  a tested pristine laminate of the 4.2, 6.3 and 8.4 mm thicknesses;
+  a unified fit needs E's measured moulded pristine from the authors.
   Until then the gate parameters are material-realization specific.
 - **Position factor robustness**: `position_q` is fit to a single point
   (S-A-2); more position data would firm it up.

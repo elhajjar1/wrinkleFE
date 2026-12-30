@@ -3,9 +3,11 @@
 ``docs/internal/VALIDATION.md`` ("Gate transfer to new materials") states:
 
 * the shipped penetration-gate presets do not transfer blind to UD carbon,
-  on the pooled sets (Shi, Thor, Pilato) and on the quarantined one;
-* re-fitting ``gamma_Y`` to one wrinkled test predicted Shi's and Pilato's
-  other cases well;
+  on the pooled sets (Shi, Thor, Pilato) and on the quarantined one: the
+  vacuum-bag preset is unsafe on every case and the moulded preset is
+  conservative on every case, by up to 82 %;
+* re-fitting ``gamma_Y`` to one wrinkled test predicted Pilato's other
+  cases well, and missed Shi's and Thor's by up to a quarter;
 * it failed on Krishnappa & Gururaja's 18 configurations, where the fitted
   ``gamma_Y`` is not a material constant, even within one wrinkle
   position. That dataset is quarantined (issue #445), so it is reported
@@ -58,37 +60,56 @@ def test_only_the_wet_layup_set_is_quarantined(study, pooled):
     assert sum(len(v) for v in pooled.values()) == 10
 
 
-def test_blind_presets_are_unsafe_on_new_carbon(study, cases, pooled):
+def test_blind_presets_miss_new_carbon_in_opposite_directions(
+        study, cases, pooled):
+    """The vacuum-bag preset is unsafe on every case; the moulded preset
+    is unsafe on none and up to 82 % conservative. (Until Dataset E was
+    put on the source's 1216 MPa pristine strength, the moulded preset
+    was unsafe on 7 of the 10, by up to +97 %.)"""
     vacbag = dataclasses.replace(GATE_LI2025_VACBAG, position_q=None)
     moulded = [e for c in pooled.values()
                for e in study.blind_errors(c, GATE_LI2024_MOULDED)]
-    assert sum(e > 0.5 for e in moulded) == 7
-    assert max(moulded) > 90.0
+    assert sum(e > 0.5 for e in moulded) == 0
+    assert max(moulded) == pytest.approx(0.3, abs=0.2)
+    assert min(moulded) == pytest.approx(-82.2, abs=0.5)
+    assert sum(e < -5.0 for e in moulded) == 9
     assert all(e > 0.5 for c in pooled.values()
                for e in study.blind_errors(c, vacbag))
     # The quarantined set, on its own, agrees.
     held = study.blind_errors(cases[_LARGE], GATE_LI2024_MOULDED)
-    assert sum(e > 0.5 for e in held) == 14
+    assert sum(e > 0.5 for e in held) == 0
+    assert max(held) == pytest.approx(-10.8, abs=0.5)
     assert all(e > 0.5 for e in study.blind_errors(cases[_LARGE], vacbag))
 
 
-def test_one_test_calibration_works_on_shi_and_pilato(study, cases):
-    """Shi and Pilato (3 and 5 cases): small errors, stable gamma_Y."""
-    for label in ("H Shi (2025)", "K Pilato (2022)"):
+def test_one_test_calibration_works_on_pilato(study, cases):
+    """Pilato (5 cases): small errors, stable gamma_Y. (With the preset
+    shape fitted before Dataset E's re-normalisation this held on Shi as
+    well; see the next test.)"""
+    errs, gammas, failed = study.anchored_errors(
+        cases["K Pilato (2022)"], GATE_LI2024_MOULDED)
+    assert failed == 0 and len(errs) == 20
+    assert statistics.mean(abs(x) for x in errs) < 6.0
+    assert max(abs(x) for x in errs) < 11.0
+    assert max(gammas) / min(gammas) < 1.6
+
+
+def test_one_test_calibration_is_mixed_on_shi_and_thor(study, cases):
+    """Shi's three cases and Thor's two: never more than 15% unsafe, but
+    misses of 26% and 23% on the conservative side."""
+    for label, n, mae, low, high in (
+            ("H Shi (2025)", 6, 13.2, -26.1, 13.6),
+            ("J Thor (2021)", 2, 18.0, -23.3, 12.7)):
         errs, gammas, failed = study.anchored_errors(
             cases[label], GATE_LI2024_MOULDED)
-        assert failed == 0
-        assert statistics.mean(abs(x) for x in errs) < 6.0
+        assert failed == 0 and len(errs) == n
+        assert statistics.mean(abs(x) for x in errs) == pytest.approx(
+            mae, abs=0.5)
+        assert min(errs) == pytest.approx(low, abs=0.5)
+        assert max(errs) == pytest.approx(high, abs=0.5)
+        assert max(errs) < 15.0
+        assert min(errs) < -20.0
         assert max(gammas) / min(gammas) < 1.6
-
-
-def test_one_test_calibration_is_mixed_on_thor(study, cases):
-    """Thor's two cases: never more than 15% unsafe, but a 29% miss."""
-    errs, _gammas, _failed = study.anchored_errors(
-        cases["J Thor (2021)"], GATE_LI2024_MOULDED)
-    assert len(errs) == 2
-    assert max(errs) < 15.0
-    assert min(errs) < -25.0
 
 
 def test_one_test_calibration_fails_on_the_quarantined_set(study, cases):
@@ -106,13 +127,16 @@ def test_one_test_calibration_fails_on_the_quarantined_set(study, cases):
 def test_even_one_position_of_the_quarantined_set_calibrates_poorly(
         study, cases):
     """Within WL, WM or WR alone the one-test error is still at least
-    twice Shi's and Pilato's."""
+    twice Pilato's (5 %)."""
+    pilato, _gammas, _failed = study.anchored_errors(
+        cases["K Pilato (2022)"], GATE_LI2024_MOULDED)
+    floor = 2.0 * statistics.mean(abs(x) for x in pilato)
     groups = study.position_groups(cases[_LARGE])
     assert sorted(groups) == ["WL", "WM", "WR"]
     for group in groups.values():
         errs, _gammas, _failed = study.anchored_errors(
             group, GATE_LI2024_MOULDED)
-        assert statistics.mean(abs(x) for x in errs) > 8.0
+        assert statistics.mean(abs(x) for x in errs) > max(8.0, floor)
 
 
 def test_the_steep_vacuum_bag_shape_does_not_transfer(study, cases):

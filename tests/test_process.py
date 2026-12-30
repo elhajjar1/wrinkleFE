@@ -247,13 +247,16 @@ def test_the_gate_warning_numbers_are_the_transfer_study_numbers():
     vacbag = study.blind_errors(
         pooled, dataclasses.replace(GATE_LI2025_VACBAG, position_q=None))
     assert len(pooled) == 10
-    assert sum(e > 0.5 for e in moulded) == 7
+    assert sum(e > 0.5 for e in moulded) == 0
     assert sum(e > 0.5 for e in vacbag) == 10
-    assert round(max(moulded)) == 97
+    assert round(min(moulded)) == -82
     assert round(max(vacbag), -1) == 180
     text = gate_scope_caveat(GATE_LI2024_MOULDED, "IM7_8552", MP.UNSPECIFIED)
-    assert "7 (moulded) and 10 (vacuum-bag) of 10 cases" in text
-    assert "about 97% and 180%" in text
+    assert "Used on 10 unidirectional carbon cases" in text
+    assert ("the vacuum-bag preset over-predicted retained strength on all "
+            "10, by up to about 180%") in text
+    assert ("the moulded preset over-predicted on none and under-predicted "
+            "by up to about 82%") in text
 
 
 # ----------------------------------------------------------------------

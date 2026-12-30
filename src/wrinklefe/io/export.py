@@ -636,10 +636,13 @@ FE_STRENGTH_CAVEAT = (
     "on four studies (21 coupons, over-predicting by at most about 16%), "
     "but on a fifth it over-predicted retained strength by up to about 54%: "
     "it does not tell a concave pair of wrinkles from a convex one. On "
-    "unidirectional laminates in compression it was conservative on all 25 "
-    "coupons of five studies, by up to about 66%: it responds to a "
-    "wrinkle's angle but not its size, so it cannot tell a severe wrinkle "
-    "from a mild one at the same angle. In tension it is a first-ply "
+    "unidirectional laminates in compression it was conservative on all 16 "
+    "coupons of four studies, by up to about 66%; on the nine glass/epoxy "
+    "coupons of a fifth, scored against a supplier's pristine strength, it "
+    "ran from about 29% below the measurement to 12% above it, "
+    "over-predicting on 5. It responds to a wrinkle's angle but not its "
+    "size, so it cannot tell a severe wrinkle from a mild one at the same "
+    "angle. In tension it is a first-ply "
     "(damage-onset) estimate: against the measured damage onset of one "
     "study's coupons it was unsafe on 10 of 12, by up to about 224%, and up "
     "to about 32% low on the others. For an embedded wrinkle under flat "
@@ -649,9 +652,10 @@ FE_STRENGTH_CAVEAT = (
     "were unsafe by up to about 74% and 139% on two multidirectional "
     "compression studies, about 23% and 74% on a wet lay-up unidirectional "
     "carbon laminate, and about 536% and 83% against the measured tension "
-    "damage onset; on the UD glass series the peak load was conservative "
-    "throughout, by 25% to 51%, without responding to the wrinkle's depth. "
-    "Use the analytical knockdown there."
+    "damage onset; on the UD glass series the peak load ran from about "
+    "29% below the measurement to 10% above it and the delamination-onset "
+    "load was above it on all nine coupons, by up to about 73%, neither "
+    "responding to the wrinkle's depth. Use the analytical knockdown there."
 )
 
 #: Shown with the results of a cohesive-zone run in the app.
@@ -666,10 +670,10 @@ COHESIVE_ZONE_CAVEAT = (
 PROGRESSIVE_DAMAGE_CAVEAT = (
     "Progressive-damage strength is a research output, not an allowable. "
     "Against measured compressive strength it over-predicted all seven "
-    "multidirectional coupons of two studies, by 7% to 74%, and "
-    "under-predicted all nine unidirectional glass/epoxy coupons of a third, "
-    "by 25% to 51%. In tension it often finds no peak at all and is then the "
-    "stress at the end of the load ramp."
+    "multidirectional coupons of two studies, by 7% to 74%; on the nine "
+    "unidirectional glass/epoxy coupons of a third it ran from 29% below the "
+    "measurement to 10% above it. In tension it often finds no peak at all "
+    "and is then the stress at the end of the load ramp."
 )
 
 

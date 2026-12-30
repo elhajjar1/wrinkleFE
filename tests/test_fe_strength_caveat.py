@@ -212,14 +212,47 @@ class TestProgressiveClaimsMatchTheLedger:
         ]
 
     def test_the_quoted_errors_are_the_pinned_ones(self):
+        """On the glass coupons the peak was below the measurement on all
+        nine (25% to 51%) while their knockdowns were strengths over
+        830 MPa; over the source papers' 1216 MPa it straddles it."""
         multidirectional = self._errors("C") + self._errors("D")
         glass = self._errors("E")
         assert (len(multidirectional), len(glass)) == (7, 9)
-        assert min(multidirectional) > 0.0 > max(glass)
+        assert min(multidirectional) > 0.0
+        assert min(glass) < 0.0 < max(glass)
+        assert sum(e > 0.5 for e in glass) == 2
         assert _pct(PROGRESSIVE_DAMAGE_CAVEAT) == [
             round(min(multidirectional)), round(max(multidirectional)),
-            round(-max(glass)), round(-min(glass)),
+            round(-min(glass)), round(max(glass)),
         ]
+        assert (f"it ran from {round(-min(glass))}% below the measurement to "
+                f"{round(max(glass))}% above it") in PROGRESSIVE_DAMAGE_CAVEAT
+
+
+class TestFirstPlyClaimOnTheGlassSeriesMatchesTheLedger:
+    """Fast: the fifth unidirectional compression study, Li (2024), is not
+    re-solved here. Its first-ply retentions are pinned in the size-aware
+    study's ledger section, and the caveat quotes their errors."""
+
+    def test_the_quoted_errors_are_the_pinned_ones(self):
+        ledger = json.loads(
+            (_ROOT / "tests" / "test_validation" / "ledger.json").read_text()
+        )
+        errs = [
+            (row["first_ply"] / row["measured"] - 1.0) * 100.0
+            for row in ledger["size_aware_fe"]["datasets"]["E"]["cases"]
+        ]
+        assert len(errs) == 9
+        assert min(errs) == pytest.approx(-28.6, abs=0.5)
+        assert max(errs) == pytest.approx(11.7, abs=0.5)
+        unsafe = sum(e > 0.5 for e in errs)
+        assert unsafe == 5
+        assert (
+            f"on the nine glass/epoxy coupons of a fifth, scored against a "
+            f"supplier's pristine strength, it ran from about "
+            f"{round(-min(errs))}% below the measurement to "
+            f"{round(max(errs))}% above it, over-predicting on {unsafe}."
+        ) in FE_STRENGTH_CAVEAT
 
 
 # Each claim is re-derived from FE solves (slow). When one stops being true
@@ -288,15 +321,18 @@ def test_the_concave_pair_is_over_predicted():
     ("thor_2021_ud", 2, -20.9, -15.5),
     ("pilato_2022", 5, -18.0, -11.1),
 ])
-def test_the_unidirectional_compression_studies_are_conservative(
+def test_four_unidirectional_compression_studies_are_conservative(
         label, n, low, high):
-    """"conservative on all 25 coupons of five studies, by up to about
-    66%". The fifth, Li (2024), is first_ply in the size-aware study."""
+    """"conservative on all 16 coupons of four studies, by up to about
+    66%". The fifth, Li (2024), is not conservative throughout: it is
+    first_ply in the size-aware study, and
+    TestFirstPlyClaimOnTheGlassSeriesMatchesTheLedger pins its claim."""
     errs = [e for k, e in _errors(label).items() if not k.startswith("H-MD")]
     assert len(errs) == n
     assert min(errs) == pytest.approx(low, abs=1.0)
     assert max(errs) == pytest.approx(high, abs=1.0)
-    assert ("conservative on all 25 coupons of five studies, by up to about "
+    assert max(errs) < 0.0
+    assert ("conservative on all 16 coupons of four studies, by up to about "
             "66%") in FE_STRENGTH_CAVEAT
 
 

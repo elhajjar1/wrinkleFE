@@ -74,7 +74,9 @@ position factor. To route a full `AnalysisConfig` run through the gate,
 set `AnalysisConfig.penetration_gate = GATE_LI2025_VACBAG`. The gate is
 **UD-scoped** — do not apply it to multidirectional / blocked laminates
 — and the shipped presets are **material-scoped**: they were fitted to
-one glass/epoxy prepreg and are unsafe on UD carbon as shipped (see
+one glass/epoxy prepreg and do not transfer to UD carbon as shipped. On
+the same ten carbon cases one preset is unsafe on every case and the
+other is up to 82% conservative (see
 [Interpreting results](interpreting_results.md)).
 
 For the FE side, `AnalysisConfig.enable_resin_pocket=True` tags a soft

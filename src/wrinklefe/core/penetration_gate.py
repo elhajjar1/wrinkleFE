@@ -112,14 +112,17 @@ class GateParameters:
 
 # Calibrated presets (least-squares fit to the Li (2024/2025)
 # single-wrinkle grids, Datasets E and F; S-A-2 excluded — near-surface position axis).
-#   Li 2024 moulded (Dataset E): MAE 2.8 %, 9/9 within +/-20 %.
+#   Li 2024 moulded (Dataset E): MAE 2.8 %, 9/9 within +/-20 %.  Refitted in
+#   December 2026, when Dataset E's knockdowns were put on the source papers'
+#   pristine strength of 1216 MPa (they had been divided by 830 MPa, a value
+#   in neither paper).  Before: gamma_Y 0.2577, dt0 0.0938, p 0.59.
 #   Li 2025 vacuum-bag (Dataset F): MAE 6.0 %, 5/5 within +/-20 %.
 #: The material cards of the one material system both presets were fitted
 #: to (AC318 epoxy / S6C10 glass-fibre prepreg, two cure routes).
 _AC318_S6C10_CARDS = ("AC318_S6C10", "AC318_S6C10_vacbag")
 
 GATE_LI2024_MOULDED = GateParameters(
-    gamma_Y=0.2577, dt0=0.0938, p=0.59, name="AC318_S6C10_molded",
+    gamma_Y=0.0408, dt0=0.3072, p=0.237, name="AC318_S6C10_molded",
     fitted_materials=_AC318_S6C10_CARDS,
     fitted_process=ManufacturingProcess.PREPREG_PRESS,
 )

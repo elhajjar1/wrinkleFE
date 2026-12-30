@@ -953,6 +953,14 @@ class MaterialLibrary:
         #    4.70 GPa; Li et al. 2027): ASTM D2344 gives an apparent,
         #    thickness-dependent strength for quality control, not S12, S13
         #    or tau_max.  The vacuum-bag card below shares these values.
+        #    Xc = 830 MPa has no source in the papers.  Dataset E's source
+        #    papers give the supplier's 1216 MPa (2 mm coupons; Li et al.
+        #    2023, Mater. Des. 231:112079, Table 3, also in Wang et al.
+        #    2022), and since December 2026 Dataset E's measured knockdowns
+        #    are scored against that value (validation/plot_all_validation.py).
+        #    The card is left as it is until it is rebuilt as a whole: its
+        #    Xc sets the FE's initial fibre misalignment and every
+        #    strength in MPa that an analysis of this material reports.
         #    Cohesive defaults: sigma_max=70, tau_max=90 (typical glass-
         #    fiber/epoxy interface; spec).  GIc/GIIc kept at the legacy
         #    library values.
@@ -995,8 +1003,9 @@ class MaterialLibrary:
         #     (Dataset E) but oven-cured under a 1 bar vacuum bag rather
         #     than 2.9 MPa mould, giving lower consolidation: MEASURED
         #     pristine modulus E1 = 50.8 GPa and MEASURED pristine
-        #     compressive strength Xc = 335.5 MPa (~half the moulded
-        #     value).  E2/G12/Yt/... are inherited from the AC318_S6C10 card
+        #     compressive strength Xc = 335.5 MPa (far below the moulded
+        #     laminate's; see the note on Xc above).  E2/G12/Yt/... are
+        #     inherited from the AC318_S6C10 card
         #     (no separate vacuum-bag measurements) and are approximate.
         #     The two realizations cannot share a normalization — F's
         #     335.5 plate gives KD > 1 for every E specimen (see

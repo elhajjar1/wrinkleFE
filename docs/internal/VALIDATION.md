@@ -188,8 +188,19 @@ Current sources:
 - **Dataset E — Li, X. et al. (2024)**, *Composites Science and
   Technology* 256:110762 — UD glass/epoxy single-wrinkle compression,
   9 cases, **moulded** material realization (material card
-  `AC318_S6C10`). Normalised ÷830 MPa (indicative — the paper reports
-  no measured pristine). Scored by the validation scripts, not in the
+  `AC318_S6C10`). The paper gives strengths, not knockdowns. The
+  knockdowns here are those strengths (Table 4, 420 to 753 MPa) over
+  **1216 MPa**, the compressive strength in the material table the paper
+  takes its data from (Li et al. 2023, *Materials & Design* 231:112079,
+  Table 3). That is the prepreg supplier's value, measured on 2 mm
+  coupons. No pristine laminate of the tested thicknesses (4.2, 6.3 and
+  8.4 mm) was tested, and the paper's own results show a thickness
+  effect, so the knockdowns carry the difference between a 2 mm coupon
+  and the tested laminates. Until December 2026 this record divided by
+  830 MPa, a value that is in neither paper; every knockdown was 1.465
+  times higher (0.907 to 0.506, now 0.619 to 0.345). The material card
+  `AC318_S6C10` still carries Xc = 830 MPa and was not changed with the
+  dataset. Scored by the validation scripts, not in the
   ledger. *Geometry convention*: E uses the measured crest height A1, with
   half-amplitude A = A1/2, and its angle is the slope of the cosine,
   atan(2πA/λ). Li, X. et al. (2027) tested the same wrinkle designs in
@@ -418,9 +429,10 @@ Current sources:
     +2.1%; UD −15.5% / −20.9% (−11.9% / −1.0% and −12.1% / +3.6% with the
     version 1.5 criterion). The mesh carries the coupon's own
     waviness, so the FE sees the bending the angle model cannot.
-  - **Blind gate (UD):** moulded preset 0.496 / 0.761 against 0.252 /
-    0.496 measured (+97% / +53%, unsafe); the vacuum-bag preset is
-    further off.
+  - **Blind gate (UD):** moulded preset 0.195 / 0.497 against 0.252 /
+    0.496 measured (−23% / +0.3%); the vacuum-bag preset is +179% /
+    +101%, unsafe. (The moulded preset as fitted before December 2026,
+    to Dataset E's ÷830 values, gave 0.496 / 0.761: +97% / +53%.)
   - **Mechanism (the paper):** wave 1 fails by bending from the wave
     geometry, delamination first and then fibre breakage; wave 2 by
     fibre kinking then delamination. Issue #439 studied this regime,
@@ -453,8 +465,10 @@ Current sources:
     floor.
   - **First-ply FE (ledger recipe, nx = 48): −18.0% to −11.1%**
     (−4.4% to +4.5% with the version 1.5 criterion).
-  - **Blind gate:** moulded preset +22% to +36%, vacuum-bag +46% to
-    +70%, both unsafe. The gate reads D/T as amplitude over thickness,
+  - **Blind gate:** moulded preset −17% to −9%, conservative on all
+    five; vacuum-bag +46% to +70%, unsafe. (The moulded preset as fitted
+    before December 2026, to Dataset E's ÷830 values, was +22% to +36%.)
+    The gate reads D/T as amplitude over thickness,
     about 0.04 here, although the wrinkle penetrates the whole
     thickness: amplitude ratio and penetration depth are different
     quantities, and papers rarely report the second.
@@ -853,10 +867,15 @@ unsafe count and worst case:
 
 | Variant | J Thor UD | K Pilato | L [Q] | H Shi UD | M UD tension | G graded | E / F (BF column) |
 |---|---|---|---|---|---|---|---|
-| Layup model (before) | −57.9%, 0 | −77.5%, 0 | −55.8%, 0 | +12.6%, 2, +25.9% | +18.8%, 2, +39.2% | −22.3% | −37.4% / −58.2% |
+| Layup model (before) | −57.9%, 0 | −77.5%, 0 | −55.8%, 0 | +12.6%, 2, +25.9% | +18.8%, 2, +39.2% | −22.3% | −37.4% / −58.2% † |
 | **g on the peak-angle path (adopted)** | **−16.6%, 0** | **−20.3%, 0** | **−31.7%, 0** | unchanged | unchanged | unchanged | unchanged |
-| g on every path, `graded` too | −16.6%, 0 | −20.3%, 0 | −18.3%, 5, +44.6% | +34.8%, 3, +52.7% | +52.1%, 4, +77.6% | −13.1% | −12.3% / −38.6% |
-| g / (g + θ_max) at the peak angle everywhere | −16.6%, 0 | −20.3%, 0 | −36.9%, 0 | −66.1%, 0 | −56.4%, 0 | −61.0% | −63.0% / −77.1% |
+| g on every path, `graded` too | −16.6%, 0 | −20.3%, 0 | −18.3%, 5, +44.6% | +34.8%, 3, +52.7% | +52.1%, 4, +77.6% | −13.1% | −12.3% / −38.6% † |
+| g / (g + θ_max) at the peak angle everywhere | −16.6%, 0 | −20.3%, 0 | −36.9%, 0 | −66.1%, 0 | −56.4%, 0 | −61.0% | −63.0% / −77.1% † |
+
+† E's three figures in the last column are against its knockdowns over
+830 MPa, the basis in use when the variants were tried. On the source
+papers' 1216 MPa (December 2026) the adopted variant's E figure is
+−8.2%; the two rejected variants were not re-run.
 
 - **The bias is on the peak-angle path only.** The `graded` profile
   average is not biased conservative on UD carbon: its ten measured
@@ -927,9 +946,10 @@ compression knockdown.
 **Penetration gate.** The gate path returns before the kink-band block,
 and its fitted `gamma_Y` is separate, so it is untouched: no gate pin
 moves, and `validation/gate_transfer_study.py` is unchanged.
-Re-fitting the gate's `gamma_Y` to one test at a time gives 0.057–0.088
+Re-fitting the gate's `gamma_Y` to one test at a time gave 0.057–0.088
 on Thor (card S12/Xc 0.077) and 0.064–0.087 on Pilato (0.102), the same
-order as the card values.
+order as the card values. *(With the moulded preset as refitted in
+December 2026: 0.040–0.064 on Thor and 0.060–0.089 on Pilato.)*
 
 **Downstream numbers** (at the time; issues #452, #454 and #461 moved
 them again, and the chart was then split: see "Consolidated parity
@@ -951,20 +971,40 @@ Krishnappa & Gururaja set (L, 18 cases), reported on its own.
 
 | Preset | Blind, as shipped | `gamma_Y` re-fitted to one case of a material, predicting its other cases |
 |---|---|---|
-| Moulded (dt0 = 0.094, p = 0.59) | unsafe on 7 of 10, worst +97% (L: 14 of 18, worst +45%) | Shi MAE 2%, Pilato 4% (3 and 5 cases); Thor −29% / +15% (2 cases). *L (quarantined): 306 predictions, MAE 17%, −42% to +71%, 81 more than 15% unsafe* |
+| Moulded (dt0 = 0.307, p = 0.237) | unsafe on 0 of 10; conservative on 9, by up to 82%: Shi −44% to −82%, Thor −23% and +0.3%, Pilato −9% to −17% (L: 0 of 18, −11% to −73%) | Pilato MAE 5%, −9% to +10% (5 cases); Shi MAE 13%, −26% to +14% (3 cases); Thor −23% / +13% (2 cases). *L (quarantined): 306 predictions, MAE 17%, −63% to +78%, 71 more than 15% unsafe* |
 | Vacuum-bag (dt0 = 0.122, p = 4.31) | unsafe on 10 of 10, worst +179% (L: 18 of 18) | 6 of 10 anchors cannot be reached; on L, MAE 29% |
 
+The moulded row is for the preset as refitted in December 2026, when
+Dataset E's knockdowns were put on the source papers' pristine strength
+of 1216 MPa (see Dataset E above). The preset fitted to the ÷830 values
+(dt0 = 0.094, p = 0.59) was unsafe on 7 of the 10, by up to +97% (L: 14
+of 18, up to +45%), and with one test re-fitted it gave Shi MAE 2%,
+Pilato 4% and Thor −29% / +15%. The vacuum-bag preset and its row are
+unchanged.
+
+- **Blind, the two presets miss in opposite directions.** On the same
+  10 carbon cases the vacuum-bag preset is above the measurement on
+  every one and the moulded preset on none. Neither result is a reason
+  to use a preset on a material it was not fitted to. The moulded
+  preset's 44–82% under-prediction on Shi is no better than the
+  kink-band's there (−59% to −71%). Which side of the carbon data it
+  lands on follows from the pristine strength taken for Dataset E: fitted
+  to the ÷830 values it was unsafe on 7 of the 10.
+
 Every case serves as the anchor in turn.
-- **Where one test worked.** On Shi and Pilato the re-fitted `gamma_Y` was
-  stable within each set (Shi 0.375–0.400, Pilato 0.064–0.087) and
-  predicted the other cases within a few percent. Thor's two cases
-  missed by −29% and +15%.
+- **Where one test worked.** On Pilato the re-fitted `gamma_Y` was
+  stable (0.060–0.089) and predicted the other cases within 10% (MAE
+  5%).
+- **Where it was mixed.** Shi's re-fitted value spans 0.238–0.380 and
+  its other cases were missed by −26% to +14% (MAE 13%). Thor's two
+  cases missed by −23% and +13%. No prediction on the three sets was
+  more than 15% unsafe.
 - **Where it failed.** On the quarantined Dataset L the re-fitted value
-  spans 0.105–0.349 within one material, more than threefold. The gate
+  spans 0.059–0.302 within one material, more than fivefold. The gate
   takes only the angle and the amplitude-to-thickness ratio, so it
   cannot see the wrinkle's through-thickness position or extent, which
   dominate L. Even within one position (section 3 of the study) the
-  error is 9–16% MAE, against 2–4% on Shi and Pilato. L's low quality
+  error is 11–24% MAE, against 5% on Pilato. L's low quality
   may explain part of this, so it does not settle the question.
 - **The vacuum-bag shape is too steep to transfer at all.** Its
   penetration term is about zero at Pilato's amplitude-to-thickness
@@ -1048,14 +1088,19 @@ would be a first step for infusion.
 E and F are the **same prepreg system** (AC318 epoxy resin on S6C10-800
 glass fibre; Li, X. et al. 2027, Sect. 2.1) cured
 two different ways: E **moulded** at 2.9 MPa, F **vacuum-bag** at ~1 bar.
-The lower consolidation gives F roughly half the compressive strength
-(F's measured pristine Xc = 335.5 MPa vs the moulded ÷830 MPa
-normalization for E) — a ~2× difference. Because every E wrinkled
-strength exceeds F's pristine, the two **cannot share an absolute KD
+F's pristine strength was measured on the tested laminate: Xc =
+335.5 MPa. E's was not: its knockdowns are over the prepreg supplier's
+1216 MPa on 2 mm coupons (see Dataset E above), 3.6 times F's value.
+How much of that factor is consolidation and how much is the thin
+supplier coupon is not known, because no pristine moulded laminate was
+tested. Every E wrinkled strength (420 to 753 MPa) exceeds F's pristine,
+so the two **cannot share an absolute KD
 normalization**: pooling them is meaningless. This is why there are two
 material cards (`AC318_S6C10` vs `AC318_S6C10_vacbag`) and two gate
 presets, and why the cross-dataset comparison below uses a parity plot
-of `(KD_exp, KD_pred)` pairs rather than an absolute-strength axis.
+of `(KD_exp, KD_pred)` pairs rather than an absolute-strength axis. The
+moulded card's own Xc is 830 MPa, a third value, which the December 2026
+change to E's knockdowns left alone.
 
 ### Head-to-head model matrix (issue #433)
 
@@ -1077,8 +1122,14 @@ amplitude-to-thickness (Thor +15% with the bending bound below, +52%
 without it; Shi up to +115% while its troughs were scored as `graded`,
 +5% on `tool_flat` since issue #461). The FE is
 within 16% there on 12 of 13 cases, and +54% unsafe on Wang's deeper
-concave pair. Datasets J and K add the UD-carbon blind gate test: the shipped
-presets are unsafe on 7 of 10 UD carbon cases. In the high
+concave pair. Datasets J and K add the UD-carbon blind gate test: on the
+10 UD carbon cases the vacuum-bag preset is unsafe on all and the moulded
+preset on none (conservative by up to 82%). On Dataset E, with its
+knockdowns over the supplier's 1216 MPa, the kink-band is −8.2% on
+average (−17.5% to +7.1%, 9 of 9 within 20%) and the first-ply FE −1.6%
+(−28.6% to +11.7%, above the measurement on 5 of 9); over 830 MPa they
+read −37.4% and −32.8%. Dataset F, with its measured pristine, is
+unchanged at −58.2% and −54.9%. In the high
 amplitude-to-thickness regime (issue #439) whole-thickness waves now
 carry an eccentric-column bending bound (issue #452): Thor's wave 1 goes
 from +52.1% to +15.1% and Elhajjar's two most severe compression cases
@@ -1129,7 +1180,7 @@ CZM-onset case per dataset plus one progressive UD coupon (slow).
 |---|---|---|---|---|
 | C | 3 | −3.9% mean, −2.8% worst, 0 unsafe | +28.1%, +32.6%, 3 | +39.4%, +49.3%, 3 |
 | D | 4 | +20.9%, +54.4%, 3 | +35.8%, +73.9%, 4 | +70.3%, +138.7%, 4 |
-| E | 9 | −32.8%, −23.9%, 0 | −36.3%, −24.8%, 0 | +0.5%, +17.7%, 6 |
+| E | 9 | −1.6%, +11.7%, 5 | −6.7%, +10.3%, 2 | +47.2%, +72.7%, 9 |
 | L-WM [Q] | 6 | −4.0%, +11.3%, 3 | −3.6%, +23.1%, 2 | +41.4%, +74.0%, 6 |
 | M onset | 12 | +52.1%, +223.9%, 10 | +174.5%, +535.8%, 12 | −12.3%, +83.2%, 4 |
 
@@ -1140,6 +1191,14 @@ criterion: first-ply +37.2 / +50.5 / +33.8 / +61.1 / +47.2% mean, (a)
 +53.6 / −21.8%. Dataset M's first two columns moved again when the
 in-situ strength was made to fade with the share of pocket resin (version
 1.6.0: −7.4% and +193.7% mean). The decision is unchanged.
+
+Dataset E's row moved in December 2026 with its measurements, not its
+predictions: the knockdowns are now strengths over the source papers'
+1216 MPa (see Dataset E above). Over 830 MPa the row read −32.8%,
+−23.9%, 0 / −36.3%, −24.8%, 0 / +0.5%, +17.7%, 6. Every FE value in the
+row is the one pinned before. The decision is unchanged: (b) is now
+unsafe on all nine E coupons, and (a), although inside the bar on E
+(worst +10.3%), fails it on C, D, L-WM and M.
 
 Findings:
 - Neither measure meets the issue's bar (worst case ≤ +15% on every
@@ -1153,10 +1212,12 @@ Findings:
   (all 1.0), E −0.28, L-WM −0.94, M +0.58. On C, D and L-WM the angle
   grows with the amplitude, so those correlations do not separate the
   two. On E's six fixed-angle cases (15.8–16.7°, D/T 0.026–0.083;
-  measured 0.758 → 0.523) no measure falls with depth: rho +0.03, +0.37
+  measured 0.517 → 0.357) no measure falls with depth: rho +0.03, +0.37
   and +0.09 for first-ply, (a) and (b), and each ends within 0.01 of
-  where it starts. (a)'s E score is a conservative offset (E-3, the
-  mildest 16° case: 0.368 against 0.758).
+  where it starts. (a) stays between 0.368 and 0.381 across the six, so
+  its error runs from −29% on the shallowest (E-3: 0.368 against 0.517)
+  to +6% on E-5 (0.377 against 0.357): the small mean error on E is a
+  flat prediction crossing a falling measurement, not agreement.
 - Why (b) fails on multidirectional coupons: every onset lies above the
   pristine progressive peak (323 / 672 MPa), so every knockdown caps at
   1 and the measure predicts no knockdown at all.
@@ -1279,14 +1340,14 @@ counted some cases twice and two quantities as one.
 
 Running the script prints both scorecards; headline entries are **E:
 2.8 % MAE, 9/9**, **F: 5.0 % MAE, 6/6** and **I (analytical): 8.4 %,
-1/1** (within ±20 %), and in the second figure **H-MD (FE): 11.3 % MAE,
-2/3**, **J (FE): 8.9 % / 18.2 % MAE, 3/4** and **K (FE): 15.1 % MAE,
+1/1** (within ±20 %), and in the second figure **H-MD (FE): 10.4 % MAE,
+3/3**, **J (FE): 8.9 % / 18.2 % MAE, 3/4** and **K (FE): 15.1 % MAE,
 5/5**. Overall, **61 of the 74** headline cases sit inside the corridor
 and none is more than 20 % unsafe; the 13 outside are all conservative.
-The second figure has **13 of 31** inside (19 with the version 1.5
-criterion); its 3 points more than 20 %
-unsafe are all Dataset M's first-ply FE onset estimates (7 before), and
-the other 15 outside are conservative. On the combined
+The second figure has **14 of 31** inside (19 with the version 1.5
+criterion); its 8 points more than 20 %
+unsafe are all Dataset M's first-ply FE onset estimates, and
+the other 9 outside are conservative. On the combined
 chart the count was 77 of 105 (70 before the UD strain budget of issue
 #451, the bending bound of issue #452 and the tension corrections of
 issue #454; 79 until issue #461 corrected Dataset H's analytical recipe

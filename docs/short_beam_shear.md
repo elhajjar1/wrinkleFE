@@ -47,16 +47,25 @@ Six of the wrinkles were also tested in compression, by the same group
 
 | Coupon | Thickness (mm) | Insert (mm) | Loss in short-beam shear | Loss in compression |
 |---|---|---|---|---|
-| 4-4 | 4 | 1.0 × 7.4 | 29 % | 45 % |
-| 4-5 | 4 | 1.5 × 11 | 45 % | 49 % |
-| 6-4 | 6 | 1.0 × 7.4 | 12 % | 39 % |
-| 6-5 | 6 | 1.5 × 11 | 34 % | 48 % |
-| 8-4 | 8 | 1.0 × 7.4 | 3 % | 34 % |
-| 8-5 | 8 | 1.5 × 11 | 19 % | 44 % |
+| 4-4 | 4 | 1.0 × 7.4 | 29 % | 63 % |
+| 4-5 | 4 | 1.5 × 11 | 45 % | 66 % |
+| 6-4 | 6 | 1.0 × 7.4 | 12 % | 58 % |
+| 6-5 | 6 | 1.5 × 11 | 34 % | 64 % |
+| 8-4 | 8 | 1.0 × 7.4 | 3 % | 55 % |
+| 8-5 | 8 | 1.5 × 11 | 19 % | 62 % |
+
+The compression losses are against 1216 MPa, the pristine strength in the
+source papers' material table. It is the prepreg supplier's value,
+measured on 2 mm coupons. No pristine laminate of the tested thicknesses
+(4.2, 6.3 and 8.4 mm) was tested in compression, and the compression
+study itself shows a thickness effect, so part of each compression loss
+may be the thickness and not the wrinkle. (Until December 2026 this
+column was against 830 MPa, a value in neither paper, and read 34 % to
+49 %.)
 
 Both tests rank the six in the same order, but the sizes of the losses
 differ. Coupon 8-4 is the warning: about 3 % in shear, within scatter,
-and about 34 % in compression. **A passing short-beam test does not clear
+and about 55 % in compression. **A passing short-beam test does not clear
 a wrinkle.** Six pairs with borrowed pristine strengths do not support a
 rule for converting one loss into the other.
 

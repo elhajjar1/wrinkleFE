@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D.1 crack-band mesh-objectivity probe.
 
-Runs E 6.3-s-4 (measured KD 0.612) through the crack-band progressive
+Runs E 6.3-s-4 (measured KD 0.418) through the crack-band progressive
 solver at several longitudinal mesh densities with a FIXED fracture
 energy Gf. If crack-band regularization works, the predicted KD is
 ~mesh-independent (vs the ~38% swing the un-regularized ply-discount
@@ -58,7 +58,7 @@ def kd(matname, n, t, A, L, nx, Gf, crack_band=True, pocket=True):
 
 if __name__ == "__main__":
     Gf = float(sys.argv[1]) if len(sys.argv) > 1 else 50.0
-    print(f"E 6.3-s-4 (exp 0.612), crack-band Gf={Gf} N/mm — mesh objectivity:")
+    print(f"E 6.3-s-4 (exp 0.418), crack-band Gf={Gf} N/mm — mesh objectivity:")
     for nx in (12, 16, 24):
         t0 = time.time()
         k = kd("AC318_S6C10", 15, 0.42, 0.354, 7.4, nx, Gf)

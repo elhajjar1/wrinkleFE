@@ -82,9 +82,12 @@ span = [
 print("\nThe angle is constant, so an angle-only model gives one number "
       "for the whole\ncolumn; the gate spans "
       f"{span[0]:.3f}-{span[1]:.3f} on the vacuum-bag preset.")
-print("The thickest-wrinkle rows repeat because S(D/T) saturates at 1 "
-      "once D/T >= dt0:\nthe wrinkle already penetrates far enough for "
-      "the full angle deficit to apply.")
+print("Its two thickest-wrinkle rows repeat because S(D/T) saturates "
+      "at 1 once D/T >= dt0\n(0.122): the wrinkle already penetrates far "
+      "enough for the full angle deficit to\napply. The moulded preset's "
+      f"dt0 is {GATE_LI2024_MOULDED.dt0:.3f}, so its column keeps falling; "
+      "it was\nfitted to D/T of 0.025 to 0.105, and its rows above that "
+      "are extrapolated.")
 
 # 2. Position factor P(z). Only GATE_LI2025_VACBAG carries a calibrated
 #    position exponent; the moulded preset leaves P(z) = 1.

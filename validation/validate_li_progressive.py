@@ -12,8 +12,10 @@ Knockdown basis: ``KD_pred = sigma_peak(wrinkled) / sigma_peak(pristine)``
 where both come from the same progressive-damage solver, so the (UD,
 fibre-free-pristine) normalisation issue that defeats the linear FI ratio
 does not arise.  Compared against ``KD_exp`` as tabulated in
-Datasets E and F (Li 2024 ÷830 indicative; Li 2025 ÷335.5
-measured).
+Datasets E and F (Li 2024: strength over 1216 MPa, the prepreg
+supplier's pristine strength on 2 mm coupons that the source papers
+give, no pristine laminate of the tested thicknesses having been tested;
+Li 2025: over 335.5 MPa, measured).
 
 Usage::
 
@@ -56,17 +58,18 @@ ML = MaterialLibrary()
 MIN_ELEMS_PER_WAVE = 0  # 0 = fixed nx (auto-refine off by default)
 
 # Dataset E (Li 2024) single wrinkle: measured crest A1 -> half-amp A=A1/2.
-# (case, n_plies, A1, L, KD_exp)  KD_exp = X_Test / 830 (indicative).
+# (case, n_plies, A1, L, KD_exp)  KD_exp = X_Test / 1216, the supplier's
+# pristine strength that the source papers use (plot_all_validation.py).
 LI2024 = [
-    ("6.3-s-1", 15, 0.314, 11.4, 0.907),
-    ("6.3-s-2", 15, 0.332, 5.6, 0.823),
-    ("6.3-s-3", 15, 0.328, 3.6, 0.758),
-    ("6.3-s-4", 15, 0.708, 7.4, 0.612),
-    ("6.3-s-5", 15, 0.992, 11.0, 0.523),
-    ("4.2-s-4", 10, 0.696, 7.4, 0.545),
-    ("4.2-s-5", 10, 0.886, 11.0, 0.506),
-    ("8.4-s-4", 20, 0.702, 7.4, 0.657),
-    ("8.4-s-5", 20, 0.997, 11.0, 0.558),
+    ("6.3-s-1", 15, 0.314, 11.4, 0.619),
+    ("6.3-s-2", 15, 0.332, 5.6, 0.562),
+    ("6.3-s-3", 15, 0.328, 3.6, 0.517),
+    ("6.3-s-4", 15, 0.708, 7.4, 0.418),
+    ("6.3-s-5", 15, 0.992, 11.0, 0.357),
+    ("4.2-s-4", 10, 0.696, 7.4, 0.372),
+    ("4.2-s-5", 10, 0.886, 11.0, 0.345),
+    ("8.4-s-4", 20, 0.702, 7.4, 0.448),
+    ("8.4-s-5", 20, 0.997, 11.0, 0.381),
 ]
 T_PLY_E = 0.42
 
@@ -209,9 +212,11 @@ def run(dataset, *, dataset_label, csv_path, done, nx, ny, nz, pocket,
     # Referencing knockdowns to Xc directly removes all baseline noise and
     # halves the cost (no pristine solve per ply count).  E and F are
     # DIFFERENT material realizations of the same prepreg: E (Li 2024) was
-    # moulded (Xc 830), F (Li 2025) vacuum-bagged (measured Xc 335.5), and
-    # each dataset normalises KD against its own pristine — so the baseline
-    # and material card are dataset-specific.
+    # moulded (card Xc 830), F (Li 2025) vacuum-bagged (measured Xc 335.5),
+    # so the baseline and material card are dataset-specific. The predicted
+    # knockdown is over the card's Xc. F's measured knockdowns are over the
+    # same 335.5 MPa; E's are over the supplier's 1216 MPa, which is not
+    # the moulded card's Xc (the card was not changed with the dataset).
     material = "AC318_S6C10" if dataset_label == "E" else "AC318_S6C10_vacbag"
     sigma0 = ML.get(material).Xc
     records = []

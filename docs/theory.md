@@ -385,7 +385,7 @@ ledger):
 
 | Preset | $\gamma_Y$ | $dt_0$ | $p$ | $q$ (position) | Dataset |
 |---|---|---|---|---|---|
-| `GATE_LI2024_MOULDED` | 0.2577 | 0.0938 | 0.59 | — (none) | E (moulded) |
+| `GATE_LI2024_MOULDED` | 0.0408 | 0.3072 | 0.237 | — (none) | E (moulded) |
 | `GATE_LI2025_VACBAG` | 0.6215 | 0.1220 | 4.31 | 5.26 | F (vacuum-bag) |
 
 `predict_from_geometry` maps $(A,\lambda, n_\text{plies}, t_\text{ply})$
@@ -618,15 +618,20 @@ extremum.
 - **Use the angle-based analytical models for multidirectional laminates,
   the penetration gate for unidirectional laminates of the material it
   was calibrated on.** At a fixed angle the UD knockdown still varies
-  with $D/T$, which only the gate captures. The shipped presets are
-  unsafe on UD carbon (7 of 10 cases, up to +97%); see
+  with $D/T$, which only the gate captures. The shipped presets do not
+  transfer to UD carbon: on the same 10 cases the vacuum-bag preset is
+  unsafe on all (up to +179%) and the moulded preset on none (it is up
+  to 82% conservative); see
   [Interpreting results](interpreting_results.md) for which number to
   carry there.
 - **The UD gate is material-realization specific.** The moulded (E) and
   vacuum-bag (F) realizations of the same prepreg give contradictory
-  knockdown at the same $(\theta, D/T)$ — roughly a 2× consolidation
-  difference — so they ship as two cards and two presets and cannot share
-  an absolute normalization.
+  knockdown at the same $(\theta, D/T)$, so they ship as two cards and
+  two presets and cannot share an absolute normalization. Their pristine
+  strengths are not on the same footing either: F's 335.5 MPa was
+  measured on the tested laminate, while E's knockdowns are over the
+  prepreg supplier's 1216 MPa, measured on 2 mm coupons, because no
+  pristine moulded laminate of the tested thicknesses was tested.
 - **Compressive kinking strength is calibrated, not first-principles.**
   The physical matrix-shear-yield strain over-predicts the kink knockdown
   ~10×; the fitted $\gamma_Y$ absorbs fibre-bending physics the

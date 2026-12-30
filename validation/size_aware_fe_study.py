@@ -50,7 +50,7 @@ issue #453 is a worst case of at most +15 % on every dataset. Size
 tracking: Spearman rank correlation of each prediction with wrinkle size
 (D/T for E, amplitude elsewhere), next to the measured one, and Dataset E's
 fixed-angle series (15.8-16.7 deg, D/T 0.026-0.083) where the measured
-knockdown falls from 0.758 to 0.523 at one angle.
+knockdown falls from 0.517 to 0.357 at one angle.
 
 FE solves are minutes each, so every result is cached per case in a JSON
 file (``--cache``, default ``_parked/size_aware_fe_cache.json``, a
