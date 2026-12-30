@@ -355,6 +355,152 @@ class MeshData:
             clear = clear & inside
         return np.asarray(clear)
 
+    def three_point_stations(
+        self, span: float, patch_length: float, centre: float | None = None
+    ) -> tuple[float, float, float, float]:
+        """Where a three-point-bend fixture touches the mesh, in x (mm).
+
+        Parameters
+        ----------
+        span : float
+            Distance between the two supports (mm).
+        patch_length : float
+            Length in x of the loaded patch under the nose (mm).
+        centre : float, optional
+            Position of the nose; the supports are half a span either side.
+            The middle of the mesh by default.
+
+        Returns
+        -------
+        tuple[float, float, float, float]
+            Left support, start of the patch, end of the patch, right
+            support.
+
+        Raises
+        ------
+        ValueError
+            If a length is not positive and finite, a support is off the
+            mesh, or the patch reaches the supports.
+        """
+        require_finite("span", span, 0.0, strict=True)
+        require_finite("patch_length", patch_length, 0.0, strict=True)
+        start, stop = float(self.nodes[:, 0].min()), float(self.nodes[:, 0].max())
+        if centre is None:
+            centre = 0.5 * (start + stop)
+        require_finite("centre", centre)
+        left, right = centre - 0.5 * span, centre + 0.5 * span
+        slack = 1e-9 * (stop - start)
+        if left < start - slack or right > stop + slack:
+            raise ValueError(
+                f"the supports at x = {left:g} and {right:g} mm are outside "
+                f"the mesh, which runs from {start:g} to {stop:g} mm"
+            )
+        if patch_length >= span:
+            raise ValueError(
+                f"patch_length ({patch_length:g} mm) must be shorter than "
+                f"the span ({span:g} mm)"
+            )
+        return left, centre - 0.5 * patch_length, centre + 0.5 * patch_length, right
+
+    def bending_gauge_elements(
+        self,
+        span: float,
+        patch_length: float,
+        *,
+        clearance: float | None = None,
+        band: float | None = None,
+        centre: float | None = None,
+    ) -> np.ndarray:
+        """Elements in the shear spans of a three-point-bend model, clear of
+        the contacts, as a boolean mask.
+
+        The stress grows without limit at a support line as the mesh is
+        refined: the largest shear stress in a flat short beam went from 2.6
+        times beam theory with 48 x 10 elements to 9.8 times with 192 x 40.
+        A maximum over the whole model says nothing about the specimen. This
+        is for bending what :meth:`gauge_elements` is for a coupon loaded
+        at its ends.
+
+        An element counts when all of it lies between a support and the
+        near end of the loaded patch, and every corner is at least
+        *clearance* from the patch on the top face and from the supports on
+        the bottom one. The distance is measured in the x-z plane on the
+        deformed mesh, in height from the face straight above or below, so
+        elements deep in the laminate may start right beside the patch.
+
+        Parameters
+        ----------
+        span, patch_length, centre : float
+            The fixture, as given to
+            :meth:`~wrinklefe.solver.boundary.BoundaryHandler.three_point_bend_bcs`.
+        clearance : float, optional
+            Distance to keep from the contacts (mm). A quarter of the
+            thickness by default.
+        band : float, optional
+            Keep only the element layers in this middle fraction of the
+            thickness, from above 0 to 1; 0.5 is the middle half. The layers
+            are counted as built, so they follow the wrinkle and a wrinkled
+            mesh gives the same layers as the flat one. The layers next to
+            the middle are always kept. All layers by default.
+
+        Returns
+        -------
+        np.ndarray
+            Shape ``(n_elements,)`` boolean mask.
+
+        Raises
+        ------
+        ValueError
+            If the fixture does not fit the mesh, *clearance* or *band* is
+            out of range, or no element is left. Unlike
+            :meth:`gauge_elements` this never falls back to the whole mesh,
+            because that would hand back the contact stresses.
+        """
+        left, patch_start, patch_stop, right = self.three_point_stations(
+            span, patch_length, centre)
+        if clearance is None:
+            clearance = 0.25 * self.loaded_face_area() / self.domain_size[1]
+        require_finite("clearance", clearance, 0.0)
+
+        # Height of every node below the top face and above the bottom one,
+        # in its own column.
+        per_layer = (self.nx + 1) * (self.ny + 1)
+        column = np.arange(self.n_nodes) % per_layer
+        z = self.nodes[:, 2]
+        below_top = z[self.n_nodes - per_layer + column] - z
+        above_bottom = z - z[column]
+
+        x = self.nodes[:, 0]
+        to_patch = np.hypot(
+            np.maximum(np.maximum(patch_start - x, x - patch_stop), 0.0),
+            below_top)
+        to_support = np.hypot(
+            np.minimum(np.abs(x - left), np.abs(x - right)), above_bottom)
+        slack = 1e-9 * span
+        far = np.minimum(to_patch, to_support) >= clearance - slack
+        clear = far[self.elements].all(axis=1)
+
+        x_elem = x[self.elements]
+        low, high = x_elem.min(axis=1), x_elem.max(axis=1)
+        clear &= ((low >= left - slack) & (high <= patch_start + slack)) | (
+            (low >= patch_stop - slack) & (high <= right + slack))
+
+        if band is not None:
+            require_finite("band", band, 0.0, strict=True)
+            if band > 1.0:
+                raise ValueError(f"band must be at most 1, got {band}")
+            layer = np.arange(self.n_elements) // (self.nx * self.ny)
+            # Distance from mid-thickness to the element's middle, in layers.
+            off_middle = np.abs(layer + 0.5 - 0.5 * self.nz)
+            clear &= off_middle <= max(0.5 * band * self.nz, 0.5)
+        if not clear.any():
+            raise ValueError(
+                f"no element of the shear spans is {clearance:g} mm clear of "
+                f"the contacts (span {span:g} mm, patch {patch_length:g} mm); "
+                f"reduce clearance or refine the mesh"
+            )
+        return np.asarray(clear)
+
     # ---- element queries ---------------------------------------------------
 
     def element_nodes(self, elem_idx: int) -> np.ndarray:
