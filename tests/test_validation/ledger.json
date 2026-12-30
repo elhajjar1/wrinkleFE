@@ -901,7 +901,7 @@
             "surface_transition_plies": 4,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.618548,
+          "expected_analytical_kd": 0.600822,
           "note": "Specimen 1: wrinkle height A = 0.8 mm, length L = 4.6 mm (Table 1); measured peak angle 30 deg (paper Fig. 2). DIC limit point 81.9 MPa, ultimate 433.3 MPa (Table 2); DIC on the back face."
         },
         {
@@ -920,7 +920,7 @@
             "surface_transition_plies": 4,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.618548,
+          "expected_analytical_kd": 0.600822,
           "note": "Specimen 2: wrinkle height A = 0.8 mm, length L = 4.6 mm (Table 1); measured peak angle 30 deg (paper Fig. 2). DIC limit point 110.6 MPa, ultimate 414.4 MPa (Table 2); DIC on the back face."
         },
         {
@@ -939,7 +939,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.655915,
+          "expected_analytical_kd": 0.643075,
           "note": "Specimen 3: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 213.5 MPa, ultimate 596.7 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -958,7 +958,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.655915,
+          "expected_analytical_kd": 0.643075,
           "note": "Specimen 4: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 189.7 MPa, ultimate 529.1 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -977,7 +977,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.655915,
+          "expected_analytical_kd": 0.643075,
           "note": "Specimen 5: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 203.5 MPa, ultimate 504.0 MPa (Table 2); DIC on the back face."
         },
         {
@@ -996,7 +996,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.598612,
+          "expected_analytical_kd": 0.525352,
           "note": "Specimen 6: wrinkle height A = 0.3 mm, length L = 1.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 180.5 MPa, ultimate 530.5 MPa (Table 2); DIC on the back face."
         },
         {
@@ -1015,7 +1015,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.598612,
+          "expected_analytical_kd": 0.525352,
           "note": "Specimen 7: wrinkle height A = 0.3 mm, length L = 1.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 229.7 MPa, ultimate 586.1 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -1034,7 +1034,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.603288,
+          "expected_analytical_kd": 0.548691,
           "note": "Specimen 8: wrinkle height A = 0.5 mm, length L = 2.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 221.8 MPa, ultimate 535.0 MPa (Table 2); DIC on the back face."
         },
         {
@@ -1053,7 +1053,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.603288,
+          "expected_analytical_kd": 0.548691,
           "note": "Specimen 9: wrinkle height A = 0.5 mm, length L = 2.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 169.8 MPa, ultimate 447.3 MPa (Table 2); DIC on the front face (resin-pocket side)."
         }
       ]
@@ -1103,7 +1103,7 @@
             "surface_transition_plies": 1,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.420536,
+          "expected_analytical_kd": 0.366023,
           "expected_analytical_modulus_kd": 0.630229,
           "note": "Specimen 10: wrinkle height A = 0.28 mm, length L = 1.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 434.8 MPa, ultimate 971.4 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
@@ -1123,7 +1123,7 @@
             "surface_transition_plies": 1,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.420536,
+          "expected_analytical_kd": 0.366023,
           "expected_analytical_modulus_kd": 0.630229,
           "note": "Specimen 11: wrinkle height A = 0.28 mm, length L = 1.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 419.0 MPa, ultimate 966.6 MPa (Table 2); DIC on the back face."
         },
@@ -1143,7 +1143,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.474733,
+          "expected_analytical_kd": 0.416186,
           "expected_analytical_modulus_kd": 0.700763,
           "note": "Specimen 12: wrinkle height A = 0.35 mm, length L = 2.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 241.1 MPa, ultimate 729.9 MPa (Table 2); DIC on the back face. Excluded from onset scoring: preloaded to 600 MPa and re-tested with DIC, after which the paper reports no z-displacement jumps, so its tabulated limit point is not a first-loading onset.",
           "onset_excluded": true
@@ -1164,7 +1164,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.474733,
+          "expected_analytical_kd": 0.416186,
           "expected_analytical_modulus_kd": 0.700763,
           "note": "Specimen 13: wrinkle height A = 0.35 mm, length L = 2.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 251.5 MPa, ultimate 720.4 MPa (Table 2); DIC on the front face (resin-pocket side)."
         }
@@ -1558,7 +1558,7 @@
           "width_mm": 7.5,
           "peak_angle_deg": 6.0,
           "measured_kd": 0.94,
-          "expected_analytical_kd": 0.873407,
+          "expected_analytical_kd": 0.871359,
           "expected_analytical_modulus_kd": 0.964962,
           "note": "A = 0.168 mm; measured tension (ultimate) knockdown 0.94."
         },
@@ -1569,7 +1569,7 @@
           "width_mm": 7.5,
           "peak_angle_deg": 13.2,
           "measured_kd": 0.83,
-          "expected_analytical_kd": 0.699165,
+          "expected_analytical_kd": 0.694602,
           "expected_analytical_modulus_kd": 0.862147,
           "note": "A = 0.372 mm; measured tension (ultimate) knockdown 0.83."
         },
@@ -1580,7 +1580,7 @@
           "width_mm": 8.118,
           "peak_angle_deg": 15.9,
           "measured_kd": 0.77,
-          "expected_analytical_kd": 0.663546,
+          "expected_analytical_kd": 0.658879,
           "expected_analytical_modulus_kd": 0.813739,
           "note": "A = 0.492 mm; measured tension (ultimate) knockdown 0.77."
         }

@@ -124,6 +124,40 @@ version produced a given file.
   cases (0.974, 0.908, 0.925, 0.775 become 0.956, 0.853, 0.956, 0.853; the
   source reports no stiffness) and Calvo's (0.945 to 0.936, against a measured
   0.992). No strength prediction depends on it.
+- **`graded` wrinkles in tension: the outer plies are no longer left flat
+  (#567).** The closed-form tension model tapers the wrinkle linearly through
+  the thickness. The taper reached zero at the centres of the outer plies, so
+  a laminate with its 0° plies at the surfaces reported no strength loss at
+  any amplitude: `[0/90]s`, `[0/±45/90]s` and `[0]_2` all returned 1.000 under
+  a 0.8 mm wrinkle. It now reaches zero at the laminate surfaces and an outer
+  ply keeps 1/n of the angle and amplitude; those three return 0.980, 0.997
+  and 0.493. **Every `graded` tension knockdown is now equal or lower: re-run
+  any analysis that used `morphology="graded"` with `loading="tension"`**,
+  above all for laminates with 0° plies at or near the surfaces. The change
+  is largest on steep, short wrinkles in such laminates (9% to 13% lower on
+  eight of Dataset M's coupons) and small where the 0° plies are well inside
+  (0.2% to 0.7% on Mukhopadhyay's).
+  - Validation, all moves towards the conservative side: 16 ledger pins
+    (Dataset M's 13 tension ultimates and Mukhopadhyay's 3). Dataset M
+    multidirectional mean error −4.9% → −10.4%, within 20% on 6 of 9 (was
+    8); UD −2.8% → −15.1%; worst unsafe error on M +17.6% → +10.9%.
+    Headline parity count 61 → 59 of 74, the 15 outside all conservative.
+    Tension multidirectional validation margin 0.896 → 0.908. Elhajjar's
+    tension cases (`uniform`), Calvo's and every compression result are
+    unchanged. On the 24 pooled tension cases 19 are within 20% (was 21)
+    and 7 unsafe (was 8).
+  - Not validated: the 1/n is geometric, and no dataset isolates a surface
+    ply. On the one dataset with outer 0° plies (M) the mean absolute error
+    rose from 10.8% to 14.1% on the multidirectional coupons and fell from
+    19.7% to 17.5% on the UD ones, and the surface plies of its
+    short-wavelength coupons go straight to the bounded delamination value
+    0.707 (`docs/theory.md`, section 3).
+  - Still true: tension and compression use different through-thickness
+    laws for the same `graded` input (linear against Gaussian). And where
+    the decay scale `max(λ/2, A)` is shorter than half the laminate
+    thickness, surface plies beyond it are still flat, so a thick laminate
+    with 0° plies only at its surfaces and a short wavelength still returns
+    1.000 in tension.
 - `validation/bending_mode_cases.csv` still held first-ply FE values from
   before the version 1.6 corrections, while its write-up called them current.
   The table is regenerated and the write-up has a dated update: above an

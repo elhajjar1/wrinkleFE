@@ -68,18 +68,21 @@ def test_shi_ud_takes_the_card_budget_on_its_tool_flat_recipe():
 def test_ud_tension_keeps_its_errors():
     """Dataset M's UD half is tension, which no longer reads the
     kink-band at all (issue #454 removed the compression floor): its
-    errors are those of #454, and the UD budget cannot reach them."""
+    errors are the tension model's own, and the UD budget cannot reach
+    them. They were -2.8% mean, worst +17.6%, until issue #567 gave the
+    two surface plies of the [0]16 coupons 1/16 of the wrinkle."""
     m_ud = _errors("elhajjar_shams_2016_ud")
-    assert statistics.mean(m_ud) == pytest.approx(-2.8, abs=0.05)
+    assert statistics.mean(m_ud) == pytest.approx(-15.06, abs=0.05)
     assert sum(e > 0.5 for e in m_ud) == 2
-    assert max(m_ud) == pytest.approx(17.6, abs=0.05)
+    assert max(m_ud) == pytest.approx(3.1, abs=0.05)
 
 
 def test_analytical_parity_count():
-    """61 of the 74 analytical strength cases (quarantined L excluded)
+    """59 of the 74 analytical strength cases (quarantined L excluded)
     are within +/-20 %: the headline parity figure, which leaves out the
     first-ply FE and onset series. docs/interpreting_results.md quotes
-    it."""
+    it. It was 61 until issue #567 took M-MD-6 and M-MD-8 out of the
+    band on the conservative side."""
     sys.path.insert(0, str(_ROOT / "validation"))
     import plot_all_validation as pav
 
@@ -91,9 +94,9 @@ def test_analytical_parity_count():
         errs = [abs(p - m) / m for m, p in fn()]
         total += len(errs)
         inside += sum(e <= 0.20 for e in errs)
-    assert (inside, total) == (61, 74)
+    assert (inside, total) == (59, 74)
     text = (_ROOT / "docs" / "interpreting_results.md").read_text()
-    assert "61 of the 74 analytical strength cases fall within ±20%" in text
+    assert "59 of the 74 analytical strength cases fall within ±20%" in text
 
 
 def test_headline_figure_holds_only_analytical_strength_series():

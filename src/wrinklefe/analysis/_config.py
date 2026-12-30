@@ -278,7 +278,10 @@ class AnalysisConfig:
         (the shape of ``uniform``, but not its compression knockdown,
         which *graded* averages over the wrinkle: use ``uniform`` for a
         wave through the whole thickness).  Values outside ``[0, 1]`` are
-        rejected by ``__post_init__``.
+        rejected by ``__post_init__``.  In the closed-form tension model
+        the zero is at the laminate surface, so with a floor of 0 an
+        outer ply, evaluated at its centre, keeps ``1 / n`` of a
+        mid-plane wrinkle (issue #567).
     wrinkle_z_position : float
         Through-thickness position of the (single-wrinkle) decay centre,
         expressed as a fraction of the laminate thickness *T*.  ``0.0``

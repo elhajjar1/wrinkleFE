@@ -66,24 +66,28 @@ def test_only_the_preloaded_specimen_is_left_out_of_the_onset_score():
 
 
 def test_analytical_two_mechanism_on_the_steep_coupons():
-    """Against the ultimate (issue #454): signed mean -4.9% on the nine
-    multidirectional coupons (23-36 deg), 3 unsafe, worst +14.2%; -2.8%
-    on the four UD, 2 unsafe, worst +17.6%. Before #454 the compression
-    floor set every one of the 13 predictions and was unsafe on 8 of 9
-    (worst +29.6%) and 2 of 4 (worst +39.2%)."""
+    """Against the ultimate (issues #454 and #567): signed mean -10.4%
+    on the nine multidirectional coupons (23-36 deg), 2 unsafe, worst
+    +10.9%; -15.1% on the four UD, 2 unsafe, worst +3.1%. Before #567
+    the taper left the outer 0-degree plies of both layups flat, and the
+    figures were -4.9%, 3 unsafe, worst +14.2%, and -2.8%, 2 unsafe,
+    worst +17.6%. Before #454 the compression floor set every one of
+    the 13 predictions and was unsafe on 8 of 9 (worst +29.6%) and 2 of
+    4 (worst +39.2%)."""
     md = next(d for n, d in _HALVES.items() if "_md_" in n)["cases"]
     ud = next(d for n, d in _HALVES.items() if "_ud_" in n)["cases"]
     md_err = [_err(c["expected_analytical_kd"], c["measured_kd"]) for c in md]
     ud_err = [_err(c["expected_analytical_kd"], c["measured_kd"]) for c in ud]
     assert min(c["peak_angle_deg"] for c in md) >= 23.0
-    assert sum(e > 0.5 for e in md_err) == 3
-    assert 13.0 < max(md_err) < 16.0
-    assert -6.0 < statistics.mean(md_err) < -4.0
-    assert all(-23.0 < e < 16.0 for e in md_err)
+    assert sum(e > 0.5 for e in md_err) == 2
+    assert 9.5 < max(md_err) < 12.5
+    assert -11.4 < statistics.mean(md_err) < -9.4
+    assert all(-32.5 < e < 12.5 for e in md_err)
+    assert sum(abs(e) <= 20.0 for e in md_err) == 6
     assert sum(e > 0.5 for e in ud_err) == 2
-    assert 16.0 < max(ud_err) < 19.0
-    assert -4.0 < statistics.mean(ud_err) < -2.0
-    assert all(-24.0 < e < 19.0 for e in ud_err)
+    assert 1.6 < max(ud_err) < 4.6
+    assert -16.0 < statistics.mean(ud_err) < -14.0
+    assert all(-34.0 < e < 4.6 for e in ud_err)
 
 
 def test_analytical_tension_is_not_held_up_by_the_compression_floor():
