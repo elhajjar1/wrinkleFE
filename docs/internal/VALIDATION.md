@@ -1467,6 +1467,9 @@ brackets):
 | 4-4 | −3.5 % (−5.6) | −4.0 % (−2.5) | −3.3 % (−0.8) | −29.4 % |
 | 4-5 | −4.5 % (−12.5) | −5.1 % (−8.3) | −5.3 % (−8.1) | −45.3 % |
 
+The measured changes are against the source's borrowed pristine strengths
+(see [Short-beam shear](../short_beam_shear.md)).
+
 **Why it misses.** Probably because the model has no weak phase: the lens
 resin has the plies' shear strength (60 MPa), and no insert surface can
 separate. Lowering the lens strength until 4-4 matches is a fit, not a
