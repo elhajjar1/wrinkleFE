@@ -98,10 +98,11 @@ def test_the_entry_screen_asks_for_no_email(monkeypatch):
         "I'll acknowledge WrinkleFE in work that uses it."]
     assert [button.label for button in at.button] == ["Enter the app →"]
     assert at.button[0].disabled
+    # No sheet is connected in the tests, so no usage log is claimed.
     notice = " ".join(caption.value for caption in at.caption)
-    assert "anonymous usage log" in notice
+    assert notice == usage_tracking.NO_IDENTITY_NOTICE
+    assert "usage log" not in notice
     assert "does not ask for your name or email" in notice
-    assert "stored separately" not in notice
     shown = " ".join(str(element.value) for element in at.markdown)
     assert "inside the app" not in shown
 
@@ -129,3 +130,41 @@ def test_entering_the_app_logs_a_signup_and_nothing_else(monkeypatch):
     assert calls == [(("signup",), {"anonymous": True})]
     shown = " ".join(str(element.value) for element in at.markdown)
     assert "inside the app" in shown
+
+
+def test_the_notice_mentions_the_usage_log_only_when_a_sheet_is_connected():
+    """Without a sheet ``log_event`` records nothing, so saying that a log
+    is kept would not be true."""
+    connected = usage_tracking.gate_notice(True)
+    unconnected = usage_tracking.gate_notice(False)
+    assert usage_tracking.USAGE_LOG_NOTICE in connected
+    assert "anonymous usage log" in connected
+    assert "usage log" not in unconnected
+    assert "log" not in unconnected.lower()
+    for notice in (connected, unconnected):
+        assert usage_tracking.NO_IDENTITY_NOTICE in notice
+        assert "stored separately" not in notice
+
+
+@pytest.mark.parametrize("sheet, says_so", [(object(), True), (None, False)])
+def test_the_entry_screen_follows_the_connection(monkeypatch, sheet, says_so):
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.delenv("WRINKLEFE_DISABLE_GATE", raising=False)
+    monkeypatch.setattr(usage_tracking, "_worksheet", lambda: sheet)
+    at = AppTest.from_string(
+        "import usage_tracking\n"
+        "usage_tracking.render_gate()\n"
+    ).run()
+    assert not at.exception
+    notice = " ".join(caption.value for caption in at.caption)
+    assert ("anonymous usage log" in notice) is says_so
+    assert notice == usage_tracking.gate_notice(says_so)
+
+
+def test_the_notice_and_the_logging_use_the_same_check():
+    """``log_event`` writes exactly when the notice says a log is kept."""
+    gate = inspect.getsource(usage_tracking.render_gate)
+    assert "gate_notice(_worksheet() is not None)" in gate
+    log = inspect.getsource(usage_tracking.log_event)
+    assert "ws = _worksheet()" in log and "if ws is None:" in log

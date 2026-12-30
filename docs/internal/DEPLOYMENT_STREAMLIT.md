@@ -187,9 +187,11 @@ an analysis. The required `gspread` / `google-auth` packages are already in
 `requirements.txt`.
 
 > **Privacy:** you're storing basic, anonymous usage and nothing else. The
-> gate's notice says that the usage log is anonymous and that the app does
-> not ask for a name or an email. Don't add anything that identifies a
-> person to a usage row.
+> gate's notice says that the app does not ask for a name or an email. It
+> also says that an anonymous usage log is kept, but only while a sheet is
+> connected: with no sheet nothing is recorded, and the notice does not
+> claim otherwise. Don't add anything that identifies a person to a usage
+> row.
 
 ## App features
 

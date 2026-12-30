@@ -178,6 +178,32 @@ def log_event(
         pass
 
 
+#: Said on the entry screen only while a sheet is connected: without one
+#: :func:`log_event` records nothing, and the sentence would not be true.
+USAGE_LOG_NOTICE = (
+    "We keep an anonymous usage log (when the tool was used, and settings "
+    "such as morphology, loading and number of plies, but not your full "
+    "inputs or results) to understand how it is used and improve it."
+)
+
+#: Said on the entry screen always.
+NO_IDENTITY_NOTICE = (
+    "The app does not ask for your name or email and does not store either."
+)
+
+
+def gate_notice(logging_connected: bool) -> str:
+    """The notice under the entry screen's checkbox.
+
+    The sentence about the usage log is included only when
+    *logging_connected*, i.e. when :func:`_worksheet` returned a sheet and
+    :func:`log_event` will therefore write rows.
+    """
+    if logging_connected:
+        return f"{USAGE_LOG_NOTICE} {NO_IDENTITY_NOTICE}"
+    return NO_IDENTITY_NOTICE
+
+
 def render_gate() -> None:
     """Render the one-time acknowledgment gate; halt the app until accepted.
 
@@ -219,12 +245,9 @@ If WrinkleFE supports your analysis or reporting, please:
     agree = st.checkbox(
         "I'll acknowledge WrinkleFE in work that uses it."
     )
-    st.caption(
-        "We keep an anonymous usage log (when the tool was used, and settings "
-        "such as morphology, loading and number of plies, but not your full "
-        "inputs or results) to understand how it is used and improve it. "
-        "The app does not ask for your name or email and does not store either."
-    )
+    # The same call log_event makes, so the notice and the logging cannot
+    # disagree: no sheet, no rows, and no claim that a log is kept.
+    st.caption(gate_notice(_worksheet() is not None))
 
     if st.button("Enter the app →", type="primary", disabled=not agree):
         st.session_state["_wf_acknowledged"] = True

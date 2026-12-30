@@ -214,6 +214,9 @@ version produced a given file.
   says so. The anonymous usage log and the acknowledgment checkbox are
   unchanged. A spreadsheet used with version 1.7 or earlier may still hold
   addresses; the deployment guide says where they are and how to remove them.
+- The entry screen says that an anonymous usage log is kept only when a
+  Google Sheet is connected for logging. With none connected the app records
+  nothing, and the notice used to say that it did.
 - The `signup` row of the usage log no longer carries the session id.
 
 ## [1.7.0] - 2026-12-23
