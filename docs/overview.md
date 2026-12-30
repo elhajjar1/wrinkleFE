@@ -1,7 +1,9 @@
 # Overview
 
 WrinkleFE predicts the strength and stiffness knockdown of composite
-laminates that contain fibre-waviness (wrinkle) defects. It pairs fast
+laminates that contain fibre-waviness (wrinkle) defects, under in-plane
+compression or tension. Interlaminar (short-beam) shear, bending loads and
+porosity are not assessed. It pairs fast
 closed-form models with full 3-D finite-element analysis behind a single
 {class}`~wrinklefe.analysis.AnalysisConfig`, so the same wrinkle geometry
 can be screened analytically in milliseconds and then, when needed,

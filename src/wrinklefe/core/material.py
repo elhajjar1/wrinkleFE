@@ -591,7 +591,7 @@ class MaterialLibrary:
       et al. (2022), Materials & Design 222:111055 (Dataset K)
     - ``YC300_LY5052`` : wet-laid YC300 carbon / LY5052 epoxy of Krishnappa &
       Gururaja (2024), Composites Part B 284:111688 (Dataset L)
-    - ``AC318_S6C10`` : AC318 / S6C10-800 S-glass / epoxy, *moulded*
+    - ``AC318_S6C10`` : AC318 epoxy / S6C10-800 glass fibre, *moulded*
       realization (Li et al. 2026)
     - ``AC318_S6C10_vacbag`` : same prepreg, *vacuum-bag* realization
       (Li 2025; measured ``Xc = 335.5`` MPa, ``E1 = 50.8`` GPa)
@@ -933,11 +933,15 @@ class MaterialLibrary:
             sigma_max=49.0, tau_max=49.0,
         ))
 
-        # 5. AC318 / S6C10-800  (S-glass fiber / epoxy, Li et al. 2026)
+        # 5. AC318 / S6C10-800  (epoxy resin / glass-fibre tape, in that
+        #    order; Li et al. 2026)
         #    Constituent properties from Table 1 of Li et al. (2026),
         #    Composites Part A 205:109719.  Composite-level properties
         #    computed via micromechanics at Vf ≈ 0.60, validated against
         #    E1 ≈ 58 GPa from Fig. 12b (pristine compression modulus).
+        #    The same group gives Vf ≈ 0.56 for this prepreg (Li et al.
+        #    2027, Acta Mech. Sin. 43:760364, Sect. 2.1); the card keeps
+        #    the 0.60 it was built on.
         #    Cohesive defaults: sigma_max=70, tau_max=90 (typical glass-
         #    fiber/epoxy interface; spec).  GIc/GIIc kept at the legacy
         #    library values.
@@ -957,13 +961,15 @@ class MaterialLibrary:
             sigma_max=70.0, tau_max=90.0,
         ))
 
-        # 5b. S6C10-800 neat epoxy (resin-pocket zone for Li 2024/2025
-        #     UD glass datasets).  The machined cosine resin insert that
+        # 5b. Neat epoxy of the AC318/S6C10-800 prepreg (resin-pocket zone
+        #     for Li 2024/2025 UD glass datasets).  The resin is AC318;
+        #     the card is named after the fibre, and the name is kept
+        #     because saved configurations use it.  The machined cosine resin insert that
         #     creates the wrinkle is co-cured bulk epoxy, so the lens it
         #     leaves at the crest is fibre-free matrix.  Isotropic:
         #     E ≈ 3.5 GPa, nu ≈ 0.35 (typical cured aerospace epoxy),
-        #     matrix-level strengths consistent with the AC318 transverse
-        #     allowables (Yt 40 / Yc 150 / S 60 MPa).  Built via the
+        #     matrix-level strengths consistent with the AC318_S6C10
+        #     card's transverse allowables (Yt 40 / Yc 150 / S 60 MPa).  Built via the
         #     isotropic constructor so the degenerate-orthotropic card
         #     stays positive-definite.
         self.add(OrthotropicMaterial.isotropic(
@@ -973,13 +979,13 @@ class MaterialLibrary:
             GIc=0.25, GIIc=0.75,
         ))
 
-        # 5c. AC318 S-glass / S6C10-800 — vacuum-bag realization (Li 2025,
+        # 5c. AC318 / S6C10-800 — vacuum-bag realization (Li 2025,
         #     Dataset F).  Same prepreg as the moulded AC318_S6C10 card
         #     (Dataset E) but oven-cured under a 1 bar vacuum bag rather
         #     than 2.9 MPa mould, giving lower consolidation: MEASURED
         #     pristine modulus E1 = 50.8 GPa and MEASURED pristine
         #     compressive strength Xc = 335.5 MPa (~half the moulded
-        #     value).  E2/G12/Yt/... are inherited from the base AC318 card
+        #     value).  E2/G12/Yt/... are inherited from the AC318_S6C10 card
         #     (no separate vacuum-bag measurements) and are approximate.
         #     The two realizations cannot share a normalization — F's
         #     335.5 plate gives KD > 1 for every E specimen (see

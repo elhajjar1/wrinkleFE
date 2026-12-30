@@ -25,7 +25,11 @@ from wrinklefe.core.material import MaterialLibrary
 from wrinklefe.core.morphology import graded_floor_warning
 from wrinklefe.io._analysis_inputs import _LABELS, _STATED, describe_inputs
 from wrinklefe.io.export import (
+    CRITICAL_LIMIT_SCOPE,
+    LOAD_CASE_SCOPE,
     build_analysis_summary,
+    export_summary,
+    recommend_disposition,
     render_summary_markdown,
     render_summary_pdf,
 )
@@ -226,6 +230,47 @@ def test_the_pdf_keeps_typed_text(monkeypatch):
         assert typed in text, typed
     # Its own markers are still formatting.
     assert "**Severity" not in text and "Severity:" in text
+
+
+# --- the load cases a summary speaks for -------------------------------
+
+def test_every_summary_names_the_load_cases_it_covers(monkeypatch, tmp_path):
+    summary = _summary()
+    path = tmp_path / "ncr.json"
+    export_summary(summary, path, fmt="json")
+    assert json.loads(path.read_text())["load_case_scope"] == LOAD_CASE_SCOPE
+    text = render_summary_markdown(summary)
+    assert text.count(LOAD_CASE_SCOPE) == 1
+    # With the disposition, ahead of the severity it qualifies.
+    assert (text.index("## 5. Recommended disposition")
+            < text.index(LOAD_CASE_SCOPE) < text.index("**Severity:**"))
+    assert LOAD_CASE_SCOPE in _pdf_text(monkeypatch, summary)
+
+
+def test_the_scope_names_what_is_not_assessed():
+    for words in ("in-plane compression or tension", "short-beam", "bending",
+                  "porosity", "does not clear a wrinkle"):
+        assert words in LOAD_CASE_SCOPE, words
+
+
+def test_a_summary_from_before_the_scope_still_renders(monkeypatch):
+    summary = _summary()
+    del summary["load_case_scope"]
+    assert LOAD_CASE_SCOPE in render_summary_markdown(summary)
+    assert LOAD_CASE_SCOPE in _pdf_text(monkeypatch, summary)
+
+
+def test_an_acceptance_limit_is_for_the_analysed_load_only():
+    summary = _summary(critical_limit={"parameter": "amplitude"})
+    assert CRITICAL_LIMIT_SCOPE in summary["critical_limit"]["note"]
+    assert CRITICAL_LIMIT_SCOPE in render_summary_markdown(summary)
+
+
+def test_the_rationale_compares_only_the_loads_covered():
+    rationale = recommend_disposition(0.8, 0.1, loading="compression")[
+        "rationale"]
+    assert "of the in-plane loads this tool covers" in rationale
+    assert "least tolerant" not in rationale
 
 
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="no pdftotext")

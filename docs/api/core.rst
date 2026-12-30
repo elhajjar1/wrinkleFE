@@ -79,6 +79,19 @@ Penetration gate
              predict_from_geometry, calibrate_gate
    :show-inheritance:
 
+Short-beam coupon screening (experimental)
+------------------------------------------
+
+Fitted to one study and not validated; no analysis path uses it. See
+:doc:`../short_beam_shear`.
+
+.. automodule:: wrinklefe.core.short_beam
+   :members: SHORT_BEAM_CAVEAT, SHORT_BEAM_LI2027, ShortBeamParameters,
+             ShortBeamScreening, short_beam_retention,
+             smallest_noticeable_loss, screen_short_beam,
+             calibrate_short_beam
+   :show-inheritance:
+
 Load-path eccentricity and the bending bound
 --------------------------------------------
 

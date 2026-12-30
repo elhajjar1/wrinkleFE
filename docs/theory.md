@@ -1,8 +1,8 @@
 # Theory: physics & mechanics
 
 This page is the mechanics reference behind WrinkleFE: how a wrinkle's
-geometry is turned into a strength and stiffness knockdown, what each
-model assumes, and where each one applies. It mirrors the implementation
+geometry is turned into a strength and stiffness knockdown under in-plane
+compression or tension, what each model assumes, and where each one applies. It mirrors the implementation
 in `src/wrinklefe/` (with the controlling functions named inline) so the
 documented physics and the code cannot drift.
 
