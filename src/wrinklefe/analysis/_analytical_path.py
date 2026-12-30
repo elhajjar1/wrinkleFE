@@ -29,9 +29,9 @@ from wrinklefe.analysis._analytical import (
     _is_unidirectional,
     _laminate_modulus_knockdown,
     _max_consecutive_zero_plies,
+    _peak_angle_gamma_Y,
     _profile_modulus_knockdown,
     _profile_proportional_kd,
-    _ud_kink_strain_budget,
 )
 from wrinklefe.analysis._common import (
     _AnalysisPart,
@@ -50,6 +50,7 @@ from wrinklefe.core.morphology import (
 from wrinklefe.core.penetration_gate import (
     penetration_gate_kd,
 )
+from wrinklefe.core.wrinkle import CLOSED_FORM_WINDOW_WAVELENGTHS
 
 # One logger for the whole package: the name predates the split, and
 # log filters and tests address it.
@@ -437,7 +438,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
                     amplitude=cfg.amplitude,
                     wavelength=cfg.wavelength,
                     width=cfg.width,
-                    domain_length=cfg.domain_length,
+                    # A fixed window about the wrinkle, not
+                    # cfg.domain_length: the strength of one local wrinkle
+                    # does not depend on the length of the model around it
+                    # (issue #564). The window is not shortened to a model
+                    # shorter than it.
+                    domain_length=(
+                        CLOSED_FORM_WINDOW_WAVELENGTHS * cfg.wavelength
+                    ),
                     ply_thickness=cfg.ply_thickness,
                     n_plies=n_plies,
                     gamma_Y=gamma_Y_eff,
@@ -478,8 +486,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # (and, until issue #454 removed the compression floor from
             # tension, Dataset M's UD tension floor too). Since issue
             # #461 Shi is scored as tool_flat, on this branch.
-            if _is_ud_dominated(angles):
-                gamma_Y_eff = _ud_kink_strain_budget(mat)
+            #
+            # Issue #569: g used to switch on at 75 % 0-deg plies, which
+            # tripled the retention from 14 to 15 of 20 plies. It is now
+            # blended in linearly from 40 % to 87.5 %. The two ends are
+            # set by the gap in the validation layups (none lies between
+            # 40 % and 88.9 %), not by data, and every validation case
+            # keeps its budget.
+            gamma_Y_eff = _peak_angle_gamma_Y(angles, mat)
             r_bf = theta_eff / gamma_Y_eff
             kd_bf = 1.0 / (1.0 + r_bf + c_AF * r_bf * r_bf)
             kd = f_0 * kd_bf + (1.0 - f_0)
@@ -897,8 +911,20 @@ class _AnalyticalPathMixin(_AnalysisPart):
         )
 
         cfg = self.config
+        # Issue #564: a single wrinkle is measured on a fixed window about
+        # its centre, the one the graded strength average uses, so the
+        # offset does not depend on where the model is cut. The window is
+        # not shortened to a model shorter than it. A multi-wrinkle layout
+        # (``cfg.wrinkles``) has no one wavelength or centre to hang a
+        # window on, so it is still measured between the ends of the
+        # domain, and still depends on a ``domain_length`` set by hand.
+        window = (
+            CLOSED_FORM_WINDOW_WAVELENGTHS * cfg.wavelength
+            if cfg.wrinkles is None and cfg.wavelength > 0.0 else None
+        )
         ecc = load_path_eccentricity(
             laminate, wrinkle_config, cfg.domain_length, cfg.domain_width,
+            window_length=window,
         )
         results.load_path_eccentricity_mm = ecc.e_mm
         results.load_path_eccentricity_ratio = ecc.ratio

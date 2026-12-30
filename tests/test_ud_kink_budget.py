@@ -1,11 +1,17 @@
 """UD kink-band strain budget anchored to the material card (issue #451).
 
-A UD-dominated laminate (at least 75 % 0-deg plies) takes the kink-band
+A unidirectional or near-unidirectional laminate takes the kink-band
 strain budget ``g = S12 / Xc`` on the peak-angle compression path, so its
 knockdown is Budiansky-Fleck with intrinsic misalignment,
 ``KD_BF = g / (g + theta_eff)``, instead of the layup confinement model's
 ``gamma_Y_eff`` (0.032 for pure UD, floored at 0.016). These tests pin
 the classification, the budget, where it applies and where it does not.
+
+Since issue #569 the budget is not switched on at 75 % 0-deg plies. It
+is blended in from 40 % to 87.5 %, and the layup model's block penalty
+fades out over the same range. The last section pins the blend: the
+one-ply steps of the issue are gone, and every validation layup keeps
+the budget it had.
 """
 
 from __future__ import annotations
@@ -17,12 +23,18 @@ from pathlib import Path
 import pytest
 
 from wrinklefe.analysis import (
+    _GAMMA_Y_FLOOR,
     _GAMMA_Y_UD,
+    _UD_BLEND_END,
+    _UD_BLEND_START,
     _UD_DOMINATED_FRACTION,
     AnalysisConfig,
     WrinkleAnalysis,
     _effective_gamma_Y,
     _is_ud_dominated,
+    _layup_gamma_Y,
+    _peak_angle_gamma_Y,
+    _ud_blend_weight,
     _ud_kink_strain_budget,
     _zero_ply_fraction,
 )
@@ -143,14 +155,34 @@ def test_ud_peak_angle_knockdown_is_g_over_g_plus_theta():
 
 
 def test_near_ud_keeps_the_clt_weighting():
-    angles = [0, 0, 0, 90] * 4
+    """Above 87.5 % 0-deg plies the budget is ``g`` itself. At 75 %,
+    where ``g`` used to switch on, it is now part layup model and part
+    ``g`` (issue #569). The CLT weighting applies to either."""
+    # 14 of 16 plies at 0 deg: the budget is g, exactly.
+    angles = [0, 0, 0, 0, 0, 0, 0, 90] * 2
     cfg = _config(angles)
     res = _run(cfg)
     mat = cfg.material
     g = mat.S12 / mat.Xc
-    f_0 = 12 * mat.E1 / (12 * mat.E1 + 4 * mat.E2)
+    f_0 = 14 * mat.E1 / (14 * mat.E1 + 2 * mat.E2)
     kd_bf = g / (g + res.effective_angle_rad)
     assert res.gamma_Y_eff == g
+    assert res.analytical_knockdown == pytest.approx(
+        f_0 * kd_bf + (1.0 - f_0), rel=1e-12)
+
+    # 12 of 16: the weight of g is (0.75 - 0.40) / (0.875 - 0.40), and
+    # the layup model gives blocks of three 0.032 + 0.05 / 3 - 0.02.
+    angles = [0, 0, 0, 90] * 4
+    cfg = _config(angles)
+    res = _run(cfg)
+    layup = 0.032 + 0.05 / 3.0 - 0.02
+    assert _layup_gamma_Y(angles) == pytest.approx(layup, rel=1e-12)
+    w = 0.35 / 0.475
+    budget = (1.0 - w) * layup + w * g
+    assert budget == pytest.approx(0.0642, abs=5e-5)
+    assert res.gamma_Y_eff == pytest.approx(budget, rel=1e-12)
+    f_0 = 12 * mat.E1 / (12 * mat.E1 + 4 * mat.E2)
+    kd_bf = budget / (budget + res.effective_angle_rad)
     assert res.analytical_knockdown == pytest.approx(
         f_0 * kd_bf + (1.0 - f_0), rel=1e-12)
 
@@ -225,3 +257,145 @@ def test_penetration_gate_path_is_untouched():
 
     res = _run(_config([0.0] * 40, penetration_gate=GATE_LI2024_MOULDED))
     assert res.gamma_Y_eff == GATE_LI2024_MOULDED.gamma_Y
+
+
+# ----------------------------------------------------------------------
+# The blend between the layup model and the UD budget (issue #569)
+# ----------------------------------------------------------------------
+
+def _issue_run(angles, morphology):
+    """The issue's own reproduction: every other setting at its default."""
+    return WrinkleAnalysis(AnalysisConfig(
+        angles=list(angles), morphology=morphology, analytical_only=True,
+    )).run()
+
+
+def _two_blocks(n_zero, n_plies=20):
+    """The issue's 20-ply family: the 0-deg plies in two outer blocks
+    around the 90-deg plies ("14 of 20" is ``[0_7/90_6/0_7]``)."""
+    return ([0.0] * ((n_zero + 1) // 2) + [90.0] * (n_plies - n_zero)
+            + [0.0] * (n_zero // 2))
+
+
+def test_the_blend_range_is_the_gap_in_the_validation_layups():
+    """The two ends are not fitted. They are the highest 0-deg share of
+    a multidirectional validation layup and 7 of 8 plies, just short of
+    the lowest near-UD one (Pilato, 16 of 18)."""
+    assert (_UD_BLEND_START, _UD_BLEND_END) == (0.40, 0.875)
+    shares = sorted(
+        _zero_ply_fraction(parse_layup(d["layup"]))
+        for d in _LEDGER["datasets"]
+    )
+    below = [f for f in shares if f < 0.5]
+    above = [f for f in shares if f >= 0.5]
+    assert max(below) == _UD_BLEND_START
+    assert min(above) == pytest.approx(16 / 18)
+    assert _UD_BLEND_END < min(above)
+
+
+def test_blend_weight():
+    assert _ud_blend_weight([0, 45, -45, 90]) == 0.0
+    assert _ud_blend_weight([0] * 8 + [90] * 12) == 0.0      # 40 %
+    assert _ud_blend_weight([0] * 7 + [90]) == 1.0           # 87.5 %
+    assert _ud_blend_weight([0] * 16 + [90] * 2) == 1.0      # Pilato's share
+    assert _ud_blend_weight([0.0] * 8) == 1.0
+    assert _ud_blend_weight([]) == 0.0
+    assert _ud_blend_weight([0] * 51 + [90] * 29) == pytest.approx(0.5)
+    # It rises with the share of 0-deg plies, and one ply in 40 moves it
+    # by no more than its slope allows: there is no step left in it.
+    weights = [_ud_blend_weight([0] * n + [90] * (40 - n)) for n in range(41)]
+    assert weights == sorted(weights)
+    steps = [b - a for a, b in zip(weights, weights[1:], strict=False)]
+    assert max(steps) <= (1 / 40) / (_UD_BLEND_END - _UD_BLEND_START) + 1e-12
+
+
+@pytest.mark.parametrize(
+    "dataset", _LEDGER["datasets"], ids=lambda d: d["name"])
+def test_blend_returns_the_old_budget_on_every_validation_dataset(dataset):
+    """Bit for bit, on the path each dataset is scored on. The old rules
+    are written out here: the layup model on the graded path and in
+    tension, and on the peak-angle path ``S12 / Xc`` from 75 % 0-deg
+    plies, the layup model below."""
+    angles = parse_layup(dataset["layup"])
+    material = _ML.get(dataset["material"])
+    share = _zero_ply_fraction(angles)
+    assert _ud_blend_weight(angles) in (0.0, 1.0)
+    peak_angle = (dataset["morphology"] != "graded"
+                  and dataset["loading"] == "compression")
+    if peak_angle:
+        old = (material.S12 / material.Xc if share >= 0.75
+               else _layup_gamma_Y(angles))
+        assert _peak_angle_gamma_Y(angles, material) == old
+    else:
+        assert _effective_gamma_Y(angles) == _layup_gamma_Y(angles)
+    # ... and the analysis reports that budget.
+    case = dataset["cases"][0]
+    res = _run(AnalysisConfig(
+        amplitude=case["amplitude_p2p_mm"] / 2.0,
+        wavelength=case["wavelength_mm"], width=case["wavelength_mm"],
+        morphology="uniform" if peak_angle else "graded",
+        loading=dataset["loading"], material=material, angles=angles,
+        ply_thickness=dataset["ply_thickness_mm"], analytical_only=True,
+    ))
+    assert res.gamma_Y_eff == (
+        old if peak_angle else _layup_gamma_Y(angles))
+
+
+@pytest.mark.parametrize("n_zero", range(1, 9))
+def test_up_to_forty_percent_the_layup_model_is_untouched(n_zero):
+    """The range the multidirectional validation layups cover. Its own
+    block penalty is steep there (up to 0.12 of knockdown for one ply in
+    this family) and stays as calibrated."""
+    angles = _two_blocks(n_zero)
+    material = _ML.get("IM7_8552")
+    assert _effective_gamma_Y(angles) == _layup_gamma_Y(angles)
+    assert _peak_angle_gamma_Y(angles, material) == _layup_gamma_Y(angles)
+
+
+def test_one_off_axis_ply_no_longer_halves_the_ud_budget():
+    """The issue's first example. ``[0_7/90]`` sat on the 0.016 floor
+    and kept 0.4436 of the strength, against 0.5622 for ``[0]_8``."""
+    ud = _issue_run([0.0] * 8, "graded")
+    near = _issue_run([0.0] * 7 + [90.0], "graded")
+    assert ud.gamma_Y_eff == _GAMMA_Y_UD
+    assert near.gamma_Y_eff == _GAMMA_Y_UD
+    assert _layup_gamma_Y([0.0] * 7 + [90.0]) == _GAMMA_Y_FLOOR
+    assert float(ud.analytical_knockdown) == pytest.approx(0.5622, abs=5e-5)
+    assert float(near.analytical_knockdown) == pytest.approx(
+        0.5655, abs=5e-5)
+    assert abs(float(near.analytical_knockdown)
+               - float(ud.analytical_knockdown)) < 0.005
+
+
+def test_the_step_at_three_quarters_of_the_plies_is_gone():
+    """The issue's second example. 14 of 20 plies at 0 deg kept 0.1207
+    and 15 of 20 kept 0.3614: the retention tripled with one ply."""
+    below = _issue_run(_two_blocks(14), "stack")
+    above = _issue_run(_two_blocks(15), "stack")
+    assert below.gamma_Y_eff == pytest.approx(0.0545, abs=5e-5)
+    assert above.gamma_Y_eff == pytest.approx(0.0609, abs=5e-5)
+    assert float(below.analytical_knockdown) == pytest.approx(
+        0.2923, abs=5e-5)
+    assert float(above.analytical_knockdown) == pytest.approx(
+        0.3112, abs=5e-5)
+    assert abs(float(above.analytical_knockdown)
+               - float(below.analytical_knockdown)) < 0.02
+
+
+@pytest.mark.parametrize("morphology, bound", [
+    ("stack", 0.025),     # largest now 0.0216; it was 0.2407
+    ("uniform", 0.025),
+    ("graded", 0.012),    # largest now 0.0095; it was 0.1214
+])
+def test_no_one_ply_step_is_left_across_the_blend(morphology, bound):
+    """From 8 to 20 of 20 plies at 0 deg, which spans the blend and both
+    old thresholds, one ply never moves the knockdown by more than
+    *bound*. The largest one-ply change used to be ten times that: at 14
+    to 15 plies on the peak-angle path, at 19 to 20 on the graded one."""
+    knockdowns = [
+        float(_issue_run(_two_blocks(n), morphology).analytical_knockdown)
+        for n in range(8, 21)
+    ]
+    steps = [abs(b - a) for a, b in
+             zip(knockdowns, knockdowns[1:], strict=False)]
+    assert max(steps) < bound

@@ -202,8 +202,9 @@ class AnalysisResults:
     analytical_onset_caveat: str | None = None
     analytical_strength_MPa: float = 0.0
     # Kink-band strain budget the analytical path used: the layup
-    # confinement model, ``S12 / Xc`` for a UD-dominated laminate on the
-    # peak-angle path (issue #451), or the gate's ``gamma_Y``.
+    # confinement model, blended towards ``S12 / Xc`` on the peak-angle
+    # path as the share of 0-deg plies rises from 40 % to 87.5 % (issues
+    # #451, #569), or the gate's ``gamma_Y``.
     gamma_Y_eff: float = 0.02
     # Load-path eccentricity (issue #439): geometry, loading-independent.
     load_path_eccentricity_mm: float = 0.0

@@ -861,6 +861,16 @@ intrinsic misalignment. The peak-angle path is every morphology except
 - Any cut in (0.40, 0.89] gives the same results. At 0.75 most 0° plies
   sit next to another 0° ply, where the confinement model's
   off-axis-neighbour argument no longer applies.
+- *Since issue #569 there is no cut.* The switch at 75% tripled the
+  retention between 14 and 15 of 20 plies at 0° (0.121 to 0.361), and
+  the block penalty, skipped for pure UD only, cut `[0_7/90]` to 0.444
+  where `[0]_8` kept 0.562 on the `graded` path. The budget is now
+  blended linearly from 40% to 87.5% 0° plies (`_ud_blend_weight`): into
+  g on the peak-angle path, and with the block penalty fading out on the
+  `graded` path. Both ends lie in the same gap, so the weight is exactly
+  0 or 1 on every validation layup and no result on this page moves.
+  The gap is also why the two ends are not fitted, and why nothing here
+  tests a laminate between them.
 
 **Choosing the form.** Each variant was prototyped (by monkeypatching)
 on every ledger dataset and on A–E before committing. Signed mean error,
