@@ -11,8 +11,9 @@ Nothing here is a model or a score: it compares two measurements.
 What limits the comparison:
 
 * neither study tested its own pristine coupons, so both retentions rest
-  on a borrowed strength (830 MPa in compression, a size formula in
-  shear);
+  on a borrowed strength (in compression the prepreg supplier's 1216 MPa,
+  measured on 2 mm coupons, against laminates of 4.2 to 8.4 mm; in
+  shear a size formula);
 * six pairs from two insert shapes: enough to show that the two tests
   need not agree, not enough for a rule to convert one into the other;
 * some neighbours in the ranking are closer than the coupon scatter.

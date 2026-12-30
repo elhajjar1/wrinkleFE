@@ -23,7 +23,8 @@ dt0 (the size-effect length). UD-scoped (not for multidirectional/blocked
 laminates whose low-D/T knockdown is delamination-driven).
 
 Calibrated on the Li single-wrinkle (theta, D/T, KD) grid (section 2.7);
-F is the measured-KD anchor, E (indicative /830) cross-checked.
+F is the measured-KD anchor; E (strength over the source's 1216 MPa
+supplier value) is cross-checked.
 """
 from __future__ import annotations
 
@@ -38,11 +39,11 @@ sys.path.insert(0, str(REPO / "src"))
 
 # (case, theta_deg, D/T, KD_exp) for Datasets E and F.
 E_GRID = [
-    ("6.3-s-1", 4.9, 0.025, 0.907), ("6.3-s-2", 10.6, 0.026, 0.823),
-    ("6.3-s-3", 16.0, 0.026, 0.758), ("6.3-s-4", 16.7, 0.056, 0.612),
-    ("6.3-s-5", 15.8, 0.079, 0.523), ("4.2-s-4", 16.5, 0.083, 0.545),
-    ("4.2-s-5", 14.2, 0.105, 0.506), ("8.4-s-4", 16.6, 0.042, 0.657),
-    ("8.4-s-5", 15.9, 0.059, 0.558),
+    ("6.3-s-1", 4.9, 0.025, 0.619), ("6.3-s-2", 10.6, 0.026, 0.562),
+    ("6.3-s-3", 16.0, 0.026, 0.517), ("6.3-s-4", 16.7, 0.056, 0.418),
+    ("6.3-s-5", 15.8, 0.079, 0.357), ("4.2-s-4", 16.5, 0.083, 0.372),
+    ("4.2-s-5", 14.2, 0.105, 0.345), ("8.4-s-4", 16.6, 0.042, 0.448),
+    ("8.4-s-5", 15.9, 0.059, 0.381),
 ]
 # F: S-A-2 excluded from the fit (near-surface position axis, not (theta,D/T)).
 F_GRID = [
@@ -93,8 +94,13 @@ def fit_gate(grid):
     def resid(ppar):
         return kd_gate(th, dt, ppar[0], ppar[1], ppar[2]) - kd
 
+    # Lower bound on p as in wrinklefe.core.penetration_gate.calibrate_gate
+    # (0.2). It was 0.5 here, which E's knockdowns over 1216 MPa run into:
+    # their least-squares fit has p = 0.24 (the shipped moulded preset),
+    # and held at 0.5 the fit is four times worse (MAE 10.5 % against 2.8 %).
+    # F's fit (p = 4.31) is the same with either bound.
     sol = least_squares(resid, [0.1, 0.1, 4.0],
-                        bounds=([1e-3, 1e-3, 0.5], [2.0, 1.0, 12.0]))
+                        bounds=([1e-3, 1e-3, 0.2], [2.0, 1.0, 12.0]))
     return sol.x  # gamma_Y, dt0, p
 
 

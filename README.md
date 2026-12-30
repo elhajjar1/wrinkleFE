@@ -1338,13 +1338,16 @@ kink-band is conservative on all 18 cases, and the FE runs from −48% to
 > the measurement on four studies (21 coupons, worst +16%) but up to
 > +54% unsafe on a fifth (Dataset D), where it does not tell a concave
 > pair of wrinkles from a convex one. On unidirectional laminates in
-> compression it is conservative on all 25 coupons of five studies, by
-> 11% to 66%, because it sees a wrinkle's angle and not its size. In
+> compression it is conservative on all 16 coupons of four studies, by
+> 11% to 66%. On a fifth (Dataset E, nine glass/epoxy coupons scored
+> against a supplier's pristine strength) it runs from −29% to +12% and
+> is above the measurement on 5. It sees a wrinkle's angle and not its
+> size. In
 > tension the first-ply FE is an onset estimate: −32% to +224% against
 > Dataset M's measured damage onset, unsafe on 10 of 12 coupons. The
 > progressive-damage model over-predicted all seven multidirectional
-> coupons it was compared with in compression (+7% to +74%) and
-> under-predicted all nine UD glass ones (−25% to −51%). For an
+> coupons it was compared with in compression (+7% to +74%) and ran
+> from −29% to +10% on the nine UD glass ones. For an
 > embedded wrinkle under flat surfaces no FE strength path is offered at
 > all: the two size-aware candidates (progressive peak load,
 > cohesive-zone delamination onset) were unsafe by up to +74% and +139%

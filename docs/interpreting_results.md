@@ -58,11 +58,14 @@ It does **not** mean:
   (θ, D/T, z) penetration-gate model instead. The gate is **UD-scoped** —
   do not apply it to multidirectional or blocked laminates. It is also
   **material-scoped**: the shipped presets were fitted to one S-glass
-  prepreg and are unsafe on new UD carbon (7 of 10 cases, up to +97%).
+  prepreg and do not transfer to new UD carbon. On the same 10 carbon
+  cases the vacuum-bag preset is unsafe on all 10 (up to +179%) and the
+  moulded preset on none: it is 9% to 82% conservative on nine and
+  matches the tenth (+0.3%).
   Whether re-fitting its `gamma_Y` to one wrinkled test of a new
-  material is enough is **unresolved**: it predicted two carbon sets'
-  other cases within 2–4%, missed a third by up to −29%, and failed on a
-  quarantined wet lay-up set (up to +71%). See [Validation](validation.md)
+  material is enough is **unresolved**: it predicted one carbon set's
+  other cases within 10%, missed two others by up to −26% and −23%, and
+  failed on a quarantined wet lay-up set (up to +78%). See [Validation](validation.md)
   ("Gate transfer to new materials").
 
 ### UD laminates: which kink-band budget
@@ -584,8 +587,11 @@ is depends on the laminate and the loading:
   four studies (21 coupons, Datasets A, C, H and J; worst +16%). On a
   fifth, Wang et al. (Dataset D), it is up to 54% unsafe, because it does
   not tell a concave pair of wrinkles from a convex one.
-- **Unidirectional, compression:** conservative on all 25 coupons of five
-  studies, by 11% to 66%. It sees a wrinkle's angle, not its size.
+- **Unidirectional, compression:** conservative on all 16 coupons of four
+  studies, by 11% to 66%. On a fifth, Li et al. 2024 (Dataset E, nine
+  glass/epoxy coupons scored against a supplier's pristine strength), it
+  runs from −29% to +12% and is above the measurement on 5. It sees a
+  wrinkle's angle, not its size.
 - **Tension:** a first-ply quantity, well below the ultimate.
 
 See [How far to trust each number](#how-far-to-trust-each-number) and
@@ -760,8 +766,8 @@ ultimate. They are different loads and the gap between them is real.
 `enable_progressive_damage` runs plain ply discount, with no
 fracture-energy regularization. Against measured compressive strength it
 over-predicted all seven multidirectional coupons of two studies, by 7%
-to 74%, and under-predicted all nine UD glass coupons of a third, by 25%
-to 51% (the size-aware study below). A second variant, for library users,
+to 74%; on the nine UD glass coupons of a third it ran from 29% below the
+measurement to 10% above it (the size-aware study below). A second variant, for library users,
 adds the crack band (`ProgressiveDamageSolver(crack_band=True)`), which
 makes the result independent of the mesh; its scores are below too.
 Either way it is a research output, not an allowable.
@@ -861,7 +867,9 @@ for (`czm_n_load_increments`, `czm_newton_tol`, the applied strain).
 - **Unidirectional laminates in compression** — the angle-only knockdown
   is scale-invariant and misses the penetration effect. On the UD glass
   the presets were fitted to, use the penetration gate. On other UD
-  material the presets as shipped are unsafe; follow the UD carbon row
+  material the presets as shipped do not transfer (on UD carbon one is
+  unsafe on every case and the other up to 82% conservative); follow the
+  UD carbon row
   of the [provisional guidance](#head-to-head-which-model-when-provisional)
   instead. `progressive_knockdown` is the only FE number that reaches
   past first-ply failure, but it is not validated as a strength
@@ -920,7 +928,7 @@ lay-up laminate, listed for reference and left out of every count here.
 | C Mukhopadhyay (2015), tension | two-mechanism | 3 | 12.2% | −15.8% … −7.1% | 0 / 3 |
 | C Mukhopadhyay (2015), delam. onset | two-mechanism onset | 3 | 15.2% | −22.5% … +1.9% | 1 / 3 |
 | D Wang (2021), concave/convex | Budiansky–Fleck + morphology | 4 | 16.3% | −27.4% … −1.6% | 0 / 4 |
-| E Li (2024), UD | penetration gate | 9 | 2.8% | −6.6% … +8.5% | 4 / 9 |
+| E Li (2024), UD | penetration gate | 9 | 2.8% | −3.9% … +7.7% | 4 / 9 |
 | F Li (2025), UD | penetration gate + position | 6 | 5.0% | −12.9% … +14.6% | 2 / 6 |
 | H Shi (2025), UD CFRP, one-sided troughs (`tool_flat`) | Budiansky–Fleck, UD budget S12/Xc (no gate preset) | 3 | 66.1% | −71.0% … −58.9% | 0 / 3 |
 | H Shi (2025), multidirectional CFRP, one-sided troughs (`tool_flat`) | Budiansky–Fleck | 3 | 23.2% | −42.1% … +5.0% | 1 / 3 |
@@ -1086,7 +1094,7 @@ Signed error against the measurement; "unsafe" = above +0.5%:
 |---|---|---|---|
 | C Mukhopadhyay, MD compression (3) | −3.9% mean, worst −2.8%, 0 unsafe | +28.1%, worst **+32.6%**, 3 unsafe | +39.4%, worst **+49.3%**, 3 unsafe |
 | D Wang, MD compression (4) | +20.9%, worst **+54.4%**, 3 unsafe | +35.8%, worst **+73.9%**, 4 unsafe | +70.3%, worst **+138.7%**, 4 unsafe |
-| E Li 2024, UD glass (9) | −32.8%, worst −23.9%, 0 unsafe | −36.3%, worst −24.8%, 0 unsafe | +0.5%, worst **+17.7%**, 6 unsafe |
+| E Li 2024, UD glass (9) | −1.6%, worst +11.7%, 5 unsafe | −6.7%, worst +10.3%, 2 unsafe | +47.2%, worst **+72.7%**, 9 unsafe |
 | *L-WM Krishnappa, wet lay-up UD, embedded (6), quarantined* | −4.0%, worst +11.3%, 3 unsafe | −3.6%, worst **+23.1%**, 2 unsafe | +41.4%, worst **+74.0%**, 6 unsafe |
 | M Elhajjar & Shams, tension damage onset, MPa (12) | +52.1%, worst **+223.9%**, 10 unsafe | +174.5%, worst **+535.8%**, 12 unsafe (no peak on 9: see below) | −12.3%, worst **+83.2%**, 4 unsafe |
 
@@ -1099,9 +1107,15 @@ all twelve coupons are unsafe, the closest by +27%.
 Neither measure reaches a worst case of +15% on every set, and on the
 multidirectional compression sets both have a worse worst case than the
 first-ply FE. In tension (M) the CZM onset has a better one (+83% against
-+224%), but is still unsafe on 4 of 12. None of the three tracks wrinkle size: on Dataset E's six fixed-angle
++224%), but is still unsafe on 4 of 12. On Dataset E the progressive
+peak stays inside the bar (worst +10%) and the CZM onset is unsafe on all
+nine (up to +73%). Dataset E is scored against a supplier's pristine
+strength, not a tested pristine laminate, and its signed errors carry
+that uncertainty (see the note under the
+[head-to-head table](#head-to-head-which-model-when-provisional)). None
+of the three tracks wrinkle size: on Dataset E's six fixed-angle
 cases (15.8–16.7°, depth ratio 0.026–0.083) the measured knockdown falls
-from 0.76 to 0.52, while every FE measure ends within 0.01 of where it
+from 0.52 to 0.36, while every FE measure ends within 0.01 of where it
 starts. On the multidirectional coupons (C, D) the CZM onset predicts
 no knockdown at all: every interface onset, at the wrinkle or elsewhere,
 lies above the pristine coupon's own peak, so every knockdown caps at 1.
@@ -1143,22 +1157,39 @@ in `validation/head_to_head_cases.csv`.
 | C Mukhopadhyay, MD tension (3) | **−12.2%**, 0 unsafe | — | −25.0%, 0 unsafe |
 | C Mukhopadhyay, onset (3) | −13.9%, 1 unsafe | — | −12.3%, 1 unsafe, worst +1.0% |
 | D Wang, MD compression (4) | **−16.3%**, 0 unsafe | — | +20.9%, 3 unsafe, worst +54.4% |
-| E Li 2024, UD glass (9) | −37.4%, 0 unsafe | +0.1% *(fitted)* | −32.8%, 0 unsafe |
+| E Li 2024, UD glass (9) | −8.2%, 1 unsafe, worst +7.1% | +0.2% *(fitted)* | −1.6%, 5 unsafe, worst +11.7% |
 | F Li 2025, UD glass (6) | −58.2%, 0 unsafe | +0.4% *(fitted)* | −54.9%, 0 unsafe |
-| H Shi, UD carbon (3) | −66.1%, 0 unsafe | −19.6% *(blind, moulded preset)* | −40.0%, 0 unsafe |
+| H Shi, UD carbon (3) | −66.1%, 0 unsafe | −63.4% *(blind, moulded preset)*, 0 unsafe | −40.0%, 0 unsafe |
 | H Shi, MD compression (3) | −19.8%, 1 unsafe, worst +5.0% | — | **−0.1%**, 1 unsafe, worst +15.2% |
 | I Calvo, MD tension (1) | **−8.4%** | — | −29.2% |
 | M Elhajjar & Shams, MD tension (9) | **−4.9%**, 3 unsafe, worst +14.2% | — | −50.4% (vs the ultimate); onset: +68.3%, 9 unsafe, worst +224% |
 | M Elhajjar & Shams, UD tension (4) | **−2.8%**, 2 unsafe, worst +17.6% | — | −63.0% (vs the ultimate); onset (3): +3.2%, 1 unsafe, worst +71% |
 | J Thor, quasi-isotropic compression (2) | +3.6%, 1 unsafe, worst +15.1% | — | +8.9%, 2 unsafe, worst +15.7% |
-| J Thor, UD carbon (2) | −16.6%, 0 unsafe | +75.0% *(blind)*, 2 unsafe, worst +96.7% | −18.2%, 0 unsafe |
-| K Pilato, near-UD carbon (5) | −20.3%, 0 unsafe | +29.7% *(blind)*, 5 unsafe, worst +36.6% | **−15.1%**, 0 unsafe |
-| *L Krishnappa, wet lay-up UD carbon (18), quarantined* | −31.7%, 0 unsafe, −48% … −7% | +15.5% *(blind)*, 14 unsafe, worst +45.1% | −18.6%, 3 unsafe, worst +11.3% (embedded mid-plane wrinkles) |
+| J Thor, UD carbon (2) | −16.6%, 0 unsafe | −11.3% *(blind)*, 0 unsafe, worst +0.3% | −18.2%, 0 unsafe |
+| K Pilato, near-UD carbon (5) | −20.3%, 0 unsafe | −13.0% *(blind)*, 0 unsafe, worst −9.2% | **−15.1%**, 0 unsafe |
+| *L Krishnappa, wet lay-up UD carbon (18), quarantined* | −31.7%, 0 unsafe, −48% … −7% | −42.8% *(blind)*, 0 unsafe, worst −10.8% | −18.6%, 3 unsafe, worst +11.3% (embedded mid-plane wrinkles) |
 
 Mean signed error; "unsafe" counts cases predicted above the
 measurement. "—" means the gate is UD-scoped and has no
 multidirectional form. Dataset L is quarantined (issue #445) and does
 not feed the guidance below.
+
+Two things to know about the UD rows:
+
+- **Dataset E's measured knockdowns are strengths over 1216 MPa**, the
+  compressive strength in the source papers' material table. It is the
+  prepreg supplier's value on 2 mm coupons. No pristine laminate of the
+  tested thicknesses (4.2, 6.3 and 8.4 mm) was tested, and the paper
+  itself shows a thickness effect, so E's signed errors are less
+  certain than those of a dataset with a tested pristine laminate, such
+  as F (335.5 MPa, measured). Until December 2026 E was divided by
+  830 MPa, a value in neither paper; on that basis the kink-band and the
+  FE read −37.4% and −32.8% here.
+- **The blind gate column is the moulded preset, refitted to those
+  knockdowns.** It is unsafe on none of the 10 pooled carbon cases (−82%
+  to +0.3%); fitted to the ÷830 values it was unsafe on 7 of them, by up
+  to +97%. The vacuum-bag preset on the same cases is unsafe on all 10
+  (+22% to +179%).
 
 Split by severity, multidirectional compression (A, C, D, H, J) reads:
 
@@ -1182,8 +1213,8 @@ Every row rests on prepreg laminates. No row covers wet lay-up, infusion or RTM:
 | Multidirectional tension, ultimate | Analytical two-mechanism. On steep wrinkles (23–36°, Dataset M) it is −22% to +14% (mean −4.9%, unsafe on 3 of 9); before issue #454 the compression floor set those predictions and was unsafe on 8 of 9, by up to +30%. The #454 corrections carry no fitted constant but were diagnosed on these coupons, so above 20° the agreement is in-sample: keep a margin there. | 20 cases, 3 labs; 9 above 20°, from one lab | Prepreg: autoclave or hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
 | UD tension, ultimate | Analytical two-mechanism, with margin: −23% (conservative) on the smaller wrinkles, +16% to +18% unsafe on the larger. The angles are estimated, and the larger wrinkles knock down more at the lower estimated angle, which no angle-driven model follows. | 4 cases, 1 lab, in-sample (issue #454) | Prepreg: hot press (M) | **Low** |
 | Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and −23% to +1% on Mukhopadhyay's 3. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +240%) and 94–98% below it on the UD ones (issue #463). | 15 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
-| UD glass compression | Penetration gate, on the material it was fitted to. Kink-band and FE are both far too conservative (means −33% to −58%); FE ignores wrinkle depth. | 15 cases, 1 group, in-sample | Prepreg: hot press (E), vacuum bag (F) | **Fit only**  |
-| UD carbon compression (not wet lay-up) | FE on the specimen's measured geometry: conservative on all 10, −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink-band, with its UD strain budget read from the material card (S12/Xc, issue #451), is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's one-sided troughs, modelled as `tool_flat` (issue #461), it is strongly conservative (−59% to −71%) and flags the 20% and 30% troughs as bending-dominated; entered as `graded`, which keeps the layup budget, it over-predicted by +0.2% to +26% with no warning. Never the gate presets as shipped: unsafe on 7 of 10, up to +97%. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 2–4% on Shi and Pilato, −29% / +15% on Thor's two cases. For an embedded wrinkle with flat surfaces FE is conservative on the UD sets (E, F), where it does not see the wrinkle's size; the two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +71% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
+| UD glass compression | Penetration gate, on the material and cure it was fitted to. On the vacuum-bag laminate (F) the kink-band and FE are both far too conservative (means −58% and −55%). On the moulded one (E), scored against a supplier's pristine strength rather than a tested laminate, the kink-band is within 20% on all nine (mean −8%, one unsafe at +7%) and FE runs from −29% to +12%, unsafe on 5. FE ignores wrinkle depth on both. | 15 cases, 1 group, in-sample | Prepreg: hot press (E), vacuum bag (F) | **Fit only**  |
+| UD carbon compression (not wet lay-up) | FE on the specimen's measured geometry: conservative on all 10, −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink-band, with its UD strain budget read from the material card (S12/Xc, issue #451), is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's one-sided troughs, modelled as `tool_flat` (issue #461), it is strongly conservative (−59% to −71%) and flags the 20% and 30% troughs as bending-dominated; entered as `graded`, which keeps the layup budget, it over-predicted by +0.2% to +26% with no warning. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to +0.3%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −23% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
 
 Caveats on the FE column:
 - The A–E FE recipe uses the analytical inputs at the default interfaces
@@ -1242,9 +1273,10 @@ order the compression models here give.
 
 The other direction matters as much: **a passing short-beam shear test does
 not clear a wrinkle.** One wrinkle design that lost about 3% in that
-short-beam test lost about 34% in compression in Dataset E. (Six
-configurations are shared by the two studies; Dataset E's compression
-baseline is indicative, not measured.)
+short-beam test lost about 55% in compression in Dataset E. (Six
+configurations are shared by the two studies. Dataset E's compression
+baseline is the prepreg supplier's strength on 2 mm coupons, not a test
+of the 8.4 mm laminate, so part of that 55% may be a thickness effect.)
 
 The data are on the [short-beam shear](short_beam_shear.md) page.
 

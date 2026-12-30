@@ -13,6 +13,11 @@ specimen's own geometry is never unsafe (−34% to −5%).
 Regenerate everything here with `python validation/bending_mode_study.py`
 (per-case table: `validation/bending_mode_cases.csv`).
 
+The finding above and the sections below are as first recorded. The
+updates that follow are in date order, and **the last one holds the
+current numbers**: on the current FE, first-ply FE is no longer "never
+unsafe" above e/t = 0.15.
+
 **Update (issue #461).** The figures below scored Shi's knockdowns
 (Dataset H) on an embedded `graded` recipe, which is not the specimens'
 shape; their eccentricity was already measured on the one-sided
@@ -58,6 +63,44 @@ a few points:
 
 The FE figures in the #461 update above and in the sections below were
 measured with the earlier definition and are left as recorded.
+
+**Update (30 December 2026: the version 1.6 FE, and Dataset E's
+baseline).** `validation/bending_mode_cases.csv` was regenerated; until
+then it still held FE values from before the version 1.6 corrections.
+Two things moved since the updates above. Every first-ply FE figure
+changed with version 1.6 (the loaded-face area, the symmetric mesh, the
+LaRC05 ply thickness and shear law). And Dataset E is now scored against
+the pristine strength its source papers give, 1216 MPa in place of
+830 MPa; its nine cases all sit at e/t = 0.
+
+| e/t | Cases | Deployed model: unsafe (> +15%) | FE LaRC05: unsafe (> +15%) | FE range |
+|---|---|---|---|---|
+| < 0.05 | 31 | 6 (0) | 11 (2) | −66% … +54% |
+| 0.05–0.10 | 8 | 0 (0) | 3 (0) | −40% … +6% |
+| 0.10–0.15 | 3 | 1 (0) | 2 (0) | −41% … +5% |
+| ≥ 0.15 | 8 | 6 (1) | 5 (2) | −39% … +16% |
+
+"Unsafe" counts every case above the measurement.
+
+- **FE is not "never unsafe" above e/t = 0.15 any more.** It runs from
+  −39% to +16% there, is above the measurement on 5 of 8 and more than
+  15% above on 2: Shi's 30% multidirectional trough (+15.2%) and Thor's
+  wave 1 (+15.7%). The deployed model is above on 6 of 8 and more than
+  15% above on 1 (Thor's wave 1, +15.1%).
+- Over all 50 cases the deployed model has a mean absolute error of
+  13.4%, 1 case more than 15% unsafe and a worst miss of +15.1%. First-ply
+  FE has 16.5%, 4 cases and +54% (Wang's concave pair, +25% and +54%).
+- The regime selector (deployed model under e/t = 0.10, FE above) has a
+  mean absolute error of 11.5% but 2 cases more than 15% unsafe, worst
+  +15.7%. It still does not improve on the deployed model's worst case.
+- Recommendation 2 below, "prefer FE above the threshold", no longer
+  follows. The guidance in `docs/interpreting_results.md` already says
+  to take the lower of the analytical knockdown and FE there, with
+  margin.
+- Dataset E's measured knockdowns are now 0.345 to 0.619. The deployed
+  model on it is the refitted moulded preset (−3.9% to +7.7%); first-ply
+  FE runs from −29% to +12%.
+
 `validation/bending_mode_cases.csv` carries the current values.
 
 ## Method

@@ -28,7 +28,8 @@ version produced a given file.
   study: twelve configurations. It is unscored and in no validation count.
   `validation/short_beam_vs_compression.py` compares six of the wrinkles with
   the same ones in compression: one that cost 3 % in short-beam shear cost
-  about 34 % in compression.
+  about 55 % in compression (against the supplier's pristine strength; see
+  "Changed" below).
 - **Experimental:** `wrinklefe.core.short_beam.screen_short_beam` estimates
   whether a short-beam coupon test would notice a wrinkle. It is fitted to
   that one study and not validated, and it feeds no knockdown, severity,
@@ -41,6 +42,47 @@ version produced a given file.
   the evidence in the results guide.
 
 ### Changed
+- **Dataset E (Li et al. 2024) is now scored against the pristine strength
+  its source papers give, 1216 MPa.** The paper reports strengths, not
+  knockdowns, and takes its material data from Li et al. (2023, *Mater.
+  Des.* 231:112079, Table 3). The validation record had divided by 830 MPa,
+  a value that is in neither paper. The nine measured knockdowns fall from
+  0.907–0.506 to 0.619–0.345. The caveat: 1216 MPa is the prepreg supplier's
+  value on 2 mm coupons, no pristine laminate of the tested thicknesses (4.2,
+  6.3 and 8.4 mm) was tested, and the paper itself shows a thickness effect.
+  What it does to Dataset E's scores:
+  - Default kink-band model: mean error −37.4% → −8.2%, range −17.5% to
+    +7.1%, 9 of 9 within 20%, 1 above the measurement.
+  - First-ply FE: −32.8% → −1.6%, range −28.6% to +11.7%, 5 of 9 above the
+    measurement (none before). The progressive-damage peak: −36.3% → −6.7%,
+    2 above (worst +10.3%). The cohesive-zone onset load: +0.5% → +47.2%,
+    above on all 9 (worst +72.7%). `FE_STRENGTH_CAVEAT` and
+    `PROGRESSIVE_DAMAGE_CAVEAT` say so. The FE still does not respond to
+    wrinkle depth: measured 0.517 to 0.357 at one angle, FE within 0.01.
+  - **`GATE_LI2024_MOULDED` (`--gate li2024-moulded`) was refitted and now
+    returns different, lower knockdowns: anyone who used this preset must
+    recalculate.** Its constants are `gamma_Y` 0.0408, `dt0` 0.3072, `p`
+    0.237 (were 0.2577, 0.0938, 0.59). For a 12° wrinkle at D/T = 0.114 it
+    gives 0.34 where it gave 0.56. Its fit to Dataset E is as before: mean
+    absolute error 2.8%, 9 of 9 within 20% (range −3.9% to +7.7%, was −6.6%
+    to +8.5%). Its `dt0` is now above the deepest wrinkle it was fitted to
+    (D/T 0.105), so deeper wrinkles are extrapolated.
+  - The moulded preset used unchanged on unidirectional carbon was unsafe on
+    7 of 10 cases (up to +97%). It is now unsafe on none: Shi −44% to
+    −82%, Thor −23% and +0.3%, Pilato −9% to −17%. The vacuum-bag preset is
+    still unsafe on all 10 (up to +179%), so the presets still do not
+    transfer, and the gate scope warning now says which way each one missed.
+    With `gamma_Y` refitted to one test, Pilato stays within 10%, Shi goes
+    from within 3% to −26%…+14%, and Thor from −29%/+15% to −23%/+13%.
+  - The same six wrinkles in short-beam shear and compression: the
+    compression losses read 55% to 66% (were 34% to 49%).
+
+  No prediction of the default model or of the FE changed, on this dataset or
+  any other, and Dataset F (measured pristine, 335.5 MPa) is untouched. The
+  material card `AC318_S6C10` is unchanged (Xc = 830 MPa, E1 = 58 GPa), as is
+  Dataset E's stiffness comparison. `validation/d3_two_parameter.py` now
+  allows the gate exponent down to 0.2, as `calibrate_gate` does, so that it
+  reproduces the refitted preset.
 - The disposition rationale no longer says that wrinkles are "least tolerant
   under compression", only that compression is the most severe of the in-plane
   loads covered. The severity bands are unchanged.
@@ -60,6 +102,16 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- `validation/bending_mode_cases.csv` still held first-ply FE values from
+  before the version 1.6 corrections, while its write-up called them current.
+  The table is regenerated and the write-up has a dated update: above an
+  eccentricity ratio of 0.15 the FE is no longer "never unsafe" (−39% to
+  +16%, above the measurement on 5 of 8 cases). The guidance table already
+  said to take the lower of the analytical knockdown and FE there.
+- The validation record's count for the second parity figure was out of
+  date: 14 of 31 points are inside the ±20% band (not 13), and 8 are more
+  than 20% unsafe (not 3), all of them Dataset M's first-ply FE onset
+  estimates.
 - `FieldResults.interlaminar_stresses()` returned the stresses in the fixed
   global axes, which on a wrinkled mesh are not the stresses between the plies:
   the shear could read up to three times too low and the normal stress could

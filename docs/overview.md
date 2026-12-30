@@ -67,7 +67,8 @@ three capabilities aimed at unidirectional laminates:
   and `GATE_LI2025_VACBAG` (Li 2024/2025 UD glass/epoxy) ship with the
   package, and `AnalysisConfig.penetration_gate` routes the analytical
   knockdown through it. The presets are material-scoped: on UD carbon
-  they are unsafe as shipped (see
+  they do not transfer as shipped, the vacuum-bag preset being unsafe on
+  every case tested and the moulded one up to 82% conservative (see
   [Interpreting results](interpreting_results.md)).
 - **Resin-pocket material zone.** `wrinklefe.core.resin_pocket` tags the
   hex elements inside a resin lens at the wrinkle crest and assigns them

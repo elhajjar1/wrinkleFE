@@ -144,10 +144,22 @@ D_ROWS = [  # Wang (2021): (A_mm, morphology, KD_exp)
     (0.38, "convex", 0.729), (0.76, "convex", 0.677),
     (0.38, "concave", 0.635), (0.76, "concave", 0.419),
 ]
-E_GRID = [  # Li (2024), Dataset E: (theta_deg, D/T, KD_exp)
-    (4.9, 0.025, 0.907), (10.6, 0.026, 0.823), (16.0, 0.026, 0.758),
-    (16.7, 0.056, 0.612), (15.8, 0.079, 0.523), (16.5, 0.083, 0.545),
-    (14.2, 0.105, 0.506), (16.6, 0.042, 0.657), (15.9, 0.059, 0.558),
+# Li (2024), Dataset E. The paper gives strengths, not knockdowns, and tested
+# no pristine laminate. Its material data are those of Li et al. (2023),
+# Mater. Des. 231:112079, Table 3: a compressive strength of 1216 MPa from the
+# prepreg supplier, measured on 2 mm coupons. The knockdowns are the Table 4
+# strengths over that value, so they carry its thickness difference: no
+# pristine laminate of 4.2, 6.3 or 8.4 mm was tested. (Until December 2026
+# they were divided by 830 MPa, a value that is in neither paper.)
+E_PRISTINE_MPA = 1216.0
+E_STRENGTH_MPA = (753.0, 683.0, 629.0, 508.0, 434.0, 452.0, 420.0, 545.0, 463.0)
+_E_GEOMETRY = (  # (theta_deg, D/T), cases 6.3-s-1..5, 4.2-s-4/5, 8.4-s-4/5
+    (4.9, 0.025), (10.6, 0.026), (16.0, 0.026), (16.7, 0.056), (15.8, 0.079),
+    (16.5, 0.083), (14.2, 0.105), (16.6, 0.042), (15.9, 0.059),
+)
+E_GRID = [  # (theta_deg, D/T, KD_exp)
+    (theta, dt, round(strength / E_PRISTINE_MPA, 3))
+    for (theta, dt), strength in zip(_E_GEOMETRY, E_STRENGTH_MPA, strict=True)
 ]
 
 F_GRID = [  # Li (2025), ledger case order: (theta_deg, D/T, z, KD_exp);

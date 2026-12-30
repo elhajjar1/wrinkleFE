@@ -187,10 +187,11 @@ def test_short_beam_against_compression(loader):
     order = ["4-5", "6-5", "4-4", "8-5", "6-4", "8-4"]
     assert study.rank_order(pairs, "shear_retention") == order
     assert study.rank_order(pairs, "compression_retention") == order
-    # The mildest in both: next to nothing in shear, a third in compression.
+    # The mildest in both: next to nothing in shear, more than half in
+    # compression (545 MPa against the supplier's 1216 MPa).
     mildest = next(p for p in pairs if p.short_beam.case == "8-4")
     assert 1 - mildest.shear_retention == pytest.approx(0.031, abs=0.001)
-    assert 1 - mildest.compression_retention == pytest.approx(0.343, abs=0.001)
+    assert 1 - mildest.compression_retention == pytest.approx(0.552, abs=0.001)
     assert all(p.compression_retention < p.shear_retention for p in pairs)
 
 
