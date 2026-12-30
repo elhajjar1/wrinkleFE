@@ -128,6 +128,11 @@ version produced a given file.
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
 
+### Removed
+- The draft JOSS paper under `paper/` (text, references and figure). A new
+  draft will replace it. The workflow that builds its PDF stays and skips
+  while there is no paper.
+
 ### Privacy
 - An email left at the app's entry screen is stored without a date, and the
   `signup` row of the usage log no longer carries the session id. On a day

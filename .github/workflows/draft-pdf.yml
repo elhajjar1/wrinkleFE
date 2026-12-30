@@ -27,7 +27,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # No paper is in the repository at present (removed in December 2026; a
+      # new one is being written). The two steps below run once
+      # paper/paper.md exists again.
       - name: Build draft PDF
+        if: hashFiles('paper/paper.md') != ''
         # The master branch, which JOSS tells authors to use, as of December 2026.
         uses: openjournals/openjournals-draft-action@af22ceb4b8f9eff6b3a13c05747ccc2f573cf2e6
         with:
@@ -35,6 +39,7 @@ jobs:
           paper-path: paper/paper.md
 
       - name: Upload the PDF
+        if: hashFiles('paper/paper.md') != ''
         uses: actions/upload-artifact@v7
         with:
           name: paper
