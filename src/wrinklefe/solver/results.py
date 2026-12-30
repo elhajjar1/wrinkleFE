@@ -26,6 +26,7 @@ from scipy import sparse
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.mesh import MeshData
 from wrinklefe.elements.gauss import gauss_points_hex
+from wrinklefe.elements.hex8 import Hex8Element
 
 
 @dataclass
@@ -241,7 +242,35 @@ class FieldResults:
         order = np.argsort(z_values)
         return z_values[order], stress_values[order]
 
-    def interlaminar_stresses(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _interface_components(self) -> np.ndarray:
+        """``sigma_33``, ``tau_23`` and ``tau_13`` on the plane of the plies.
+
+        The normal follows the wrinkle. The shears are along the ply surface
+        in the laminate's x and y directions, not along the fibres, so both
+        sides of an interface between plies of different angles use the same
+        axes. The angle is that of the ply surface everywhere, including in
+        pocket resin, where ``stress_local`` is only partly turned. Like
+        the mesh's fibre angles, it leaves out a slope across the width.
+
+        Returns
+        -------
+        np.ndarray
+            Shape ``(n_elements, n_gauss, 3)``.
+        """
+        points, _ = gauss_points_hex(order=2)
+        shape = np.array([Hex8Element.shape_functions(*p) for p in points])
+        angle = self.mesh.fiber_angles[self.mesh.elements] @ shape.T
+        c, s = np.cos(angle), np.sin(angle)
+        s11, _s22, s33, t23, t13, t12 = np.moveaxis(self.stress_global, -1, 0)
+        return np.stack([
+            s11 * s**2 + s33 * c**2 - 2.0 * t13 * s * c,
+            t23 * c - t12 * s,
+            (s33 - s11) * s * c + t13 * (c**2 - s**2),
+        ], axis=-1)
+
+    def interlaminar_stresses(
+        self, *, frame: str = "ply"
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Peak interlaminar stresses at each ply interface.
 
         For every interface, the Gauss points **on the interface side** of
@@ -249,6 +278,15 @@ class FieldResults:
         the elements below, the lower half of those above — and each
         component is reduced to the signed value of largest magnitude
         across the interface plane.
+
+        Parameters
+        ----------
+        frame : str, keyword-only, optional
+            ``"ply"`` (default) gives the stresses that act between the
+            plies: ``sigma_33`` normal to the ply surface, and the shears
+            along it in the laminate's x (``tau_13``) and y (``tau_23``)
+            directions. ``"global"`` gives the components in the fixed
+            global axes. The two are the same on a flat laminate.
 
         Returns
         -------
@@ -260,9 +298,25 @@ class FieldResults:
         tau_23 : np.ndarray
             Shape ``(n_interfaces,)`` peak transverse shear ``tau_23`` (MPa).
 
+        Raises
+        ------
+        ValueError
+            If *frame* is neither ``"ply"`` nor ``"global"``.
+
         Notes
         -----
         Interface *k* lies between ply *k* (below) and ply *k+1* (above).
+
+        **The default changed with issue #596, and with it the numbers on a
+        wrinkled mesh.** The method used to return the global components,
+        which on a sloping interface are not the stresses between the plies:
+        in a unidirectional wave of 6 degrees the shear at the middle
+        interfaces read 63 to 87 MPa where 203 to 225 act, and the normal
+        stress had the wrong sign at three of seven interfaces.
+        ``frame="global"`` still gives the earlier numbers.
+
+        The shears are not in fibre axes. For the fibre-frame components of
+        a ply, as the failure criteria use them, read :attr:`stress_local`.
 
         **This used to return a plane average, and that number was
         meaningless.**  The previous implementation took the mean over
@@ -278,6 +332,8 @@ class FieldResults:
         Each component is reduced independently, so the three values may
         come from different points on the interface.
         """
+        if frame not in ("ply", "global"):
+            raise ValueError(f"frame must be 'ply' or 'global', got {frame!r}")
         n_plies = self.laminate.n_plies
         n_interfaces = n_plies - 1
 
@@ -295,6 +351,12 @@ class FieldResults:
         else:  # pragma: no cover - defensive, only 2x2x2 is produced today
             upper_half = lower_half = np.arange(n_gp)
 
+        # sigma_33, tau_23, tau_13 at every Gauss point
+        stress = (
+            self._interface_components() if frame == "ply"
+            else self.stress_global[..., 2:5]
+        )
+
         sigma_33 = np.zeros(n_interfaces)
         tau_13 = np.zeros(n_interfaces)
         tau_23 = np.zeros(n_interfaces)
@@ -303,19 +365,15 @@ class FieldResults:
             samples = []
             below = self.mesh.elements_in_ply(k)
             if below.size > 0:
-                samples.append(
-                    self.stress_global[np.ix_(below, upper_half)].reshape(-1, 6)
-                )
+                samples.append(stress[np.ix_(below, upper_half)].reshape(-1, 3))
             above = self.mesh.elements_in_ply(k + 1)
             if above.size > 0:
-                samples.append(
-                    self.stress_global[np.ix_(above, lower_half)].reshape(-1, 6)
-                )
+                samples.append(stress[np.ix_(above, lower_half)].reshape(-1, 3))
             if not samples:
                 continue
-            at_interface = np.concatenate(samples, axis=0)  # (n_pts, 6)
+            at_interface = np.concatenate(samples, axis=0)  # (n_pts, 3)
 
-            for out, comp in ((sigma_33, 2), (tau_23, 3), (tau_13, 4)):
+            for out, comp in ((sigma_33, 0), (tau_23, 1), (tau_13, 2)):
                 col = at_interface[:, comp]
                 finite = np.isfinite(col)
                 if finite.any():

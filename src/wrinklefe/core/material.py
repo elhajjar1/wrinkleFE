@@ -942,6 +942,17 @@ class MaterialLibrary:
         #    The same group gives Vf ≈ 0.56 for this prepreg (Li et al.
         #    2027, Acta Mech. Sin. 43:760364, Sect. 2.1); the card keeps
         #    the 0.60 it was built on.
+        #    Shear values (S12 = S13 = 60 MPa, G12 = G13 = 5.5 GPa, tau_max =
+        #    90 MPa) are typical or micromechanics values, not measurements.
+        #    Measured in-plane values for this prepreg (ASTM D3518, room
+        #    temperature, dry; cure route not stated): S12 = 65.8 MPa, G12 =
+        #    4.30 GPa (Wang et al. 2022, Polymers 14:3514, DOI
+        #    10.3390/polym14173514).  Not adopted: that set also differs in
+        #    E2, Yt, Yc, Xt and Xc, and the FE validation is pinned to the
+        #    values here.  Do not enter short-beam results (75.8-79.1 MPa,
+        #    4.70 GPa; Li et al. 2027): ASTM D2344 gives an apparent,
+        #    thickness-dependent strength for quality control, not S12, S13
+        #    or tau_max.  The vacuum-bag card below shares these values.
         #    Cohesive defaults: sigma_max=70, tau_max=90 (typical glass-
         #    fiber/epoxy interface; spec).  GIc/GIIc kept at the legacy
         #    library values.

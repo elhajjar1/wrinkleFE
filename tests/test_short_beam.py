@@ -163,7 +163,10 @@ def test_the_dataset_stays_unscored():
     for trace in ("s10409-026-60364", "short_beam", "short-beam", "D2344", _STUDY):
         assert trace.lower() not in ledger.lower(), trace
 
-    own = {"short_beam_data.py", "short_beam_vs_compression.py"}
+    # The loader, the comparison with compression and the FE study, which
+    # is recorded as a negative result. None of them counts or fits a case.
+    own = {"short_beam_data.py", "short_beam_vs_compression.py",
+           "short_beam_fe_study.py"}
     scripts = [*_VALIDATION.glob("*.py"), *(_ROOT / "scripts").glob("*.py")]
     users = {p.name for p in scripts if "short_beam" in p.read_text(encoding="utf-8")}
     assert users == own

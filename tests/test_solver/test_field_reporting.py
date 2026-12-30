@@ -177,6 +177,9 @@ class TestInterlaminarStresses:
             res.stress_global[above][:, :, component].ravel(),
         ])
 
+    # The next tests compare with ``stress_global``, so they ask for the
+    # global components; the ply-surface ones have their own class below.
+
     @pytest.mark.parametrize("wrinkled", [False, True],
                              ids=["flat", "wrinkled"])
     def test_reported_value_is_peak_scale_and_real(self, wrinkled):
@@ -189,7 +192,7 @@ class TestInterlaminarStresses:
         it returned exactly zero.
         """
         mesh, res = self._case(wrinkled)
-        s33, _t13, _t23 = res.interlaminar_stresses()
+        s33, _t13, _t23 = res.interlaminar_stresses(frame="global")
         k = 3
         field = self._field_values(mesh, res, k, 2)
         peak = np.abs(field).max()
@@ -216,7 +219,7 @@ class TestInterlaminarStresses:
         generically does not occur in the ``tau_13`` field at all.
         """
         mesh, res = self._case(wrinkled=True)
-        _s33, t13, t23 = res.interlaminar_stresses()
+        _s33, t13, t23 = res.interlaminar_stresses(frame="global")
         k = 3
         f13 = self._field_values(mesh, res, k, 4)   # Voigt slot 4 = tau_13
         f23 = self._field_values(mesh, res, k, 3)   # Voigt slot 3 = tau_23
@@ -233,6 +236,88 @@ class TestInterlaminarStresses:
         for arr in res.interlaminar_stresses():
             assert arr.shape == (n_interfaces,)
             assert np.all(np.isfinite(arr))
+
+
+class TestInterlaminarFrame:
+    """Issue #596: on a sloping interface the global components are not the
+    stresses between the plies."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def ud_wave(cls):
+        """The case of the issue: a unidirectional whole-thickness wave."""
+        from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+
+        return WrinkleAnalysis(AnalysisConfig(
+            angles=[0.0] * 8, morphology="uniform", amplitude=0.3,
+            nx=48, ny=2)).run().field_results
+
+    def test_the_default_is_the_ply_normal_stress(self, ud_wave):
+        """In a unidirectional part the ply axes are the fibre axes, so the
+        solver's own ``stress_local`` is an independent answer."""
+        k_layer = np.arange(ud_wave.mesh.n_elements) // (48 * 2)
+        reported = ud_wave.interlaminar_stresses()
+        for values, component in zip(reported, (2, 4, 3), strict=True):
+            for k in range(7):
+                at_interface = np.concatenate([
+                    ud_wave.stress_local[k_layer == k][:, 1::2, component].ravel(),
+                    ud_wave.stress_local[k_layer == k + 1][:, 0::2, component].ravel(),
+                ])
+                peak = at_interface[np.argmax(np.abs(at_interface))]
+                assert values[k] == pytest.approx(peak, rel=1e-9, abs=1e-6)
+
+    def test_the_shear_was_three_times_too_low(self, ud_wave):
+        ply = np.abs(ud_wave.interlaminar_stresses()[1])
+        fixed = np.abs(ud_wave.interlaminar_stresses(frame="global")[1])
+        assert ply[2] == pytest.approx(225.0, rel=0.02)
+        assert fixed[2] == pytest.approx(63.0, rel=0.02)
+
+    def test_a_multidirectional_ply_agrees_with_its_fibre_frame(self):
+        """Turning ``stress_local`` back by the ply angle gives the stress on
+        the ply surface; the interface report must have the same numbers."""
+        from wrinklefe.core.transforms import stress_transformation_3d
+
+        _mesh, res = TestInterlaminarStresses._case(wrinkled=True)
+        components = res._interface_components()
+        for angle in (0.0, 45.0, -45.0, 90.0):
+            ply = res.mesh.ply_angles == angle
+            back = stress_transformation_3d(-np.radians(angle), axis="z")
+            surface = res.stress_local[ply] @ back.T
+            np.testing.assert_allclose(
+                components[ply], surface[..., 2:5], atol=1e-6)
+
+    def test_tension_along_the_plies_puts_nothing_on_the_interface(
+        self, ud_wave
+    ):
+        """The slope is taken from the element edges here, not from the
+        mesh's fibre angles."""
+        from dataclasses import replace
+
+        mesh = ud_wave.mesh
+        corners = mesh.nodes[mesh.elements]
+        edge = (corners[:, [1, 2, 5, 6]] - corners[:, [0, 3, 4, 7]]).mean(axis=1)
+        tangent = edge / np.linalg.norm(edge, axis=1)[:, None]
+        stress = np.zeros_like(ud_wave.stress_global)
+        for slot, (i, j) in enumerate(
+            [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
+        ):
+            stress[..., slot] = 100.0 * (tangent[:, i] * tangent[:, j])[:, None]
+        res = replace(ud_wave, stress_global=stress)
+        # Up to the turn of the slope inside one element.
+        assert max(np.abs(v).max() for v in res.interlaminar_stresses()) < 2.0
+        assert np.abs(res.interlaminar_stresses(frame="global")[1]).max() > 10.0
+
+    def test_a_flat_laminate_gives_the_same_in_both_frames(self):
+        _mesh, res = TestInterlaminarStresses._case(wrinkled=False)
+        for ply, fixed in zip(
+            res.interlaminar_stresses(),
+            res.interlaminar_stresses(frame="global"), strict=True,
+        ):
+            np.testing.assert_array_equal(ply, fixed)
+
+    def test_an_unknown_frame_is_refused(self, ud_wave):
+        with pytest.raises(ValueError, match="'ply' or 'global'"):
+            ud_wave.interlaminar_stresses(frame="fibre")
 
 
 # --------------------------------------------------------------------------- #

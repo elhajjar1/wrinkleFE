@@ -20,14 +20,18 @@ Cook, R.D. et al. (2002). Concepts and Applications of Finite Element
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy import sparse
 
+from wrinklefe.core._checks import require_finite
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.mesh import MeshData
+
+logger = logging.getLogger(__name__)
 
 # ======================================================================
 # Penalty method for displacement BCs
@@ -170,6 +174,44 @@ def _quad_areas(nodes: np.ndarray, quads: np.ndarray) -> np.ndarray:
     a1 = 0.5 * np.linalg.norm(cross1, axis=1)
     a2 = 0.5 * np.linalg.norm(cross2, axis=1)
     return np.asarray(a1 + a2)
+
+
+#: Contact-pressure shapes of :meth:`BoundaryHandler.three_point_bend_bcs`.
+_LOAD_PROFILES = ("uniform", "hertz")
+
+#: How far a support may lie from the nearest line of nodes, as a share of
+#: the span, before the fixture is refused.
+_SUPPORT_TOLERANCE = 0.01
+
+
+def _patch_shares(
+    x: np.ndarray, start: float, stop: float, profile: str
+) -> np.ndarray:
+    """Share of a load on ``[start, stop]`` taken by each node of a line.
+
+    The integral of the pressure times each node's linear shape function,
+    in closed form, for a pressure whose total is one. The shares add up to
+    one and have their centroid at the middle of the patch, whatever the
+    spacing of *x* (ascending) and wherever the patch ends inside an
+    element.
+    """
+    middle, half = 0.5 * (start + stop), 0.5 * (stop - start)
+
+    def moments(s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Integrals of p and of s p from the middle to *s* (in half-lengths)."""
+        if profile == "uniform":
+            return 0.5 * s, 0.25 * s**2
+        root = np.sqrt(np.clip(1.0 - s**2, 0.0, None))
+        return (s * root + np.arcsin(s)) / math.pi, -2.0 * root**3 / (3.0 * math.pi)
+
+    zeroth, first = moments(np.clip((x - middle) / half, -1.0, 1.0))
+    load = np.diff(zeroth)                              # on each interval
+    lever = middle * load + half * np.diff(first)       # its moment about 0
+    to_upper = (lever - x[:-1] * load) / np.diff(x)
+    shares = np.zeros(len(x))
+    shares[1:] += to_upper
+    shares[:-1] += load - to_upper
+    return shares
 
 
 # ======================================================================
@@ -1121,4 +1163,139 @@ class BoundaryHandler:
                 value=ux,
             ))
 
+        return bcs
+
+    @staticmethod
+    def three_point_bend_bcs(
+        mesh: MeshData,
+        span: float,
+        total_force: float,
+        *,
+        patch_length: float,
+        load_profile: str = "uniform",
+        centre: float | None = None,
+        half_width: bool = False,
+    ) -> list[BoundaryCondition]:
+        """Three-point bend: two line supports below, a loaded patch above.
+
+        The supports hold ``uz`` along the width on the bottom face, half a
+        span either side of the nose. The nose is a vertical force on the
+        top face, spread over *patch_length*. There is no contact: the
+        patch does not grow with the load, and the supports hold the
+        specimen down as well as up.
+
+        The force on each node is the integral of the pressure times the
+        node's shape function over the face seen from above. The total and
+        its line of action are then exact on an uneven or wrinkled face, so
+        each support carries half the force on any mesh. An equal split
+        over the nodes, or weights by the sloping area of a wrinkled face,
+        would move the load towards the finer or steeper side. A patch
+        shorter than an element keeps its total, but acts as a load spread
+        over that element.
+
+        Rigid-body motion is removed with constraints that carry no load:
+        ``ux`` and ``uy`` at one node of the left support and ``uy`` at one
+        node of the right one, or ``ux`` at one node and the symmetry plane
+        with *half_width*.
+
+        Parameters
+        ----------
+        mesh : MeshData
+            The finite element mesh, with the beam along x.
+        span : float
+            Distance between the supports (mm).
+        total_force : float
+            Force on the **modelled** width (N), positive pressing down.
+            With *half_width* give half the force of the test.
+        patch_length : float
+            Length of the loaded patch in x (mm).
+        load_profile : str, optional
+            ``"uniform"`` (default), or ``"hertz"`` for the elliptical
+            pressure of a cylinder on a flat face.
+        centre : float, optional
+            Position of the nose in x. The middle of the mesh by default.
+        half_width : bool, optional
+            The mesh is one half of the specimen, cut at ``y_min``, which
+            gets symmetry (``uy = 0``). Default ``False``.
+
+        Returns
+        -------
+        list[BoundaryCondition]
+            Supports, rigid-body constraints and one force per loaded node.
+
+        Raises
+        ------
+        ValueError
+            If the fixture does not fit the mesh, a number is not finite, or
+            a support is not on a line of nodes. A support takes the nearest
+            line when that is within 1 % of the span (a message is logged),
+            and is refused otherwise, because moving it changes the moment
+            and the shear span the caller asked for.
+
+        See Also
+        --------
+        wrinklefe.core.mesh.MeshData.bending_gauge_elements :
+            The elements to read such a model in.
+        """
+        left, start, stop, right = mesh.three_point_stations(
+            span, patch_length, centre)
+        require_finite("total_force", total_force)
+        if load_profile not in _LOAD_PROFILES:
+            raise ValueError(
+                f"load_profile must be one of {list(_LOAD_PROFILES)}, got "
+                f"{load_profile!r}"
+            )
+
+        # i is the fastest index, so the first nx + 1 nodes are the lines
+        # of nodes along x, and a node's line is its index modulo nx + 1.
+        x_lines = mesh.nodes[: mesh.nx + 1, 0]
+        bottom = mesh.nodes_on_face("z_min")
+        supports = []
+        for wanted in (left, right):
+            line = int(np.argmin(np.abs(x_lines - wanted)))
+            miss = float(abs(x_lines[line] - wanted))
+            if miss > _SUPPORT_TOLERANCE * span:
+                raise ValueError(
+                    f"no line of nodes at the support x = {wanted:g} mm; the "
+                    f"nearest is at {x_lines[line]:g} mm. Choose nx so that "
+                    f"both supports fall on the mesh"
+                )
+            if miss > 1e-6 * span:
+                logger.warning(
+                    "Support moved from x = %g to the line of nodes at %g mm",
+                    wanted, x_lines[line],
+                )
+            supports.append(bottom[bottom % (mesh.nx + 1) == line])
+        on_left, on_right = supports
+
+        bcs = [
+            BoundaryCondition(bc_type="fixed", node_ids=ids, dofs=[2])
+            for ids in supports
+        ]
+        # The first node of a support line is the one on y_min.
+        if half_width:
+            bcs.append(BoundaryCondition(bc_type="symmetry_y", face="y_min"))
+            bcs.append(BoundaryCondition(
+                bc_type="fixed", node_ids=on_left[:1], dofs=[0]))
+        else:
+            bcs.append(BoundaryCondition(
+                bc_type="fixed", node_ids=on_left[:1], dofs=[0, 1]))
+            bcs.append(BoundaryCondition(
+                bc_type="fixed", node_ids=on_right[:1], dofs=[1]))
+
+        # Shape functions of the face, seen from above, are products of one
+        # in x and one in y, and the load is even across the width.
+        along = _patch_shares(x_lines, start, stop, load_profile)
+        y_lines = mesh.nodes[: (mesh.nx + 1) * (mesh.ny + 1) : mesh.nx + 1, 1]
+        across = _patch_shares(
+            y_lines, float(y_lines[0]), float(y_lines[-1]), "uniform")
+        top = mesh.nodes_on_face("z_max").reshape(mesh.ny + 1, mesh.nx + 1)
+        forces = -total_force * np.outer(across, along)
+        bcs.extend(
+            BoundaryCondition(
+                bc_type="force", node_ids=top[j, i : i + 1], dofs=[2],
+                value=float(forces[j, i]),
+            )
+            for j, i in np.argwhere(forces)
+        )
         return bcs

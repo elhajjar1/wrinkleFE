@@ -1448,6 +1448,44 @@ wrinkle defects.* AIP Advances 15, 065118. DOI 10.1063/5.0276297.
   would yield only a figure-derived, non-pristine apparent KD biased to the
   initial-damage region — below the database data-quality bar.
 
+### Short-beam shear: attempted with the FE, not matched
+
+*Li et al. (2027), Acta Mech. Sin. 43, 760364, DOI
+10.1007/s10409-026-60364-x.* Evaluated 2026-12-30; in no pooled count.
+Regenerate with `python validation/short_beam_fe_study.py --meshes coarse
+fine finer`.
+
+A linear elastic three-point-bend model, read clear of the contacts, gives
+97 % of the beam-theory shear stress in the flat specimen on every mesh.
+Change of strength from the ply-frame shear index, with the graded resin
+lens and half of the designed insert height as amplitude (LaRC05 in
+brackets):
+
+| Specimen | 96 × 20 | 192 × 40 | 288 × 60 | Measured |
+|---|---|---|---|---|
+| 4-3 | −2.2 % (+1.1) | −2.3 % (+0.7) | −2.3 % (+0.6) | −0.1 % |
+| 4-4 | −3.5 % (−5.6) | −4.0 % (−2.5) | −3.3 % (−0.8) | −29.4 % |
+| 4-5 | −4.5 % (−12.5) | −5.1 % (−8.3) | −5.3 % (−8.1) | −45.3 % |
+
+The measured changes are against the source's borrowed pristine strengths
+(see [Short-beam shear](../short_beam_shear.md)).
+
+**Why it misses.** Probably because the model has no weak phase: the lens
+resin has the plies' shear strength (60 MPa), and no insert surface can
+separate. Lowering the lens strength until 4-4 matches is a fit, not a
+prediction. It takes 6.8, 12.1 and 13.2 MPa on the three meshes, about a
+fifth of the card, and gives −38 % for 4-5 on the finest. 4-3 does not test
+it: its lens lies under the nose, where the shear passes through zero.
+
+**The ENF test does not cover this.** It supports the growth of an existing
+mode II crack, not a shear strength. In an earlier trial, not kept as a
+script, a cohesive mid-plane reached 87 to 91 MPa with or without the
+wrinkle: the `tau_max` entered (90 MPa).
+
+**A supported capability would need** the measured insert geometry with its
+own interface, that interface's strength and toughness, pristine specimens
+from the same plate, and a solve past the peak load (arc-length).
+
 ## Evaluated — initially deferred, since included (issue #161 closed)
 
 ### Li, Li, Ge & Liang (2025)
