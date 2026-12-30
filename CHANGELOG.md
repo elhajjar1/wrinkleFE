@@ -15,6 +15,14 @@ version produced a given file.
 ## [Unreleased]
 
 ### Added
+- Three-point bending for library users:
+  `BoundaryHandler.three_point_bend_bcs` (two line supports and a load of exact
+  total spread over a patch) and `MeshData.bending_gauge_elements` (the shear
+  spans, clear of the supports and the loading nose).
+- `validation/short_beam_fe_study.py` records a negative result: the linear FE
+  does not predict the short-beam strength a wrinkle costs. It gives 3 to 5 %
+  where Li et al. (2027) measured 29 and 45 %. The record is in
+  `docs/internal/VALIDATION.md` and in no validation count.
 - A dataset of short-beam-shear tests on wrinkled laminates,
   `validation/short_beam_shear.json`, with Li et al. (2027) as its first
   study: twelve configurations. It is unscored and in no validation count.
@@ -52,6 +60,12 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- `FieldResults.interlaminar_stresses()` returned the stresses in the fixed
+  global axes, which on a wrinkled mesh are not the stresses between the plies:
+  the shear could read up to three times too low and the normal stress could
+  have the wrong sign. **The default now follows the ply surface, so its
+  numbers change on wrinkled meshes.** Pass `frame="global"` for the earlier
+  values. Flat laminates and every published figure are unchanged (#596).
 - Records, with no value changed: the full reference of Li, Y. et al. (2026);
   AC318 is the epoxy and S6C10-800 the glass fibre; the laminates and the
   geometry convention of Dataset E.
