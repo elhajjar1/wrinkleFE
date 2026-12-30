@@ -45,6 +45,8 @@ prune .claude
 prune .streamlit
 recursive-exclude validation *.png *.csv *.json *.inp *.vtk
 recursive-exclude examples *.png *.json *.inp *.vtk
+# Source data, not a rendered output: the short-beam loader and tests read it.
+include validation/short_beam_shear.json
 
 # --- Caches and editor droppings ---
 global-exclude *.py[cod] *.so .DS_Store

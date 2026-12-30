@@ -513,8 +513,8 @@ def recommend_disposition(
         load-carrying capacity).
     loading : str, optional
         ``'compression'`` or ``'tension'``.  Used only to annotate the
-        rationale; compression-dominated wrinkles are generally the more
-        severe and less tolerant case.
+        rationale: compression is the more severe of the two in-plane
+        loads covered (see :data:`LOAD_CASE_SCOPE` for what is not).
 
     Returns
     -------
@@ -560,10 +560,10 @@ def recommend_disposition(
         lo = str(loading).lower()
         if "compress" in lo:
             rationale += (
-                " Loading is compression-dominated: fibre wrinkles are "
-                "least tolerant under compression (kink-band / micro-"
-                "buckling driven), so treat the recommendation "
-                "conservatively."
+                " Loading is compression-dominated: of the in-plane loads "
+                "this tool covers, compression is the most severe for "
+                "fibre wrinkles (kink-band / micro-buckling driven), so "
+                "treat the recommendation conservatively."
             )
         elif "tens" in lo:
             rationale += (
@@ -582,15 +582,33 @@ def recommend_disposition(
     }
 
 
-# Disclaimer carried on the acceptance-limit block (issue #280). Composed
-# from the two sentences this module already uses -- the disposition note's
-# opening and the closing clause of ``criteria_cited`` -- so a goal-seek
-# limit inherits exactly the MRB language the rest of the summary is
-# written in, rather than new legal wording of its own.
+#: Which load cases a strength number speaks for. Every summary carries it
+#: with the disposition, because the order of severity is not the same for
+#: every load: the evidence is in docs/interpreting_results.md ("Load cases
+#: that are not assessed"). Plain text, no Markdown, so JSON consumers and
+#: the PDF get the same words.
+LOAD_CASE_SCOPE = (
+    "This assessment covers fibre waviness under in-plane compression or "
+    "tension. Interlaminar (short-beam) shear, bending loads and porosity "
+    "are not assessed. A wrinkle that is mild in compression can be severe "
+    "in interlaminar shear, and a passing short-beam shear test does not "
+    "clear a wrinkle."
+)
+
+#: The same scope for an acceptance limit, quoted by the summary and the app.
+CRITICAL_LIMIT_SCOPE = (
+    "This limit is for the analysed load only: it says nothing about "
+    "interlaminar shear, bending loads or porosity."
+)
+
+# Disclaimer carried on the acceptance-limit block (issue #280). Its MRB
+# language is composed from the two sentences this module already uses --
+# the disposition note's opening and the closing clause of
+# ``criteria_cited`` -- rather than new legal wording of its own.
 _CRITICAL_LIMIT_NOTE = (
     "Decision support only. This limit is advisory and is superseded by "
     "the program-specific allowables, drawing requirements, and process "
-    "specifications applied by the MRB."
+    "specifications applied by the MRB. " + CRITICAL_LIMIT_SCOPE
 )
 
 _CRITICAL_LIMIT_BASIS = (
@@ -979,6 +997,7 @@ def build_analysis_summary(
         # configuration — same convention as ``finite_element``.
         "critical_limit": critical_block,
         "criteria_cited": criteria,
+        "load_case_scope": LOAD_CASE_SCOPE,
         "disposition_recommendation": {
             "severity": disposition["severity"],
             "recommended_path": disposition["recommended_path"],
@@ -1391,6 +1410,13 @@ def _summary_lines(summary: dict) -> list[str | _UserLine]:
         lines.append(f"- {c}")
     lines.append("")
     lines.append("## 5. Recommended disposition (NON-BINDING)")
+    lines.append("")
+    # Ahead of the severity it qualifies. A summary from before the key
+    # existed still gets the line: its numbers cover the same loads.
+    lines.append(
+        "> **Load cases covered:** "
+        f"{summary.get('load_case_scope') or LOAD_CASE_SCOPE}"
+    )
     lines.append("")
     lines.append(f"- **Severity:** {_fmt(dr['severity'])}")
     lines.append(f"- **Recommended path:** {_fmt(dr['recommended_path'])}")

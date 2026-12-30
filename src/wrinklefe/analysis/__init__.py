@@ -165,6 +165,10 @@ from wrinklefe.core.penetration_gate import (  # noqa: F401
     penetration_gate_kd,
 )
 from wrinklefe.core.process import parse_process  # noqa: F401
+
+# Experimental, and only exported from here: no analysis path uses it
+# (tests/test_short_beam.py checks that).
+from wrinklefe.core.short_beam import screen_short_beam  # noqa: F401
 from wrinklefe.core.transforms import rotate_stiffness_3d  # noqa: F401
 from wrinklefe.core.wrinkle import (  # noqa: F401
     GaussianSinusoidal,

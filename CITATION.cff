@@ -31,7 +31,7 @@ identifiers:
 abstract: >-
   WrinkleFE is a Python finite element package for predicting strength
   and stiffness knockdown in composite laminates containing fiber waviness
-  defects. It combines Budiansky-Fleck kink-band theory, LaRC04/05
+  defects, under in-plane compression or tension. It combines Budiansky-Fleck kink-band theory, LaRC04/05
   failure criteria, and a two-mechanism tension knockdown model with
   3D hexahedral finite element analysis.
 keywords:
