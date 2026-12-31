@@ -4,14 +4,14 @@ The hosted Streamlit app is public and runs on an *ephemeral* filesystem
 (see ``docs/internal/DEPLOYMENT_STREAMLIT.md``), so this module does two things:
 
 1. :func:`render_gate` shows a one-time acknowledgment screen (cite + star
-   the repo) before the rest of the app renders, capturing an optional
-   email so visitors can subscribe to release notes.
+   the repo) before the rest of the app renders.
 2. :func:`log_event` appends anonymous ``signup`` / ``run`` rows to a Google
    Sheet so the maintainer can see how the tool is used.
-   :func:`log_email` writes an email, if one is given, to a separate
-   ``emails`` tab, on its own. Nothing stored connects an address to the
-   analyses run: the email rows carry no date and no session id, and the
-   ``signup`` row written on the same click carries no session id either.
+
+The app does not ask for an email and does not store one. Versions up to
+1.7 offered an optional email box on the entry screen and wrote the address
+to an ``emails`` tab of the sheet; that box and the code behind it are gone.
+A tab left by one of those versions is neither read nor written.
 
 Both are deliberately **fail-soft**: if ``gspread`` / ``google-auth`` are
 not installed, or no ``gcp_service_account`` secret is configured (e.g. a
@@ -52,10 +52,6 @@ _SCOPES = (
 )
 
 REPO_URL = "https://github.com/elhajjar1/wrinkleFE"
-
-
-#: Tab of the usage spreadsheet that holds the emails.
-_EMAIL_TAB = "emails"
 
 _DISABLE_ENV = "WRINKLEFE_DISABLE_GATE"
 
@@ -134,7 +130,9 @@ def _worksheet() -> Any:
         # hiccup, etc. Logging is best-effort; don't take the app down for it.
         return None
 
-    # Best-effort header on a fresh sheet. Failure here is non-fatal.
+    # Best-effort header on a fresh sheet. Failure here is non-fatal. The
+    # "email" column is always blank: the app collects no email, and the
+    # column only keeps sheets made before 1.5.1 lined up.
     try:
         if not ws.row_values(1):
             ws.append_row(
@@ -144,34 +142,6 @@ def _worksheet() -> Any:
     except Exception:
         pass
     return ws
-
-
-def log_email(email: str) -> None:
-    """Store an email on the ``emails`` tab, unconnected to any usage row.
-
-    Stored alone. With a date beside it, as versions up to 1.7 wrote, an
-    address could be matched to a visitor's analyses on a day with few
-    sign-ups. Silent no-op without an address or a configured sheet.
-    """
-    email = email.strip()
-    ws = _worksheet() if email else None
-    if ws is None:
-        return
-    try:
-        book = ws.spreadsheet
-        titles = [sheet.title for sheet in book.worksheets()]
-        if _EMAIL_TAB in titles:
-            tab = book.worksheet(_EMAIL_TAB)
-        else:
-            tab = book.add_worksheet(title=_EMAIL_TAB, rows=100, cols=1)
-            tab.append_row(["email"], value_input_option="RAW")
-        # A tab made by an earlier version has the date in its first column.
-        dated = tab.row_values(1)[:1] == ["date_utc"]
-        tab.append_row(
-            ["", email] if dated else [email], value_input_option="RAW")
-    except Exception:
-        # Never let a logging failure surface to the visitor.
-        pass
 
 
 def log_event(
@@ -197,7 +167,7 @@ def log_event(
             [
                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 event,
-                "",  # the "email" column of sheets made before 1.5.1
+                "",  # the "email" column of sheets made before 1.5.1; always blank
                 "" if anonymous else _session_id(),
                 json.dumps(props or {}, default=str),
             ],
@@ -206,6 +176,32 @@ def log_event(
     except Exception:
         # Never let a logging failure surface to the user mid-analysis.
         pass
+
+
+#: Said on the entry screen only while a sheet is connected: without one
+#: :func:`log_event` records nothing, and the sentence would not be true.
+USAGE_LOG_NOTICE = (
+    "We keep an anonymous usage log (when the tool was used, and settings "
+    "such as morphology, loading and number of plies, but not your full "
+    "inputs or results) to understand how it is used and improve it."
+)
+
+#: Said on the entry screen always.
+NO_IDENTITY_NOTICE = (
+    "The app does not ask for your name or email and does not store either."
+)
+
+
+def gate_notice(logging_connected: bool) -> str:
+    """The notice under the entry screen's checkbox.
+
+    The sentence about the usage log is included only when
+    *logging_connected*, i.e. when :func:`_worksheet` returned a sheet and
+    :func:`log_event` will therefore write rows.
+    """
+    if logging_connected:
+        return f"{USAGE_LOG_NOTICE} {NO_IDENTITY_NOTICE}"
+    return NO_IDENTITY_NOTICE
 
 
 def render_gate() -> None:
@@ -246,27 +242,18 @@ If WrinkleFE supports your analysis or reporting, please:
 """
     )
 
-    email = st.text_input(
-        "Email (optional)",
-        placeholder="you@company.com",
-        help="Only used to send major release notes. Leave blank to skip.",
-    )
     agree = st.checkbox(
         "I'll acknowledge WrinkleFE in work that uses it."
     )
-    st.caption(
-        "We keep an anonymous usage log (when the tool was used, and settings "
-        "such as morphology, loading and number of plies, but not your full "
-        "inputs or results) to understand how it is used and improve it. An "
-        "email, if you give one, is stored separately, without a date, and is "
-        "not linked to your analyses. You can use the tool without entering one."
-    )
+    # The same call log_event makes, so the notice and the logging cannot
+    # disagree: no sheet, no rows, and no claim that a log is kept.
+    st.caption(gate_notice(_worksheet() is not None))
 
     if st.button("Enter the app →", type="primary", disabled=not agree):
         st.session_state["_wf_acknowledged"] = True
-        # An email is stored on the same click: no session id beside it.
+        # No session id on the signup row, as before: it marks an entry,
+        # and need not lead to that visitor's runs.
         log_event("signup", anonymous=True)
-        log_email(email)
         st.rerun()
 
     # Block the rest of app.py until the visitor acknowledges.

@@ -124,8 +124,8 @@ Implications for WrinkleFE:
 ## 10. Acknowledgment gate + usage logging (optional)
 
 The app opens with a one-time **acknowledgment gate** (`usage_tracking.py`):
-visitors are asked to cite / star the repo and may optionally leave an email
-before the tool unlocks. Acknowledgment is remembered per browser session via
+visitors are asked to cite / star the repo before the tool unlocks. The
+screen asks for no email or other personal detail. Acknowledgment is remembered per browser session via
 `st.session_state`, so repeat users see it only once.
 
 This is a **soft gate** by design. The app is public and MIT-licensed, so it
@@ -161,21 +161,24 @@ The sheet gets one row per event with columns
 | `goalseek` | an acceptable-limit search finishes | `props` → parameter, objective, status, … |
 | `compare_morphologies` | a morphology comparison finishes | `props` → morphologies, loading, … |
 
-The `email` column is always blank; it is kept so that sheets made before
-1.5.1 still line up. An email, when given, goes to a second tab named
-`emails` (one column), which the app creates. The address is stored alone, and
-the `signup` row written on the same click has no `session_id`, so the sheet
-does not connect an address to a visitor's analyses. (The spreadsheet's own
-version history records when each cell changed. Only people with edit access
-to the sheet can see it; keep that to those who need it.)
+**The app collects no email.** The `email` column is always blank; it is
+kept so that sheets made before 1.5.1 still line up. The `signup` row has no
+`session_id`, so it does not lead to that visitor's runs.
 
-**Sheets made before 1.5.1:** their `signup` rows hold the email and the
-session id together. To make the old log anonymous too, move the addresses
-to the `emails` tab and clear the `email` column.
+Versions up to 1.7 offered an optional email box on the entry screen. If your
+sheet was used with one of them, it may still hold addresses, which the app
+no longer reads or writes:
 
-**Sheets made by 1.5.1 to 1.7:** the `emails` tab has a `date_utc` column. Clear
-its cells below the heading, and clear `session_id` on the old `signup` rows.
-New addresses go into the same tab without a date.
+- **Sheets made before 1.5.1:** the `signup` rows hold the email and the
+  session id together, in the `email` and `session_id` columns.
+- **Sheets made by 1.5.1 to 1.7:** the addresses are on a second tab named
+  `emails`, with a `date_utc` column beside them in the earlier of those
+  versions.
+
+Delete those cells, or the `emails` tab, unless you have a reason to keep the
+addresses and the people who gave them know that you do. (The spreadsheet's
+own version history keeps earlier contents. Only people with edit access to
+the sheet can see it; keep that to those who need it.)
 
 `session_id` is a random per-session token (no identity, no IP) so you can
 tell repeat runs from distinct visits. Logging is **fail-soft**: a missing
@@ -183,10 +186,12 @@ dependency, unshared sheet, or network blip is swallowed and never interrupts
 an analysis. The required `gspread` / `google-auth` packages are already in
 `requirements.txt`.
 
-> **Privacy:** you're storing emails and basic usage, separately. The gate's
-> notice says that the usage log is anonymous and that an email is not linked
-> to the analyses. Don't add an email or anything else that identifies a
-> person to a usage row.
+> **Privacy:** you're storing basic, anonymous usage and nothing else. The
+> gate's notice says that the app does not ask for a name or an email. It
+> also says that an anonymous usage log is kept, but only while a sheet is
+> connected: with no sheet nothing is recorded, and the notice does not
+> claim otherwise. Don't add anything that identifies a person to a usage
+> row.
 
 ## App features
 
