@@ -160,17 +160,32 @@ class TestRunSweepRejectsWhatItCannotSweep:
         ):
             run_sweep({"amplitude": values})
 
-    def test_width_is_sweepable_and_reaches_the_config(self):
-        seen = []
+    @pytest.mark.parametrize("extra", [{}, {"amplitude": [0.2, 0.4]}])
+    def test_width_is_refused_because_no_metric_depends_on_it(self, extra):
+        """Issue #575: every row of a width sweep was identical."""
+        with patch(_PATCH, _stub_run), pytest.raises(
+            ValueError, match="cannot sweep 'width': no metric"
+        ):
+            run_sweep({"width": [8.0, 16.0], **extra})
 
-        def stub(self, analytical_only=None):
-            seen.append(self.config.width)
-            return _stub_run(self, analytical_only)
+    @pytest.mark.parametrize("name, values", [
+        ("amplitude", [0.2, 0.4]), ("wavelength", [12.0, 20.0]),
+        ("phase", [0.0, 1.0]),
+    ])
+    def test_every_accepted_parameter_changes_the_metrics(self, name, values):
+        from wrinklefe.sweep.parametric_sweep import VALID_PARAMS
 
-        with patch(_PATCH, stub):
-            out = run_sweep({"width": [8.0, 16.0]})
-        assert out["swept_params"] == ["width"]
-        assert sorted(set(seen)) == [8.0, 16.0]
+        assert VALID_PARAMS == {"amplitude", "wavelength", "phase"}
+        first, second = run_sweep({name: values})["results"].values()
+        for morphology, metrics in first.items():
+            assert (metrics["knockdown_factor"]
+                    != second[morphology]["knockdown_factor"])
+
+    def test_the_mpa_value_says_whose_strength_it_is(self):
+        """The default layup is quasi-isotropic, not unidirectional."""
+        out = run_sweep({"amplitude": [0.2]})
+        for metrics in out["results"][0.2].values():
+            assert metrics["strength_basis"] == "0-degree ply"
 
     def test_defaults_report_only_what_the_analysis_uses(self):
         with patch(_PATCH, _stub_run):
@@ -246,7 +261,9 @@ class TestScriptArguments:
             validate_args(["height"], [[0.1, 0.2, 3]])
         with pytest.raises(ValueError, match="min .* >= max"):
             validate_args(["amplitude"], [[0.5, 0.2, 3]])
-        validate_args(["width"], [[8.0, 16.0, 3]])  # width is sweepable
+        with pytest.raises(ValueError, match="'width' is not a valid"):
+            validate_args(["width"], [[8.0, 16.0, 3]])
+        validate_args(["wavelength"], [[8.0, 16.0, 3]])
 
     def test_main_reports_a_bad_argument_as_a_usage_error(self, capsys):
         from wrinklefe.sweep.parametric_sweep import main

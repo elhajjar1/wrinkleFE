@@ -34,7 +34,11 @@ class Hex8IElement(Hex8Element):
     Adds 9 internal DOFs (incompatible modes) to the standard hex8 to
     eliminate shear and volumetric locking in bending.  The internal DOFs
     are statically condensed out, so the element still exposes 24 external
-    DOFs to the global assembler.
+    DOFs.
+
+    A standalone class: no solver or analysis option uses it.  The
+    assembler builds every mesh from :class:`Hex8Element` and refuses any
+    other element type.
 
     The incompatible modes are based on Wilson et al. (1973) and Taylor
     et al. (1976).
@@ -81,7 +85,8 @@ class Hex8IElement(Hex8Element):
     material : OrthotropicMaterial
         Composite ply material.
     ply_angle : float, optional
-        Ply orientation angle about the z-axis in radians.  Default 0.
+        Ply orientation angle about the z-axis in **degrees**, as for
+        :class:`Hex8Element`.  Default 0.
     wrinkle_angles : np.ndarray or None, optional
         Per-node fiber misalignment angles (rad) in the x-z plane.
         Shape ``(8,)``.  If *None*, no wrinkle rotation is applied.

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from wrinklefe.analysis._analytical import strength_basis
+from wrinklefe.analysis._analytical import NO_ZERO_PLY_BASIS, strength_basis
 from wrinklefe.analysis._config import (
     AnalysisConfig,
 )
@@ -148,6 +148,10 @@ class AnalysisResults:
         Whether a penetration-gate preset is applied outside the material
         system or process it was fitted to, and the warning. Reporting
         only.
+    layup_out_of_scope, layup_scope_caveat : bool, str or None
+        Whether the closed-form strength models were asked about a wrinkle
+        in a layup without a 0-degree ply, for which they return no
+        strength loss, and the warning (issue #573). Reporting only.
     field_results : FieldResults or None
         FE solution fields (displacement, stress, strain).
     failure_report : LaminateFailureReport or None
@@ -222,6 +226,8 @@ class AnalysisResults:
     process_scope_caveat: str | None = None
     gate_out_of_scope: bool = False
     gate_scope_caveat: str | None = None
+    layup_out_of_scope: bool = False
+    layup_scope_caveat: str | None = None
     # Tension mechanism decomposition (only for tension loading)
     tension_mechanisms: dict | None = None  # {kd_matrix, kd_oop, kd_0, mode, ...}
 
@@ -583,11 +589,14 @@ class AnalysisResults:
         """What a reader has to know before using the numbers.
 
         The warnings about this run's inputs that are not about its
-        accuracy in general: a graded wrinkle that is a whole-thickness
-        wave, a mesh too coarse for the wrinkle and an undefined strength
-        retention. The NCR summary prints them above its numbers.
+        accuracy in general: a layup the closed-form models do not cover, a
+        graded wrinkle that is a whole-thickness wave, a mesh too coarse for
+        the wrinkle and an undefined strength retention. The NCR summary
+        prints them above its numbers.
         """
         named = (
+            ("Layup outside the scope of the closed-form models",
+             self.layup_scope_caveat),
             ("Graded wrinkle through the whole thickness",
              self.graded_warning()),
             ("Mesh too coarse for this wrinkle", self.mesh_warning()),
@@ -600,8 +609,8 @@ class AnalysisResults:
     def analytical_strength_basis(self) -> str:
         """What ``analytical_strength_MPa`` is the strength of.
 
-        ``"laminate"`` for a unidirectional laminate, ``"0-degree ply"``
-        for any other layup.
+        ``"laminate"`` for a unidirectional laminate, ``"no 0-degree ply"``
+        for a layup without one, ``"0-degree ply"`` for any other layup.
         """
         return strength_basis(self.config.angles)
 
@@ -689,7 +698,9 @@ class AnalysisResults:
             *_wrinkle_geometry_lines(cfg),
             f"    Amplitude profile: {cfg.amplitude_profile} "
             f"(d={cfg.amplitude_profile_decay_length}, "
-            f"axis={cfg.amplitude_profile_axis})",
+            f"axis={cfg.amplitude_profile_axis})"
+            + ("" if cfg.amplitude_profile == "constant"
+               else ", FE mesh and bending bound only"),
             f"    Loading:         {cfg.loading}",
             f"    Applied strain:  {cfg.applied_strain:.4f}",
             "",
@@ -706,6 +717,8 @@ class AnalysisResults:
                 [f"    Predicted strength:     "
                  f"{self.analytical_strength_MPa:.1f} MPa"]
                 if self.analytical_strength_basis == "laminate" else
+                ["    Predicted strength:     none (no 0-degree ply)"]
+                if self.analytical_strength_basis == NO_ZERO_PLY_BASIS else
                 [f"    0-degree ply strength:  "
                  f"{self.analytical_strength_MPa:.1f} MPa",
                  "      (not the laminate's: apply the knockdown to its own "
@@ -751,6 +764,10 @@ class AnalysisResults:
         graded = self.graded_warning()
         if graded:
             lines.extend(wrap_warning("graded wrinkle", graded))
+        if self.layup_scope_caveat:
+            lines.extend(wrap_warning(
+                "layup out of scope", self.layup_scope_caveat,
+            ))
         if self.process_scope_caveat or self.gate_scope_caveat:
             if self.process_scope_caveat:
                 lines.extend(wrap_warning(

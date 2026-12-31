@@ -49,6 +49,7 @@ from wrinklefe.viz.plots_2d import (
     plot_dual_wrinkle_profiles,
     plot_energy_per_interface,
     plot_failure_envelope,
+    plot_failure_mode_breakdown,
     plot_interface_damage_field,
     plot_jensen_gap,
     plot_kinkband_concavity,
@@ -174,6 +175,7 @@ __all__ = [
     "plot_failure_envelope",
     "plot_stress_through_thickness",
     "plot_damage_contour",
+    "plot_failure_mode_breakdown",
     # 2D plots — CZM
     "plot_traction_separation",
     "plot_load_displacement",

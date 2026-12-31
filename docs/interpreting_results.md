@@ -37,6 +37,16 @@ other layup, multiply the laminate's own pristine strength (a test value
 or an allowable) by the knockdown. The strength of a pristine
 quasi-isotropic laminate is far below `Xc`.
 
+**A layup without a 0° ply is outside the closed-form models** (a ±45 shear
+web, for example). They weigh only what a wrinkle costs the 0° plies, so
+such a layup reads 1.000 for any wrinkle, or the bending bound of a
+whole-thickness wave if that is lower. Either way the misalignment of its
+plies is left out, so the number is not a prediction:
+`layup_out_of_scope` is set, `layup_scope_caveat` carries the warning, and
+`analytical_strength_basis` is `"no 0-degree ply"` because the MPa value
+then describes no ply of the laminate (issue #573). Run the finite elements,
+or test the laminate.
+
 It does **not** mean:
 
 - a margin of safety — it is a ratio against the pristine laminate, not
@@ -715,6 +725,9 @@ The semantics that matter for a disposition:
   which names the measurement behind the refusal and the knob that has
   to move. A non-monotonic or flat objective means there is no single
   crossing to report.
+- Where the objective steps over the target, the limit is the last value
+  before the step. The status is `"converged"`, the achieved value is above
+  the target, and `result.message` gives the objective on both sides.
 - The limit is for the analysed load only. A wrinkle inside a compression
   limit can still be severe in interlaminar shear: see
   [Load cases that are not assessed](#load-cases-that-are-not-assessed).

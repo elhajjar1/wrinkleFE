@@ -120,7 +120,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `core/margins.py` | `regime_for`, `build_margin_table`, `lookup_margin`, `margin_for_results` -- regime-conditional validation margins (issue #455), read from the generated package data `core/validation_margins.json` |
 | `core/fit.py` | `fit_profile`, `rank_families`, `load_trace` -- least-squares fit of a wrinkle profile family to a measured trace |
 | `elements/hex8.py` | Standard 8-node hexahedral element stiffness, B-matrix, and `geometric_stiffness_matrix` (initial-stress K_geo) |
-| `elements/hex8i.py` | Incompatible-modes hex element (improved bending) |
+| `elements/hex8i.py` | `Hex8IElement` -- incompatible-modes hex element (improved bending). Standalone: no solver uses it |
 | `elements/gauss.py` | Gauss quadrature points and weights (1D/3D) |
 | `elements/cohesive8.py` | 8-node zero-thickness cohesive interface element with the bilinear traction-separation law and Benzeggagh-Kenane mode mixity |
 | `solver/static.py` | `StaticSolver` -- direct or iterative linear solve |
@@ -143,7 +143,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `viz/plots_3d.py` | 3D plots: matplotlib mesh/contour/mode-shape renders, plus optional PyVista cohesive-interface damage and crack-front plots (the `vtk` extra) |
 | `viz/style.py` | Publication styling constants and helpers |
 | `viz/plotly_figs.py` | Interactive Plotly mesh, contour and failure-index figures for the app (optional `plotly` extra, loaded lazily) |
-| `sweep/parametric_sweep.py` | Cross-product sweep over amplitude/wavelength/width/phase (each point run for the three named morphologies); JSON output and PNG plots |
+| `sweep/parametric_sweep.py` | Cross-product sweep over amplitude/wavelength/phase (each point run for the three named morphologies); JSON output and PNG plots |
 | `convergence.py` | `mesh_convergence_study` -- refines `nx`/`ny`/`nz_per_ply` until the FE numbers settle |
 | `goalseek.py` | `find_critical_value`, `CriticalValueResult` -- inverse goal-seek for the largest defect meeting a target, backed off to the safe side and forward-verified |
 | `stochastic.py` | `probabilistic_analysis`, `ProbabilisticResults` -- LHS / Monte-Carlo propagation of input distributions to percentile knockdowns (explicitly *not* A-/B-basis values) |

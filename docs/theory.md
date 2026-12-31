@@ -645,11 +645,12 @@ hexahedral mesh to the wrinkle profile and assigns each element its local
 fibre-misalignment angle, then solves the linear (or, for damage,
 load-stepped) system and evaluates ply failure.
 
-- **Elements.** 8-node hexahedra (`elements/hex8.py`) with an
-  incompatible-modes variant (`elements/hex8i.py`) for improved bending
-  response, $2\times2\times2$ Gauss integration (`elements/gauss.py`).
+- **Elements.** 8-node hexahedra (`elements/hex8.py`) with
+  $2\times2\times2$ Gauss integration (`elements/gauss.py`).
   `hex8.py` also supplies the per-element geometric stiffness
-  $K_\text{geo}$ used by the buckling route.
+  $K_\text{geo}$ used by the buckling route. An incompatible-modes
+  variant with a better bending response (`elements/hex8i.py`) exists as
+  a standalone class: no solver or analysis option uses it.
 - **Ply failure — LaRC05.** The default FE criterion
   (`failure/larc05.py`) is the Pinho/Camanho 3-D criterion: fibre tension,
   fibre **kinking** under compression, in-situ matrix strengths, and a
@@ -726,9 +727,14 @@ transmits normal compression in full: pure compression causes no damage,
 and compression with shear damages the interface on the mode-II envelope.
 The law is static, with no fatigue, rate or thermal effects. The full nonlinear
 solve uses Newton–Raphson with backtracking line search
-(`solver/nonlinear.py`). An arc-length continuation exists
-(`solver/arclength.py`) but is experimental: no analysis option uses it,
-and it does not yet handle DCB-style snap-back.
+(`solver/nonlinear.py`). The cohesive stiffness it iterates with is the
+damaged secant $(1-d)\,K$, not the derivative of the traction, which is
+negative where the interface softens. A converged step is in equilibrium
+to within `czm_newton_tol` all the same, but convergence there is linear
+rather than quadratic: a step can be accepted while the damage is still
+growing, and a solve may stop before the full load. An arc-length
+continuation exists (`solver/arclength.py`) but is experimental: no
+analysis option uses it, and it does not yet handle DCB-style snap-back.
 
 The CZM is validated against the NASA/TM-2020-220498 IM7/8552 coupon
 data in pure mode I and mode II, under `tests/integration/`: the peak

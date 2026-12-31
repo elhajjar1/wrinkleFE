@@ -478,7 +478,8 @@ class Cohesive8Element:
         Returns
         -------
         T_local : np.ndarray, shape (3,)
-        D_local : np.ndarray, shape (3, 3) — material tangent ``dT/ddelta``.
+        D_local : np.ndarray, shape (3, 3) — secant stiffness, so that
+            ``T_local = D_local @ delta_local``.
         state_new : CohesiveState
         """
         p = self.properties
@@ -555,7 +556,10 @@ class Cohesive8Element:
             D_nn = K
         T_local = np.array([T_n, (1.0 - d) * K * d_s, (1.0 - d) * K * d_t])
 
-        # Consistent tangent — secant for the damaged components.
+        # Secant stiffness, not the consistent tangent dT/ddelta: the term
+        # from the growth of d is left out, so D_local stays positive
+        # semi-definite where the law softens and Newton converges
+        # linearly there.  Where d does not grow the two are the same.
         D_local = np.zeros((3, 3))
         D_local[0, 0] = D_nn
         D_local[1, 1] = D_local[2, 2] = (1.0 - d) * K
@@ -584,7 +588,15 @@ class Cohesive8Element:
         u_element: np.ndarray,
         state_prev: list[CohesiveState],
     ) -> tuple[np.ndarray, np.ndarray, list[CohesiveState]]:
-        """Compute the (24, 24) tangent and (24,) internal force vector.
+        """Compute the (24, 24) stiffness and (24,) internal force vector.
+
+        The stiffness is the damaged **secant** ``(1 - d) K`` (the full
+        penalty ``K`` on a closed interface's normal component), not the
+        derivative of the force.  The two differ only at points whose
+        damage is growing, where the true tangent is negative along the
+        opening.  A converged step is in equilibrium to the solver's
+        tolerance either way; Newton converges linearly, not
+        quadratically, while an interface softens.
 
         Parameters
         ----------
@@ -595,7 +607,7 @@ class Cohesive8Element:
 
         Returns
         -------
-        K_t : np.ndarray, shape (24, 24)
+        K_t : np.ndarray, shape (24, 24) — ``F_int = K_t @ u_element``
         F_int : np.ndarray, shape (24,)
         state_new : list[CohesiveState]
         """

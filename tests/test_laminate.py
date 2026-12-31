@@ -259,6 +259,23 @@ class TestStressStrainAnalysis:
         eps = quasi_iso_laminate.midplane_strains(load)
         npt.assert_allclose(eps, np.zeros(6), atol=1e-14)
 
+    @pytest.mark.parametrize(("ply_idx", "angle"), [(1, 45.0), (2, -45.0)])
+    def test_sign_of_the_ply_shear_stress(
+        self, quasi_iso_laminate, ply_idx, angle
+    ):
+        """Under a pull along x, tau_12 = G12 (eps_y - eps_x) in the +45
+        ply, which is negative, and the opposite in the -45 ply.  The
+        failure indices square it, so nothing else sees a wrong sign."""
+        assert quasi_iso_laminate.plies[ply_idx].angle == angle
+        load = LoadState(Nx=1000.0)
+        eps_x, eps_y = quasi_iso_laminate.midplane_strains(load)[:2]
+        sign = np.sign(angle)
+        expected = sign * quasi_iso_laminate.plies[ply_idx].material.G12 * (
+            eps_y - eps_x)
+        tau_12 = quasi_iso_laminate.ply_stresses_local(load, ply_idx)[2]
+        assert sign * tau_12 < 0.0
+        assert tau_12 == pytest.approx(expected, rel=1e-9)
+
 
 class TestEngineeringConstants:
     """Test effective engineering constants."""
@@ -269,8 +286,12 @@ class TestEngineeringConstants:
     def test_Ey_positive(self, quasi_iso_laminate):
         assert quasi_iso_laminate.Ey > 0
 
-    def test_Gxy_positive(self, quasi_iso_laminate):
-        assert quasi_iso_laminate.Gxy > 0
+    def test_quasi_iso_Gxy(self, quasi_iso_laminate):
+        """A quasi-isotropic laminate is isotropic in its plane, so its
+        shear modulus follows from the other two constants."""
+        lam = quasi_iso_laminate
+        assert lam.Gxy == pytest.approx(
+            lam.Ex / (2.0 * (1.0 + lam.nu_xy)), rel=1e-9)
 
     def test_Ex_reasonable_range(self, quasi_iso_laminate):
         """For quasi-iso, Ex should be between E2 and E1 of ply material."""

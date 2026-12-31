@@ -45,7 +45,7 @@ jobs:
           pip install -e ".[dev,streamlit]" -c requirements-lint.txt
 
       # Full config: CI now runs ruff's complete pyproject.toml ruleset
-      # (E, F, W, I, N, UP) with no --select override, completing the
+      # (E, F, W, I, N, UP, B) with no --select override, completing the
       # incremental widening tracked in issue #87. The scientific-naming
       # codes that clash with composite-mechanics notation (N802/803/806/
       # 815/816) are documented ignores in pyproject's [tool.ruff.lint].

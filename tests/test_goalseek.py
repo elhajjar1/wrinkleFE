@@ -160,16 +160,41 @@ def test_backoff_actually_runs(stubbed):
     assert backed_off >= 1
 
 
-def test_backoff_budget_exhausted_is_flat(stubbed):
-    """T-4: a near-vertical law cannot be resolved — refuse, don't hang."""
+@pytest.mark.parametrize("target", [0.8, 0.5, 0.2])
+@pytest.mark.parametrize("increasing", [False, True])
+def test_a_step_over_the_target_returns_its_safe_side(
+    stubbed, target, increasing,
+):
+    """T-4: a jump has a limit, the last value before it (issue #566)."""
 
     def cliff(value: float) -> float:
-        return 0.9 if value < 1.0 else 0.1
+        return 0.9 if (value < 1.0) != increasing else 0.1
 
     stubbed["law"] = cliff
-    result = find_critical_value(_base(), target_knockdown=0.5)
-    assert result.status in {"flat", "non_monotonic"}
+    result = find_critical_value(_base(), target_knockdown=target)
+    assert result.status == "converged"
+    assert result.achieved_objective == 0.9
+    assert result.critical_value == pytest.approx(1.0, rel=2e-3)
+    assert cliff(result.critical_value) >= target
+    assert "discontinuous" in result.message
+    assert "0.1" in result.message
+    assert result.message in result.summary()
+
+
+def test_an_isolated_passing_value_is_refused(stubbed):
+    """T-4 (cont.): the refusal quotes a value that does fail."""
+
+    def spike(value: float) -> float:
+        return 0.9 if value <= 2.5 or abs(value - 3.5) < 1e-9 else 0.1
+
+    stubbed["law"] = spike
+    result = find_critical_value(
+        _base(), target_knockdown=0.5, bracket=(0.5, 4.5), scan_points=3,
+    )
+    assert result.status == "flat"
     assert result.critical_value is None
+    assert result.achieved_objective == 0.1
+    assert "is still 0.1" in result.message
 
 
 def test_target_below_floor_is_no_crossing(stubbed):
@@ -575,6 +600,16 @@ def test_strength_target_matches_the_knockdown_target():
     assert by_mpa.pristine_reference_MPa == pytest.approx(1200.0, rel=1e-6)
 
 
+def test_strength_objective_refuses_a_knockdown_target():
+    """#584: 0.7 with the MPa objective was searched as 0.7 MPa, so every
+    amplitude up to the laminate thickness was reported acceptable."""
+    ud = _base(angles=[0.0] * 8)
+    with pytest.raises(ValueError, match="read as 0.7 MPa"):
+        find_critical_value(
+            ud, target_knockdown=0.7, objective="strength_MPa"
+        )
+
+
 def test_modulus_knockdown_objective():
     """T-36: a stiffness-driven acceptance limit."""
     result = find_critical_value(
@@ -770,12 +805,21 @@ def test_fe_path_tension_acceptance_limit():
 def test_fe_path_clamps_the_amplitude_bound(monkeypatch):
     """T-52: the mesh-inversion limit caps the search on the FE path.
 
-    The bound resolution is pure arithmetic, so this needs no solve.
+    Resolving the bound deforms a grid but needs no solve. The cap used to
+    be 2.5 * ply_thickness / nz_per_ply whatever the ply count (issue #598).
     """
     cfg = _readme_default(analytical_only=False)
     lo, cap, source = gs._resolve_bounds(
         cfg, "amplitude", None, None, analytical_only=False
     )
     assert source[1] == "mesh_amplitude_safe"
-    assert cap == pytest.approx(2.5 * cfg.ply_thickness / cfg.nz_per_ply)
     assert lo == 0.0
+    for factor, inverts in ((1.0, False), (1.24, False), (1.26, True)):
+        at = replace(cfg, amplitude=factor * cap)
+        diagnostics = WrinkleAnalysis(at).mesh_shear_diagnostics()
+        assert diagnostics.will_invert is inverts
+    # A flat base configuration has the same limit.
+    flat = replace(cfg, amplitude=0.0)
+    assert gs._resolve_bounds(
+        flat, "amplitude", None, None, analytical_only=False
+    )[1] == pytest.approx(cap)

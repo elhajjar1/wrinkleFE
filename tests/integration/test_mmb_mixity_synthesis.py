@@ -26,7 +26,7 @@ on the plot but not used in the envelope reference.)
 
 The captured ``mode_ratio_init`` for the three MMB tests (the FE's
 self-reported crack-tip mode mixity, recorded in each test's diagnostic
-print and xfail reason) are:
+print) are:
 
     MMB 25 %  →  observed mr ≈ 0.25  (per test docstring)
     MMB 50 %  →  observed mr ≈ 0.502 (per commit 65000ae)

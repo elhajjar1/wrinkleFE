@@ -379,6 +379,32 @@ def test_apply_seeds_the_amplitude_widget(monkeypatch):
     assert at.number_input(key="sb_amplitude").value == pytest.approx(0.0665)
 
 
+@pytest.mark.parametrize("parameter, value, accepted", [
+    ("wavelength", 1713.5, "from 1 to 200 mm"),
+    ("amplitude", 8.41, "from 0 to 5 mm"),
+])
+def test_a_limit_the_sidebar_cannot_hold_is_not_applied(
+    monkeypatch, parameter, value, accepted
+):
+    """Issue #608: Apply set the widget's maximum without a word."""
+    from streamlit.testing.v1 import AppTest
+
+    _stub_engine(monkeypatch, _make_result(
+        parameter=parameter, critical_value=value,
+        direction="increasing" if parameter == "wavelength" else "decreasing",
+    ))
+    at = AppTest.from_file(_app_path(), default_timeout=90)
+    at.run()
+    _click(at, _GS_BUTTON)
+    at.run()
+    assert not at.exception, [str(e.value) for e in at.exception]
+    (apply,) = [b for b in at.button if b.label.startswith("Apply this")]
+    assert apply.disabled
+    assert any(
+        "outside what the sidebar accepts" in w.value and accepted in w.value
+        for w in at.warning)
+
+
 def test_editing_an_input_marks_the_search_stale(monkeypatch):
     """A stored limit describes the inputs it was searched against; say so
     when they change (same hash-compare as the run staleness banner)."""

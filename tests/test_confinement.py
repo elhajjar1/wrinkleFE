@@ -14,7 +14,13 @@ from __future__ import annotations
 
 import pytest
 
-from wrinklefe.analysis import _confined_fraction, _effective_gamma_Y
+from wrinklefe.analysis import (
+    _GAMMA_Y_FLOOR,
+    AnalysisConfig,
+    WrinkleAnalysis,
+    _confined_fraction,
+    _effective_gamma_Y,
+)
 
 # Constants from analysis.py
 _GAMMA_Y_UD = 0.032
@@ -125,6 +131,22 @@ class TestEffectiveGammaY:
         angles = [45, -45, 90] * 8
         gamma = _effective_gamma_Y(angles)
         assert gamma == pytest.approx(_GAMMA_Y_UD)
+
+    def test_a_long_zero_block_sits_on_the_floor(self):
+        """The block penalty takes [0_6/90_9] to -0.0097, and with that
+        budget the graded knockdown reads 8.7.  At 40 % 0-deg plies the
+        layup model applies as it stands, so only the floor stops it."""
+        angles = [0.0] * 6 + [90.0] * 9
+        fc = _confined_fraction(angles)
+        assert _GAMMA_Y_UD + _ALPHA_CONF * fc - 0.010 * 5 < 0.0
+        assert _effective_gamma_Y(angles) == _GAMMA_Y_FLOOR
+
+        result = WrinkleAnalysis(AnalysisConfig(
+            angles=angles, morphology="graded", loading="compression",
+            analytical_only=True,
+        )).run()
+        assert result.gamma_Y_eff == _GAMMA_Y_FLOOR
+        assert 0.0 < result.analytical_knockdown <= 1.0
 
     def test_monotonic_with_confinement(self):
         """More confinement -> higher gamma_Y (monotonically increasing)."""

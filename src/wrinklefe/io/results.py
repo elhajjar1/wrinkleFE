@@ -110,8 +110,9 @@ if TYPE_CHECKING:
 #: ``first_ply_failure.load_factor`` (``first_ply_failure`` is ``null``
 #: without a report) and ``analytical.analytical_knockdown``.
 #: 2.1 adds ``converged``, ``reached_peak``, ``warnings`` and ``runs`` to
-#: the ``progressive`` block.
-SCHEMA_VERSION = "2.1"
+#: the ``progressive`` block. 2.2 adds ``layup_out_of_scope`` and
+#: ``layup_scope_caveat`` to the ``scope`` block (issue #573).
+SCHEMA_VERSION = "2.2"
 
 #: What ``first_ply_failure`` and the ``per_ply`` rows describe.
 FIRST_PLY_FAILURE_BASIS = "pristine_laminate_clt"
@@ -694,7 +695,8 @@ def results_to_dict(results: AnalysisResults) -> dict:
                 results.analytical_modulus_knockdown
             ),
             "analytical_strength_MPa": _f(results.analytical_strength_MPa),
-            # "laminate" (unidirectional) or "0-degree ply".
+            # "laminate" (unidirectional), "0-degree ply" or
+            # "no 0-degree ply" (the MPa value then describes nothing).
             "analytical_strength_basis": results.analytical_strength_basis,
             "gamma_Y_eff": _f(results.gamma_Y_eff),
             "load_path_eccentricity_mm": _f(results.load_path_eccentricity_mm),
@@ -727,6 +729,8 @@ def results_to_dict(results: AnalysisResults) -> dict:
             "process_scope_caveat": results.process_scope_caveat,
             "gate_out_of_scope": bool(results.gate_out_of_scope),
             "gate_scope_caveat": results.gate_scope_caveat,
+            "layup_out_of_scope": bool(results.layup_out_of_scope),
+            "layup_scope_caveat": results.layup_scope_caveat,
         },
         # Issue #455: reporting only. The margin applies to the analytical
         # knockdown and is read from the shipped, ledger-fitted table.

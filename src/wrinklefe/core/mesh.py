@@ -36,7 +36,7 @@ import numpy as np
 
 from wrinklefe.core._checks import require_count, require_finite
 from wrinklefe.core.laminate import Laminate
-from wrinklefe.elements._hex8_geometry import _detJ_at_centroid_batch
+from wrinklefe.elements._hex8_geometry import _GP, _detJ_at_gauss_points_batch
 
 logger = logging.getLogger(__name__)
 
@@ -45,15 +45,15 @@ if TYPE_CHECKING:
     from wrinklefe.core.morphology import WrinkleConfiguration
 
 
-# Below this absolute tolerance, a centroid det(J) is treated as zero
+# Below this absolute tolerance, a det(J) is treated as zero
 # (degenerate element); strictly non-positive values are always rejected.
 _DETJ_TOL: float = 1.0e-12
 
 
 class MeshValidationError(ValueError):
     """Raised by :meth:`MeshData.validate` when the mesh contains
-    inverted or degenerate hex8 elements (det(J) <= 0 at the element
-    centroid).  Catching ``ValueError`` also catches this exception
+    inverted or degenerate hex8 elements (det(J) <= 0 at a Gauss
+    point).  Catching ``ValueError`` also catches this exception
     for backwards compatibility with callers that previously relied on
     ``WrinkleMesh.generate()`` only ever raising ``ValueError``.
 
@@ -62,22 +62,18 @@ class MeshValidationError(ValueError):
     inverted_element_indices : np.ndarray or None
         Indices of the inverted/degenerate elements, attached at raise.
     detJ : np.ndarray or None
-        Per-element centroid Jacobian determinants, attached at raise.
+        Lowest Jacobian determinant over the Gauss points of each element,
+        attached at raise.
     """
 
     inverted_element_indices: np.ndarray | None = None
     detJ: np.ndarray | None = None
 
 
-# Through-thickness wrinkle-decay ratio (``nz_per_ply * amplitude /
-# ply_thickness``) that the inversion heuristic flags as borderline /
-# certain-fail.  Calibrated empirically against ``MeshData.validate()``
-# over an (nx, nz_per_ply) sweep at A=0.37 mm / λ=16 mm / ply_t=0.183
-# mm: nz=1,2 always pass (ratio ≤ 4.0); nz=4 always inverts (ratio ≥
-# 8.1), regardless of nx ∈ [12, 60].  Used by both the Streamlit
-# sidebar pre-run warning and the post-failure error augmentation.
-MESH_DECAY_WARN_RATIO: float = 2.5
-MESH_DECAY_INVERT_RATIO: float = 5.0
+# Largest share of an element's height a wrinkle may take away and still
+# leave a margin: the same 0.8 as ``TOOL_FLAT_SAFE_FRACTION``. At 1 the
+# element has no volume left at a Gauss point.
+MESH_SQUEEZE_SAFE: float = 0.8
 
 # Minimum in-plane elements per wrinkle wavelength (issue #306). A trilinear
 # hex mesh needs several elements per wavelength to represent the sinusoid;
@@ -103,96 +99,73 @@ ASPECT_RATIO_ABS_FLOOR: float = 10.0
 
 @dataclass(frozen=True)
 class MeshShearDiagnostics:
-    """Mesh-feasibility diagnostic for a hex8 mesh under a sinusoidal wrinkle.
+    """Whether a wrinkle leaves every element of a mesh a positive volume.
 
-    See :func:`mesh_shear_diagnostics` for the heuristic.
+    Built by :meth:`WrinkleMesh.shear_diagnostics`. The amplitude of a
+    decaying wrinkle changes from one element layer to the next, and that
+    change comes off the height of the elements over a crest or a trough.
     """
 
-    decay_ratio: float
+    squeeze: float
+    """Largest share of an element's height the wrinkle takes away, at a
+    Gauss point. 1 or more is an inverted element."""
     amplitude: float
+    """Of the steepest wrinkle (mm). A pair such as ``stack`` is built from
+    two wrinkles of half the configured amplitude."""
     wavelength: float
+    n_wrinkles: int
     ply_thickness: float
     nx: int
     nz_per_ply: int
     Lx: float
-    nz_per_ply_safe: int
-    amplitude_safe: float
+    nz_per_ply_safe: int | None
+    """Largest ``nz_per_ply``, up to the current one, that is safe at this
+    amplitude. ``None`` when none is: fewer elements help only where the
+    change falls on a single element at a laminate surface."""
+    amplitude_factor: float
+    """Largest safe amplitude on this mesh over the current one, with every
+    wrinkle scaled alike. Infinite for a wrinkle that does not change
+    through the thickness."""
 
     @property
     def is_safe(self) -> bool:
-        return self.decay_ratio < MESH_DECAY_WARN_RATIO
+        return self.squeeze <= MESH_SQUEEZE_SAFE
 
     @property
     def will_invert(self) -> bool:
-        """Likely to produce inverted elements (det(J) <= 0) on validate()."""
-        return self.decay_ratio >= MESH_DECAY_INVERT_RATIO
+        """Whether :meth:`MeshData.validate` rejects this mesh."""
+        return self.squeeze >= 1.0
 
     def message(self) -> str:
         """Human-readable summary with one-knob-at-a-time remediation suggestions."""
-        suggestions = (
-            f"  • nz_per_ply ≤ {self.nz_per_ply_safe} (currently {self.nz_per_ply})\n"
-            f"  • amplitude ≤ {self.amplitude_safe:.3g} mm "
-            f"(currently {self.amplitude:.3g} mm)"
+        single = self.n_wrinkles == 1
+        suggestions = [
+            f"  • amplitude ≤ {self.amplitude_factor * self.amplitude:.3g} mm "
+            f"(currently {self.amplitude:.3g} mm)" if single else
+            f"  • amplitude ≤ {self.amplitude_factor:.2f} times the current one"
+        ]
+        if (self.nz_per_ply_safe is not None
+                and self.nz_per_ply_safe < self.nz_per_ply):
+            suggestions.append(
+                f"  • nz_per_ply ≤ {self.nz_per_ply_safe} "
+                f"(currently {self.nz_per_ply})"
+            )
+        suggestions.append(
+            "  • more plies, or a morphology that changes less from ply to "
+            "ply ('uniform', or 'graded' with a higher decay_floor)"
         )
         return (
-            f"Applied wrinkle: A={self.amplitude:.3g} mm, "
+            f"{'Applied wrinkle' if single else 'Steepest wrinkle'}: "
+            f"A={self.amplitude:.3g} mm, "
             f"λ={self.wavelength:.3g} mm; mesh: nx={self.nx}, "
             f"nz_per_ply={self.nz_per_ply}, "
             f"ply_thickness={self.ply_thickness:.3g} mm, Lx={self.Lx:.3g} mm. "
-            f"Through-thickness decay ratio (nz·A/ply_t) ≈ "
-            f"{self.decay_ratio:.2f} (target < {MESH_DECAY_WARN_RATIO}). "
-            f"Adjust either:\n{suggestions}"
+            f"The amplitude is too large for this laminate and mesh: it "
+            f"changes so much through the thickness that it takes "
+            f"{self.squeeze:.2f} times the height of an element (1 inverts "
+            f"it, up to {MESH_SQUEEZE_SAFE:g} is safe). Change one of:\n"
+            + "\n".join(suggestions)
         )
-
-
-def mesh_shear_diagnostics(
-    *,
-    amplitude: float,
-    wavelength: float,
-    ply_thickness: float,
-    nx: int,
-    nz_per_ply: int,
-    Lx: float,
-) -> MeshShearDiagnostics:
-    """Decay-ratio diagnostic plus safe single-knob targets.
-
-    The dominant inversion driver for sinusoidal wrinkles is the
-    through-thickness decay gradient relative to the per-layer extent.
-    Empirically the dimensionless group ``nz_per_ply * amplitude /
-    ply_thickness`` predicts the validate() inversion outcome with
-    100 % accuracy on the calibration sweep (see
-    :data:`MESH_DECAY_INVERT_RATIO`); ``nx``, ``wavelength``, and
-    ``Lx`` recorded for the diagnostic message but they don't change
-    the predicate.
-
-    The returned dataclass carries the largest single-knob values
-    (``nz_per_ply`` and ``amplitude``) that bring the ratio under
-    :data:`MESH_DECAY_WARN_RATIO`.
-    """
-    nx_i = max(int(nx), 1)
-    nz_i = max(int(nz_per_ply), 1)
-    if ply_thickness > 0 and amplitude > 0:
-        decay_ratio = nz_i * amplitude / ply_thickness
-        nz_safe = max(
-            1, int(math.floor(MESH_DECAY_WARN_RATIO * ply_thickness / amplitude))
-        )
-        amp_safe = MESH_DECAY_WARN_RATIO * ply_thickness / nz_i
-    else:
-        decay_ratio = 0.0
-        nz_safe = nz_i
-        amp_safe = amplitude
-
-    return MeshShearDiagnostics(
-        decay_ratio=float(decay_ratio),
-        amplitude=float(amplitude),
-        wavelength=float(wavelength),
-        ply_thickness=float(ply_thickness),
-        nx=nx_i,
-        nz_per_ply=nz_i,
-        Lx=float(Lx),
-        nz_per_ply_safe=int(nz_safe),
-        amplitude_safe=float(amp_safe),
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -852,10 +825,9 @@ class MeshData:
           relative to the mesh's own median — flags wrinkle-induced
           distortion, not the inherent ply-pancake shape (issue #303).
         * No degenerate elements (all 8 nodes collapsed to a single point).
-        * Element Jacobian determinant ``det(J)`` at the centroid is
-          strictly positive for every hex8 element.  This is the upstream
-          analogue of the strict per-Gauss-point check in
-          ``Hex8Element._check_detJ`` (issue #45, PR #120) and ensures
+        * Element Jacobian determinant ``det(J)`` is strictly positive at
+          the 2x2x2 Gauss points of every hex8 element, the points where
+          ``Hex8Element._check_detJ`` (issue #45, PR #120) checks it, so
           inverted / tangled elements are rejected during mesh
           construction rather than mid-solve.  When any element fails this
           check, ``validate()`` raises :class:`MeshValidationError`
@@ -870,8 +842,8 @@ class MeshData:
         Raises
         ------
         MeshValidationError
-            If one or more hex8 elements have non-positive Jacobian
-            determinant at the centroid (inverted or degenerate).
+            If one or more hex8 elements have a non-positive Jacobian
+            determinant at a Gauss point (inverted or degenerate).
         """
         warnings: list[str] = []
 
@@ -941,15 +913,15 @@ class MeshData:
                     f"(all nodes at same point)"
                 )
 
-        # 5. Jacobian-sign check at the element centroid (every element).
-        #    Cheap (one (3,3) determinant per element) and catches gross
-        #    inversion / tangling that the bounding-box-based checks above
-        #    cannot see.  Failure here raises rather than warns: an
+        # 5. Jacobian-sign check at the Gauss points (every element). It
+        #    catches inversion / tangling that the bounding-box-based
+        #    checks above cannot see. The centroid alone passed elements
+        #    that the solver then refused (issue #598).  Failure here raises rather than warns: an
         #    inverted hex8 element produces non-physical stiffness in the
         #    solver and there is no useful work to do downstream.
         if self.elements.size > 0 and connectivity_ok and np.all(np.isfinite(self.nodes)):
             elem_coords = self.nodes[self.elements]  # (n_elem, 8, 3)
-            detJ = _detJ_at_centroid_batch(elem_coords)  # (n_elem,)
+            detJ = _detJ_at_gauss_points_batch(elem_coords).min(axis=1)
             bad_mask = detJ <= _DETJ_TOL
             n_bad = int(bad_mask.sum())
             if n_bad > 0:
@@ -963,7 +935,7 @@ class MeshData:
                 err = MeshValidationError(
                     f"{n_bad} inverted hex8 elements at indices "
                     f"{shown}{tail} (worst: element {worst_idx}, "
-                    f"det(J)={detJ[worst_idx]:.3e} at centroid). "
+                    f"det(J)={detJ[worst_idx]:.3e} at a Gauss point). "
                     "Check node ordering / wrinkle amplitude vs element size."
                 )
                 err.inverted_element_indices = bad_indices
@@ -1124,7 +1096,7 @@ class WrinkleMesh:
         )
 
         # Run basic quality checks.  When the wrinkle field would shear
-        # hex8 elements into themselves (det(J) <= 0 at the centroid),
+        # hex8 elements into themselves (det(J) <= 0 at a Gauss point),
         # ``validate()`` raises ``MeshValidationError``.  The raw message
         # tells the user *what* went wrong but not *which knob to turn* —
         # so for the wrinkle-driven path we re-raise with the actual
@@ -1180,6 +1152,69 @@ class WrinkleMesh:
             )
         return nodes, node_ply_ids
 
+    def shear_diagnostics(self) -> MeshShearDiagnostics:
+        """How close this wrinkle comes to inverting an element of this mesh.
+
+        Read off the deformed grid itself. The nodes only move in z, so an
+        element's Jacobian at a Gauss point has the sign of its height
+        there, interpolated between its four edges. The height the wrinkle
+        takes away is proportional to the amplitude, which gives the
+        largest safe amplitude without another mesh.
+
+        It used to be judged by ``nz_per_ply * A / ply_thickness``, which
+        ignores the ply count (issue #598). More elements per ply share the
+        change of amplitude between two plies, so away from a laminate
+        surface they do not matter.
+        """
+        squeeze = self._squeeze()
+        wrinkles = getattr(self.wrinkle_config, "wrinkles", ()) or ()
+        amplitude, wavelength = 0.0, 0.0
+        for w in wrinkles:
+            inner = getattr(w.profile, "profile", w.profile)
+            a = float(getattr(inner, "amplitude", 0.0))
+            lam = float(getattr(inner, "wavelength", 0.0))
+            if lam > 0.0 and a * wavelength >= amplitude * lam:
+                amplitude, wavelength = a, lam
+        nz_safe: int | None = self.nz_per_ply
+        if squeeze > MESH_SQUEEZE_SAFE:
+            nz_safe = next(
+                (n for n in range(self.nz_per_ply - 1, 0, -1)
+                 if self._squeeze(n) <= MESH_SQUEEZE_SAFE), None)
+        return MeshShearDiagnostics(
+            squeeze=squeeze,
+            amplitude=amplitude,
+            wavelength=wavelength,
+            n_wrinkles=len(wrinkles),
+            ply_thickness=float(self.laminate.plies[0].thickness),
+            nx=self.nx,
+            nz_per_ply=self.nz_per_ply,
+            Lx=float(self.Lx),
+            nz_per_ply_safe=nz_safe,
+            amplitude_factor=(
+                MESH_SQUEEZE_SAFE / squeeze if squeeze > 0.0 else math.inf
+            ),
+        )
+
+    def _squeeze(self, nz_per_ply: int | None = None) -> float:
+        """Largest share of an element's height the wrinkle takes away at a
+        Gauss point, for this mesh or one with another *nz_per_ply*."""
+        mesh = self if nz_per_ply is None else WrinkleMesh(
+            self.laminate, self.wrinkle_config, Lx=self.Lx, Ly=self.Ly,
+            nx=self.nx, ny=self.ny, nz_per_ply=nz_per_ply,
+        )
+        shape = (mesh.nz + 1, mesh.ny + 1, mesh.nx + 1)
+        flat = np.diff(mesh._create_regular_grid()[:, 2].reshape(shape), axis=0)
+        height = np.diff(mesh.deformed_nodes()[0][:, 2].reshape(shape), axis=0)
+        lost = 1.0 - height / flat
+        near, far = 0.5 * (1.0 + _GP), 0.5 * (1.0 - _GP)
+        for axis in (1, 2):
+            low = np.take(lost, range(lost.shape[axis] - 1), axis=axis)
+            high = np.take(lost, range(1, lost.shape[axis]), axis=axis)
+            lost = np.concatenate(
+                [near * low + far * high, far * low + near * high])
+        worst = float(lost.max())
+        return worst if worst > 1e-9 else 0.0  # rounding, on a flat grid
+
     def _wrinkle_resolution_warning(self) -> str | None:
         """Warn when the in-plane mesh under-samples the wrinkle wave.
 
@@ -1210,37 +1245,12 @@ class WrinkleMesh:
     ) -> MeshValidationError:
         """Attach wrinkle parameters and tuning suggestions to an inversion error.
 
-        Delegates to :func:`mesh_shear_diagnostics` so the post-failure
-        message and any proactive pre-run UI warnings stay in sync.
+        Uses :meth:`shear_diagnostics`, so the post-failure message and any
+        proactive pre-run UI warnings stay in sync.
         """
-        if self.wrinkle_config is None or not getattr(
-            self.wrinkle_config, "wrinkles", ()
-        ):
+        diag = self.shear_diagnostics()
+        if diag.squeeze <= 0.0:
             return err  # Flat mesh — nothing wrinkle-specific to add.
-
-        # Use the most shear-severe wrinkle (largest A/lambda slope) so
-        # multi-wrinkle configurations get diagnostics for the wrinkle
-        # that actually drives the inversion.
-        amplitude = wavelength = 0.0
-        worst = -1.0
-        for w in self.wrinkle_config.wrinkles:
-            inner = getattr(w.profile, "profile", w.profile)
-            a = float(getattr(inner, "amplitude", 0.0))
-            lam = float(getattr(inner, "wavelength", 0.0))
-            if a > 0.0 and lam > 0.0 and a / lam > worst:
-                worst = a / lam
-                amplitude, wavelength = a, lam
-        if amplitude <= 0.0 or wavelength <= 0.0:
-            return err
-
-        diag = mesh_shear_diagnostics(
-            amplitude=amplitude,
-            wavelength=wavelength,
-            ply_thickness=float(self.laminate.plies[0].thickness),
-            nx=int(self.nx),
-            nz_per_ply=int(self.nz_per_ply),
-            Lx=float(self.Lx),
-        )
 
         new_msg = f"{err}\n{diag.message()}"
         new_err = MeshValidationError(new_msg)

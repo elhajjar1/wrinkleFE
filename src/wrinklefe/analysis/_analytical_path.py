@@ -22,6 +22,8 @@ from wrinklefe.analysis._analytical import (
     _D0,
     _N_PROFILE_PTS,
     _THETA_CRIT,
+    NO_ZERO_PLY_BASIS,
+    NO_ZERO_PLY_CAVEAT,
     ONSET_ESTIMATE_CAVEAT,
     _check_closed_form_angles,
     _effective_gamma_Y,
@@ -32,6 +34,7 @@ from wrinklefe.analysis._analytical import (
     _peak_angle_gamma_Y,
     _profile_modulus_knockdown,
     _profile_proportional_kd,
+    strength_basis,
 )
 from wrinklefe.analysis._common import (
     _AnalysisPart,
@@ -992,7 +995,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         )
 
     def _compute_process_scope(self, results: AnalysisResults) -> None:
-        """Populate the manufacturing-process and gate scope flags (#445)."""
+        """Populate the process, gate (#445) and layup (#573) scope flags."""
         from wrinklefe.core.process import (
             gate_scope_caveat,
             process_scope_caveat,
@@ -1011,6 +1014,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
             unidirectional=_is_ud_dominated(cfg.angles or []),
         )
         results.gate_out_of_scope = results.gate_scope_caveat is not None
+        results.layup_out_of_scope = (
+            cfg.penetration_gate is None and results.max_angle_rad > 0.0
+            and strength_basis(cfg.angles) == NO_ZERO_PLY_BASIS
+        )
+        if results.layup_out_of_scope:
+            # WARNING, like the graded floor: the knockdown is no prediction.
+            results.layup_scope_caveat = NO_ZERO_PLY_CAVEAT
+            logger.warning("%s", NO_ZERO_PLY_CAVEAT)
         # INFO, not WARNING, for the reason _compute_eccentricity gives.
         if results.process_out_of_scope:
             logger.info(

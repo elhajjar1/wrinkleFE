@@ -92,9 +92,10 @@ def test_the_study_scores_the_same_cases_as_the_head_to_head():
     C, D and E, so the two tables can be read side by side."""
     import csv
 
-    rows = list(csv.DictReader(
-        (_REPO / "validation" / "head_to_head_cases.csv")
-        .read_text().splitlines()))
+    table = _REPO / "validation" / "head_to_head_cases.csv"
+    if not table.exists():
+        pytest.skip("a rendered table, not shipped in the sdist")
+    rows = list(csv.DictReader(table.read_text().splitlines()))
     h2h = {(r["dataset"], r["case"]): float(r["measured"]) for r in rows}
     for ds, label in (("C", "C Mukhopadhyay comp"), ("D", "D Wang conc/conv"),
                       ("E", "E Li2024 UD comp")):

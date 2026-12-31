@@ -30,7 +30,8 @@ _LABELS: dict[str, tuple[str, str]] = {
     "decay_floor": ("Decay floor (amplitude kept at the surfaces)", ""),
     "wrinkle_z_position": (
         "Wrinkle position (0 bottom, 1 top)", ""),
-    "amplitude_profile": ("Amplitude profile (finite elements only)", ""),
+    "amplitude_profile": (
+        "Amplitude profile (finite-element mesh and bending bound only)", ""),
     "amplitude_profile_decay_length": ("Amplitude profile length", "mm"),
     "amplitude_profile_axis": ("Amplitude profile axis", ""),
     "transverse_mode": ("Shape across the width", ""),

@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis, WrinkleSpec
 from wrinklefe.core.laminate import Laminate, LoadState
 from wrinklefe.core.material import MaterialLibrary
 from wrinklefe.failure.evaluator import FailureEvaluator
@@ -44,6 +44,90 @@ def test_the_mpa_strength_says_whose_it_is():
     assert qi.analytical_strength_basis == "0-degree ply"
     assert "0-degree ply strength:" in qi.summary()
     assert "Predicted strength:" not in qi.summary()
+
+
+@pytest.mark.parametrize("angles", [[45.0, -45.0, -45.0, 45.0], [90.0] * 8])
+@pytest.mark.parametrize("fields", [
+    {}, {"loading": "tension"}, {"morphology": "graded"},
+    {"wrinkles": [WrinkleSpec(amplitude=0.6, wavelength=10.0, width=8.0,
+                              ply_interface=1)]},
+])
+def test_a_layup_without_a_0_degree_ply_is_out_of_scope(angles, fields, caplog):
+    """Issue #573: "no strength loss" and a 1200 MPa strength, unexplained."""
+    from wrinklefe.io.export import build_analysis_summary, render_summary_markdown
+    from wrinklefe.io.results import results_to_dict
+
+    result = _closed_form(
+        **{"angles": angles, "amplitude": 0.6, "wavelength": 10.0, **fields})
+    assert result.analytical_knockdown == 1.0  # the number is not changed
+    assert result.layup_out_of_scope
+    assert "no 0-degree ply" in result.layup_scope_caveat
+    assert "no 0-degree ply" in caplog.text
+    assert "WARNING (layup out of scope)" in result.summary()
+    assert "0-degree ply strength:" not in result.summary()
+    assert "Predicted strength:     none" in result.summary()
+
+    document = results_to_dict(result)
+    assert document["scope"]["layup_out_of_scope"] is True
+    assert document["scope"]["layup_scope_caveat"] == result.layup_scope_caveat
+    basis = document["analytical"]["analytical_strength_basis"]
+    assert basis == "no 0-degree ply"
+
+    text = render_summary_markdown(build_analysis_summary(
+        defect={"layup": angles},
+        engineering={"analytical_knockdown": 1.0,
+                     "analytical_strength_MPa": 1200.0},
+        warnings=result.validity_warnings()))
+    assert "**Layup outside the scope of the closed-form models:**" in text
+    assert "Predicted strength: none" in text
+
+
+def test_the_layup_caveat_allows_for_the_bending_bound():
+    """It said "no strength loss" beside a knockdown of 0.25."""
+    result = _closed_form(angles=[45.0, -45.0, -45.0, 45.0], amplitude=0.6,
+                          wavelength=10.0, morphology="uniform")
+    assert result.governing_bound == "bending"
+    assert result.analytical_knockdown < 0.3
+    assert result.layup_out_of_scope
+    assert "bending of a whole-thickness wave" in result.layup_scope_caveat
+    assert "no strength loss" not in result.layup_scope_caveat
+
+
+def test_tables_do_not_apply_the_knockdown_of_an_uncovered_layup(
+    tmp_path, capsys,
+):
+    """The note under the table told the reader to apply the knockdown."""
+    from wrinklefe.cli import main
+    from wrinklefe.stochastic import probabilistic_analysis
+
+    config = AnalysisConfig(angles=[45.0, -45.0, -45.0, 45.0],
+                            analytical_only=True)
+    path = tmp_path / "case.json"
+    config.save(path)
+    main(["compare", "--config", str(path), "--analytical-only"])
+    printed = " ".join(capsys.readouterr().out.split())
+    assert "do not use the knockdown" in printed
+    assert "Apply the knockdown" not in printed
+
+    summary = probabilistic_analysis(
+        config, {"amplitude": ("uniform", 0.1, 0.2)}, n_samples=4).summary()
+    assert "none (no 0-degree ply)" in summary
+    assert "0-deg ply [MPa]" not in summary
+
+
+def test_the_layup_scope_flag_is_only_for_a_wrinkle_the_models_miss():
+    """Not for a flat laminate, a layup with 0-degree plies, or a gate."""
+    from wrinklefe.core.penetration_gate import GATE_LI2025_VACBAG
+
+    for fields in (
+        dict(angles=[90.0] * 8, amplitude=0.0),
+        dict(angles=QI8, amplitude=0.6),
+        dict(angles=[90.0] * 8, amplitude=0.6,
+             penetration_gate=GATE_LI2025_VACBAG),
+    ):
+        result = _closed_form(wavelength=10.0, **fields)
+        assert not result.layup_out_of_scope
+        assert result.layup_scope_caveat is None
 
 
 def test_an_mpa_target_needs_a_unidirectional_layup():

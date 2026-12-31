@@ -18,6 +18,7 @@ from wrinklefe.elements.cohesive8 import (
     CohesiveProperties,
     make_initial_state,
 )
+from wrinklefe.solver.assembler import GlobalAssembler
 
 # ======================================================================
 # Fixtures
@@ -145,6 +146,42 @@ def test_irreversibility_unload_reload(unit_square_interface_nodes, props):
         f"Reload slope wrong: expected (1-d)*K*delta*A = {expected_force}, "
         f"got {actual_force}; d_peak={d_peak}"
     )
+
+
+def test_the_stiffness_is_the_secant_and_is_called_that(
+    unit_square_interface_nodes, props
+):
+    """It was documented as the consistent tangent.  On the softening
+    branch the derivative of the force along the opening is negative; the
+    element returns the damaged secant, which is positive."""
+    elem = _make_elem(unit_square_interface_nodes, props)
+    delta_0 = props.sigma_max / props.K
+    opening = np.zeros(24)
+    opening[14::3] = 1.0  # the top nodes, along the interface normal
+    state = make_initial_state(elem._n_gp)
+
+    def _force(d):
+        return elem.tangent_and_force(d * opening, state)[1]
+
+    d, h = 2.0 * delta_0, 1.0e-4 * delta_0
+    K, F, state_new = elem.tangent_and_force(d * opening, state)
+    damage = state_new[0].d
+    assert 0.0 < damage < 1.0
+
+    np.testing.assert_allclose(K @ (d * opening), F, atol=1e-9)
+    assert opening @ K @ opening == pytest.approx(
+        (1.0 - damage) * props.K * elem.area
+    )
+    slope = opening @ (_force(d + h) - _force(d - h)) / (2.0 * h)
+    delta_f = 2.0 * props.GIc / props.sigma_max
+    assert slope == pytest.approx(
+        -props.sigma_max / (delta_f - delta_0) * elem.area, rel=1e-6
+    )
+
+    for documented in (
+        Cohesive8Element.tangent_and_force, GlobalAssembler.assemble_tangent,
+    ):
+        assert "secant" in (documented.__doc__ or "")
 
 
 def test_compression_penalty_no_damage(unit_square_interface_nodes, props):

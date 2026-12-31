@@ -128,6 +128,35 @@ def test_analyze_passes_solver_and_mesh_options():
     assert cfg.solver == "iterative"
 
 
+def test_analyze_help_states_the_defaults_that_are_used():
+    """#587: --czm-load-increments said 20 where the run used 100. An
+    omitted analyze flag takes the AnalysisConfig default."""
+    import argparse
+    import re
+    from dataclasses import fields
+
+    from wrinklefe.analysis import AnalysisConfig
+    from wrinklefe.cli import _build_parser
+
+    renamed = {
+        "czm_load_increments": "czm_n_load_increments",
+        "increments": "progressive_n_increments",
+    }
+    defaults = {f.name: f.default for f in fields(AnalysisConfig)}
+    commands = next(
+        action for action in _build_parser()._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    stated = {}
+    for action in commands.choices["analyze"]._actions:
+        field = renamed.get(action.dest, action.dest)
+        number = re.search(r"default: (\d[\d.e-]*)[),]", action.help or "")
+        if field in defaults and number:
+            stated[field] = float(number.group(1))
+    assert {"czm_n_load_increments", "nx", "ply_thickness"} <= set(stated)
+    assert stated == {name: defaults[name] for name in stated}
+
+
 # --------------------------------------------------------------------------- #
 # compare: --analytical-only / --no-analytical-only
 # --------------------------------------------------------------------------- #
@@ -141,6 +170,7 @@ def _make_fake_result():
     r.damage_index = 0.0
     r.analytical_knockdown = 1.0
     r.analytical_strength_MPa = 100.0
+    r.field_results = None  # no FE solve
     return r
 
 
@@ -361,6 +391,240 @@ def test_compare_output_csv_and_json(tmp_path):
     assert [e["configuration"]["morphology"] for e in arr] == [
         "stack", "convex", "concave"
     ]
+
+
+def _small_fe_case(path):
+    """A coarse four-ply case whose FE solves take under a second."""
+    from wrinklefe.analysis import AnalysisConfig
+
+    AnalysisConfig(
+        amplitude=0.1, angles=[0.0, 90.0, 90.0, 0.0], nx=12, ny=2,
+    ).save_json(path)
+    return str(path)
+
+
+@pytest.mark.parametrize("command", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.05", "--max", "0.1", "--steps", "2"],
+    ["compare", "--morphologies", "stack,convex"],
+])
+def test_a_full_fe_batch_reports_the_fe_retentions(tmp_path, capsys, command):
+    """#579: the FE of a sweep or comparison ran, and only closed-form
+    numbers reached the table and the CSV."""
+    import csv
+    import json
+
+    csv_path, json_path = tmp_path / "fe.csv", tmp_path / "fe.json"
+    cli_main([
+        *command, "--config", _small_fe_case(tmp_path / "case.json"),
+        "--no-analytical-only", "--output-csv", str(csv_path),
+        "--output-json", str(json_path), "--json-schema", "structured",
+    ])
+    out = capsys.readouterr().out
+    assert "FE strength" in out and "FE modulus" in out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    runs = json.loads(json_path.read_text())
+    assert len(rows) == len(runs) == 2
+    for row, run in zip(rows, runs, strict=True):
+        factors = run["knockdown_factors"]
+        assert 0.0 < factors["fe"] < 1.0
+        assert float(row["fe_strength_retention"]) == factors["fe"]
+        assert float(row["fe_modulus_retention"]) == (
+            factors["modulus_retention_global"]
+        )
+        assert (f"{factors['fe']:.4f}       "
+                f"{factors['modulus_retention_global']:.4f}") in out
+
+
+def test_a_full_fe_stochastic_run_reports_the_fe_retentions(tmp_path, capsys):
+    """#579: the summary pointed to FE results that were never written."""
+    import csv
+    import json
+
+    csv_path, json_path = tmp_path / "fe.csv", tmp_path / "fe.json"
+    argv = [
+        "stochastic", "--config", _small_fe_case(tmp_path / "case.json"),
+        "--distribution", "amplitude:uniform:0.05:0.1",
+        "--n-samples", "2", "--seed", "1",
+        "--output-csv", str(csv_path), "--output-json", str(json_path),
+    ]
+    cli_main([*argv, "--no-analytical-only"])
+    out = capsys.readouterr().out
+    assert "FE strength retention:" in out and "FE modulus retention:" in out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    samples = json.loads(json_path.read_text())["samples"]
+    for name in ("fe_strength_retention", "fe_modulus_retention"):
+        assert [float(row[name]) for row in rows] == samples[name]
+    assert all(0.0 < value < 1.0 for value in samples["fe_strength_retention"])
+
+    # Closed-form run: the columns are there and empty.
+    cli_main(argv)
+    assert "FE strength" not in capsys.readouterr().out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    assert {row["fe_strength_retention"] for row in rows} == {""}
+    assert "fe_strength_retention" not in (
+        json.loads(json_path.read_text())["samples"]
+    )
+
+
+def test_a_full_fe_critical_search_reports_the_fe_retentions(tmp_path, capsys):
+    """#579: the CSV of the search has them, and the note on the legacy JSON
+    layout says that it does not."""
+    import csv
+
+    csv_path = tmp_path / "fe.csv"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([
+            "critical", "--config", _small_fe_case(tmp_path / "case.json"),
+            "--target-knockdown", "0.75", "--bracket", "0.05", "0.1",
+            "--scan-points", "3", "--no-analytical-only",
+            "--output-csv", str(csv_path),
+            "--output-json", str(tmp_path / "fe.json"),
+        ])
+    assert exc.value.code == 0
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    assert all(0.0 < float(row["fe_strength_retention"]) < 1.0 for row in rows)
+    assert "the only one with the FE strength" in capsys.readouterr().err
+
+
+def test_an_undefined_fe_retention_is_not_reported_as_a_number(capsys):
+    """A degenerate strength ratio is stored as 0 and a failed modulus solve
+    as 1; neither is a result."""
+    from wrinklefe.cli import (
+        _fe_cells,
+        _fe_retentions,
+        _print_fe_sample_statistics,
+    )
+
+    result = _make_fake_result()
+    result.field_results = object()
+    result.retention_factors = {"hashin": 0.0, "puck": 0.9}
+    result.retention_degenerate = {"hashin": True}
+    result.modulus_retention_global = 1.0
+    result.modulus_retention_global_failed = True
+    assert _fe_retentions(result) == (0.9, None)
+    result.retention_degenerate = {"hashin": True, "puck": True}
+    assert _fe_retentions(result) == (None, None)
+    assert _fe_cells(result).split() == ["n/a", "n/a"]
+    # A cohesive-zone run has no first-ply strength ratio at all.
+    result.retention_factors = result.retention_degenerate = None
+    assert _fe_retentions(result) == (None, None)
+    _print_fe_sample_statistics([result, result])
+    assert capsys.readouterr().out.count("not available for any sample") == 2
+
+
+@pytest.mark.parametrize("argv", [
+    ["analyze", "--output-json"],
+    ["analyze", "--output-csv"],
+    ["analyze", "--save-results"],
+    ["analyze", "--save-config"],
+    ["compare", "--output-csv"],
+    ["sweep", "--parameter", "amplitude", "--min", "0.1", "--max", "0.2",
+     "--output-json"],
+    ["stochastic", "--distribution", "amplitude:normal:0.4:0.05",
+     "--output-csv"],
+    ["converge", "--save-plot"],
+    ["critical", "--target-knockdown", "0.85", "--save-plot"],
+])
+def test_an_unusable_output_path_stops_before_the_solve(
+    tmp_path, capsys, argv
+):
+    """#582: a directory given as a file was found out after the solve."""
+    a_file = tmp_path / "file.txt"
+    a_file.write_text("")
+    for path, why in ((tmp_path, "it is a directory"),
+                      (a_file / "out", "is not a directory")):
+        with patch("wrinklefe.analysis.WrinkleAnalysis.run") as run:
+            with pytest.raises(SystemExit) as exc:
+                cli_main([*argv, str(path)])
+        assert exc.value.code == 2
+        run.assert_not_called()
+        err = capsys.readouterr().err
+        assert f"error: cannot write {argv[-1]}" in err and why in err
+
+
+def test_analyze_writes_the_other_exports_when_one_fails(tmp_path, capsys):
+    """#582: a failed archive lost the JSON and CSV of the same run."""
+    json_path, csv_path = tmp_path / "run.json", tmp_path / "run.csv"
+    with patch("wrinklefe.io.archive.save_results",
+               side_effect=OSError("No space left on device")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                "analyze", "--analytical-only",
+                "--save-results", str(tmp_path / "run.wfr"),
+                "--output-json", str(json_path), "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert json_path.exists() and csv_path.exists()
+    assert "could not write --save-results: No space left" in (
+        capsys.readouterr().err
+    )
+
+
+@pytest.mark.parametrize("argv", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.1", "--max", "0.2", "--steps", "2"],
+    ["stochastic", "--distribution", "amplitude:normal:0.4:0.05",
+     "--n-samples", "4", "--seed", "1"],
+    ["critical", "--target-knockdown", "0.85"],
+])
+def test_a_batch_writes_the_csv_when_the_json_fails(tmp_path, capsys, argv):
+    """#582: the CSV was lost with the JSON written before it."""
+    csv_path = tmp_path / "run.csv"
+    with patch("json.dumps", side_effect=OSError("No space left on device")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                *argv, "--output-json", str(tmp_path / "run.json"),
+                "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --output-json: No space left" in (
+        capsys.readouterr().err
+    )
+
+
+@pytest.mark.parametrize("argv", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.1", "--max", "0.2", "--steps", "2"],
+    ["critical", "--target-knockdown", "0.85"],
+])
+def test_a_run_that_cannot_be_reported_does_not_lose_the_csv(
+    tmp_path, capsys, argv
+):
+    """#582: the JSON of the runs is built before the file is opened."""
+    csv_path = tmp_path / "run.csv"
+    with patch("wrinklefe.cli._per_run_json", side_effect=ValueError("bad run")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                *argv, "--output-json", str(tmp_path / "run.json"),
+                "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --output-json: bad run" in capsys.readouterr().err
+
+
+def test_a_plot_creates_its_folder_and_a_failed_one_is_a_message(
+    tmp_path, monkeypatch, capsys
+):
+    """#582: --save-plot needed an existing folder, unlike the other
+    exports, and an unknown format gave a traceback."""
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    argv = ["critical", "--target-knockdown", "0.85", "--save-plot"]
+    plot = tmp_path / "new" / "scan.png"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([*argv, str(plot)])
+    assert exc.value.code == 0
+    assert plot.exists()
+
+    csv_path = tmp_path / "scan.csv"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([*argv, str(tmp_path / "scan.nosuchformat"),
+                  "--output-csv", str(csv_path)])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --save-plot" in capsys.readouterr().err
 
 
 def test_output_json_legacy_layout_is_announced_as_deprecated(
@@ -805,6 +1069,29 @@ def test_analyze_surface_resin_pockets_maps_side():
     assert cfg.enable_surface_resin_pockets is True
     assert cfg.surface_pocket_side == "both"
     assert cfg.analytical_only is False
+
+
+@pytest.mark.parametrize(("morphology", "forces_fe"), [
+    ("tool_flat", False), ("stack", True),
+])
+def test_analyze_analytical_only_on_a_file_with_surface_pockets(
+    tmp_path, capsys, morphology, forces_fe
+):
+    """#585: tool_flat saves the pockets it switched on itself, so they do
+    not override --analytical-only; pockets asked for elsewhere still do."""
+    from wrinklefe.analysis import AnalysisConfig
+
+    path = tmp_path / "pockets.json"
+    AnalysisConfig(
+        morphology=morphology, amplitude=0.1,
+        enable_surface_resin_pockets=True,
+    ).save_json(path)
+    captured, patcher = _stub_analysis_run()
+    with patcher:
+        cli_main(["analyze", "--config", str(path), "--analytical-only"])
+    assert captured["analytical_only"] is not forces_fe
+    assert captured["config"].analytical_only is not forces_fe
+    assert ("is ignored" in capsys.readouterr().err) is forces_fe
 
 
 def test_analyze_vf_gradient_maps_and_forces_fe():
@@ -1546,6 +1833,18 @@ def test_critical_converged_run_prints_the_criterion_line(capsys):
     assert "Strength (MPa)" not in out
 
 
+def test_critical_prints_the_note_of_a_limit_at_a_step(capsys):
+    """Issue #566: a converged limit can carry a message."""
+    note = "'knockdown' is discontinuous here"
+    with patch(
+        "wrinklefe.goalseek.find_critical_value",
+        new=lambda *args, **kwargs: _fake_critical_result(message=note),
+    ), pytest.raises(SystemExit) as excinfo:
+        cli_main(["critical", "--target-knockdown", "0.85"])
+    assert excinfo.value.code == 0
+    assert f"Note: {note}" in capsys.readouterr().out
+
+
 def test_critical_strength_target_shows_the_mpa_column(capsys):
     """Unidirectional, where the MPa value is the laminate's strength."""
     with pytest.raises(SystemExit) as excinfo:
@@ -1733,6 +2032,15 @@ def test_converge_prints_the_study_summary(capsys):
     with patcher:
         cli_main(["converge"])
     assert "<stubbed convergence summary>" in capsys.readouterr().out
+
+
+def test_converge_reports_an_invalid_configuration(capsys):
+    """#582: a strain against --loading gave a traceback here and a message
+    on the other subcommands."""
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["converge", "--strain", "0.01", "--levels", "2"])
+    assert exc.value.code == 2
+    assert "error: invalid configuration:" in capsys.readouterr().err
 
 
 def test_converge_save_plot_writes_the_file(tmp_path, monkeypatch, capsys):

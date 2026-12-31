@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from wrinklefe.analysis import AnalysisConfig
+from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
 from wrinklefe.core.material import MaterialLibrary
 
 # ----------------------------------------------------------------------
@@ -158,6 +158,21 @@ def test_boundary_valid_values_accepted():
 def test_invalid_config_raises_value_error(kwargs, match):
     with pytest.raises(ValueError, match=match):
         AnalysisConfig(**kwargs)
+
+
+def test_an_empty_layup_is_named():
+    """Issue #577: the message was about interface_1."""
+    with pytest.raises(ValueError, match=r"AnalysisConfig\.angles is empty"):
+        AnalysisConfig(angles=[])
+
+
+def test_a_wrinkle_too_large_for_the_laminate_is_named():
+    """Issue #577: the run ended in a Jacobian error at a Gauss point."""
+    config = AnalysisConfig(
+        angles=[0, 90, 90, 0], morphology="graded", nx=12, ny=2)
+    with pytest.raises(ValueError, match="amplitude is too large for this "
+                       "laminate and mesh"):
+        WrinkleAnalysis(config).run()
 
 
 def test_canonical_angles_accepted():

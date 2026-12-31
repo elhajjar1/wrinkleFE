@@ -1,12 +1,12 @@
 """Hex8 geometry that needs nothing but NumPy.
 
-The natural node coordinates and the centroid Jacobian of the 8-node
+The natural node coordinates and the Jacobian determinant of the 8-node
 hexahedron live here, apart from :mod:`wrinklefe.elements.hex8`, because
 both the element and the mesh need them:
 
 - :mod:`wrinklefe.elements.hex8` builds element matrices from them, and
   imports :mod:`wrinklefe.core` for materials and transforms;
-- :mod:`wrinklefe.core.mesh` uses the centroid Jacobian to reject inverted
+- :mod:`wrinklefe.core.mesh` uses the Jacobian to reject inverted
   elements, and is imported by ``wrinklefe.core`` itself.
 
 With the helpers in ``hex8`` the two modules imported each other, and
@@ -38,7 +38,7 @@ _NODE_COORDS = np.array([
 # xi_i_j is the i-th natural coordinate of node j.  Pre-computed here as a
 # (3, 8) array so the centroid Jacobian can be evaluated with a single
 # matmul ``_DN_CENTROID @ coords`` — used by :func:`_detJ_at_centroid` and
-# by ``MeshData.validate()`` to flag inverted elements before assembly.
+# by :func:`_detJ_at_centroid_batch`.
 _DN_CENTROID = 0.125 * _NODE_COORDS.T  # (3, 8)
 
 
@@ -46,10 +46,9 @@ def _detJ_at_centroid(coords: np.ndarray) -> float:
     """Determinant of the hex8 Jacobian evaluated at the element centroid.
 
     The centroid is ``(xi, eta, zeta) = (0, 0, 0)`` in natural coordinates.
-    A non-positive value indicates an inverted or degenerate element; this
-    helper is the cheap detector used by ``MeshData.validate()`` (issue
-    #94) and shares its shape-function math with the strict element-level
-    check (``Hex8Element._check_detJ``, issue #45 / PR #120).
+    A non-positive value indicates an inverted or degenerate element. A
+    positive one does not rule it out: ``MeshData.validate()`` checks the
+    Gauss points (:func:`_detJ_at_gauss_points_batch`).
 
     Parameters
     ----------
@@ -94,4 +93,33 @@ def _detJ_at_centroid_batch(elem_coords: np.ndarray) -> np.ndarray:
         )
     # J has shape (n_elem, 3, 3); broadcast _DN_CENTROID across n_elem.
     J = np.einsum("ij,njk->nik", _DN_CENTROID, elem_coords)
+    return np.asarray(np.linalg.det(J))
+
+
+#: Coordinate of the 2-point Gauss rule, ``1 / sqrt(3)``.
+_GP = 3.0 ** -0.5
+
+
+def _shape_derivatives(point: np.ndarray) -> np.ndarray:
+    """``(3, 8)`` derivatives of the trilinear shape functions at *point*."""
+    factors = 1.0 + _NODE_COORDS * point  # (8, 3)
+    derivatives: np.ndarray = 0.125 * np.array([
+        _NODE_COORDS[:, 0] * factors[:, 1] * factors[:, 2],
+        _NODE_COORDS[:, 1] * factors[:, 0] * factors[:, 2],
+        _NODE_COORDS[:, 2] * factors[:, 0] * factors[:, 1],
+    ])
+    return derivatives
+
+
+# (8, 3, 8): the derivatives at the 2x2x2 Gauss points, which lie towards
+# the nodes and are numbered like them.
+_DN_GAUSS = np.array([_shape_derivatives(_GP * node) for node in _NODE_COORDS])
+
+
+def _detJ_at_gauss_points_batch(elem_coords: np.ndarray) -> np.ndarray:
+    """``(n_elem, 8)`` det(J) at the 2x2x2 Gauss points of hex8 elements.
+
+    *elem_coords* is as for :func:`_detJ_at_centroid_batch`.
+    """
+    J = np.einsum("gij,njk->ngik", _DN_GAUSS, elem_coords)
     return np.asarray(np.linalg.det(J))

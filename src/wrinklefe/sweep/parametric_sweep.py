@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Parametric sweep for dual-wrinkle analysis.
 
-Runs systematic sweeps over the wrinkle geometry (amplitude, wavelength,
-width and phase) with :class:`~wrinklefe.analysis.WrinkleAnalysis`.
+Runs systematic sweeps over the wrinkle geometry (amplitude, wavelength
+and phase) with :class:`~wrinklefe.analysis.WrinkleAnalysis`.
 
 The sweep reports the closed-form (analytical) metrics: the knockdown and
 strength, the maximum and effective angles and the morphology factor.
 None of them depends on a mesh, so each point runs the analytical path and
-a grid takes seconds.  For a sweep of FE results use
+a grid takes seconds.  Nor does any depend on the envelope ``width`` for
+the morphologies swept here, so it is not a sweep parameter.  For a sweep
+over the width, or of FE results (``analytical_only=False``), use
 :meth:`WrinkleAnalysis.parametric_sweep
-<wrinklefe.analysis.WrinkleAnalysis.parametric_sweep>` with
-``analytical_only=False``.
+<wrinklefe.analysis.WrinkleAnalysis.parametric_sweep>`.
 
 As a script::
 
@@ -39,8 +40,9 @@ logger = logging.getLogger(__name__)
 
 # The parameters a sweep can vary: each one reaches AnalysisConfig through
 # ``_make_config``. ``run_sweep`` rejects any other name, which it used to
-# ignore silently (every point then ran the same geometry).
-VALID_PARAMS = {'amplitude', 'wavelength', 'width', 'phase'}
+# ignore silently (every point then ran the same geometry). The width is
+# not one of them: no metric returned here depends on it (issue #575).
+VALID_PARAMS = {'amplitude', 'wavelength', 'phase'}
 
 # Default parameter values (Jin et al. typical, 2A baseline).
 # The value type is heterogeneous: geometry params are floats, ``phase`` is
@@ -127,6 +129,8 @@ def _result_to_metrics(ar):
     return {
         'knockdown_factor': float(ar.analytical_knockdown),
         'failure_stress_MPa': float(ar.analytical_strength_MPa),
+        # Whose strength that is: the laminate's or only a 0-degree ply's.
+        'strength_basis': ar.analytical_strength_basis,
         'theta_max_rad': float(ar.max_angle_rad),
         'theta_max_deg': float(np.degrees(ar.max_angle_rad)),
         'theta_eff_rad': float(ar.effective_angle_rad),
@@ -195,6 +199,13 @@ def _check_sweep_config(sweep_config) -> None:
             "sweep_config is empty: give at least one parameter to sweep, "
             f"from {sorted(VALID_PARAMS)}"
         )
+    if 'width' in sweep_config:
+        raise ValueError(
+            "cannot sweep 'width': no metric of this sweep depends on it, "
+            "so every point would be the same. Sweep it with "
+            "WrinkleAnalysis.parametric_sweep, whose results include the "
+            "modulus knockdown, which does."
+        )
     unknown = sorted(set(sweep_config) - VALID_PARAMS)
     if unknown:
         raise ValueError(
@@ -232,7 +243,7 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
     ----------
     sweep_config : dict
         Maps parameter name -> array of values to sweep, one or more of
-        ``amplitude``, ``wavelength``, ``width`` and ``phase``.
+        ``amplitude``, ``wavelength`` and ``phase``.
         Example: {'amplitude': np.linspace(0.183, 0.549, 5)}
     fine_mesh : bool
         No effect; kept so existing calls still work. The sweep returns
@@ -261,12 +272,16 @@ def run_sweep(sweep_config, fine_mesh=False, n_workers=1):
                 'elapsed_seconds': float
             }
 
+        ``failure_stress_MPa`` is the knockdown times ``Xc``, the strength
+        of a 0-degree ply. ``strength_basis`` says so: the default layup of
+        the sweep is quasi-isotropic, so it is not the laminate's strength.
+
     Raises
     ------
     ValueError
         If ``sweep_config`` is empty, names a parameter outside
-        ``amplitude``, ``wavelength``, ``width`` and ``phase``, or gives
-        a parameter an empty or non-1-D list of values.
+        ``amplitude``, ``wavelength`` and ``phase``, or gives a
+        parameter an empty or non-1-D list of values.
     """
     n_workers = _resolve_n_workers(n_workers)
     _check_sweep_config(sweep_config)
@@ -502,7 +517,6 @@ def _param_label(param):
     labels = {
         'amplitude': 'Amplitude A (mm)',
         'wavelength': 'Wavelength lambda (mm)',
-        'width': 'Width w (mm)',
         'phase': 'Phase Offset phi (rad)',
     }
     return labels.get(param, param)
@@ -521,7 +535,7 @@ Examples:
     )
     parser.add_argument('--sweep', nargs='+', required=True,
                        help='Parameter(s) to sweep: amplitude, wavelength, '
-                            'width, phase')
+                            'phase')
     parser.add_argument('--range', nargs=3, action='append', dest='ranges',
                        type=float, metavar=('MIN', 'MAX', 'NUM_POINTS'),
                        help='Range for each swept parameter: min max num_points')

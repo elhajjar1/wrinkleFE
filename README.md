@@ -235,7 +235,7 @@ the docs and the dataclass cannot drift.
 | `width` (w) | mm | `12.0` | Longitudinal envelope decay length about the centre `x₀`. Exact meaning is profile-dependent: Gaussian 1/e length scale in `exp(−(x−x₀)²/w²)`, tapered flat-top extent (`\|x−x₀\| < w/2`), or triangular half-base (`\|x−x₀\| < w`). Also used as the transverse (y-direction) extent of the wrinkle in 3-D dual-wrinkle / graded mesh deformation. | > 0 |
 | `phase` (φ) | rad | `None` | Explicit dual-wrinkle phase offset between the two wrinkle centrelines. `None` derives φ from `morphology` via `MORPHOLOGY_PHASES` (stack φ=0, convex φ=+π/2, concave φ=−π/2). A float overrides the named-morphology phase so arbitrary offsets can be swept (e.g. `0` to `π`). Ignored for single-wrinkle morphologies (`uniform`, `graded`). | finite when set |
 | `decay_floor` | dimensionless | `0.0` | Graded morphology only: minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces. `0.0` = full decay to zero amplitude at the surfaces (pure graded); `1.0` = no decay: the shape of `uniform`, but not its compression knockdown, which `graded` averages over the wrinkle. Use `uniform` for a wave through the whole thickness. | in `[0, 1]` |
-| `amplitude_profile` | name | `"constant"` | Spatially varying in-plane modulation of the wrinkle amplitude `A`, applied on top of the wrinkle's own longitudinal envelope. `"constant"` (default) preserves the legacy uniform `A`; `"gaussian"` multiplies `A` by `exp(−(s/d)²)`; `"linear"` multiplies `A` by `max(0, 1 − \|s\|/d)` (clipped). `s` is the coordinate from the wrinkle centre along `amplitude_profile_axis` and `d` is `amplitude_profile_decay_length`. | one of `constant`, `gaussian`, `linear` |
+| `amplitude_profile` | name | `"constant"` | Spatially varying in-plane modulation of the wrinkle amplitude `A`, applied on top of the wrinkle's own longitudinal envelope. `"constant"` (default) preserves the legacy uniform `A`; `"gaussian"` multiplies `A` by `exp(−(s/d)²)`; `"linear"` multiplies `A` by `max(0, 1 − \|s\|/d)` (clipped). `s` is the coordinate from the wrinkle centre along `amplitude_profile_axis` and `d` is `amplitude_profile_decay_length`. It shapes the finite-element mesh. The closed-form models use the full `A`, except for the load-path eccentricity and the compression bending bound formed from it, which are measured on the tapered wrinkle. | one of `constant`, `gaussian`, `linear` |
 | `amplitude_profile_decay_length` | mm | `None` | Decay length `d` (mm) for the Gaussian sigma or linear-decay extent. `None` falls back to the wrinkle profile's own `width`. Ignored when `amplitude_profile == "constant"`. | finite and > 0 when set |
 | `amplitude_profile_axis` | axis | `"x"` | In-plane axis along which the amplitude modulation runs. Pick `"y"` for an independent transverse tapering of `A` that does not stack with the existing longitudinal envelope on `x`. | one of `x`, `y` |
 | `transverse_mode` | name | `"uniform"` | Through-width (transverse, y-direction) wrinkle-surface envelope `f(y)`. `"uniform"` (default) builds the bare x-only wrinkle. The non-uniform modes wrap the profile in a `WrinkleSurface3D` so the crest amplitude varies across the specimen width: `"gaussian_decay"` decays it toward the edges (localized mid-width defect), `"sinusoidal_y"` ripples it across the width, and `"elliptical"` confines it to a mid-width patch. **FE-only** — a non-uniform mode requires `analytical_only=False` and is not yet combinable with multi-wrinkle (`wrinkles`) or `enable_czm` (both rejected at construction). | one of `uniform`, `gaussian_decay`, `sinusoidal_y`, `elliptical` |
@@ -630,9 +630,9 @@ vs far-separated contrast).
 
 ### When a CZM solve fails to converge
 
-CZM solves can fail for physical reasons — the tangent goes indefinite
-near peak load, the load steps are too coarse for the damage evolution,
-or the residual stagnates. When that happens the run still returns
+CZM solves can stop before the full load — the interface softens near
+peak load, the load steps are too coarse for the damage evolution, or
+the residual stagnates. When that happens the run still returns
 (partial) results with `czm_converged = False`, and the solver
 classifies *why* and hands back one actionable hint. `AnalysisResults`
 carries `czm_failure_diagnostics` (increment index + load fraction,
@@ -1039,6 +1039,17 @@ largest gauge-section element value on the first ply to fail. Read the
 factor directly from `fe_load_factor` because the index can be nonlinear
 in the load. All three fields are empty without an FE report.
 
+When the FE ran, two more columns hold its own answer, for `stochastic`
+too: `fe_strength_retention` (the wrinkled laminate's first-ply load factor
+over the flat laminate's, the smallest over the failure criteria) and
+`fe_modulus_retention` (the same ratio for the axial modulus). They are
+`knockdown_factors.fe` and `knockdown_factors.modulus_retention_global` in
+structured JSON. A `sweep`, `compare` or `stochastic` run with
+`--no-analytical-only` prints them next to the closed-form results. A value
+is empty when its ratio is undefined or its solve failed (structured JSON
+then holds 0 or 1 and flags it), and a cohesive-zone run has no strength
+retention.
+
 Numeric outputs (load factor, per-ply failure index, knockdown factors,
 stress-field summary) can be written to a schema-versioned JSON or a
 Pandas-friendly per-ply CSV for downstream comparison and plotting in
@@ -1398,7 +1409,7 @@ modes that swap that taper for a different through-thickness profile.
 | `convex`     | 2          | +π/2    | Linear decay, 1 at interface → 0 at surfaces | < 1               | Two phase-shifted wrinkles whose interface bulges outward. *Least* damaging dual-wrinkle case in compression.                                       |
 | `concave`    | 2          | −π/2    | Linear decay, 1 at interface → 0 at surfaces | > 1               | Two phase-shifted wrinkles whose interface pinches inward. *Most* damaging dual-wrinkle case in compression — design-driving.                       |
 | `uniform`    | 1          | n/a     | Full amplitude on **every** ply (no decay)   | 1.0 (no pairing)  | A single through-thickness-wide wrinkle — every ply wavy with the same A. Conservative bound and sanity-check baseline.                              |
-| `graded`     | 1          | n/a     | Linear decay from mid-ply to surfaces, with floor `decay_floor` ∈ [0, 1] | 1.0 (no pairing) | An embedded wrinkle that fades toward the surface plies. `decay_floor=0` is pure graded; `decay_floor=1` collapses to `uniform`.                    |
+| `graded`     | 1          | n/a     | Linear decay from mid-ply to surfaces, with floor `decay_floor` ∈ [0, 1] | 1.0 (no pairing) | An embedded wrinkle that fades toward the surface plies. `decay_floor=0` is pure graded; `decay_floor=1` has the shape of `uniform`, but not its compression knockdown. |
 | `tool_flat`  | 1          | n/a     | Full-amplitude core, linear ramp over `surface_transition_plies`, **flat** at the pinned surface | 1.0 (no pairing) | A wrinkle cured against rigid tooling / a caul sheet: the pinned-flat surface fills the wrinkle troughs with **significant** resin pockets (auto-enabled). Also the morphology for a one-sided surface trough over a flat tool face (issue #461). Shares `uniform`'s kink-band knockdown but not its bending bound (it is not a whole-thickness wave); amplitude is bounded (see [The `tool_flat` morphology](#the-tool_flat-morphology-significant-pockets)). |
 
 ### `stack` vs `uniform` — what's the difference?

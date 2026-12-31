@@ -18,8 +18,8 @@ repos:
   - repo: local
     hooks:
       # Mirrors lint.yml's "Ruff (full pyproject config)" step: the complete
-      # pyproject [tool.ruff.lint] ruleset (E, F, W, I, N, UP), no --select
-      # override. Fast enough for every commit.
+      # pyproject [tool.ruff.lint] ruleset (E, F, W, I, N, UP, B), no
+      # --select override. Fast enough for every commit.
       - id: ruff
         name: ruff check (full pyproject config)
         # `python -m`, not a bare `ruff`: a ruff earlier on PATH (a pipx or

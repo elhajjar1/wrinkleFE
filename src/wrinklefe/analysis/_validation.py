@@ -167,6 +167,11 @@ def _validate_laminate(cfg: AnalysisConfig) -> None:
     # the shared parser rule so a mis-typed layup (e.g. 900°) fails
     # loudly at construction instead of flowing into CLT trig and
     # being silently mis-classified by the tension-mechanism heuristic.
+    if len(cfg.angles) == 0:
+        raise ValueError(
+            "AnalysisConfig.angles is empty: give at least one ply angle, "
+            "or None for the default layup"
+        )
     for i, angle in enumerate(cfg.angles):
         validate_ply_angle(
             float(angle), context=f"AnalysisConfig.angles[{i}] = "

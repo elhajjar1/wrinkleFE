@@ -380,6 +380,18 @@ jobs:
       - name: Report artifact sizes
         run: ls -l dist
 
+      # MANIFEST.in says the package can be tested from the tarball alone
+      # (issue #611). Run the fast tests there, against the built wheel:
+      # a file the tests need and the sdist lacks fails here, where the
+      # `test` job, which runs in a checkout, cannot see it.
+      - name: Run the fast tests from the unpacked sdist
+        run: |
+          pip install "$(ls dist/*.whl)[all,dev]"
+          mkdir /tmp/sdist
+          tar -xzf dist/*.tar.gz -C /tmp/sdist --strip-components=1
+          cd /tmp/sdist
+          pytest --tb=short -q -m "not slow" -n auto
+
   benchmarks:
     # Runs the pytest-benchmark performance suite, autosaves the timings
     # as a build artifact, and compares them against the committed

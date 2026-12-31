@@ -104,6 +104,16 @@ def test_subscript_typo_suggests_underscore_syntax():
         parse_layup("452")
 
 
+@pytest.mark.parametrize("bad, part", [
+    ("[0/90]_0", r"\[0/90\]_0"), ("[0/90]_0s", r"\[0/90\]_0s"),
+    ("[0/45_0/90]", "45_0"), ("0, 90_0", "90_0"),
+])
+def test_a_repeat_count_of_zero_is_refused(bad, part):
+    """Issue #577: it gave an empty layup or dropped the ply."""
+    with pytest.raises(ValueError, match=f"at least 1, got 0 in '{part}'"):
+        parse_layup(bad)
+
+
 # --------------------------------------------------------------------------- #
 # Leading-zero token rejection (issue #308)
 # --------------------------------------------------------------------------- #

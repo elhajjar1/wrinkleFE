@@ -30,7 +30,10 @@ from wrinklefe.analysis import (  # noqa: E402
 )
 from wrinklefe.core.laminate import LoadState  # noqa: E402
 from wrinklefe.core.layup import MAX_PLIES, parse_layup  # noqa: E402
-from wrinklefe.core.material import MaterialLibrary  # noqa: E402
+from wrinklefe.core.material import (  # noqa: E402
+    MaterialLibrary,
+    OrthotropicMaterial,
+)
 from wrinklefe.io.permalink import (  # noqa: E402
     PERMALINK_VERSION,
     PermalinkError,
@@ -100,6 +103,50 @@ def test_a_case_the_app_can_take_raises_no_alarm(config):
     at = _open(config)
     assert "_config_not_loaded" not in at.session_state, (
         at.session_state["_config_not_loaded"])
+
+
+def _renamed_material(name):
+    fields = MaterialLibrary().get("IM7_8552").to_dict()
+    return OrthotropicMaterial.from_dict({**fields, "name": name, "Xc": 900.0})
+
+
+@pytest.mark.parametrize("config", [
+    AnalysisConfig(material=_renamed_material("My (tape) #1 [v2]"),
+                   analytical_only=True),
+    AnalysisConfig(nx=12, ny=6, nz_per_ply=2, analytical_only=True),
+    AnalysisConfig(amplitude_profile_decay_length=5.0,
+                   amplitude_profile_axis="y", analytical_only=True),
+    AnalysisConfig(decay_floor=0.3, analytical_only=True),
+], ids=["material name", "mesh of an analytical run",
+        "length of a constant profile", "decay floor of a stack"])
+def test_a_difference_that_changes_no_result_raises_no_alarm(config):
+    """Issue #607: "its results will differ", where they would not."""
+    at = _open(config)
+    assert not at.error, [t.value for t in at.text]
+    ours = AnalysisConfig.from_dict(
+        json.loads(at.session_state["_effective_config_json"]))
+    assert ours.to_dict() != config.to_dict()
+    assert (
+        WrinkleAnalysis(ours).run().analytical_knockdown
+        == WrinkleAnalysis(config).run().analytical_knockdown)
+
+
+@pytest.mark.parametrize("loaded, effective, named", [
+    # The same fields, where the run reads them.
+    (AnalysisConfig(nx=12), AnalysisConfig(), "nx: 12"),
+    (AnalysisConfig(nx=12, analytical_only=True), AnalysisConfig(), "nx: 12"),
+    (AnalysisConfig(amplitude_profile="linear",
+                    amplitude_profile_decay_length=5.0),
+     AnalysisConfig(amplitude_profile="linear"),
+     "amplitude_profile_decay_length: 5.0"),
+    (AnalysisConfig(morphology="graded", decay_floor=0.3),
+     AnalysisConfig(morphology="graded"), "decay_floor: 0.3"),
+    (AnalysisConfig(material=_renamed_material("tape")),
+     AnalysisConfig(), "material: some properties differ"),
+])
+def test_the_same_setting_is_named_where_it_counts(loaded, effective, named):
+    assert named in " ".join(
+        app_module._settings_not_loaded(loaded, effective))
 
 
 def test_the_interface_properties_follow_the_material():
@@ -207,6 +254,53 @@ def test_the_strength_metric_says_whose_it_is(layup, label):
     assert label in {m.label for m in at.metric}
 
 
+@pytest.mark.parametrize("layup, morphology, nz_per_ply, inverts", [
+    ("[0/45/-45/90]_3s", "stack", 4, False),
+    ("[0/90]s", "graded", 1, True),
+])
+def test_the_mesh_warning_is_about_this_laminate(
+    layup, morphology, nz_per_ply, inverts,
+):
+    """Issue #598: it was the other way round, for any number of plies."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup(layup), morphology=morphology, nx=12, ny=2,
+        nz_per_ply=nz_per_ply))
+    assert inverts is any("mesh will invert" in e.value for e in at.error)
+    run = next(b for b in at.button if "Run analysis" in b.label)
+    assert run.disabled is inverts
+
+
+def test_a_layup_without_a_0_degree_ply_shows_the_scope_warning():
+    """Issue #573: it read "costs you 0 % of strength" and 1200 MPa."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup("[90]_8"), amplitude=0.6, wavelength=10.0,
+        width=8.0, analytical_only=True))
+    next(b for b in at.button if "Run analysis" in b.label).click()
+    at.run()
+    assert not at.exception
+    assert any("Layup outside the scope" in w.value for w in at.warning)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Predicted strength"] == "none"
+    assert "0° ply strength" not in metrics
+    assert not any("costs you" in c.value for c in at.caption)
+
+
+def test_the_comparison_and_the_limit_of_such_a_layup_say_so_too():
+    """The table had a 0-degree ply strength, the limit had no warning."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup("[45/-45]_2s"), morphology="uniform",
+        amplitude=0.3, wavelength=10.0, width=8.0, analytical_only=True))
+    for label in ("Compare morphologies", "Find acceptable limit"):
+        next(b for b in at.button if b.label == label).click()
+        at.run()
+        assert not at.exception
+    assert at.session_state["goalseek_result"].status == "converged"
+    scope = [w for w in at.warning if "Layup outside the scope" in w.value]
+    assert len(scope) == 2
+    table = next(d.value for d in at.dataframe if "knockdown" in d.value)
+    assert not any("strength" in column for column in table.columns)
+
+
 def test_a_structured_export_of_any_configuration():
     """It crashed after the run for a gate, wrinkles or a load state."""
     from wrinklefe.core.penetration_gate import GATE_LI2024_MOULDED
@@ -223,6 +317,57 @@ def test_a_structured_export_of_any_configuration():
             AnalysisConfig(analytical_only=True, **fields)).run()
         document = json.loads(json.dumps(results_to_dict(result)))
         assert document["config"]["analytical_only"] is True
+
+
+def test_the_page_says_the_analytical_knockdown_has_no_profile():
+    """Issue #602: a gaussian and a constant profile gave the same number,
+    under a drawing of the tapered wrinkle."""
+    def notes(at):
+        return [w.value for w in at.warning
+                if "Amplitude profile in the analytical model" in w.value]
+
+    def click(at, label):
+        next(b for b in at.button if b.label == label).click()
+        at.run()
+        assert not at.exception, [str(e.value) for e in at.exception]
+
+    knockdown = {}
+    for shape in ("constant", "gaussian"):
+        at = _open(AnalysisConfig(
+            analytical_only=True, amplitude_profile=shape,
+            amplitude_profile_decay_length=(
+                None if shape == "constant" else 1.0)))
+        tapered = shape == "gaussian"
+        assert any("does not show the taper" in c.value
+                   for c in at.caption) is tapered
+        click(at, "Run analysis")
+        results = at.session_state["results"]
+        knockdown[shape] = results["analytical_knockdown"]
+        assert len(notes(at)) == tapered
+        assert ("FE mesh and bending bound only" in results["summary"]) is tapered
+        # So are the acceptable limit and the morphology comparison.
+        click(at, "Find acceptable limit")
+        assert len(notes(at)) == 2 * tapered
+        click(at, "Compare morphologies")
+        assert len(notes(at)) == 3 * tapered
+    assert knockdown["gaussian"] == knockdown["constant"]
+
+
+def test_the_profile_note_names_the_one_bound_that_sees_the_profile():
+    """The load path is measured on the tapered wrinkle, so where the
+    bending bound governs the analytical knockdown does move."""
+    constant, tapered = (
+        WrinkleAnalysis(AnalysisConfig(
+            morphology="uniform", width=40.0, amplitude_profile=shape,
+            amplitude_profile_decay_length=1.0, analytical_only=True)).run()
+        for shape in ("constant", "gaussian"))
+    assert constant.governing_bound == "bending"
+    assert tapered.kink_band_knockdown == constant.kink_band_knockdown
+    assert tapered.analytical_knockdown > constant.analytical_knockdown + 0.05
+    note = app_module._constant_amplitude_note("gaussian")
+    assert "exception is the bending bound" in note
+    assert "bending bound" in tapered.summary().split("Loading:")[0]
+    assert app_module._constant_amplitude_note("constant") is None
 
 
 # ----------------------------------------------------------------------

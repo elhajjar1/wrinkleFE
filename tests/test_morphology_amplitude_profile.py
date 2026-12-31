@@ -25,7 +25,7 @@ from wrinklefe.core.morphology import (
     WrinkleConfiguration,
     WrinklePlacement,
 )
-from wrinklefe.core.wrinkle import GaussianSinusoidal
+from wrinklefe.core.wrinkle import GaussianSinusoidal, WrinkleSurface3D
 
 # ----------------------------------------------------------------------
 # Helpers
@@ -270,21 +270,22 @@ class TestGeometryAngleParity:
     ):
         """Both fields share the same multiplicative scale, so their
         ratio (relative to the unmodulated baseline at the same node)
-        must be identical."""
+        must be identical. Along y only: a profile along x also has a
+        slope of its own (issue #595)."""
         d = 4.0
         cfg_mod = _single_config(
             gaussian_wrinkle,
             ply_interface=1,
             amplitude_profile="gaussian",
             amplitude_profile_decay_length=d,
-            amplitude_profile_axis="x",
+            amplitude_profile_axis="y",
         )
         cfg_base = _single_config(gaussian_wrinkle, ply_interface=1)
 
         # Pick x stations off the crest so |slope| and |displacement| are
         # both nonzero (slope is zero at the crest).
         xs = np.array([1.0, 3.0, 5.0, 7.0])
-        nodes, ply = _strip(xs, n_plies=4)
+        nodes, ply = _strip(xs, n_plies=4, y=3.0)
         dz_mod = (cfg_mod.apply_to_nodes(nodes, ply, n_plies=4) - nodes)[:, 2]
         dz_base = (cfg_base.apply_to_nodes(nodes, ply, n_plies=4) - nodes)[:, 2]
         ang_mod = cfg_mod.fiber_angles_at_nodes(nodes, ply, n_plies=4)
@@ -302,9 +303,39 @@ class TestGeometryAngleParity:
             np.tan(ang_mod[mask][nonzero_ang])
             / np.tan(ang_base[mask][nonzero_ang])
         )
-        # Both ratios must equal the Gaussian scale at the same x.
+        # Both ratios must equal the Gaussian scale at the same y.
         # Use the displacement-side ratio as ground truth and compare.
         npt.assert_allclose(ratio_dz.mean(), ratio_ang.mean(), rtol=1e-12)
+
+    @pytest.mark.parametrize("kind", ["constant", "gaussian", "linear"])
+    @pytest.mark.parametrize("d", [4.0, None])
+    @pytest.mark.parametrize("surface", [False, True])
+    def test_the_angle_is_the_slope_of_the_deformed_ply(
+        self, gaussian_wrinkle, kind, d, surface
+    ):
+        """Issue #595: the slope of an x profile itself was left out, and a
+        linear one over 4 mm read 3.3 degrees where the ply slopes by 8."""
+        cfg = _single_config(
+            WrinkleSurface3D(gaussian_wrinkle, "gaussian_decay",
+                             width_y=5.0, span_y=20.0)
+            if surface else gaussian_wrinkle,
+            phase=0.7,
+            amplitude_profile=kind,
+            amplitude_profile_decay_length=d,
+            amplitude_profile_axis="x",
+        )
+        step = 1e-3
+        xs = np.arange(-15.0, 15.0, step)
+        nodes, ply = _strip(xs, n_plies=4, y=8.0)
+        z = cfg.apply_to_nodes(nodes, ply, n_plies=4)[:, 2].reshape(4, -1)
+        angle = cfg.fiber_angles_at_nodes(nodes, ply, n_plies=4)
+        # Segments between nodes; those over a corner of the linear profile
+        # have a different slope on each side.
+        middle = 0.5 * (angle.reshape(4, -1)[:, 1:] + angle.reshape(4, -1)[:, :-1])
+        slope = np.arctan(np.diff(z, axis=1) / step)
+        off = np.abs(middle - slope).max(axis=0) > 1e-5
+        assert np.count_nonzero(off) <= (6 if kind == "linear" else 0)
+        assert np.degrees(np.abs(angle).max()) > 5.0
 
 
 # ----------------------------------------------------------------------

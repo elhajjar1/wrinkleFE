@@ -63,7 +63,6 @@ from wrinklefe.analysis import (
     check_field_in_use,
     strength_basis,
 )
-from wrinklefe.core.mesh import mesh_shear_diagnostics
 from wrinklefe.core.morphology import tool_flat_amplitude_bounds
 
 logger = logging.getLogger(__name__)
@@ -234,8 +233,9 @@ class CriticalValueResult:
     """``'converged'`` | ``'no_crossing'`` | ``'target_unreachable'`` |
     ``'non_monotonic'`` | ``'flat'``."""
     message: str
-    """One-paragraph, actionable explanation. Always populated; it is the
-    text the CLI prints for every non-``'converged'`` status."""
+    """One-paragraph, actionable explanation of every
+    non-``'converged'`` status. Empty for a ``'converged'`` one, unless
+    the objective steps over the target: then it says so (issue #566)."""
 
     critical_value: float | None
     """The **conservative** answer: for a decreasing objective, the
@@ -349,6 +349,8 @@ class CriticalValueResult:
                 f"Criterion satisfied: {self.objective_name} "
                 f"{self.achieved_objective:.6f} >= {self.target:.6f}"
             )
+            if self.message:
+                lines.append(f"Note: {self.message}")
             if self.target_is_strength and self.pristine_reference_MPa:
                 lines.append(
                     f"Equivalent knockdown target: "
@@ -709,23 +711,17 @@ def _resolve_bounds(
                     )
                 cap, source_hi = float(bound), "tool_flat_bound"
         if not analytical_only:
-            diagnostics = mesh_shear_diagnostics(
-                amplitude=(
-                    cfg.amplitude if cfg.amplitude > 0.0 else cfg.ply_thickness
-                ),
-                wavelength=cfg.wavelength,
-                ply_thickness=cfg.ply_thickness,
-                nx=cfg.nx,
-                nz_per_ply=cfg.nz_per_ply,
-                Lx=cfg.domain_length,
-            )
-            bound = diagnostics.amplitude_safe
+            # The limit is the same whatever amplitude it is measured at,
+            # but a flat laminate has none to measure.
+            wrinkled = cfg if cfg.amplitude > 0.0 else _replace_swept(
+                cfg, "amplitude", 1e-3 * cfg.ply_thickness)
+            bound = wrinkled.amplitude * WrinkleAnalysis(
+                wrinkled).mesh_shear_diagnostics().amplitude_factor
             if bound < cap:
                 if bracket is not None:
                     logger.warning(
                         "requested upper bound %.6g exceeds the "
-                        "mesh-inversion limit %.6g mm "
-                        "(2.5 * ply_thickness / nz_per_ply); clamping",
+                        "mesh-inversion limit %.6g mm; clamping",
                         cap, bound,
                     )
                 cap, source_hi = float(bound), "mesh_amplitude_safe"
@@ -748,9 +744,9 @@ def _bound_clause(
     if source == "mesh_amplitude_safe":
         return (
             f"The upper bound came from 'mesh_amplitude_safe' "
-            f"({cap:.6g} mm = 2.5 * ply_thickness / nz_per_ply); above "
-            f"it the hex mesh inverts. Reduce nz_per_ply, or run with "
-            f"the analytical path."
+            f"({cap:.6g} mm); above it the wrinkle comes close to "
+            f"inverting elements of the mesh of this laminate. Use more "
+            f"plies, or run with the analytical path."
         )
     if source == "tool_flat_bound":
         return (
@@ -888,6 +884,23 @@ def _unreachable_message(
     )
 
 
+def _step_message(
+    parameter: str,
+    objective_name: str,
+    target: float,
+    safe: GoalSeekEvaluation,
+    failing: GoalSeekEvaluation,
+) -> str:
+    """Note on a limit that sits at a step in the objective."""
+    return (
+        f"'{objective_name}' is discontinuous here, or too steep to "
+        f"resolve: it goes from {safe.objective:.6g} at "
+        f"{parameter}={safe.value:.8g} to {failing.objective:.6g} at "
+        f"{parameter}={failing.value:.8g}, past the target {target:.6g}. "
+        f"The limit is the safe side of that step."
+    )
+
+
 def _validate_target(
     target_knockdown: float | None, target_strength_MPa: float | None
 ) -> tuple[float, bool]:
@@ -994,6 +1007,15 @@ def _resolve_objective(
                 f"or express the target as a knockdown factor."
             )
         objective = "strength_MPa"
+    elif objective == "strength_MPa":
+        raise ValueError(
+            "objective='strength_MPa' is in MPa, but target_knockdown is "
+            "a fraction of the pristine strength: a target of 0.7 would "
+            "be read as 0.7 MPa. Give the target in MPa as "
+            "target_strength_MPa (--target-strength; it needs a "
+            "unidirectional layup), or drop the objective argument to "
+            "search on the knockdown factor."
+        )
     if objective in _REFUSED_OBJECTIVES:
         raise ValueError(_REFUSED_OBJECTIVES[objective])
     if objective not in _OBJECTIVES:
@@ -1117,8 +1139,9 @@ def find_critical_value(
         layup; selects the
         ``'strength_MPa'`` objective and root-finds it directly.
     objective : str or callable, optional
-        One of ``'knockdown'`` (default), ``'strength_MPa'``,
-        ``'modulus_knockdown'``, ``'onset_knockdown'`` (tension only),
+        One of ``'knockdown'`` (default), ``'strength_MPa'`` (with
+        *target_strength_MPa* only), ``'modulus_knockdown'``,
+        ``'onset_knockdown'`` (tension only),
         ``'modulus_retention_global'`` (FE only) — or a callable
         ``f(AnalysisResults) -> float``.
     bracket : tuple of float, optional
@@ -1396,19 +1419,28 @@ def find_critical_value(
         probe, row, root, target, direction, xtol, rtol, lo, cap
     )
 
-    if row.objective >= target and abs(row.objective - target) <= rtol * abs(
-        target
-    ):
-        return _build("converged", "", row, row.value, root)
+    if row.objective >= target:
+        message = ""
+        if row.objective - target > rtol * abs(target):
+            # The curve steps over the target; the values next to the
+            # limit that fail lie beyond it, because brentq keeps a
+            # passing and a failing end in the order of the scan.
+            failing = min(
+                (ev for ev in evaluations if ev.residual < 0.0),
+                key=lambda ev: abs(ev.value - row.value),
+            )
+            message = _step_message(
+                parameter, objective_name, target, row, failing
+            )
+        return _build("converged", message, row, row.value, root)
     return _build(
         "flat",
-        f"the safe-side back-off could not satisfy '{objective_name} >= "
-        f"{target:.6g}' within rtol * |root| of the root "
-        f"{root:.6g}: the closest real evaluation gave "
-        f"{row.objective:.10g} at {parameter}={row.value:.6g}. The "
-        f"objective is near-degenerate there (a near-vertical or "
-        f"near-flat curve). Widen rtol, or narrow the bracket around "
-        f"the crossing.",
+        f"no limit was found at the root {parameter}={root:.6g}: on the "
+        f"side of it that should be safe, '{objective_name}' is still "
+        f"{row.objective:.10g} at {parameter}={row.value:.6g}, below the "
+        f"target {target:.6g}. The objective crosses the target more than "
+        f"once there, or is too flat to resolve it. Narrow the bracket "
+        f"around one crossing.",
         row,
         None,
         root,
