@@ -59,7 +59,10 @@ from wrinklefe.core.layup import check_ply_count, parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
 from wrinklefe.core.morphology import (  # noqa: E402
+    CLOSED_FORM_SHAPES,
+    SINGLE_BUMP_SHAPES,
     WrinkleConfiguration,
+    closed_form_envelope,
     graded_floor_warning,
     tool_flat_amplitude_bounds,
 )
@@ -126,7 +129,15 @@ st.caption(
 
 LIB = MaterialLibrary()
 MATERIAL_NAMES = sorted(LIB.list_names())
-MORPHOLOGIES = ["stack", "convex", "concave", "uniform", "graded", "tool_flat"]
+#: Morphologies the comparison runs side by side. They take the same
+#: amplitude and wavelength; those of the shapes below mean something else
+#: (the full height of a bump and twice its length).
+COMPARABLE_MORPHOLOGIES = [
+    "stack", "convex", "concave", "uniform", "graded", "tool_flat"]
+#: What the morphology selector offers.
+MORPHOLOGIES = [*COMPARABLE_MORPHOLOGIES, *CLOSED_FORM_SHAPES]
+#: Morphologies with a decay floor.
+DECAY_FLOOR_MORPHOLOGIES = ("graded", "rod", "strip")
 
 #: Fewest morphologies a comparison needs to say anything (issue #263).
 COMPARE_MIN_MORPHOLOGIES = 2
@@ -254,6 +265,12 @@ DEFAULT_SURFACE_POCKET_SIDE = _CFG_DEFAULTS.surface_pocket_side
 # pinned flat surface. Mirrors ``AnalysisConfig`` so the UI cannot drift.
 DEFAULT_SURFACE_TRANSITION_PLIES = _CFG_DEFAULTS.surface_transition_plies
 
+# The shapes with a closed form only: the face the bump is on, and the
+# number of plies between a strip and that face (the configuration has no
+# default for it; one ply is valid for every laminate).
+DEFAULT_WRINKLED_FACE = _CFG_DEFAULTS.wrinkled_face
+DEFAULT_STRIP_PLIES_ABOVE = 1
+
 # --- Inverse goal-seek ("Find acceptable limit", issue #280) -----------------
 # The two ways a target can be expressed. Knockdown is the headline case (it
 # is what a disposition is usually written against); an absolute MPa allowable
@@ -299,6 +316,8 @@ DEFAULTS: dict[str, object] = {
     "sb_width": DEFAULT_WIDTH,
     "sb_morphology": DEFAULT_MORPHOLOGY,
     "sb_decay_floor": DEFAULT_DECAY_FLOOR,
+    "sb_wrinkled_face": DEFAULT_WRINKLED_FACE,
+    "sb_strip_plies_above": DEFAULT_STRIP_PLIES_ABOVE,
     "sb_amplitude_profile": DEFAULT_AMPLITUDE_PROFILE,
     "sb_amplitude_profile_decay_length": DEFAULT_AMPLITUDE_PROFILE_DECAY_LENGTH,
     "sb_amplitude_profile_axis": DEFAULT_AMPLITUDE_PROFILE_AXIS,
@@ -352,16 +371,18 @@ _DRAWN_WITHOUT_EXPERT = frozenset({
 })
 
 #: Expert settings that the quick estimate uses too: name, unit, and the
-#: morphology that has the setting (``None`` for all of them). The rest are
-#: settings of the FE solve, which only Expert mode runs.
-_USED_WITHOUT_EXPERT: dict[str, tuple[str, str, str | None]] = {
+#: morphologies that have the setting (``None`` for all of them). The rest
+#: are settings of the FE solve, which only Expert mode runs.
+_USED_WITHOUT_EXPERT: dict[str, tuple[str, str, tuple[str, ...] | None]] = {
     "sb_ply_thickness": ("ply thickness", " mm", None),
-    "sb_width": ("envelope width", " mm", None),
+    "sb_width": ("envelope width", " mm", tuple(COMPARABLE_MORPHOLOGIES)),
     "sb_morphology": ("morphology", "", None),
-    "sb_decay_floor": ("decay floor", "", "graded"),
-    "sb_surface_pocket_side": ("pinned surface", "", "tool_flat"),
+    "sb_decay_floor": ("decay floor", "", DECAY_FLOOR_MORPHOLOGIES),
+    "sb_wrinkled_face": ("wrinkled face", "", CLOSED_FORM_SHAPES),
+    "sb_strip_plies_above": ("plies above the strip", "", ("strip",)),
+    "sb_surface_pocket_side": ("pinned surface", "", ("tool_flat",)),
     "sb_surface_transition_plies": (
-        "surface transition plies", "", "tool_flat"),
+        "surface transition plies", "", ("tool_flat",)),
     "sb_delta_T": ("ΔT from cure", " °C", None),
     "sb_gs_bracket_lo": ("limit search from", "", None),
     "sb_gs_bracket_hi": ("limit search to", "", None),
@@ -516,7 +537,9 @@ def _expert_settings_in_use() -> list[str]:
     morphology = _hidden_value("sb_morphology")
     for key, (label, unit, needs) in _USED_WITHOUT_EXPERT.items():
         value = _hidden_value(key)
-        if value == DEFAULTS[key] or needs not in (None, morphology):
+        if value == DEFAULTS[key] or (
+            needs is not None and morphology not in needs
+        ):
             continue
         shown = f"{value:g}" if isinstance(value, (int, float)) else value
         out.append(f"{label} {shown}{unit}")
@@ -587,6 +610,10 @@ def _seed_state_from_config(
         state["sb_layup"] = _angles_to_layup_str(cfg.angles)
     state["sb_morphology"] = cfg.morphology
     state["sb_decay_floor"] = _clamp(cfg.decay_floor, 0.0, 1.0)
+    state["sb_wrinkled_face"] = cfg.wrinkled_face
+    state["sb_strip_plies_above"] = int(
+        cfg.strip_plies_above or DEFAULT_STRIP_PLIES_ABOVE
+    )
     # Amplitude profile.
     state["sb_amplitude_profile"] = cfg.amplitude_profile
     state["sb_amplitude_profile_decay_length"] = (
@@ -695,7 +722,12 @@ _INERT_UNLESS: tuple[tuple[str, tuple[Any, ...], tuple[str, ...]], ...] = (
     ("solver", ("iterative",), ("iterative_", "ilu_", "preconditioner")),
     ("analytical_only", (False,), ("nx", "ny", "nz_per_ply")),
     ("amplitude_profile", ("gaussian", "linear"), ("amplitude_profile_",)),
-    ("morphology", ("graded",), ("decay_floor",)),
+    ("morphology", DECAY_FLOOR_MORPHOLOGIES, ("decay_floor",)),
+    # The envelope of the others follows from their length, and they have
+    # no FE model.
+    ("morphology", tuple(COMPARABLE_MORPHOLOGIES), (
+        "width", "analytical_only", "nx", "ny", "nz_per_ply")),
+    ("morphology", CLOSED_FORM_SHAPES, ("wrinkled_face", "strip_plies_above")),
 )
 #: Fields that change nothing the app shows.
 _NOT_COMPARED = frozenset({"config_version", "verbose"})
@@ -933,6 +965,7 @@ def _morphology_schematic(
     wavelength: float,
     width: float,
     decay_floor: float = 0.0,
+    wrinkled_face: str = "top",
 ) -> bytes:
     """Render a cartoon schematic of a morphology as PNG bytes.
 
@@ -1025,6 +1058,13 @@ def _morphology_schematic(
             facecolor="#e8a33d", alpha=0.55, hatch="xxx",
             edgecolor="#9c6a12", linewidth=0.0,
         )
+    elif morphology in CLOSED_FORM_SHAPES:
+        _draw_closed_form_shape(
+            ax, morphology, x_canvas,
+            height=float(np.clip(6.0 * float(amplitude) / lam, 0.08, 0.28)),
+            decay_floor=decay_floor,
+            up=1.0 if wrinkled_face == "top" else -1.0,
+        )
 
     ax.set_xlim(-1.0, 1.0)
     ax.set_ylim(-0.85, 0.85)
@@ -1036,6 +1076,47 @@ def _morphology_schematic(
     fig.savefig(buf, format="png", bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return buf.getvalue()
+
+
+def _draw_closed_form_shape(
+    ax: Any, shape: str, x: np.ndarray, *, height: float, decay_floor: float,
+    up: float,
+) -> None:
+    """Seven plies over a rod, a dent, a hump or a strip, on ``[-1, 1]``.
+
+    *height* is the height of the bump on that canvas and *up* is +1 when
+    the wrinkled face is the top one, -1 when it is the bottom one.
+    """
+    blue, amber = "#1f77b4", "#e8a33d"
+    bump = height * np.exp(-((3.0 * x) ** 2))
+    # From the wrinkled face to the far one.
+    offsets = np.linspace(0.55, -0.55, 7)
+    strip_at = 4  # plies between the strip and the wrinkled face
+    for k, offset in enumerate(offsets):
+        if shape == "strip":
+            share = (
+                decay_floor + (1.0 - decay_floor) * (k + 0.5) / strip_at
+                if k < strip_at else 0.0
+            )
+        else:
+            share = decay_floor + (1.0 - decay_floor) * (1.0 - k / 6.0)
+        # A rod and a dent push the plies in, a hump and a strip out.
+        sign = -1.0 if shape in ("rod", "dent") else 1.0
+        ax.plot(x, up * (offset + sign * share * bump), color=blue, lw=1.4)
+    if shape == "rod":
+        # The resin beside the rod, up to the flat tool face.
+        ax.plot(x, np.full_like(x, up * offsets[0]), color="#555555", lw=1.0)
+        ax.fill_between(
+            x, up * (offsets[0] - bump), up * offsets[0],
+            facecolor=amber, alpha=0.55, linewidth=0.0,
+        )
+    elif shape == "strip":
+        middle = offsets[strip_at - 1] - 0.5 * (offsets[0] - offsets[1])
+        inside = np.abs(x) < 0.25
+        ax.fill_between(
+            x[inside], up * (middle - 0.04), up * (middle + 0.04),
+            facecolor=amber, linewidth=0.0,
+        )
 
 
 def _is_tool_flat_morphology(morphology: str, decay_floor: float) -> bool:
@@ -1302,6 +1383,8 @@ class SidebarInputs:
     enable_surface_pockets: bool
     surface_pocket_side: str
     surface_transition_plies: int
+    wrinkled_face: str
+    strip_plies_above: int
     loading: str
     applied_strain_pct: float
     delta_T: float
@@ -1339,9 +1422,10 @@ class SidebarInputs:
         Cohesive zones, surface resin pockets and a non-uniform transverse
         envelope exist only in the FE model, so any of them overrides the
         *Analytical only* checkbox: the alternative is a run that silently
-        drops the feature or is rejected in validation.
+        drops the feature or is rejected in validation. A shape with a
+        closed form only has no FE model at all.
         """
-        return (
+        return self.morphology in CLOSED_FORM_SHAPES or (
             bool(self.analytical_only)
             and not bool(self.enable_czm)
             and not self.surface_pockets_active
@@ -1661,7 +1745,8 @@ def _render_sidebar() -> SidebarInputs:
                 "mid-surface from the flat reference, so "
                 "z(x) = A·cos(2π x / λ) and the peak-to-trough height is 2A. "
                 "Measure from a cross-section micrograph as "
-                "A = (z_max − z_min) / 2."
+                "A = (z_max − z_min) / 2. For the *rod*, *dent* and *hump* "
+                "morphologies A is the full height of the bump."
             ),
         )
         wavelength = st.number_input(
@@ -1673,10 +1758,25 @@ def _render_sidebar() -> SidebarInputs:
                 "Wavelength λ [mm]: spatial period of the "
                 "cos(2π(x − x₀)/λ) carrier (crest-to-crest distance). "
                 "Must be > 0. Larger λ at fixed A lowers the peak fibre "
-                "angle θ_max ≈ arctan(2πA/λ)."
+                "angle θ_max ≈ arctan(2πA/λ). For the *rod*, *dent* and "
+                "*hump* morphologies λ is twice the length of the bump; for "
+                "*strip* it is its length."
             ),
         )
-        if expert_mode:
+        # The selector is drawn further down; its value is already known.
+        _shape = str(st.session_state.get("sb_morphology", DEFAULT_MORPHOLOGY))
+        if _shape in CLOSED_FORM_SHAPES:
+            # Its envelope follows from λ, so it has no box of its own.
+            width = float(_hidden_value("sb_width"))
+            st.caption(
+                f"For a *{_shape}*, A is "
+                + ("the full height of the bump and λ twice its length"
+                   if _shape in SINGLE_BUMP_SHAPES
+                   else "half the height of the bump and λ its length")
+                + ". The envelope width follows from λ: "
+                f"{closed_form_envelope(_shape, float(wavelength)):g} mm."
+            )
+        elif expert_mode:
             width = st.number_input(
                 "Envelope width w [mm]",
                 min_value=1.0, max_value=200.0,
@@ -1730,6 +1830,19 @@ def _render_sidebar() -> SidebarInputs:
                     "knockdown, but the pinned-flat surface fills the wrinkle troughs "
                     "with *significant* surface resin pockets (auto-enabled). Its side "
                     "and transition-ply controls appear directly below.\n\n"
+                    "**One bump, closed form only** — no FE model has these "
+                    "shapes, so they run on the analytical path. In "
+                    "compression the knockdown is the lower of the kink-band "
+                    "value and a bending bound:\n"
+                    "- *rod*: a wrinkle over a rod on the tool, with a resin "
+                    "pocket at that face; largest there and fading to the "
+                    "**Decay floor** at the far face.\n"
+                    "- *dent*: a dent in one face; the section is thinner "
+                    "there.\n"
+                    "- *hump*: a hump on one face; the section is thicker "
+                    "there.\n"
+                    "- *strip*: plies lifted by a strip inside the laminate. "
+                    "Tension only.\n\n"
                     "Note: *stack* and *uniform* both report M_f = 1.0 but produce "
                     "different deformed meshes — *stack* is two wrinkles with the "
                     "envelope fading at the outer surfaces; *uniform* is one wrinkle "
@@ -1739,15 +1852,16 @@ def _render_sidebar() -> SidebarInputs:
                     "*stack* / *convex* / *concave*;\n"
                     "- both surfaces wavy (a wave through the whole thickness): "
                     "*uniform*;\n"
-                    "- one surface follows the wrinkle and the other is flat on "
-                    "the tool (a one-sided surface trough): *tool_flat*.\n\n"
+                    "- one surface follows the wrinkle and the other is flat "
+                    "(a one-sided wrinkle): *dent*, *hump* or *rod* for the "
+                    "analytical knockdown, *tool_flat* for the FE solve.\n\n"
                     + ONE_SIDED_TROUGH_ADVICE
                     + " On Shi et al.'s measured troughs modelled as *graded*, "
                     "the analytical knockdown was up to 115% unsafe with no "
                     "warning."
                 ),
             )
-            if morphology != "graded":
+            if morphology not in DECAY_FLOOR_MORPHOLOGIES:
                 # Still the floor of the *graded* row of a comparison.
                 decay_floor = float(_hidden_value("sb_decay_floor"))
             else:
@@ -1755,15 +1869,19 @@ def _render_sidebar() -> SidebarInputs:
                     "Decay floor", 0.0, 1.0, DEFAULT_DECAY_FLOOR, 0.05,
                     key="sb_decay_floor",
                     help=(
-                        "Decay floor (dimensionless, [0, 1]): graded "
-                        "morphology only. Minimum fraction of the wrinkle "
+                        "Decay floor (dimensionless, [0, 1]).\n\n"
+                        "*graded*: minimum fraction of the wrinkle "
                         "amplitude retained at the laminate outer "
                         "surfaces. 0 = full decay to zero amplitude at the "
                         "surfaces (pure graded); 1 = the full amplitude in "
                         "every ply. For a wave through the whole thickness "
                         "choose **uniform** instead: *graded* averages its "
                         "compression knockdown over the wrinkle and reads too "
-                        "high."
+                        "high.\n\n"
+                        "*rod*: fraction of the height left at the far face."
+                        "\n\n"
+                        "*strip*: fraction of the height left at the wrinkled "
+                        "face."
                     ),
                 )
                 _floor_warning = graded_floor_warning(
@@ -1771,12 +1889,48 @@ def _render_sidebar() -> SidebarInputs:
                     str(st.session_state.get("sb_loading", DEFAULT_LOADING)))
                 if _floor_warning:
                     st.warning(_floor_warning)
-                st.caption(
-                    "*graded* models an embedded wrinkle under flat surfaces. "
-                    "For a one-sided surface trough over a flat tool face "
-                    "choose **tool_flat**: as *graded* it gets no bending "
-                    "warning (see the **Morphology** help)."
+                if morphology == "graded":
+                    st.caption(
+                        "*graded* models an embedded wrinkle under flat "
+                        "surfaces. For a one-sided surface trough choose "
+                        "**dent** (or **tool_flat** for the FE solve): as "
+                        "*graded* it gets no bending warning (see the "
+                        "**Morphology** help)."
+                    )
+            if morphology in CLOSED_FORM_SHAPES:
+                wrinkled_face = st.selectbox(
+                    "Wrinkled face", ["top", "bottom"],
+                    index=["top", "bottom"].index(DEFAULT_WRINKLED_FACE),
+                    key="sb_wrinkled_face",
+                    help=(
+                        "The face with the bump, or the face the plies above "
+                        "a strip are counted from. *top* is the last ply of "
+                        "the layup. It matters for an unsymmetric layup only."
+                    ),
                 )
+            else:
+                wrinkled_face = str(_hidden_value("sb_wrinkled_face"))
+            if morphology == "strip":
+                strip_plies_above = int(st.number_input(
+                    "Plies between the strip and that face",
+                    min_value=1, max_value=500,
+                    value=DEFAULT_STRIP_PLIES_ABOVE, step=1,
+                    key="sb_strip_plies_above",
+                    help=(
+                        "Must be fewer than the plies of the laminate. For "
+                        "strips at several depths run each and take the "
+                        "lowest knockdown."
+                    ),
+                ))
+                if st.session_state.get(
+                    "sb_loading", DEFAULT_LOADING
+                ) != "tension":
+                    st.warning(
+                        "A *strip* has a tension knockdown only: set "
+                        "**Loading mode** to *tension* below."
+                    )
+            else:
+                strip_plies_above = int(_hidden_value("sb_strip_plies_above"))
 
             # Thread the live Amplitude/Wavelength/Envelope-width/Decay-floor
             # values through so the cartoon tracks the sliders. The function
@@ -1789,14 +1943,26 @@ def _render_sidebar() -> SidebarInputs:
                     wavelength=wavelength,
                     width=width,
                     decay_floor=decay_floor,
+                    wrinkled_face=wrinkled_face,
                 ),
                 caption=(
                     f"{morphology.capitalize()} morphology · "
-                    f"A = {amplitude:g} mm, λ = {wavelength:g} mm, "
-                    f"w = {width:g} mm"
+                    f"A = {amplitude:g} mm, λ = {wavelength:g} mm"
+                    + (
+                        "" if morphology in CLOSED_FORM_SHAPES
+                        else f", w = {width:g} mm"
+                    )
                 ),
                 width="stretch",
             )
+            if morphology in CLOSED_FORM_SHAPES:
+                st.caption(
+                    f"*{morphology}* has a closed-form knockdown only. No FE "
+                    "solve is run for it, whatever is set below (amplitude "
+                    "profile, through-width variation, mesh, cohesive "
+                    "zones). For an FE run of a one-sided wrinkle choose "
+                    "*tool_flat*, which is a different geometry."
+                )
 
             # --- Surface resin pockets: part of the morphology definition ---
             # (issue #371). For ``tool_flat`` the pockets ARE the morphology's
@@ -1885,6 +2051,18 @@ def _render_sidebar() -> SidebarInputs:
                         f"transition plies** to ≥ {_need_plies} or reduce the "
                         f"amplitude below {_a_safe:.3g} mm before running."
                     )
+            elif morphology in CLOSED_FORM_SHAPES:
+                # No FE model, so no pockets; the settings of the compared
+                # morphologies are kept.
+                enable_surface_pockets = bool(
+                    _hidden_value("sb_enable_surface_pockets")
+                )
+                surface_pocket_side = str(
+                    _hidden_value("sb_surface_pocket_side")
+                )
+                surface_transition_plies = int(
+                    _hidden_value("sb_surface_transition_plies")
+                )
             else:
                 with st.expander(
                     "Surface resin pockets (advanced)", expanded=False
@@ -2069,6 +2247,8 @@ def _render_sidebar() -> SidebarInputs:
             # not, because this path runs no FE solve.
             morphology = str(_hidden_value("sb_morphology"))
             decay_floor = float(_hidden_value("sb_decay_floor"))
+            wrinkled_face = str(_hidden_value("sb_wrinkled_face"))
+            strip_plies_above = int(_hidden_value("sb_strip_plies_above"))
             amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
             amplitude_profile_decay_length = None
             amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
@@ -2149,9 +2329,10 @@ def _render_sidebar() -> SidebarInputs:
                         "much faster but no FE outputs."
                     ),
                 )
+                _no_fe = analytical_only or morphology in CLOSED_FORM_SHAPES
                 nx = st.number_input(
                     "Mesh divisions in x", 4, 64, DEFAULT_NX, 2,
-                    disabled=analytical_only,
+                    disabled=_no_fe,
                     key="sb_nx",
                     help=(
                         "Hex elements along the wrinkle (x) direction across the "
@@ -2161,7 +2342,7 @@ def _render_sidebar() -> SidebarInputs:
                 )
                 ny = st.number_input(
                     "Mesh divisions in y", 4, 32, DEFAULT_NY, 2,
-                    disabled=analytical_only,
+                    disabled=_no_fe,
                     key="sb_ny",
                     help=(
                         "Hex elements across the laminate width (y). Wrinkle is "
@@ -2170,7 +2351,7 @@ def _render_sidebar() -> SidebarInputs:
                 )
                 nz_per_ply = st.number_input(
                     "Mesh divisions per ply (z)", 1, 4, DEFAULT_NZ_PER_PLY,
-                    disabled=analytical_only,
+                    disabled=_no_fe,
                     key="sb_nz_per_ply",
                     help=(
                         "Hex elements through the thickness of every individual "
@@ -2178,7 +2359,7 @@ def _render_sidebar() -> SidebarInputs:
                     ),
                 )
                 run_disabled = False
-                if not analytical_only:
+                if not _no_fe:
                     try:
                         _angles_mesh = parse_layup(layup_str)
                     except ValueError:
@@ -2207,7 +2388,12 @@ def _render_sidebar() -> SidebarInputs:
                             nx=int(nx), ny=int(ny),
                             nz_per_ply=int(nz_per_ply),
                         )
-                if analytical_only:
+                if morphology in CLOSED_FORM_SHAPES:
+                    st.caption(
+                        f"Mesh inputs are inactive — *{morphology}* has no FE "
+                        "model."
+                    )
+                elif analytical_only:
                     st.caption(
                         "Mesh inputs are inactive — the closed-form analytical "
                         "knockdown skips the FE solve."
@@ -2567,7 +2753,7 @@ def _render_sidebar() -> SidebarInputs:
             # Cost note, before the click. The search runs analytical unless
             # the config enables an FE-only feature — the same flags the run
             # handler resolves ``analytical_only`` from.
-            _gs_forces_fe = bool(
+            _gs_forces_fe = morphology not in CLOSED_FORM_SHAPES and bool(
                 enable_czm
                 or _surface_pockets_active
                 or _transverse_threaded
@@ -2619,14 +2805,16 @@ def _render_sidebar() -> SidebarInputs:
         with st.expander("Comparison settings", expanded=False):
             compare_morphologies_selected = st.multiselect(
                 "Morphologies to compare",
-                MORPHOLOGIES,
+                COMPARABLE_MORPHOLOGIES,
                 default=list(COMPARE_DEFAULT_MORPHOLOGIES),
                 key="sb_compare_morphologies",
                 help=(
                     "At least two. The sidebar **Morphology** is ignored for "
                     "the comparison — it stays the one a single *Run analysis* "
                     "uses. The settings that only *graded* and *tool_flat* "
-                    "have are named below."
+                    "have are named below. *rod*, *dent*, *hump* and *strip* "
+                    "are not offered: their amplitude and wavelength measure "
+                    "something else."
                 ),
             )
             # Filled at the end, from the jobs the comparison would run.
@@ -2658,9 +2846,10 @@ def _render_sidebar() -> SidebarInputs:
                 "that gives the laminate its directional stiffness.\n\n"
                 "**Morphology** — how the wrinkle is shaped through the "
                 "thickness: aligned (stack), bulging (convex), pinched "
-                "(concave), uniform, fading to flat surfaces (graded), or "
-                "flat on the tool side only (tool_flat, a one-sided surface "
-                "trough).\n\n"
+                "(concave), uniform, fading to flat surfaces (graded), "
+                "flat on the tool side only (tool_flat), or one bump: over a "
+                "rod, a dent, a hump, or over a strip inside the "
+                "laminate.\n\n"
                 "**FE solve** — a 3-D finite-element calculation of the actual "
                 "stresses inside the wrinkled region. Slower than the analytical "
                 "estimate but gives stress fields and per-ply failure.\n\n"
@@ -2690,6 +2879,8 @@ def _render_sidebar() -> SidebarInputs:
         enable_surface_pockets=enable_surface_pockets,
         surface_pocket_side=surface_pocket_side,
         surface_transition_plies=surface_transition_plies,
+        wrinkled_face=wrinkled_face,
+        strip_plies_above=strip_plies_above,
         loading=loading,
         applied_strain_pct=applied_strain_pct,
         delta_T=delta_T,
@@ -2803,6 +2994,13 @@ def _config_from_payload(cfg_payload: tuple) -> AnalysisConfig:
                 cfg_dict["transverse_width"]
             )
 
+    # The shapes with a closed form only; the keys are there for them alone.
+    shape_kwargs = {
+        name: cfg_dict[name]
+        for name in ("wrinkled_face", "strip_plies_above")
+        if name in cfg_dict
+    }
+
     return AnalysisConfig(
         amplitude=cfg_dict["amplitude"],
         wavelength=cfg_dict["wavelength"],
@@ -2830,6 +3028,7 @@ def _config_from_payload(cfg_payload: tuple) -> AnalysisConfig:
         **czm_kwargs,
         **surface_pocket_kwargs,
         **transverse_kwargs,
+        **shape_kwargs,
     )
 
 
@@ -3415,16 +3614,22 @@ def _assemble_cfg_payload(
         and not _tool_flat_sel
         and _is_tool_flat_morphology(_morph, inputs.decay_floor)
     )
+    # These have no FE model, so none of its features travels with them.
+    _closed_form = _morph in CLOSED_FORM_SHAPES
 
     cfg_items: dict = {
         "amplitude": inputs.amplitude,
         "wavelength": inputs.wavelength,
-        "width": inputs.width,
+        # The envelope a closed-form shape has, which its reports then name.
+        "width": (
+            closed_form_envelope(_morph, inputs.wavelength)
+            if _closed_form else inputs.width
+        ),
         "morphology": _morph,
-        # The sidebar's floor is that of a graded wrinkle; no other
-        # morphology has one.
+        # The other morphologies have no floor.
         "decay_floor": (
-            inputs.decay_floor if _morph == "graded" else DEFAULT_DECAY_FLOOR
+            inputs.decay_floor if _morph in DECAY_FLOOR_MORPHOLOGIES
+            else DEFAULT_DECAY_FLOOR
         ),
         "amplitude_profile": inputs.amplitude_profile,
         "amplitude_profile_decay_length": inputs.amplitude_profile_decay_length,
@@ -3450,7 +3655,7 @@ def _assemble_cfg_payload(
         cfg_items["nz_per_ply"] = int(inputs.nz_per_ply)
     # CZM keys — only added when CZM is enabled so the cache key
     # for non-CZM runs is bit-identical to the pre-CZM behaviour.
-    if inputs.enable_czm:
+    if inputs.enable_czm and not _closed_form:
         cfg_items["enable_czm"] = True
         cfg_items["czm_interfaces"] = inputs.czm_interfaces_choice
         cfg_items["czm_GIc"] = float(inputs.czm_GIc)
@@ -3471,12 +3676,16 @@ def _assemble_cfg_payload(
     elif _legacy_pockets:
         cfg_items["enable_surface_resin_pockets"] = True
         cfg_items["surface_pocket_side"] = inputs.surface_pocket_side
+    if _closed_form:
+        cfg_items["wrinkled_face"] = inputs.wrinkled_face
+        if _morph == "strip":
+            cfg_items["strip_plies_above"] = int(inputs.strip_plies_above)
     # Through-width transverse envelope (#300 / #375). Only threaded for a
     # compatible non-uniform mode (the gate above clears ``_transverse_threaded``
     # for the CZM combo), so a payload carrying ``transverse_mode`` is always a
     # valid FE-path config. ``span`` / ``width`` travel only when pinned (a 0
     # sentinel resolved to ``None``), keeping the default cache key untouched.
-    if inputs.transverse_threaded:
+    if inputs.transverse_threaded and not _closed_form:
         cfg_items["transverse_mode"] = inputs.transverse_mode
         if inputs.transverse_span is not None:
             cfg_items["transverse_span"] = float(inputs.transverse_span)
@@ -4911,6 +5120,13 @@ def _render_preview(
         else:
             if len(_tt_angles) < 1:
                 st.info("Enter a layup to render the cross-section.")
+            elif morphology in CLOSED_FORM_SHAPES:
+                st.info(
+                    f"No cross-section is drawn for *{morphology}*: the "
+                    "section is the geometry of the FE mesh, and this shape "
+                    "has a closed form only. The sketch beside the "
+                    "morphology selector shows its form."
+                )
             elif len(_tt_angles) > MAX_PREVIEW_PLIES:
                 st.info(_PREVIEW_TOO_THICK)
             else:
@@ -5046,13 +5262,19 @@ def _before_after(results: dict, cfg: dict) -> dict:
     }
 
 
-def _wrinkle_cost(strength_loss: float, stiffness_loss: float | None) -> str:
+def _wrinkle_cost(
+    strength_loss: float, stiffness_loss: float | None,
+    *, has_fe_model: bool = True,
+) -> str:
     """What the wrinkle does to strength and stiffness, in a sentence or two.
 
     The losses are percentages of the flat laminate's values. The stiffness
     of the FE solve can come out a little above the flat laminate's.
+    *has_fe_model* is False for a shape with a closed form only.
     """
     cost = f"This wrinkle costs you **{abs(strength_loss):.0f} %** of strength"
+    if stiffness_loss is None and not has_fe_model:
+        return f"{cost}. This shape has no FE model."
     if stiffness_loss is None:
         return (
             f"{cost}. Untick *Analytical only* in the sidebar's *Advanced* "
@@ -5114,7 +5336,9 @@ def _render_staleness_banner(inputs: SidebarInputs) -> None:
 
 def _render_before_after(r: dict) -> None:
     """Before / after comparison card (#98 item 6)."""
-    card = _before_after(r, dict(st.session_state.get("cfg_payload", ())))
+    cfg = dict(st.session_state.get("cfg_payload", ()))
+    card = _before_after(r, cfg)
+    has_fe_model = cfg.get("morphology") not in CLOSED_FORM_SHAPES
     strength_loss = card["strength_loss_pct"]
     stiffness_loss = card["stiffness_loss_pct"]
 
@@ -5154,9 +5378,12 @@ def _render_before_after(r: dict) -> None:
         else:
             st.markdown(
                 "Stiffness (Eₓ) · _run with FE on to compute_"
+                if has_fe_model else
+                "Stiffness (Eₓ) · _no FE model of this shape_"
             )
 
-    st.caption(_wrinkle_cost(strength_loss, stiffness_loss))
+    st.caption(_wrinkle_cost(
+        strength_loss, stiffness_loss, has_fe_model=has_fe_model))
 
 
 def _render_analytical_predictions(r: dict) -> None:
@@ -5251,9 +5478,10 @@ def _render_analytical_predictions(r: dict) -> None:
             "of its thickness. At or above "
             f"{ECCENTRICITY_REGIME_THRESHOLD:.2f} in compression the "
             "section bends as well as kinks, which the kink-band "
-            "knockdown does not represent. On a whole-thickness wave "
-            "the knockdown is the lower of the kink-band value and an "
-            "eccentric-column bending bound, at any eccentricity."
+            "knockdown does not represent. On a whole-thickness wave, a "
+            "rod, a dent and a hump the knockdown is the lower of the "
+            "kink-band value and an eccentric-column bending bound, at any "
+            "eccentricity."
         )
     if r.get("bending_knockdown") is not None:
         _governs = (
@@ -5715,6 +5943,13 @@ def _render_results(r: dict, inputs: SidebarInputs) -> None:
         if r.get("mesh_warning"):
             st.warning(f"**Mesh too coarse for this wrinkle:** {r['mesh_warning']}")
         _render_fe_results(fe)
+    elif dict(st.session_state.get("cfg_payload", ())).get(
+        "morphology"
+    ) in CLOSED_FORM_SHAPES:
+        st.info(
+            "There are no FE outputs: this shape has a closed-form "
+            "knockdown only."
+        )
     else:
         st.info(
             "FE outputs are hidden because the run used **Analytical "
@@ -6371,7 +6606,11 @@ with tab_analyze:
         profile=GaussianSinusoidal(
             amplitude=_sidebar.amplitude,
             wavelength=_sidebar.wavelength,
-            width=_sidebar.width,
+            width=(
+                closed_form_envelope(_sidebar.morphology, _sidebar.wavelength)
+                if _sidebar.morphology in CLOSED_FORM_SHAPES
+                else _sidebar.width
+            ),
         ),
         expert_mode=_sidebar.expert_mode,
         layup_str=_sidebar.layup_str,
