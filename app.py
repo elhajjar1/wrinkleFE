@@ -1780,7 +1780,7 @@ def _render_sidebar() -> SidebarInputs:
                         )
                 surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
 
-            st.markdown("**Amplitude profile**")
+            st.markdown("**Amplitude profile (FE mesh only)**")
             amplitude_profile = st.selectbox(
                 "Profile shape",
                 ["constant", "gaussian", "linear"],
@@ -1796,7 +1796,8 @@ def _render_sidebar() -> SidebarInputs:
                     "exp(−(s/d)²); 'linear' multiplies A by max(0, 1 − |s|/d) "
                     "(clipped at zero). Here s is the coordinate from the "
                     "wrinkle centre along the chosen axis and d is the "
-                    "decay length."
+                    "decay length. **FE mesh only**: the analytical knockdown "
+                    "is for a constant A, whatever the profile."
                 ),
             )
             _profile_active = amplitude_profile != "constant"
@@ -1837,6 +1838,7 @@ def _render_sidebar() -> SidebarInputs:
                 amplitude_profile_decay_length = float(
                     amplitude_profile_decay_length_ui
                 )
+                st.caption(_constant_amplitude_note(amplitude_profile))
 
             # --- Through-width (transverse / y) variation (#300 / #375) --------
             # The x-only wrinkle is uniform across the specimen width; the
@@ -3727,6 +3729,21 @@ def _critical_limit_block(
     }
 
 
+def _constant_amplitude_note(amplitude_profile: str) -> str | None:
+    """What an amplitude profile does not change, or ``None`` without one.
+
+    The closed-form model has no in-plane profile. The page draws the
+    tapered wrinkle, so a knockdown that ignores it has to say so.
+    """
+    if amplitude_profile == "constant":
+        return None
+    return (
+        f"The {amplitude_profile} amplitude profile shapes the FE mesh only. "
+        "The analytical knockdown, and with it the strength loss and the "
+        "severity, is for the same wrinkle with a constant amplitude."
+    )
+
+
 def _comparison_is_stale(inputs: SidebarInputs) -> bool:
     """Have the sidebar inputs moved since the stored comparison ran?
 
@@ -3811,6 +3828,10 @@ def _render_morphology_comparison(
     for row in rows:
         if row.get("graded_warning"):
             st.warning(f"**`{row['morphology']}`:** {row['graded_warning']}")
+    _profile_note = _constant_amplitude_note(
+        str(dict(cfg_payload or ()).get("amplitude_profile", "constant")))
+    if _profile_note:
+        st.warning(f"**Amplitude profile not included:** {_profile_note}")
 
     # Spread first: it is the answer to the question the view exists for.
     _kds = [r["knockdown"] for r in rows]
@@ -3900,6 +3921,10 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
             "**Manufacturing process outside the validated scope:** "
             f"{limit.process_scope_caveat}"
         )
+    profile_note = _constant_amplitude_note(
+        result.critical_config.amplitude_profile)
+    if profile_note:
+        st.warning(f"**Amplitude profile not included:** {profile_note}")
 
 
 def _render_goalseek_result(
@@ -4907,6 +4932,11 @@ def _render_analytical_predictions(r: dict) -> None:
             "**Manufacturing process outside the validated scope:** "
             f"{r.get('process_scope_caveat')}"
         )
+    _run_cfg = dict(st.session_state.get("cfg_payload", ()))
+    _profile_note = _constant_amplitude_note(
+        str(_run_cfg.get("amplitude_profile", "constant")))
+    if _profile_note:
+        st.warning(f"**Amplitude profile not included:** {_profile_note}")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric(
         "Max fibre misalignment", f"{r['max_angle_deg']:.2f}°",

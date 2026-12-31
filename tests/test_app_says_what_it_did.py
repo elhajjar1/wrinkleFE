@@ -225,6 +225,40 @@ def test_a_structured_export_of_any_configuration():
         assert document["config"]["analytical_only"] is True
 
 
+def test_the_page_says_the_analytical_knockdown_has_no_profile():
+    """Issue #602: a gaussian and a constant profile gave the same number,
+    under a drawing of the tapered wrinkle."""
+    def notes(at):
+        return [w.value for w in at.warning
+                if "Amplitude profile not included" in w.value]
+
+    def click(at, label):
+        next(b for b in at.button if b.label == label).click()
+        at.run()
+        assert not at.exception, [str(e.value) for e in at.exception]
+
+    knockdown = {}
+    for shape in ("constant", "gaussian"):
+        at = _open(AnalysisConfig(
+            analytical_only=True, amplitude_profile=shape,
+            amplitude_profile_decay_length=(
+                None if shape == "constant" else 1.0)))
+        tapered = shape == "gaussian"
+        assert any("shapes the FE mesh only" in c.value
+                   for c in at.caption) is tapered
+        click(at, "Run analysis")
+        results = at.session_state["results"]
+        knockdown[shape] = results["analytical_knockdown"]
+        assert len(notes(at)) == tapered
+        assert ("finite elements only" in results["summary"]) is tapered
+        # So are the acceptable limit and the morphology comparison.
+        click(at, "Find acceptable limit")
+        assert len(notes(at)) == 2 * tapered
+        click(at, "Compare morphologies")
+        assert len(notes(at)) == 3 * tapered
+    assert knockdown["gaussian"] == knockdown["constant"]
+
+
 # ----------------------------------------------------------------------
 # Usage log
 # ----------------------------------------------------------------------

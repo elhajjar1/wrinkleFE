@@ -689,7 +689,9 @@ class AnalysisResults:
             *_wrinkle_geometry_lines(cfg),
             f"    Amplitude profile: {cfg.amplitude_profile} "
             f"(d={cfg.amplitude_profile_decay_length}, "
-            f"axis={cfg.amplitude_profile_axis})",
+            f"axis={cfg.amplitude_profile_axis})"
+            + ("" if cfg.amplitude_profile == "constant"
+               else ", finite elements only"),
             f"    Loading:         {cfg.loading}",
             f"    Applied strain:  {cfg.applied_strain:.4f}",
             "",
