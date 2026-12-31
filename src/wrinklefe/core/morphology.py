@@ -34,7 +34,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Literal
 
 import numpy as np
 
@@ -971,16 +971,20 @@ class WrinkleConfiguration:
         wrinkle: WrinklePlacement,
         x: np.ndarray,
         y: np.ndarray,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Vectorised counterpart of :meth:`_amplitude_scale`.
 
         Returns a float array with the same shape as ``x`` / ``y``
         containing the in-plane amplitude-profile scale factor at every
-        node. Mirrors the scalar implementation exactly so the legacy
+        node, and its derivative along x (1/mm), zero for a profile along
+        y. Mirrors the scalar implementation exactly so the legacy
         and vectorised mesh-deformation paths stay numerically identical.
+        The linear profile has a corner at its centre, where the
+        derivative is the mean of the two sides, zero.
         """
         if self.amplitude_profile == "constant":
-            return np.ones_like(x, dtype=np.float64)
+            return np.ones_like(x, dtype=np.float64), np.zeros_like(
+                x, dtype=np.float64)
 
         profile = wrinkle.profile
         if isinstance(profile, WrinkleSurface3D):
@@ -1003,9 +1007,14 @@ class WrinkleConfiguration:
             d = base_profile.width
 
         if self.amplitude_profile == "gaussian":
-            return cast(np.ndarray, np.exp(-((s / d) ** 2)))
-        # "linear"
-        return cast(np.ndarray, np.maximum(0.0, 1.0 - np.abs(s) / d))
+            scale = np.exp(-((s / d) ** 2))
+            gradient = -2.0 * s / d**2 * scale
+        else:  # "linear"
+            scale = np.maximum(0.0, 1.0 - np.abs(s) / d)
+            gradient = np.where(np.abs(s) < d, -np.sign(s) / d, 0.0)
+        if self.amplitude_profile_axis == "y":
+            gradient = np.zeros_like(scale)
+        return scale, gradient
 
     def _through_thickness_decay(
         self,
@@ -1195,7 +1204,7 @@ class WrinkleConfiguration:
             else:
                 dz = profile.displacement(x_shifted)
 
-            dz = dz * self._amplitude_scale_vec(wrinkle, x, y)
+            dz = dz * self._amplitude_scale_vec(wrinkle, x, y)[0]
             dz = dz * self._through_thickness_decay(ply_ids, k, n_plies)
 
             deformed[:, 2] += dz
@@ -1266,13 +1275,16 @@ class WrinkleConfiguration:
             \\theta(x) = \\arctan\\frac{dz_{total}}{dx},
             \\qquad
             \\frac{dz_{total}}{dx}
-            = \\sum_w \\frac{dz_w}{dx}\\,\\Phi_w(p)\\,s_w(x, y)
+            = \\sum_w \\Phi_w(p) \\left( \\frac{dz_w}{dx}\\,s_w(x, y)
+            + z_w \\frac{\\partial s_w}{\\partial x} \\right)
 
         with :math:`\\Phi_w` the through-thickness decay and :math:`s_w`
         the in-plane amplitude modulation — the identical factors used
-        by the displacement composition in :meth:`apply_to_nodes`
-        (their slow in-plane variation is treated as locally constant,
-        as before).
+        by the displacement composition in :meth:`apply_to_nodes`. The
+        second term is the slope of the modulation itself. It is zero
+        unless ``amplitude_profile`` runs along x, and was left out before
+        issue #595: a linear taper over 4 mm gave 3.3 degrees where the
+        plies of the mesh slope by 8.
         """
         n_nodes = len(nodes)
         if n_plies is None:
@@ -1303,13 +1315,15 @@ class WrinkleConfiguration:
             # field (mirrors the apply_to_nodes composition).
             if isinstance(profile, WrinkleSurface3D):
                 slope = profile.gradient(x_shifted, y)[0]
+                height = profile.displacement(x_shifted, y)
             else:
                 slope = profile.slope(x_shifted)
+                height = profile.displacement(x_shifted)
 
-            amp_scale = self._amplitude_scale_vec(wrinkle, x, y)
-            decay = self._through_thickness_decay(ply_ids, k, n_plies) * amp_scale
+            scale, scale_slope = self._amplitude_scale_vec(wrinkle, x, y)
+            decay = self._through_thickness_decay(ply_ids, k, n_plies)
 
-            slope_total += slope * decay
+            slope_total += slope * (decay * scale) + height * decay * scale_slope
 
         return np.arctan(slope_total)
 

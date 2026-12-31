@@ -100,6 +100,13 @@ def _legacy_fiber_angles_at_nodes(
 
             slope = profile.slope(x_shifted)
             amp_scale = cfg._amplitude_scale(wrinkle, x, y)
+            # The slope of the amplitude profile itself (issue #595).
+            h = 1e-5
+            scale_slope = (
+                cfg._amplitude_scale(wrinkle, x + h, y)
+                - cfg._amplitude_scale(wrinkle, x - h, y)
+            ) / (2.0 * h)
+            height = float(profile.displacement(np.atleast_1d(x_shifted))[0])
 
             if cfg.decay_mode == "uniform":
                 decay = 1.0
@@ -113,7 +120,8 @@ def _legacy_fiber_angles_at_nodes(
             else:
                 decay = cfg._ply_decay(p, k, n_plies)
 
-            slope_total[node_idx] += slope * decay * amp_scale
+            slope_total[node_idx] += decay * (
+                slope * amp_scale + height * scale_slope)
 
     return np.arctan(slope_total)
 
@@ -212,4 +220,7 @@ def test_apply_to_nodes_amplitude_profile_parity(amplitude_profile, axis):
 
     ang_vec = cfg.fiber_angles_at_nodes(nodes, ply_ids, n_plies=n_plies)
     ang_legacy = _legacy_fiber_angles_at_nodes(cfg, nodes, ply_ids, n_plies)
-    npt.assert_allclose(ang_vec, ang_legacy, atol=1e-12, rtol=1e-12)
+    # The reference takes the slope of an x profile by finite difference.
+    exact = amplitude_profile == "constant" or axis == "y"
+    npt.assert_allclose(
+        ang_vec, ang_legacy, atol=1e-12 if exact else 1e-9, rtol=1e-12)
