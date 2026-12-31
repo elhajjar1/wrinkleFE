@@ -277,7 +277,7 @@ def test_the_page_says_the_analytical_knockdown_has_no_profile():
     under a drawing of the tapered wrinkle."""
     def notes(at):
         return [w.value for w in at.warning
-                if "Amplitude profile not included" in w.value]
+                if "Amplitude profile in the analytical model" in w.value]
 
     def click(at, label):
         next(b for b in at.button if b.label == label).click()
@@ -291,19 +291,36 @@ def test_the_page_says_the_analytical_knockdown_has_no_profile():
             amplitude_profile_decay_length=(
                 None if shape == "constant" else 1.0)))
         tapered = shape == "gaussian"
-        assert any("shapes the FE mesh only" in c.value
+        assert any("does not show the taper" in c.value
                    for c in at.caption) is tapered
         click(at, "Run analysis")
         results = at.session_state["results"]
         knockdown[shape] = results["analytical_knockdown"]
         assert len(notes(at)) == tapered
-        assert ("finite elements only" in results["summary"]) is tapered
+        assert ("FE mesh and bending bound only" in results["summary"]) is tapered
         # So are the acceptable limit and the morphology comparison.
         click(at, "Find acceptable limit")
         assert len(notes(at)) == 2 * tapered
         click(at, "Compare morphologies")
         assert len(notes(at)) == 3 * tapered
     assert knockdown["gaussian"] == knockdown["constant"]
+
+
+def test_the_profile_note_names_the_one_bound_that_sees_the_profile():
+    """The load path is measured on the tapered wrinkle, so where the
+    bending bound governs the analytical knockdown does move."""
+    constant, tapered = (
+        WrinkleAnalysis(AnalysisConfig(
+            morphology="uniform", width=40.0, amplitude_profile=shape,
+            amplitude_profile_decay_length=1.0, analytical_only=True)).run()
+        for shape in ("constant", "gaussian"))
+    assert constant.governing_bound == "bending"
+    assert tapered.kink_band_knockdown == constant.kink_band_knockdown
+    assert tapered.analytical_knockdown > constant.analytical_knockdown + 0.05
+    note = app_module._constant_amplitude_note("gaussian")
+    assert "exception is the bending bound" in note
+    assert "bending bound" in tapered.summary().split("Loading:")[0]
+    assert app_module._constant_amplitude_note("constant") is None
 
 
 # ----------------------------------------------------------------------

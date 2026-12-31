@@ -1904,7 +1904,7 @@ def _render_sidebar() -> SidebarInputs:
                     _hidden_value("sb_surface_transition_plies")
                 )
 
-            st.markdown("**Amplitude profile (FE mesh only)**")
+            st.markdown("**Amplitude profile (FE mesh)**")
             amplitude_profile = st.selectbox(
                 "Profile shape",
                 ["constant", "gaussian", "linear"],
@@ -1920,8 +1920,9 @@ def _render_sidebar() -> SidebarInputs:
                     "exp(−(s/d)²); 'linear' multiplies A by max(0, 1 − |s|/d) "
                     "(clipped at zero). Here s is the coordinate from the "
                     "wrinkle centre along the chosen axis and d is the "
-                    "decay length. **FE mesh only**: the analytical knockdown "
-                    "is for a constant A, whatever the profile."
+                    "decay length. It shapes the FE mesh. The analytical "
+                    "knockdown uses the full A; only its bending bound in "
+                    "compression sees the profile."
                 ),
             )
             _profile_active = amplitude_profile != "constant"
@@ -3528,20 +3529,22 @@ def _comparison_payloads(
 
 
 def _morphology_settings(cfg_payload: tuple) -> str:
-    """The settings that only this payload's morphology has, in words.
+    """The settings that not every compared morphology has, in words.
 
     A compared row that has one must name it: the sidebar shows it only
     while that morphology is selected.
     """
     cfg = dict(cfg_payload)
+    named = []
     if cfg["morphology"] == "graded":
-        return f"decay floor {cfg['decay_floor']:g}"
+        named.append(f"decay floor {cfg['decay_floor']:g}")
     if cfg["morphology"] == "tool_flat":
-        return (
-            f"pinned surface {cfg['surface_pocket_side']}, "
-            f"transition plies {cfg['surface_transition_plies']}"
-        )
-    return ""
+        named.append(f"pinned surface {cfg['surface_pocket_side']}")
+        named.append(f"transition plies {cfg['surface_transition_plies']}")
+    if cfg.get("enable_surface_resin_pockets"):
+        # The opt-in: only a morphology with a flat surface takes it.
+        named.append(f"surface resin pockets {cfg['surface_pocket_side']}")
+    return ", ".join(named)
 
 
 def _render_comparison_note(inputs: SidebarInputs) -> None:
@@ -3927,15 +3930,19 @@ def _critical_limit_block(
 def _constant_amplitude_note(amplitude_profile: str) -> str | None:
     """What an amplitude profile does not change, or ``None`` without one.
 
-    The closed-form model has no in-plane profile. The page draws the
-    tapered wrinkle, so a knockdown that ignores it has to say so.
+    The closed-form models take the wrinkle's angle at the full amplitude.
+    The page draws the tapered wrinkle, so a knockdown that ignores the
+    taper has to say so. The load-path eccentricity does not ignore it,
+    and the bending bound formed from it can govern in compression.
     """
     if amplitude_profile == "constant":
         return None
     return (
-        f"The {amplitude_profile} amplitude profile shapes the FE mesh only. "
-        "The analytical knockdown, and with it the strength loss and the "
-        "severity, is for the same wrinkle with a constant amplitude."
+        f"The {amplitude_profile} amplitude profile shapes the FE mesh. The "
+        "analytical model takes the fibre angle at the full amplitude, so "
+        "the analytical knockdown, and with it the strength loss and the "
+        "severity, does not show the taper. The exception is the bending "
+        "bound in compression, which is measured on the tapered wrinkle."
     )
 
 
@@ -4023,7 +4030,7 @@ def _render_morphology_comparison(
     _profile_note = _constant_amplitude_note(
         str(dict(cfg_payload or ()).get("amplitude_profile", "constant")))
     if _profile_note:
-        st.warning(f"**Amplitude profile not included:** {_profile_note}")
+        st.warning(f"**Amplitude profile in the analytical model:** {_profile_note}")
 
     # Spread first: it is the answer to the question the view exists for.
     _kds = [r["knockdown"] for r in rows]
@@ -4117,7 +4124,7 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
     profile_note = _constant_amplitude_note(
         result.critical_config.amplitude_profile)
     if profile_note:
-        st.warning(f"**Amplitude profile not included:** {profile_note}")
+        st.warning(f"**Amplitude profile in the analytical model:** {profile_note}")
 
 
 def _render_goalseek_result(
@@ -4284,12 +4291,12 @@ def _comparison_json(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
     """The morphology comparison as JSON, with the configuration it shares.
 
     ``morphology`` is left out of the configuration: it is the one input
-    that differs from row to row. So are the settings that only one
+    that differs from row to row. So are the settings that not every
     morphology has, which each row names in ``morphology_settings``.
     """
     per_row = {
-        "morphology", "decay_floor", "surface_pocket_side",
-        "surface_transition_plies",
+        "morphology", "decay_floor", "enable_surface_resin_pockets",
+        "surface_pocket_side", "surface_transition_plies",
     }
     return json.dumps(
         {
@@ -5151,7 +5158,7 @@ def _render_analytical_predictions(r: dict) -> None:
     _profile_note = _constant_amplitude_note(
         str(_run_cfg.get("amplitude_profile", "constant")))
     if _profile_note:
-        st.warning(f"**Amplitude profile not included:** {_profile_note}")
+        st.warning(f"**Amplitude profile in the analytical model:** {_profile_note}")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric(
         "Max fibre misalignment", f"{r['max_angle_deg']:.2f}°",

@@ -513,6 +513,21 @@ class TestSettingsOfOneMorphology:
         assert app_module._morphology_settings(payload) == (
             "pinned surface bottom, transition plies 4")
 
+    def test_the_pocket_option_is_named_where_it_applies(self, app_module):
+        """Only a flat surface takes the pockets, and the exported
+        configuration is said to be that of every row."""
+        inputs = dataclasses.replace(
+            app_module._sidebar, enable_surface_pockets=True,
+            surface_pocket_side="bottom")
+        payloads = dict(app_module._comparison_payloads(
+            inputs, [0.0, 90.0], ["stack", "uniform"]))
+        named = {morph: app_module._morphology_settings(payload)
+                 for morph, payload in payloads.items()}
+        assert named == {
+            "stack": "surface resin pockets bottom", "uniform": ""}
+        doc = json.loads(app_module._comparison_json([], payloads["stack"]))
+        assert not any("pocket" in key for key in doc["configuration"])
+
 
 class TestCost:
     def test_the_pocket_option_is_counted_as_fe_solves(self):
