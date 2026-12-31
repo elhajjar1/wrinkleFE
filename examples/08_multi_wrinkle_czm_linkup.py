@@ -18,7 +18,10 @@ the genuine wrinkle-interaction signal.
 Expected runtime: ~5 s (8 plies, coarse mesh, 8 load increments).
 Expected output:  printed CZM summary with converged=True, the single
                   shared interface [3], and bridge damage between the
-                  crests comparable to the crest damage itself.
+                  crests comparable to the crest damage itself (about
+                  0.09 against 0.11).  Read the pattern, not the size:
+                  the damage still grows with the number of load
+                  increments (0.30 at the crests with 16).
 """
 
 import numpy as np
@@ -45,7 +48,9 @@ config = AnalysisConfig(
     material=mat, angles=angles, ply_thickness=0.183,
     nx=32, ny=2, nz_per_ply=1,                  # coarse mesh keeps this fast
     domain_length=28.0,
-    applied_strain=0.03,                        # 3% tension opens the crests
+    # 2.5 % tension opens the crests (damage starts at about 2.2 %) and
+    # the solve reaches it. At 3 % it stops before the full load.
+    applied_strain=0.025,
     enable_czm=True,
     czm_interfaces="near_crest",                # -> the one shared interface
     czm_n_load_increments=8,
@@ -73,7 +78,9 @@ d_crests = float(
 )
 print(f"Crest damage:           {d_crests:.4f}")
 print(f"Bridge (gap) damage:    {d_bridge:.4f}")
-if d_bridge > 0.5 * d_crests:
+if not result.czm_converged:
+    print("=> no conclusion: the solve stopped before the full load.")
+elif d_bridge > 0.5 * d_crests:
     print("=> crest-to-crest link-up: damage bridges the gap between wrinkles.")
 else:
     print("=> crests damaged independently (no significant bridging).")

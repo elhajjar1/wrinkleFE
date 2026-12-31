@@ -5,12 +5,14 @@ an API change could break one without a test noticing.  Each is run here
 as a user would run it, in an empty working directory, and has to exit
 cleanly.
 
-Three of them are also read, because each said one thing and printed
+Four of them are also read, because each said one thing and printed
 another: ``15_cure_residual_stress.py`` described a signed effect on the
 matrix while printing the laminate-wide maximum, which rises under both
 load signs; ``04_czm_delamination.py`` promised interface damage and
 reported none; ``07_mesh_convergence.py`` promised a mesh that still
-needed refining and reported a converged one.
+needed refining and reported a converged one;
+``08_multi_wrinkle_czm_linkup.py`` promised a converged solve and drew
+its conclusion from one that had stopped early.
 """
 
 from __future__ import annotations
@@ -115,3 +117,27 @@ def test_the_convergence_example_recommends_a_mesh(tmp_path):
     assert "Recommended level:" in result.stdout
     assert re.search(r"^Use nx=\d+, ny=\d+, nz_per_ply=\d+", result.stdout, re.M)
     assert "recommends the coarsest" in script.read_text()
+
+
+def test_the_linkup_example_concludes_from_a_converged_solve(tmp_path):
+    """It promised ``converged=True``; the solve stopped at 87.5 % of the
+    load and the link-up line was printed all the same."""
+    script = _REPO_ROOT / "examples" / "08_multi_wrinkle_czm_linkup.py"
+    result = _run(script, tmp_path)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert re.search(r"^Converged:\s+True$", result.stdout, re.M)
+    assert "Stopped early" not in result.stdout
+    assert "=> crest-to-crest link-up" in result.stdout
+
+    # At the 3 % it used to apply the solve still stops early: no conclusion.
+    source = script.read_text()
+    assert source.count("applied_strain=0.025,") == 1
+    overloaded = tmp_path / script.name
+    overloaded.write_text(
+        source.replace("applied_strain=0.025,", "applied_strain=0.03,")
+    )
+    result = _run(overloaded, tmp_path)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert re.search(r"^Converged:\s+False$", result.stdout, re.M)
+    assert "=> no conclusion" in result.stdout
+    assert "link-up: damage bridges" not in result.stdout
