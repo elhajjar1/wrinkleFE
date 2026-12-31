@@ -1046,7 +1046,9 @@ over the flat laminate's, the smallest over the failure criteria) and
 `knockdown_factors.fe` and `knockdown_factors.modulus_retention_global` in
 structured JSON. A `sweep`, `compare` or `stochastic` run with
 `--no-analytical-only` prints them next to the closed-form results. A value
-is empty when its ratio is undefined.
+is empty when its ratio is undefined or its solve failed (structured JSON
+then holds 0 or 1 and flags it), and a cohesive-zone run has no strength
+retention.
 
 Numeric outputs (load factor, per-ply failure index, knockdown factors,
 stress-field summary) can be written to a schema-versioned JSON or a

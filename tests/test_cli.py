@@ -467,10 +467,34 @@ def test_a_full_fe_stochastic_run_reports_the_fe_retentions(tmp_path, capsys):
     )
 
 
-def test_an_undefined_fe_retention_is_not_reported_as_a_number():
+def test_a_full_fe_critical_search_reports_the_fe_retentions(tmp_path, capsys):
+    """#579: the CSV of the search has them, and the note on the legacy JSON
+    layout says that it does not."""
+    import csv
+
+    csv_path = tmp_path / "fe.csv"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([
+            "critical", "--config", _small_fe_case(tmp_path / "case.json"),
+            "--target-knockdown", "0.75", "--bracket", "0.05", "0.1",
+            "--scan-points", "3", "--no-analytical-only",
+            "--output-csv", str(csv_path),
+            "--output-json", str(tmp_path / "fe.json"),
+        ])
+    assert exc.value.code == 0
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    assert all(0.0 < float(row["fe_strength_retention"]) < 1.0 for row in rows)
+    assert "the only one with the FE strength" in capsys.readouterr().err
+
+
+def test_an_undefined_fe_retention_is_not_reported_as_a_number(capsys):
     """A degenerate strength ratio is stored as 0 and a failed modulus solve
     as 1; neither is a result."""
-    from wrinklefe.cli import _fe_cells, _fe_retentions
+    from wrinklefe.cli import (
+        _fe_cells,
+        _fe_retentions,
+        _print_fe_sample_statistics,
+    )
 
     result = _make_fake_result()
     result.field_results = object()
@@ -482,6 +506,11 @@ def test_an_undefined_fe_retention_is_not_reported_as_a_number():
     result.retention_degenerate = {"hashin": True, "puck": True}
     assert _fe_retentions(result) == (None, None)
     assert _fe_cells(result).split() == ["n/a", "n/a"]
+    # A cohesive-zone run has no first-ply strength ratio at all.
+    result.retention_factors = result.retention_degenerate = None
+    assert _fe_retentions(result) == (None, None)
+    _print_fe_sample_statistics([result, result])
+    assert capsys.readouterr().out.count("not available for any sample") == 2
 
 
 @pytest.mark.parametrize("argv", [
@@ -553,6 +582,27 @@ def test_a_batch_writes_the_csv_when_the_json_fails(tmp_path, capsys, argv):
     assert "could not write --output-json: No space left" in (
         capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize("argv", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.1", "--max", "0.2", "--steps", "2"],
+    ["critical", "--target-knockdown", "0.85"],
+])
+def test_a_run_that_cannot_be_reported_does_not_lose_the_csv(
+    tmp_path, capsys, argv
+):
+    """#582: the JSON of the runs is built before the file is opened."""
+    csv_path = tmp_path / "run.csv"
+    with patch("wrinklefe.cli._per_run_json", side_effect=ValueError("bad run")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                *argv, "--output-json", str(tmp_path / "run.json"),
+                "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --output-json: bad run" in capsys.readouterr().err
 
 
 def test_a_plot_creates_its_folder_and_a_failed_one_is_a_message(

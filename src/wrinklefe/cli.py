@@ -183,7 +183,8 @@ def _fe_retentions(result: AnalysisResults) -> tuple[float | None, float | None]
 
     The strength retention is the smallest over the failure criteria.
     ``None`` stands for a value the run does not have: no FE solve, an
-    undefined ratio (``retention_degenerate``) or a failed modulus solve.
+    undefined ratio (``retention_degenerate``), a failed modulus solve, or
+    the strength retention of a cohesive-zone run, which computes none.
     """
     if result.field_results is None:
         return None, None
@@ -2403,14 +2404,14 @@ def _print_fe_sample_statistics(results: Sequence[AnalysisResults]) -> None:
     ):
         values = [value for value in column if value is not None]
         if not values:
-            print(f"  {label:<24}undefined for every sample")
+            print(f"  {label:<24}not available for any sample")
             continue
         p5, p50, p95 = np.percentile(values, [5.0, 50.0, 95.0])
         missing = len(column) - len(values)
         print(
             f"  {label:<24}mean={np.mean(values):.4f}  P5={p5:.4f}  "
             f"P50={p50:.4f}  P95={p95:.4f}"
-            + (f"  ({missing} undefined)" if missing else "")
+            + (f"  ({missing} not available)" if missing else "")
         )
     _print_fe_note()
 
@@ -2801,17 +2802,17 @@ def _write_critical_outputs(
                 for ev in result.evaluations
             ],
         }
-        if result.results is not None:
-            payload["runs"] = [
-                _per_run_json(r, json_schema) for r in result.results
-            ]
         with _exporting("--output-json", failed):
+            if result.results is not None:
+                payload["runs"] = [
+                    _per_run_json(r, json_schema) for r in result.results
+                ]
             path = Path(output_json)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             print(f"\nResults written to: {path}")
             if result.results is not None:
-                _announce_legacy_json(json_schema)
+                _announce_legacy_json(json_schema, not result.analytical_only)
 
     if output_csv is not None and result.results is not None:
         # Delegate to the shared batch writer so the row schema matches
