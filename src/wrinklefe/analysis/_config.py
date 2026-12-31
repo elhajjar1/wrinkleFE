@@ -346,7 +346,9 @@ class AnalysisConfig:
         ``rod``, ``dent``, ``hump`` and ``strip`` only: the face with the
         bump, or the face the plies above a strip are counted from.
         Default ``"top"``, the last ply of ``angles``.  It matters for an
-        unsymmetric layup only.
+        unsymmetric layup only.  The other morphologies refuse
+        ``"bottom"``: ``surface_pocket_side`` names the flat face of
+        ``tool_flat``, and ``wrinkle_z_position`` places ``graded``.
     strip_plies_above : int or None
         ``strip`` only, and required for it: the number of plies between
         the strip and ``wrinkled_face``, from 1 to one less than the
@@ -1349,6 +1351,13 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
         # Needed by the strip morphology, and refused by the others.
         changes["strip_plies_above"] = None
     morphology = str(changes.get("morphology", base.morphology)).lower().strip()
+    if (
+        morphology not in CLOSED_FORM_SHAPES
+        and base.morphology in CLOSED_FORM_SHAPES
+        and "wrinkled_face" not in changes
+    ):
+        # Refused by the others too.
+        changes["wrinkled_face"] = "top"
     was, now = size_meaning(base.morphology), size_meaning(morphology)
     kept = [
         f"{name} = {getattr(base, name):g}"

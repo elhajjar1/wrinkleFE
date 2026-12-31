@@ -389,6 +389,17 @@ def _validate_closed_form_shape(cfg: AnalysisConfig) -> None:
             f"morphology='strip' only, got morphology={shape!r}"
         )
     if shape not in CLOSED_FORM_SHAPES:
+        if cfg.wrinkled_face != "top":
+            instead = {
+                "tool_flat": " Use surface_pocket_side, which names the flat "
+                             "face and not the wrinkled one.",
+                "graded": " Use wrinkle_z_position.",
+            }.get(shape, "")
+            raise ValueError(
+                f"AnalysisConfig.wrinkled_face={cfg.wrinkled_face!r} has no "
+                f"effect for morphology={shape!r}: it is for "
+                f"{', '.join(CLOSED_FORM_SHAPES)} only.{instead}"
+            )
         return
 
     # --- What these shapes do not combine with --------------------

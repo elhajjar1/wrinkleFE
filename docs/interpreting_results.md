@@ -242,10 +242,12 @@ its length, so the shape is as important an input as the size:
 
 For `rod`, `dent` and `hump` the `wavelength` is **twice** the length of the
 bump, and `width` is not used. `wrinkled_face` says which face the wrinkle
-is at. For `strip` give `strip_plies_above`, the plies between the strip
-and that face, and `decay_floor`, the bulge of the face over the height of
-the strip; run once per strip and take the lowest result. A `strip` in
-compression is refused: there is no rule and no test.
+is at (the other morphologies refuse `"bottom"`; the flat face of
+`tool_flat` is `surface_pocket_side`). For `strip` give
+`strip_plies_above`, the plies between the strip and that face, and
+`decay_floor`, the bulge of the face over the height of the strip; run once
+per strip and take the lowest result. A `strip` in compression is refused:
+there is no rule and no test.
 
 **Do not carry the sizes of a bump over to a wave.** The amplitude 0.6 mm
 of a rod wrinkle is its full height; for `uniform` or `stack` the same

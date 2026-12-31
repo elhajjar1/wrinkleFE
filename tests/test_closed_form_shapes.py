@@ -421,6 +421,9 @@ def test_the_modulus_of_a_bump(angles):
 
 @pytest.mark.parametrize("shape, overrides, message", [
     ("dent", {"wrinkled_face": "left"}, "wrinkled_face must be one of"),
+    ("graded", {"wrinkled_face": "bottom"}, "wrinkle_z_position"),
+    ("uniform", {"wrinkled_face": "bottom"}, "has no effect"),
+    ("tool_flat", {"wrinkled_face": "bottom"}, "surface_pocket_side"),
     ("dent", {"strip_plies_above": 3}, "for morphology='strip' only"),
     ("graded", {"strip_plies_above": 3}, "for morphology='strip' only"),
     ("strip", {"strip_plies_above": None}, r"must be an int in \[1, 15\]"),
@@ -507,8 +510,13 @@ def test_a_file_from_before_the_fields_loads():
 
 
 def test_replace_config_between_the_shapes():
-    strip = _config("strip")
-    assert replace_config(strip, morphology="rod").strip_plies_above is None
+    strip = _config("strip", wrinkled_face="bottom")
+    rod = replace_config(strip, morphology="rod")
+    assert rod.strip_plies_above is None and rod.wrinkled_face == "bottom"
+    # The other morphologies refuse the face, so it is not carried over.
+    assert replace_config(rod, morphology="graded").wrinkled_face == "top"
+    with pytest.raises(ValueError, match="has no effect"):
+        replace_config(rod, morphology="graded", wrinkled_face="bottom")
     assert replace_config(strip, amplitude=0.1).strip_plies_above == 6
     # The width of the new shape is what counts, not that of the old one.
     wave = replace_config(_config("dent"), morphology="uniform", width=3.0)

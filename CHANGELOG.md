@@ -40,6 +40,10 @@ version produced a given file.
     same for a wave of the same height and slope.
   - No load-path eccentricity is computed for a `strip`: it is `None`
     (`null` in the results JSON) and not 0.
+  - A setting that the morphology would ignore is refused:
+    `wrinkled_face="bottom"` on any other morphology (`tool_flat` has
+    `surface_pocket_side`), `strip_plies_above` on any but `strip`, and on
+    the command line `--decay-floor` on one without a floor.
 - Material card `T800_WANG2021`, the T800/epoxy ply of Wang et al. (2021).
 - `tests/test_validation/closed_form_cases.json`: 100 measured coupons typed
   in as a user would enter them, with their pinned predictions.

@@ -79,6 +79,11 @@ SINGLE_BUMP_SHAPES = ("rod", "dent", "hump")
 #: :class:`WrinkleConfiguration` can build.
 CLOSED_FORM_SHAPES = (*SINGLE_BUMP_SHAPES, "strip")
 
+#: The morphologies whose single wrinkle has a ``decay_floor``: the share of
+#: the amplitude left at the outer surfaces (``graded``), at the far face
+#: (``rod``) or at the wrinkled face (``strip``).
+DECAY_FLOOR_MORPHOLOGIES = ("graded", "rod", "strip")
+
 
 def size_meaning(morphology: str) -> str:
     """What ``amplitude`` and ``wavelength`` measure for *morphology*.

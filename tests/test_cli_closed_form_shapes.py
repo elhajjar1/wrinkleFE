@@ -87,6 +87,15 @@ def test_no_note_when_the_closed_form_is_asked_for(tmp_path, capsys):
      "strip_plies_above must be an int"),
     (["analyze", "--morphology", "dent", "--decay-floor", "0.5"],
      "decay_floor must be 0"),
+    (["analyze", "--morphology", "stack", "--decay-floor", "0.5"],
+     "decay_floor is ignored for morphology='stack'"),
+    (["analyze", "--morphology", "tool-flat", "--decay-floor", "0.5",
+      "--amplitude", "0.2"],
+     "decay_floor is ignored for morphology='tool_flat'"),
+    (["analyze", "--morphology", "uniform", "--wrinkled-face", "bottom"],
+     "has no effect"),
+    (["analyze", "--morphology", "tool-flat", "--wrinkled-face", "bottom"],
+     "surface_pocket_side"),
     (["sweep", "--morphology", "dent", "--parameter", "amplitude", "--min",
       "0.1", "--max", "0.2", "--steps", "2", "--no-analytical-only"],
      "has a closed-form knockdown only"),
@@ -153,3 +162,21 @@ def test_compare_does_not_reuse_the_sizes_of_a_bump(shape, tmp_path, capsys):
     assert _exit_code(["compare", "--config", str(path)]) == 2
     said = capsys.readouterr()
     assert "do not mean the same" in said.err and "Ranking" not in said.out
+
+
+def test_the_default_of_an_unused_setting_is_accepted(tmp_path, capsys):
+    """Written out, 0 and top say nothing that is not true of a stack."""
+    kd, config, _ = _knockdown(
+        ["analyze", "--analytical-only", "--decay-floor", "0",
+         "--wrinkled-face", "top"], tmp_path, capsys)
+    assert config["morphology"] == "stack" and 0.0 < kd < 1.0
+
+
+def test_a_saved_floor_does_not_block_another_morphology(tmp_path, capsys):
+    """The floor of the file is not asked for again on the command line."""
+    path = tmp_path / "graded.json"
+    AnalysisConfig(morphology="graded", decay_floor=0.5).save(path)
+    _, config, _ = _knockdown(
+        ["analyze", "--config", str(path), "--morphology", "stack",
+         "--analytical-only"], tmp_path, capsys)
+    assert config["morphology"] == "stack"

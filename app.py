@@ -60,6 +60,7 @@ from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
 from wrinklefe.core.morphology import (  # noqa: E402
     CLOSED_FORM_SHAPES,
+    DECAY_FLOOR_MORPHOLOGIES,
     SINGLE_BUMP_SHAPES,
     WrinkleConfiguration,
     closed_form_envelope,
@@ -137,8 +138,6 @@ COMPARABLE_MORPHOLOGIES = [
     "stack", "convex", "concave", "uniform", "graded", "tool_flat"]
 #: What the morphology selector offers.
 MORPHOLOGIES = [*COMPARABLE_MORPHOLOGIES, *CLOSED_FORM_SHAPES]
-#: Morphologies with a decay floor.
-DECAY_FLOOR_MORPHOLOGIES = ("graded", "rod", "strip")
 
 #: Fewest morphologies a comparison needs to say anything (issue #263).
 COMPARE_MIN_MORPHOLOGIES = 2

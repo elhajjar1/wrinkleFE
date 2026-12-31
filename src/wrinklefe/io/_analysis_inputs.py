@@ -12,7 +12,11 @@ from collections.abc import Callable
 from dataclasses import MISSING, asdict, fields, is_dataclass
 from typing import TYPE_CHECKING, Any
 
-from wrinklefe.core.morphology import CLOSED_FORM_SHAPES, size_meaning
+from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
+    DECAY_FLOOR_MORPHOLOGIES,
+    size_meaning,
+)
 
 if TYPE_CHECKING:
     from wrinklefe.analysis import AnalysisConfig
@@ -98,8 +102,8 @@ _Test = Callable[["AnalysisConfig"], bool]
 
 #: Fields that change nothing unless another setting brings them in.
 _IN_USE: tuple[tuple[tuple[str, ...], _Test], ...] = (
-    (("decay_floor",), lambda c: c.morphology.lower().strip() in (
-        "graded", "rod", "strip")),
+    (("decay_floor",),
+     lambda c: c.morphology.lower().strip() in DECAY_FLOOR_MORPHOLOGIES),
     (("wrinkled_face", "strip_plies_above"),
      lambda c: c.morphology.lower().strip() in CLOSED_FORM_SHAPES),
     (("amplitude_profile_",), lambda c: c.amplitude_profile != "constant"),

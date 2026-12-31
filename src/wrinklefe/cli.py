@@ -41,6 +41,7 @@ from wrinklefe.core.eccentricity import ONE_SIDED_TROUGH_ADVICE
 from wrinklefe.core.layup import parse_layup
 from wrinklefe.core.morphology import (
     CLOSED_FORM_SHAPES,
+    DECAY_FLOOR_MORPHOLOGIES,
     MORPHOLOGY_PHASES,
     SINGLE_WRINKLE_MODES,
 )
@@ -388,7 +389,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "rod, dent, hump and strip only: the face with the bump, or the "
             "face the plies above a strip are counted from (default: top, "
             "the last ply of the layup). It matters for an unsymmetric "
-            "layup only."
+            "layup only. The other morphologies refuse 'bottom'; "
+            "--surface-pocket-side names the flat face of tool_flat."
         ),
     )
     p_analyze.add_argument(
@@ -405,7 +407,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Fraction of the amplitude, in [0, 1], left at the outer "
             "surfaces (graded), at the far face (rod) or at --wrinkled-face "
-            "(strip) (default: 0). The other morphologies do not use it."
+            "(strip) (default: 0). The other morphologies do not use it and "
+            "refuse a value."
         ),
     )
     p_analyze.add_argument(
@@ -1826,6 +1829,17 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         else:
             config = replace_config(
                 base, **_strain_follows_loading(base, overrides)
+            )
+        if (
+            given("decay_floor") and config.decay_floor != 0.0
+            and config.wrinkles is None
+            and config.morphology not in DECAY_FLOOR_MORPHOLOGIES
+        ):
+            raise ValueError(
+                f"decay_floor is ignored for morphology="
+                f"{config.morphology!r}: only "
+                f"{', '.join(DECAY_FLOOR_MORPHOLOGIES)} have one, so "
+                "--decay-floor would change nothing."
             )
         if not analytical_only:
             _reject_closed_form_shape_on_fe(config)
