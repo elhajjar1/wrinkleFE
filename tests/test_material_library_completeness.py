@@ -30,6 +30,7 @@ from wrinklefe.core.material import MaterialLibrary
 # issue #88 roster; ``EPOXY_S6C10`` is the isotropic neat-epoxy card
 # added for the resin-pocket zone (Li 2024/2025 UD glass datasets);
 # ``T700_SHI2025`` is the Shi et al. (2025) Dataset H vendor card;
+# ``T800_WANG2021`` is the Wang et al. (2021) Dataset D card;
 # ``M21E_IMA`` is the Calvo et al. (2023) Dataset I measured card;
 # ``UD_CFRP_PILATO2022`` is the Pilato et al. (2022) Dataset K card;
 # ``YC300_LY5052`` is the Krishnappa & Gururaja (2024) Dataset L card.
@@ -43,6 +44,7 @@ EXPECTED_BUILTIN_NAMES = frozenset({
     "T300_914",
     "T700_2510",
     "T700_SHI2025",
+    "T800_WANG2021",
     "M21E_IMA",
     "UD_CFRP_PILATO2022",
     "YC300_LY5052",
