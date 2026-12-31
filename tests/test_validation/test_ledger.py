@@ -128,8 +128,10 @@ def test_the_cases_outside_that_set_are_the_documented_ones():
         if case["case"] not in typed:
             key = dataset["name"].split("_")[0]
             outside[key] = outside.get(key, 0) + 1
-    # Li (2025) is scored by the gate, Hsiao & Daniel's geometry was not
-    # checked against the report, Krishnappa & Gururaja is quarantined.
+    # Li (2025) is scored by the gate; Hsiao & Daniel's wave repeats along
+    # the specimen, where the others have one wrinkle or a few apart, and
+    # one of its two specimens has no strength; Krishnappa & Gururaja is
+    # quarantined.
     assert outside == {"li": 6, "hsiao": 2, "krishnappa": 18}
 
 
@@ -250,6 +252,68 @@ def test_dataset_c_tension_follows_the_paper():
                                  / (2.0 * cfg.material.E3 * cfg.material.GIc))
         f_0 = mechanisms["f_0"]
         assert f_0 * factor + 1.0 - f_0 == pytest.approx(energy, abs=5e-4)
+
+
+def test_dataset_g_follows_the_paper():
+    """Hsiao & Daniel (1996): two specimens whose wave repeats along their
+    length, so no envelope. The closed form is 46 % too low on the graded
+    one. With the envelope of a single wrinkle, which the specimen does not
+    have, it would read closer, and so it would with the paper's linear
+    fall to zero at the faces in place of the Gaussian fade."""
+    import math
+
+    import numpy as np
+
+    dataset, uniform = _by_case()["HD-uniform"]
+    _, graded = _by_case()["HD-graded"]
+    assert dataset["process"]["route"] == "prepreg_autoclave"
+    assert dataset["quality"]["fibre_volume_fraction"] == 0.66
+    for case, modulus, plies, thickness, angle in (
+            (uniform, 96.5, 150, 19.0, 15.0), (graded, 159.0, 72, 9.12, 7.2)):
+        cfg = validate.case_config(dataset, case)
+        assert len(cfg.angles) == plies and set(cfg.angles) == {0.0}
+        assert plies * cfg.ply_thickness == pytest.approx(thickness, abs=1e-4)
+        assert case["measured_kd_modulus"] == pytest.approx(
+            modulus / cfg.material.E1 * 1e3, abs=5e-4)
+        assert math.degrees(math.atan(
+            2.0 * math.pi * cfg.amplitude / cfg.wavelength)) == pytest.approx(
+                angle, abs=0.1) == case["peak_angle_deg"]
+    assert "measured_kd" not in uniform  # not loaded to failure
+    assert graded["measured_kd"] == pytest.approx(
+        graded["measured_strength_MPa"] / dataset["pristine_strength_MPa"],
+        abs=5e-4)
+
+    def run(case, width):
+        res = validate.governing_result(dataset, {**case, "width_mm": width})
+        return res.analytical_knockdown, res.analytical_modulus_knockdown
+
+    # The stand-in for "no envelope" is wide enough not to matter.
+    for case in (uniform, graded):
+        assert run(case, 1e6) == pytest.approx(
+            run(case, dataset["width_mm"]), abs=3e-4)
+    assert run(uniform, dataset["width_mm"]) == pytest.approx(
+        (0.1419, 0.5603), abs=5e-5)
+    assert run(uniform, 27.9) == pytest.approx((0.1419, 0.7455), abs=5e-5)
+    assert run(graded, dataset["width_mm"]) == pytest.approx(
+        (0.3562, 0.8621), abs=5e-5)
+    # A single wrinkle: one wavelength, and 0.75.
+    assert run(graded, 14.5) == pytest.approx((0.5120, 0.9358), abs=5e-5)
+    assert run(graded, 0.75 * 14.5) == pytest.approx(
+        (0.5972, 0.9500), abs=5e-5)
+
+    # One period, the paper's linear fall over the half thickness.
+    cfg = validate.case_config(dataset, graded)
+    n = len(cfg.angles)
+    fall = 1.0 - np.abs(np.arange(n) + 0.5 - n / 2.0) / (n / 2.0)
+    x = (np.arange(4000) + 0.5) / 4000.0
+    slope = (2.0 * math.pi * cfg.amplitude / cfg.wavelength
+             * np.sin(2.0 * math.pi * x))
+    angle = np.arctan(np.abs(slope)) * fall[:, None]
+    assert float(np.mean(1.0 / (1.0 + angle / 0.032))) == pytest.approx(
+        0.539, abs=5e-4)
+    half = n * cfg.ply_thickness / 2.0
+    assert math.exp(-half**2 / (2.0 * (cfg.wavelength / 2.0) ** 2)) == (
+        pytest.approx(0.82, abs=5e-3))
 
 
 def _rod_and_strip_wrinkles() -> list[tuple[str, float, float]]:

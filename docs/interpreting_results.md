@@ -90,7 +90,7 @@ kink-band strain budget its morphology selects (issue #451):
 | Morphology | Budget (`gamma_Y_eff`) | On validation data |
 |---|---|---|
 | `uniform`, `tool_flat`, the dual wrinkles, lists (peak-angle cross-section) | `S12 / Xc` from the material card | Thor and Pilato whole-thickness waves: −10% to −23%, never unsafe |
-| `graded`, `rod`, `dent`, `hump` (averaged over the wrinkle profile) | the layup model's 0.032 for UD | Hsiao & Daniel −22%; Shi's 10% dent +1% (the bending bound sets the 20% and 30% ones, −7% and −23%); Krishnappa embedded −7% to −34% (quarantined) |
+| `graded`, `rod`, `dent`, `hump` (averaged over the wrinkle profile) | the layup model's 0.032 for UD | Hsiao & Daniel −46% (a wave that repeats along the specimen; −22% with the envelope of a single wrinkle); Shi's 10% dent +1% (the bending bound sets the 20% and 30% ones, −7% and −23%); Krishnappa embedded −7% to −34% (quarantined) |
 
 - **The card's `S12` and `Xc` set the UD answer** on the peak-angle
   path. Use measured values for the material: a card whose `Xc` is a
@@ -337,8 +337,9 @@ Set `AnalysisConfig.manufacturing_process` (CLI `--process`, app
 
 The knockdown models have been validated only on laminates made by the
 routes a validation dataset documents: prepreg cured in an autoclave
-(Wang, Thor), in a hot press or closed mould (Elhajjar,
-Elhajjar & Shams, Li 2024) and under a vacuum bag (Li 2025). The other
+(Wang, Thor, Hsiao & Daniel's uniform specimen), in a hot press or closed
+mould (Elhajjar, Elhajjar & Shams, Li 2024) and under a vacuum bag (Li
+2025). The other
 datasets do not state their route, so they add nothing to the scope.
 Laminate quality — fibre volume fraction, porosity, how straight the
 fibres are in the undamaged laminate — differs between routes, and no
@@ -440,7 +441,7 @@ non-quarantined ledger cases only):
 
 | Regime | n | Margin | Mixture 5% quantile | Normal 5% quantile (comparison) | Smallest ratio |
 |---|---|---|---|---|---|
-| kink-band · compression · UD-dominated · not bending | 14 | **1.00** | 1.158 | 0.875 | 0.987 |
+| kink-band · compression · UD-dominated · not bending | 14 | **1.00** | 1.155 | 0.907 | 0.987 |
 | kink-band · compression · multidirectional · bending | 35 | **0.718** | 0.718 | 0.714 | 0.652 |
 | two-mechanism · tension · multidirectional | 43 | **0.915** | 0.915 | 0.919 | 0.858 |
 | kink-band · compression · multidirectional · not bending | 7 | insufficient evidence | — | — | 0.872 |
@@ -466,8 +467,8 @@ Reading it:
   wave, and measured / predicted runs from 0.87 to 1.10 on them.
 - **The kink-band UD margin is 1.00** because the kink band stays
   conservative on the UD sets: measured / predicted is 1.2 to 1.3 on
-  Thor and Pilato and 1.9 to 3.2 on Li (2025). The one case below 1 is
-  Shi's 10% dent, at 0.99.
+  Thor and Pilato, 1.9 on Hsiao & Daniel and 1.9 to 3.2 on Li (2025). The
+  one case below 1 is Shi's 10% dent, at 0.99.
 - **The tension multidirectional margin is 0.915.** Nine of the 43 cases
   are predicted above the measurement, by at most 16%, and two stay below
   the margin.
@@ -936,6 +937,15 @@ lay-up laminate, listed for reference and left out of every count here.
 | K Pilato (2022), near-UD industrial wrinkles | kink band, UD budget S12/Xc (no gate preset) | 5 | 20.3% | −22.9% … −16.7% | 0 / 5 |
 | *L Krishnappa & Gururaja (2024), wet lay-up UD carbon, 18 strip-induced wrinkles (quarantined)* | Budiansky–Fleck (no gate preset; UD budget S12/Xc on the 12 WL/WR cases) | 18 | 31.7% | −48.0% … −7.1% | 0 / 18 |
 
+**Dataset G is not in the 115, and the closed form misses it.** Hsiao &
+Daniel (1996) tested one unidirectional carbon specimen to failure, with a
+wave that repeats along its whole length and fades to nothing at the faces.
+`graded` with a `width` of many wavelengths, which is what a repeating wave
+is, gives 0.356 against the measured 0.660: 46% too low. The envelope of a
+single wrinkle would give 0.512 (−22%, one wavelength) or 0.597 (−10%, 0.75),
+closer, but for a specimen with straight fibres on either side of the wave,
+which was not tested. Counting it would give 94 of 116 and 79 of 101.
+
 **Ten of the 115 are more than 20% unsafe:** nine compression coupons of
 Dataset A, by up to 53%, and Thor's severe quasi-isotropic wave, by 20.2%.
 The other eleven outside ±20% are conservative: five of Dataset B, Thor's
@@ -1206,7 +1216,7 @@ Every row rests on prepreg laminates. No row covers wet lay-up, infusion or RTM:
 | UD tension, ultimate | Analytical two-mechanism, with margin: +2% to +3% (unsafe) on four rod-made wrinkles, −45% on one whole-thickness wave. | 5 cases, 2 labs, in-sample | Prepreg: hot press (M), autoclave (J) | **Low** |
 | Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and +4% and +23% on Mukhopadhyay's 2. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +260%) and 94–98% below it on the UD ones (issue #463). | 14 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
 | UD glass compression | Penetration gate, on the material and cure it was fitted to. On the vacuum-bag laminate (F) the kink-band and FE are both far too conservative (means −58% and −55%). On the moulded one (E), scored against a supplier's pristine strength rather than a tested laminate, the kink-band is within 20% on all nine (mean −8%, one unsafe at +7%) and FE runs from −29% to +12%, unsafe on 5. FE ignores wrinkle depth on both. | 15 cases, 1 group, in-sample | Prepreg: hot press (E), vacuum bag (F) | **Fit only**  |
-| UD carbon compression (not wet lay-up) | The lower of the analytical knockdown and FE on the specimen's measured geometry. FE is conservative on all 10: −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink band with its UD strain budget read from the material card (S12/Xc, issue #451) is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's surface dents the averaged kink band and the bending bound give +1% to −23%. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to −0.4%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −24% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
+| UD carbon compression (not wet lay-up) | The lower of the analytical knockdown and FE on the specimen's measured geometry. FE is conservative on all 10: −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink band with its UD strain budget read from the material card (S12/Xc, issue #451) is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's surface dents the averaged kink band and the bending bound give +1% to −23%. On a wave that repeats along the specimen (Hsiao & Daniel's graded one; no FE run, not among the 10) the averaged kink band is 46% conservative. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to −0.4%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −24% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
 
 Caveats on the FE column:
 - Datasets A and B have no FE column. Until December 2026 it read −3% to

@@ -9,6 +9,8 @@ each contributor's local clone.
 
 Expected contents (not committed):
 
+- `Hsiao_Daniel_1996_CompSciTech_56_581_waviness_UD_compression.pdf`
+  — Dataset G (© Elsevier).
 - `Shi_2025_Materials_18_4503_wrinkled_CFRP_compression.pdf` — Dataset H
   (CC BY 4.0, may be committed explicitly if ever wanted).
 - `Mukhopadhyay2015_tension_CompA.pdf` — Dataset C, tension (© Elsevier).

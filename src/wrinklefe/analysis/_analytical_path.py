@@ -540,10 +540,12 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # the default c_AF = 0 this is KD_BF = g / (g + theta_eff);
             # a user-set c_AF still applies on top. The averaged branch
             # above keeps gamma_Y_eff: the average already raises the
-            # knockdown, and it is not biased conservative on UD carbon
-            # by much (Hsiao-Daniel -22 %, Krishnappa WM -7 % to -34 %,
-            # Shi's shallowest dent +1 %; with g there that dent's
-            # kink-band value would be 19 % unsafe).
+            # knockdown, and with g there the kink-band value of Shi's
+            # shallowest dent (+1 % now) would be 19 % unsafe. The other
+            # UD carbon cases on it are conservative: Krishnappa WM -7 %
+            # to -34 %, and Hsiao-Daniel -46 % (-37 % with g), a wave
+            # that repeats along the specimen, so that no part of the
+            # average is straight.
             #
             # Issue #569: g used to switch on at 75 % 0-deg plies, which
             # tripled the retention from 14 to 15 of 20 plies. It is now

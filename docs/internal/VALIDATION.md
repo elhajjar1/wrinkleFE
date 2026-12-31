@@ -18,9 +18,10 @@ issue #N").
   by 20.2%); the other 11 outside the band are conservative. Without the 15
   cases the gate presets were fitted to it is 79 of 100, 89 within ±25%.
   Second figure (first-ply FE and onset estimates): 15 of 30 inside. The
-  quarantined Dataset L is in none of these counts. See "Consolidated parity
-  chart".
-- Datasets A–D, H, I, J and M were read again and remodelled in December
+  quarantined Dataset L is in none of these counts, and neither is the one
+  strength of Dataset G, a wave that repeats along the specimen, on which the
+  closed form is 46% too low. See "Consolidated parity chart".
+- Datasets A–D, G to J and M were read again and remodelled in December
   2026. What changed, why, and every value before and after is in "Shapes,
   stiffness share and replaced data" below.
 - Validation margins are fitted for three regimes: UD kink-band
@@ -293,20 +294,45 @@ Current sources:
   −28% to −59% instead of −48% to −69%, still with none of the 6 within
   20%: see "Envelope" under Dataset E.
 - **Dataset G — Hsiao & Daniel (1996)**, *Composites Science and
-  Technology* 56(5):581–593 — UD **carbon**/epoxy (IM6G/3501-6, material
-  card `IM6G_3501_6`) periodic waviness under compression, with measured
-  defect-free baselines. Two specimens: a *uniform*-waviness coupon
-  (θ ≈ 15°, modulus knockdown 0.571) and a *graded*-waviness coupon
-  (θ ≈ 7.2°, modulus knockdown 0.941, strength knockdown 0.660). The
-  first carbon system and the first dataset carrying a measured
+  Technology* 56(5):581–593, DOI 10.1016/0266-3538(96)00045-0 — UD
+  **carbon**/epoxy (IM6G/3501-6, Vf 0.66, material card `IM6G_3501_6` from
+  its Table 1) in compression, one specimen each of two kinds, and an
+  aligned one. The first carbon system and the first dataset with a measured
   **stiffness** knockdown — see *Stiffness / modulus validation* below.
-  The uniform coupon has no measured strength, so its analytical
-  strength baseline is a pure regression pin: 0.109 → 0.142 when the UD
-  strain budget moved to the card's S12/Xc = 0.043 (issue #451). The
-  graded coupon (0.512, −22.4%) was not moved by that. Its source gives no
-  envelope, and the result depends on it: the ledger takes the wavelength,
-  as for the uniform coupon; with 0.75 of the wavelength, the envelope of
-  Mukhopadhyay's embedded wrinkles (Dataset C), it is 0.597 (−9.5%).
+  - **The wave repeats along the specimen.** The paper models both
+    specimens as one period of a periodic wave (Sec. 2.1), and the photograph
+    of the graded one (Fig. 5) shows about two periods of constant height.
+    So the recipe has no envelope: `width_mm` is 1000, 36 and 69
+    wavelengths, and a wider one moves no prediction by more than 0.0003.
+    Until December 2026 it was one wavelength, which describes a single
+    wrinkle between straight fibres, and the ledger said that the geometry
+    had not been checked against the source.
+  - **HD-uniform**: 150 plies, 19 mm, A = 1.19 mm and L = 27.9 mm in every
+    ply (15°), tape wound and cured in an autoclave. 96.5 GPa of 169, 0.571.
+    It was loaded to about 210 MPa only, so it has no strength, and its
+    strength baseline (0.142) is a pure regression pin. The modulus reads
+    0.560 (−1.9%); with the old envelope it was 0.745 (+31%).
+  - **HD-graded**: 72 plies (9.12 mm at the same ply thickness), A = 0.29 mm
+    at mid-thickness falling linearly to zero at the faces, L = 14.5 mm
+    (7.2°), made in a three-step cure in which the wavy middle and the flat
+    outer layers were partly cured first. 159 GPa and 1110 MPa of 1682:
+    0.941 and 0.660 (the text rounds the loss of 34% to 30%). It failed by
+    interlaminar shear, then delamination, layer buckling and a global kink
+    band.
+  - **The closed form is 46% too low on HD-graded: 0.356 against 0.660.**
+    Because the wave repeats, no part of the length the kink band is
+    averaged over is straight. The envelope of a single wrinkle would give
+    0.512 (−22%) at one wavelength, as this record had, and 0.597 (−10%) at
+    0.75, the value used for Dataset C. Those numbers are closer to the test
+    because they put straight fibres where the specimen has none, not
+    because the model is better there.
+  - **The fade through the thickness adds to the miss.** The Gaussian of
+    `graded` has a standard deviation of L/2 = 7.25 mm and leaves 82% of the
+    amplitude at the faces, where the specimen has none. The same average
+    with the paper's linear fall gives 0.539 (−18%), and a modulus of 0.946
+    in place of 0.862 (−8.4%).
+  - `tests/test_validation/test_ledger.py::test_dataset_g_follows_the_paper`
+    recomputes these numbers.
 - **Dataset H — Shi, Yang, Sun, Zheng, Qian, Wang & Song (2025)**,
   *Materials* 18:4503, DOI 10.3390/ma18194503 (CC BY). Two 20-ply CFRP
   laminates (T700-class vendor card `T700_SHI2025`), 140 × 12 × 3.8 mm,
@@ -828,6 +854,12 @@ roughly twice as poorly:
 | `validate_modulus.py :: analytical_modulus_kd()` (the table below) | 3.9 % |
 | shipped `analytical_modulus_knockdown` (#324, pinned in the ledger) | 7.5 % |
 
+On Dataset G the two are the same for the uniform specimen (0.561 and 0.560
+against 0.571) and part on the graded one, 0.946 and 0.862 against 0.941:
+the driver lets the waviness fall linearly to zero at the faces, as the
+paper gives it, and the shipped Gaussian leaves 82% of it there. The shipped
+one's mean absolute error on the two is 5.1%.
+
 A user calling `WrinkleAnalysis` gets the second one. This section
 previously described the table's analytical column as being the shipped
 `analytical_modulus_knockdown`, which flattered the package by about a
@@ -946,14 +978,17 @@ unsafe count and worst case:
 † E's three figures in the last column are against its knockdowns over
 830 MPa, the basis in use when the variants were tried. On the source
 papers' 1216 MPa (December 2026) the adopted variant's E figure is
-−8.2%; the two rejected variants were not re-run.
+−8.2%; the two rejected variants were not re-run. G is on the envelope of
+one wavelength it had then. Its wave repeats along the specimen (December
+2026), and without an envelope the adopted variant reads −46.0% and g on the
+`graded` path −36.7%.
 
 - **The bias is on the peak-angle path only.** The `graded` profile
   average is not biased conservative on UD carbon: its ten measured
   cases (G, H-UD, L-WM) average −10.5%. *(H-UD was scored as `tool_flat`,
   on the peak-angle path, from issue #461 to December 2026, and is `dent`
-  now. The seven `graded` UD carbon cases left, G and
-  the quarantined L-WM, average −20.5%, all conservative.)*
+  now. The seven `graded` UD carbon cases left, G (−46.0%) and
+  the quarantined L-WM, average −23.9%, all conservative.)*
 - **g on the `graded` path too fails the acceptance bar:**
   - H-UD-10 goes from +0.2% to +17.6% unsafe;
   - L-WM-2-3 goes from −6.9% to +44.6%;
@@ -1106,12 +1141,13 @@ entries must agree with it (`tests/test_process.py`).
 | F Li (2025) | prepreg, vacuum-bag oven cure | same prepreg, ~1 bar vacuum bag |
 | D Wang et al. (2021) | prepreg, autoclave | "cured together in an autoclave" |
 | J Thor (2021) | prepreg, autoclave | "fabricated in an autoclave" |
+| G Hsiao & Daniel (1996) | prepreg, autoclave | the uniform specimen "cured in an autoclave" (Sec. 3.1); the equipment of the graded one's three-step cure is not named |
 | L Krishnappa & Gururaja (2024) | wet lay-up (quarantined) | room-temperature cure under a vacuum bag |
-| C, G, H, I, K | not recorded | prepreg systems (C, G, I) or not stated; they add nothing to the scope |
+| C, H, I, K | not recorded | prepreg systems (C, I) or not stated; they add nothing to the scope |
 
-So the scope is the three prepreg routes: autoclave (D, J), press
+So the scope is the three prepreg routes: autoclave (D, G, J), press
 (A/B, E, M) and vacuum bag (F). RTM, infusion, wet lay-up and "other"
-get the warning. Recording the route of C, G, H, I and K would sharpen
+get the warning. Recording the route of C, H, I and K would sharpen
 it.
 
 **Laminate quality.** Each ledger dataset also carries a `quality` entry:
@@ -1131,7 +1167,8 @@ it, so the gaps are recorded as well. Few sources report quality:
 | M Elhajjar & Shams (2016) | — | — | ASTM D3039 (wrinkled coupons untabbed) | — | — |
 | A/B Elhajjar (2025) | 0.544 (prepreg, as reported) | pristine below 2% | ASTM D6641 / D3039 | — | — |
 | J Thor et al. (2021) | 0.613 | — | ASTM D6641 / D3039 | — | — |
-| C, G | — | — | — | — | — |
+| G Hsiao & Daniel (1996) | 0.66 | — | none named (the authors' own shear and end loading fixture) | — | 1.0% (Table 1 Xc and E1) |
+| C | — | — | — | — | — |
 
 Only Datasets A/B and the quarantined one report porosity, and only the
 quarantined one a failed validity check.
@@ -1435,6 +1472,12 @@ M's first-ply FE onset estimates, and the other 7 outside are conservative.
 The quarantined Dataset L (hollow markers; issue #445) is in neither count:
 its FE lands 10 of 18 inside, conservative on 15 (mean −19%, worst +11%).
 
+**Dataset G is not in these counts, and it is a miss.** Its graded specimen
+is the only strength of a wave that repeats along the specimen; the counted
+coupons have one wrinkle or wave, or strips apart from each other. The closed
+form is 46% too low on it. Counting it would give 94 of 116, and 79 of 101
+without the gate-fitted cases.
+
 **The count over time.** 59 of 74 until December 2026 (61 before issue
 #567), when none was more than 20% unsafe: 20 of those 74 were the withdrawn
 values of Datasets A and B, all of them inside the band. On the combined
@@ -1442,8 +1485,9 @@ chart of before October 2026 it was 77 of 105.
 
 ### Shapes, stiffness share and replaced data (December 2026)
 
-Three corrections to the closed form, four new shapes, and the measured
-values of eight datasets read again from their sources. No constant was
+Three corrections to the closed form, four new shapes, the measured
+values of eight datasets read again from their sources, and the envelope and
+plies of a ninth, Dataset G. No constant was
 fitted: 0.032, 0.05 and 0.01 of the strain budget and the 1 N/mm reference
 toughness are the ones the package had.
 
@@ -1478,7 +1522,7 @@ with before). Positive errors are unsafe:
 | S-M-4 | `graded` | 0.3166 → 0.3160 | −66.4% → −66.5% |
 | S-M-5 | `graded` | 0.3627 → 0.3621 | −63.7% → −63.8% |
 | S-A-2 | `graded` | 0.3087 → 0.3081 | −68.5% → −68.6% |
-| HD-graded | `graded` | 0.5127 → 0.5121 | −22.3% → −22.4% |
+| HD-graded | `graded`, envelope of one wavelength → none | 0.5127 → 0.3562 | −22.3% → −46.0% |
 | H-UD-10 | `tool_flat` → `dent` | 0.2620 → 0.6466 | −58.9% → +1.3% |
 | H-UD-20 | `tool_flat` → `dent` | 0.1563 → 0.4571 | −68.4% → −7.4% |
 | H-UD-30 | `tool_flat` → `dent` | 0.1162 → 0.3063 | −71.0% → −23.4% |
@@ -1522,7 +1566,10 @@ What this says. Two kinds of large error went away: the conservative ones of
 Shi's dents (up to −71%) and of Dataset M's short wrinkles (−24% to −33%), both
 from a shape the coupons do not have. Thor's wave 1 became 20.2% unsafe,
 and the 30 real compression strengths of Dataset A brought nine misses of
-+20% to +53% that the 13 withdrawn values had hidden.
++20% to +53% that the 13 withdrawn values had hidden. Dataset G's graded
+specimen went the other way, from −22% to −46%, all but 0.1 points of it from
+the envelope: its wave repeats along the specimen, and the envelope had
+credited it with straight fibres it does not have.
 
 **What it does not say.** The shapes, the bending bound for bumps at one
 face, the fading in tension and the length estimate were chosen with these

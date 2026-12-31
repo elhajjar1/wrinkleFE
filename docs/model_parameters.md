@@ -208,6 +208,8 @@ measure.
 The envelopes of the pooled cases are assumed: 0.75 wavelengths for the
 embedded wrinkles (Dataset C) and one wavelength for the waves through the
 whole thickness (Datasets J and K), whose knockdown does not depend on it.
+Dataset G, which is not pooled, has none: its wave repeats along the
+specimen.
 The envelope is set by the user (`width`), and the knockdown of an embedded
 wrinkle in compression depends on it.
 

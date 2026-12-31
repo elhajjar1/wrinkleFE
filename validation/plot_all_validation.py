@@ -50,6 +50,9 @@ the model that applies to it:
     which the angle-only models cannot reproduce (the Li grids vary
     knockdown at *fixed* angle).  E uses the moulded preset, F the
     vacuum-bag preset with the through-thickness position factor.
+  * Dataset G (Hsiao & Daniel 1996) is not plotted: its wave repeats along
+    the whole specimen. The closed form is 46 % too low on its one
+    strength; see ``docs/internal/VALIDATION.md``.
 
 A parity plot is used (not KD-vs-D/T) precisely because E and F are
 normalised on different pristine strengths (different material

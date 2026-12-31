@@ -207,10 +207,10 @@ validation layup has at most 40% 0° plies, so its result is unchanged.
 
 The profile-averaged path (§2.4: `graded`, `rod`, `dent` and `hump`) keeps
 $\gamma_{Y,\text{eff}}$ even for UD, because the average already raises
-the knockdown. With $g$ there Hsiao & Daniel's coupon would read −13%
-instead of −22%, but the kink-band value of Shi's shallowest UD dent +19%
-instead of +1%.
-The UD carbon cases on this path are Hsiao & Daniel (−22%), Shi's three
+the knockdown. With $g$ there Hsiao & Daniel's graded specimen would read
+−37% instead of −46%, but the kink-band value of Shi's shallowest UD dent
++19% instead of +1%.
+The UD carbon cases on this path are Hsiao & Daniel (−46%), Shi's three
 dents (the kink band sets the 10% one, +1%; the bending bound of §2.5 the
 other two, −7% and −23%) and the quarantined Krishnappa mid-plane strips
 (−7% to −34%). The reported `gamma_Y_eff` is the budget the path actually
@@ -335,8 +335,18 @@ usually leaves most plies near the full angle. The same holds for the
 surface shapes. The weight in compression is therefore part of the
 averaging model and not a statement about the shape: with
 $\sigma = \lambda/2$, 79% of the misalignment is still counted at the flat
-face of the dents of Datasets D and H, and 92% at the flat faces of
-Dataset C.
+face of the dents of Datasets D and H, 92% at the flat faces of
+Dataset C, and 82% at those of Hsiao & Daniel's graded specimen, whose
+waviness falls linearly to zero there.
+
+**A wave that repeats along the part** has no envelope: give `width` many
+wavelengths. The average then has no straight part, and it reads low. On the
+one such specimen with a strength, Hsiao & Daniel's, it gives 0.356 against
+the measured 0.660 (−46%). An envelope of one wavelength gives 0.512 (−22%)
+and one of 0.75 wavelengths 0.597 (−10%), but these describe a single wrinkle
+between straight fibres, which that specimen is not. The slow fade through
+the thickness adds to the miss: with the specimen's linear one the same
+average gives 0.539 (−18%).
 
 **The averaging window (issue #564).** The longitudinal average depends
 on the length it is taken over: the straight part of a longer window

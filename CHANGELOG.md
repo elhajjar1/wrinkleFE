@@ -110,6 +110,30 @@ version produced a given file.
     record plotted three points, 0.70, 0.67 and 0.51, on other sizes. The
     middle one is in no table of the paper and is dropped.
   - The compression cases of the dataset do not change with this.
+- **Dataset G (Hsiao & Daniel 1996) is read from the paper, and its wave has
+  no envelope.** Both specimens carry a wave that repeats along their length.
+  The record gave them the envelope of a single wrinkle, one wavelength, and
+  said that the geometry had not been checked against the source.
+  - *Strength.* The closed form is **46 % too low** on the graded specimen,
+    0.356 against 0.660, because the wave repeats and no part of the length
+    it is averaged over is straight. With the envelope of a single wrinkle it
+    read 0.512 (−22 %), and 0.75 wavelengths would give 0.597 (−10 %): closer,
+    but for a specimen that was not tested. The slow fade of `graded` through
+    the thickness adds to the miss: with the paper's linear fall to zero at
+    the faces the average gives 0.539 (−18 %).
+  - *Modulus.* The shipped `analytical_modulus_knockdown` reads 0.560 on the
+    uniform specimen (0.745 before; measured 0.571) and 0.862 on the graded
+    one (0.936 before; measured 0.941). `validation/validate_modulus.py`
+    treated the waves as repeating already, and its numbers and figure do not
+    change.
+  - *Record.* 150 and 72 plies in place of 20 and 24 thicker layers, fibre
+    volume fraction 0.66, the autoclave cure of the uniform specimen and the
+    three-step cure of the graded one, the test fixture, the failure mode and
+    the source of each value. The measured knockdowns do not change. The
+    recorded manufacturing route of the dataset is "autoclave", which was
+    in the validated scope already.
+  - The dataset is not in the parity counts. The graded specimen would make
+    them 94 of 116 and 79 of 101.
 - `scripts/validate.py` has an `fe_recipe` for a dataset or a case, where the
   finite elements need another geometry than the closed form, and `stations`
   for a coupon with strips at several depths. `validation/plot_all_validation.py`
@@ -610,11 +634,13 @@ version produced a given file.
   | M-MD-8, -9 | 0.549 → 0.580 | −21.5, −6.2 % → −17.1, −0.9 % |
   | M-UD-10, -11 | 0.366 → 0.559 | −32.7, −32.4 % → +2.7, +3.2 % |
   | M-UD-12, -13 | 0.416 → 0.417 | +1.8, +3.1 % → +2.1, +3.4 % |
-  | F (S-M-1 to -5, S-A-2), G graded, L-WM (6), kink band | down by 0.0005 to 0.0007 | within 0.2 points |
+  | F (S-M-1 to -5, S-A-2), L-WM (6), kink band | down by 0.0005 to 0.0007 | within 0.2 points |
+  | G graded (no envelope; not in the counts) | 0.513 → 0.356 | −22.3 % → −46.0 % |
 
   Unchanged: J-UD-1 and -2, K, L-WL, L-WR, G uniform, and every gate value.
-  The modulus knockdowns of C, D, H, J and M follow their new sizes and
-  shapes (J's, the only ones with a measured modulus, do not move).
+  The modulus knockdowns of C, D, G, H, J and M follow their new sizes and
+  shapes. Of the two with a measured modulus, J's do not move and G's do
+  ("Changed" above).
 
   The second figure (first-ply FE and the onset estimates) has 15 of 30 points
   within ±20 % (14 of 31), with two onset points of Dataset C in place of

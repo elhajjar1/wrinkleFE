@@ -11,8 +11,11 @@ validation database, for every UD dataset that reports a modulus:
   has since grown a shipped analytical stiffness model,
   ``AnalysisResults.analytical_modulus_knockdown`` (#324), and this driver
   does **not** call it.  The two disagree materially: on Dataset F they
-  differ by up to 12 percentage points per case, mean abs error 3.8 % here
-  against 7.5 % for the shipped one.  Quote the right one.  It computes a
+  differ by up to 12 percentage points per case, mean abs error 3.9 % here
+  against 7.5 % for the shipped one; on Dataset G it is 1.2 % against 5.1 %,
+  because this driver lets the graded specimen's waviness fall linearly to
+  zero at the faces, as the paper gives it, and the shipped Gaussian fade
+  leaves 82 % of it there.  Quote the right one.  It computes a
   closed-form Classical-Lamination-Theory estimate from the same
   primitives: the local fibre angle ``theta(x, z)`` from the wrinkle slope and
   the through-thickness decay, the off-axis lamina axial modulus ``Ex(theta)``,
@@ -80,10 +83,16 @@ E_CASES = [
 E_MAT, E_TPLY, E_E1_CARD = "AC318_S6C10", 0.42, 58.0
 
 # --- Dataset G (Hsiao & Daniel 1996) periodic-RVE; measured ------------
-# (case, morphology, A, L, n_plies, t_ply, KD_mod_exp)
+# The wave repeats along both specimens (Sec. 2.1 and Fig. 5), so one
+# period is modelled, without an envelope to speak of. The specimens have
+# 150 plies (19 mm) and 72 plies (72 x 19/150 = 9.12 mm). They are modelled
+# with fewer, thicker layers of the same total thickness, to keep the mesh
+# small: every layer is at 0 degrees, and the closed-form estimate moves by
+# less than 0.0001. The ledger's recipe has the plies one for one.
+# (case, morphology, A, L, n_layers, t_layer, KD_mod_exp)
 G_CASES = [
-    ("HD-uniform", "uniform", 1.19, 27.9, 20, 0.95,  0.571),
-    ("HD-graded",  "graded",  0.29, 14.5, 24, 0.381, 0.941),
+    ("HD-uniform", "uniform", 1.19, 27.9, 20, 0.95, 0.571),
+    ("HD-graded",  "graded",  0.29, 14.5, 24, 0.38, 0.941),
 ]
 G_MAT = "IM6G_3501_6"
 

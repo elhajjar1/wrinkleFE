@@ -1324,7 +1324,10 @@ each dataset predicted by the model that physically applies to it
 (kink band with the bending bound in compression, two mechanisms in
 tension, the penetration gate for the UD glass cases E/F). 94 of the 115
 analytical strength cases fall within ±20%. Without the 15 glass cases,
-which the gate presets were fitted to, it is 79 of 100.
+which the gate presets were fitted to, it is 79 of 100. Dataset G's one
+strength is not counted. Its wave repeats along the whole specimen, and the
+closed form is 46% too low on it (22% with the envelope of a single wrinkle,
+which it does not have).
 
 **Ten are more than 20% unsafe:** nine of the 30 compression coupons of
 Dataset A, by up to 53%, and a severe wave through the whole thickness in a
@@ -1399,7 +1402,7 @@ datasets that report a *measured modulus* — **F** (Li 2025, S-glass),
 indicative **E** (Li 2024): the script's estimate lands at 3.9 % MAE (F)
 / 1.2 % (G) and the FE at 7.1 % (F) / 5.7 % (G). The shipped
 `analytical_modulus_knockdown`, pinned for every ledger case, is at
-7.5 % MAE on F (see `docs/internal/VALIDATION.md`). The data
+7.5 % MAE on F and 5.1 % on G (see `docs/internal/VALIDATION.md`). The data
 and both models agree that stiffness is far more wrinkle-tolerant than
 strength: the modulus knockdown stays ≈0.81–0.98 for the S-glass cases
 and only reaches ≈0.51–0.57 for a carbon uniform wrinkle at θ = 15°. The
@@ -1618,7 +1621,7 @@ not change the closed-form strength of a single wrinkle.
 - Wang, Y., Zhu, S., Li, H., Zhou, L. & Yi, W. (2021). Polymers, 13(19):3204. https://doi.org/10.3390/polym13193204 (Dataset D)
 - Li, X., Ge, J., Chen, G., Zhang, B. & Liang, J. (2024). Composites Science and Technology, 256:110762. https://doi.org/10.1016/j.compscitech.2024.110762 (Dataset E)
 - Li, Y., Li, X., Ge, J. & Liang, J. (2025). Polymer Composites, 46(16):15176-15187. https://doi.org/10.1002/pc.30121 (Dataset F)
-- Hsiao, H.M. & Daniel, I.M. (1996). Composites Science and Technology, 56(5), 581-593. (Dataset G)
+- Hsiao, H.M. & Daniel, I.M. (1996). Composites Science and Technology, 56(5), 581-593. https://doi.org/10.1016/0266-3538(96)00045-0 (Dataset G)
 - Shi, J., Yang, G., Sun, N., Zheng, J., Qian, J., Wang, W. & Song, K. (2025). Materials, 18:4503. https://doi.org/10.3390/ma18194503 (Dataset H)
 - Luong, H.M., Trevarthen, J., Butler, R., Srisuriyachot, J. & Lunt, A.J.G. (2025). Composites Part B, 307:112818. https://doi.org/10.1016/j.compositesb.2025.112818 (review; knockdown context)
 - Calvo, J.V., Quiñonero-Moya, A.R., Feito, N., Miguélez, M.H. et al. (2023). Composite Structures, 323:117498. https://doi.org/10.1016/j.compstruct.2023.117498 (Dataset I)
