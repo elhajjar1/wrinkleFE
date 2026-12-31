@@ -1272,6 +1272,7 @@ def _build_parser() -> argparse.ArgumentParser:
                  "onset_knockdown", "modulus_retention_global"],
         help=(
             "Quantity the target applies to (default: knockdown). "
+            "'strength_MPa' needs the target as --target-strength; "
             "'onset_knockdown' is tension-only and unvalidated: "
             "do not use it to set an acceptance limit (issue #463); "
             "'modulus_retention_global' requires the FE path."

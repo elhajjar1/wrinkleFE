@@ -994,6 +994,15 @@ def _resolve_objective(
                 f"or express the target as a knockdown factor."
             )
         objective = "strength_MPa"
+    elif objective == "strength_MPa":
+        raise ValueError(
+            "objective='strength_MPa' is in MPa, but target_knockdown is "
+            "a fraction of the pristine strength: a target of 0.7 would "
+            "be read as 0.7 MPa. Give the target in MPa as "
+            "target_strength_MPa (--target-strength; it needs a "
+            "unidirectional layup), or drop the objective argument to "
+            "search on the knockdown factor."
+        )
     if objective in _REFUSED_OBJECTIVES:
         raise ValueError(_REFUSED_OBJECTIVES[objective])
     if objective not in _OBJECTIVES:
@@ -1117,8 +1126,9 @@ def find_critical_value(
         layup; selects the
         ``'strength_MPa'`` objective and root-finds it directly.
     objective : str or callable, optional
-        One of ``'knockdown'`` (default), ``'strength_MPa'``,
-        ``'modulus_knockdown'``, ``'onset_knockdown'`` (tension only),
+        One of ``'knockdown'`` (default), ``'strength_MPa'`` (with
+        *target_strength_MPa* only), ``'modulus_knockdown'``,
+        ``'onset_knockdown'`` (tension only),
         ``'modulus_retention_global'`` (FE only) — or a callable
         ``f(AnalysisResults) -> float``.
     bracket : tuple of float, optional
