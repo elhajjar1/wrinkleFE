@@ -1596,7 +1596,12 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         or (
             base is not None and (
                 base.enable_resin_pocket
-                or base.enable_surface_resin_pockets
+                # tool_flat switches its pockets on itself and saves them
+                # in the file; it still has a closed-form knockdown.
+                or (
+                    base.enable_surface_resin_pockets
+                    and base.morphology != "tool_flat"
+                )
                 or base.enable_progressive_damage
                 or base.enable_vf_gradient
             )

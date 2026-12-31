@@ -807,6 +807,29 @@ def test_analyze_surface_resin_pockets_maps_side():
     assert cfg.analytical_only is False
 
 
+@pytest.mark.parametrize(("morphology", "forces_fe"), [
+    ("tool_flat", False), ("stack", True),
+])
+def test_analyze_analytical_only_on_a_file_with_surface_pockets(
+    tmp_path, capsys, morphology, forces_fe
+):
+    """#585: tool_flat saves the pockets it switched on itself, so they do
+    not override --analytical-only; pockets asked for elsewhere still do."""
+    from wrinklefe.analysis import AnalysisConfig
+
+    path = tmp_path / "pockets.json"
+    AnalysisConfig(
+        morphology=morphology, amplitude=0.1,
+        enable_surface_resin_pockets=True,
+    ).save_json(path)
+    captured, patcher = _stub_analysis_run()
+    with patcher:
+        cli_main(["analyze", "--config", str(path), "--analytical-only"])
+    assert captured["analytical_only"] is not forces_fe
+    assert captured["config"].analytical_only is not forces_fe
+    assert ("is ignored" in capsys.readouterr().err) is forces_fe
+
+
 def test_analyze_vf_gradient_maps_and_forces_fe():
     """--vf-gradient enables the FE-only Vf field and overrides --no-fe."""
     captured, patcher = _stub_analysis_run()
