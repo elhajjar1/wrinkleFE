@@ -103,11 +103,12 @@ _GP = 3.0 ** -0.5
 def _shape_derivatives(point: np.ndarray) -> np.ndarray:
     """``(3, 8)`` derivatives of the trilinear shape functions at *point*."""
     factors = 1.0 + _NODE_COORDS * point  # (8, 3)
-    return 0.125 * np.array([
+    derivatives: np.ndarray = 0.125 * np.array([
         _NODE_COORDS[:, 0] * factors[:, 1] * factors[:, 2],
         _NODE_COORDS[:, 1] * factors[:, 0] * factors[:, 2],
         _NODE_COORDS[:, 2] * factors[:, 0] * factors[:, 1],
     ])
+    return derivatives
 
 
 # (8, 3, 8): the derivatives at the 2x2x2 Gauss points, which lie towards
