@@ -262,6 +262,12 @@ GS_TARGET_STRENGTH = "Strength (MPa)"
 # actually written around, and both have a sidebar widget to seed back.
 GS_PARAMETERS = ("amplitude", "wavelength")
 GS_PARAMETER_UNITS = {"amplitude": "mm", "wavelength": "mm"}
+#: What the sidebar's Amplitude and Wavelength boxes accept.
+AMPLITUDE_RANGE = (0.0, 5.0)
+WAVELENGTH_RANGE = (1.0, 200.0)
+GS_PARAMETER_RANGES = {
+    "amplitude": AMPLITUDE_RANGE, "wavelength": WAVELENGTH_RANGE,
+}
 DEFAULT_GS_PARAMETER = "amplitude"
 DEFAULT_GS_TARGET_MODE = GS_TARGET_KNOCKDOWN
 DEFAULT_GS_TARGET = 0.85
@@ -570,8 +576,8 @@ def _seed_state_from_config(
     """
     state["expert_mode"] = True
     state["sb_manufacturing_process"] = cfg.manufacturing_process
-    state["sb_amplitude"] = _clamp(cfg.amplitude, 0.0, 5.0)
-    state["sb_wavelength"] = _clamp(cfg.wavelength, 1.0, 200.0)
+    state["sb_amplitude"] = _clamp(cfg.amplitude, *AMPLITUDE_RANGE)
+    state["sb_wavelength"] = _clamp(cfg.wavelength, *WAVELENGTH_RANGE)
     state["sb_width"] = _clamp(cfg.width, 1.0, 200.0)
     state["sb_ply_thickness"] = _clamp(cfg.ply_thickness, 0.05, 1.0)
     if cfg.angles is not None:
@@ -1426,18 +1432,14 @@ def _render_sidebar() -> SidebarInputs:
 
         # Same mechanism for "Apply this limit to the sidebar" (issue #280): the
         # Analyze tab stages ``(parameter, value)`` and reruns, and the geometry
-        # widget key is seeded here, before the widget exists. Values are clamped
-        # to the widget's own range so a limit outside it cannot raise.
+        # widget key is seeded here, before the widget exists. A limit outside
+        # the widget's own range is not offered for applying.
         _pending_gs_apply = st.session_state.pop("_pending_gs_apply", None)
         if _pending_gs_apply is not None:
             _gs_apply_param, _gs_apply_value = _pending_gs_apply
-            if _gs_apply_param == "amplitude":
-                st.session_state["sb_amplitude"] = _clamp(
-                    float(_gs_apply_value), 0.0, 5.0
-                )
-            elif _gs_apply_param == "wavelength":
-                st.session_state["sb_wavelength"] = _clamp(
-                    float(_gs_apply_value), 1.0, 200.0
+            if _gs_apply_param in GS_PARAMETERS:
+                st.session_state[f"sb_{_gs_apply_param}"] = float(
+                    _gs_apply_value
                 )
 
         expert_mode = st.toggle(
@@ -1617,7 +1619,7 @@ def _render_sidebar() -> SidebarInputs:
         st.markdown("**Wrinkle geometry**")
         amplitude = st.number_input(
             "Amplitude A [mm]",
-            min_value=0.0, max_value=5.0,
+            min_value=AMPLITUDE_RANGE[0], max_value=AMPLITUDE_RANGE[1],
             value=DEFAULT_AMPLITUDE, step=0.01,
             key="sb_amplitude",
             help=(
@@ -1630,7 +1632,7 @@ def _render_sidebar() -> SidebarInputs:
         )
         wavelength = st.number_input(
             "Wavelength λ [mm]",
-            min_value=1.0, max_value=200.0,
+            min_value=WAVELENGTH_RANGE[0], max_value=WAVELENGTH_RANGE[1],
             value=DEFAULT_WAVELENGTH, step=0.5,
             key="sb_wavelength",
             help=(
@@ -2106,9 +2108,9 @@ def _render_sidebar() -> SidebarInputs:
                     key="sb_analytical_only",
                     help=(
                         "Default off: the full FE solve runs (mesh, static "
-                        "displacement-controlled solve, multi-criterion failure "
-                        "evaluation) and yields stress fields, modulus retention, "
-                        "and per-criterion strength retention. Tick this to fall "
+                        "displacement-controlled solve, LaRC05 failure "
+                        "evaluation) and yields stress fields, modulus retention "
+                        "and strength retention. Tick this to fall "
                         "back to the closed-form analytical knockdown only — "
                         "much faster but no FE outputs."
                     ),
@@ -4243,8 +4245,18 @@ def _render_goalseek_result(
         and result.critical_value is not None
         and result.parameter in GS_PARAMETERS
     ):
+        _lowest, _highest = GS_PARAMETER_RANGES[result.parameter]
+        _fits = _lowest <= result.critical_value <= _highest
+        if not _fits:
+            st.warning(
+                f"This limit is outside what the sidebar accepts: a "
+                f"{result.parameter} from {_lowest:g} to {_highest:g}{unit}. "
+                "To analyse the case at the limit, use the Python package or "
+                "the command line."
+            )
         if st.button(
             f"Apply this {result.parameter} to the sidebar",
+            disabled=not _fits,
             help=(
                 f"Seed the sidebar **{result.parameter}** with "
                 f"{result.critical_value:.4g}{unit} so you can run the "
@@ -4997,6 +5009,30 @@ def _before_after(results: dict, cfg: dict) -> dict:
     }
 
 
+def _wrinkle_cost(strength_loss: float, stiffness_loss: float | None) -> str:
+    """What the wrinkle does to strength and stiffness, in a sentence or two.
+
+    The losses are percentages of the flat laminate's values. The stiffness
+    of the FE solve can come out a little above the flat laminate's.
+    """
+    cost = f"This wrinkle costs you **{abs(strength_loss):.0f} %** of strength"
+    if stiffness_loss is None:
+        return (
+            f"{cost}. Untick *Analytical only* in the sidebar's *Advanced* "
+            "expander to also see the stiffness drop."
+        )
+    change = f"**{abs(stiffness_loss):.1f} %**"
+    return (
+        cost
+        + (
+            f" and adds {change} to the stiffness"
+            if round(stiffness_loss, 1) < 0
+            else f" and {change} of stiffness"
+        )
+        + ". Wrinkles almost always hurt strength far more than stiffness."
+    )
+
+
 def _render_no_results() -> None:
     """What the Analyze tab says before any run."""
     st.markdown(
@@ -5008,8 +5044,8 @@ def _render_no_results() -> None:
         "Once the analysis completes this view will show:\n\n"
         "- The peak fibre misalignment angle in the wrinkle\n"
         "- The analytical and FE-predicted strength knockdown\n"
-        "- A breakdown by failure criterion "
-        "(Tsai-Wu, Hashin, Puck, LaRC)\n"
+        "- The first ply to fail and its load factor "
+        "(LaRC05 criterion, FE runs)\n"
         "- A 3-D view of the stress field through the laminate\n"
         "- Per-ply failure indices and the controlling ply"
     )
@@ -5081,19 +5117,7 @@ def _render_before_after(r: dict) -> None:
                 "Stiffness (Eₓ) · _run with FE on to compute_"
             )
 
-    if stiffness_loss is not None:
-        st.caption(
-            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
-            f"of strength and **{abs(stiffness_loss):.1f} %** of "
-            "stiffness. Wrinkles almost always hurt strength far more "
-            "than stiffness."
-        )
-    else:
-        st.caption(
-            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
-            "of strength. Untick *Analytical only* in the sidebar's "
-            "*Advanced* expander to also see the stiffness drop."
-        )
+    st.caption(_wrinkle_cost(strength_loss, stiffness_loss))
 
 
 def _render_analytical_predictions(r: dict) -> None:

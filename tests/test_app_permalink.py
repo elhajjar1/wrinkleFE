@@ -5,11 +5,10 @@ the wiring: an inbound ``?cfg=`` reaching the sidebar exactly once, a bad one
 reporting itself instead of crashing the load, and the Share expander
 offering a link that round-trips back to the same sidebar state.
 
-``AppTest`` has no way to set query parameters, so the inbound half is driven
-through ``_consume_permalink`` with plain dicts -- which is why it takes
-``params`` and ``state`` as arguments rather than reading globals. The
-round-trip half goes through the real app, using the same staging slot the
-sidebar's permalink branch writes to.
+The inbound rules are tested on ``_consume_permalink`` with plain dicts --
+which is why it takes ``params`` and ``state`` as arguments rather than
+reading globals -- and the whole path by opening the real app with ``?cfg=``
+in its address. The round-trip tests use the staging slot that path writes to.
 """
 
 from __future__ import annotations
@@ -38,8 +37,9 @@ def _app_path() -> str:
     return str(_REPO_ROOT / "app.py")
 
 
-def _fresh_app(timeout: float = 120.0):
-    """An ``AppTest`` past the acknowledgement gate.
+def _fresh_app(timeout: float = 120.0, cfg: str | None = None):
+    """An ``AppTest`` past the acknowledgement gate, opened from a link
+    with ``?cfg=`` when *cfg* is given.
 
     Without it the script stops before the lower sidebar blocks — which is
     where the Share expander and ``_effective_config_json`` live — so a test
@@ -49,6 +49,8 @@ def _fresh_app(timeout: float = 120.0):
 
     at = AppTest.from_file(_app_path(), default_timeout=timeout)
     at.session_state["_wf_acknowledged"] = True
+    if cfg is not None:
+        at.query_params["cfg"] = cfg
     at.run()
     assert not at.exception, [str(e.value) for e in at.exception]
     return at
@@ -133,6 +135,51 @@ class TestConsumeInbound:
     def test_an_empty_repeated_parameter_is_reported(self, app_module):
         config, _, error = app_module._consume_permalink({"cfg": []}, {})
         assert config is None and error
+
+
+class TestOpeningALink:
+    """The app opened at ``...?cfg=`` (issue #608)."""
+
+    def test_the_case_reaches_the_sidebar_and_stays_editable(self):
+        from wrinklefe.analysis import AnalysisConfig
+        from wrinklefe.io.permalink import encode_config
+
+        shared = AnalysisConfig(
+            amplitude=0.44, wavelength=19.0, morphology="convex",
+            analytical_only=True)
+        at = _fresh_app(cfg=encode_config(shared))
+        assert any("Opened a shared case" in i.value for i in at.info)
+        assert not at.error, [e.value for e in at.error]
+        opened = AnalysisConfig.from_dict(
+            json.loads(at.session_state["_effective_config_json"]))
+        assert opened.to_dict() == shared.to_dict()
+
+        # The address still holds the link; an edit is not overwritten.
+        at.number_input(key="sb_amplitude").set_value(0.2)
+        at.run()
+        assert at.query_params["cfg"]
+        assert at.number_input(key="sb_amplitude").value == pytest.approx(0.2)
+        assert at.number_input(key="sb_wavelength").value == pytest.approx(19.0)
+
+    def test_the_link_the_app_offers_opens_the_same_case(self):
+        from urllib.parse import parse_qs, urlparse
+
+        source = _fresh_app()
+        source.number_input(key="sb_amplitude").set_value(0.31)
+        source.run()
+        link = next(
+            str(c.value) for c in source.get("code") if "?cfg=" in str(c.value)
+        )
+        at = _fresh_app(cfg=parse_qs(urlparse(link).query)["cfg"][0])
+        assert at.number_input(key="sb_amplitude").value == pytest.approx(0.31)
+        assert at.session_state["_effective_config_json"] == (
+            source.session_state["_effective_config_json"])
+
+    def test_a_broken_link_says_so_over_the_defaults(self, app_module):
+        at = _fresh_app(cfg="!!!not a permalink!!!")
+        assert any("could not be read" in e.value for e in at.error)
+        assert at.number_input(key="sb_amplitude").value == (
+            app_module.DEFAULT_AMPLITUDE)
 
 
 # ----------------------------------------------------------------------
