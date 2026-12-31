@@ -26,10 +26,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "min_constraints.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
-# The script and the workflow are not shipped in the sdist.
+# The workflow is not shipped in the sdist.
 pytestmark = pytest.mark.skipif(
     not (SCRIPT.exists() and WORKFLOW.exists()),
-    reason="needs a repository checkout (scripts/ and .github/)",
+    reason="needs a repository checkout (.github/)",
 )
 
 

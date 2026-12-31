@@ -11,8 +11,11 @@
 #
 # Choice of scope: the sdist ships the sources needed to build, test and
 # document the package from the tarball alone (src, tests, docs, runnable
-# examples and validation drivers) — the norm for a scientific package
-# whose users are expected to re-run its verification. What it does NOT
+# examples, validation drivers, and the app and scripts the tests import)
+# — the norm for a scientific package whose users are expected to re-run
+# its verification. ci.yml runs the fast tests from the unpacked tarball;
+# the few that need a checkout or a rendered table skip themselves. The
+# docs build with warnings: four figures are missing. What it does NOT
 # ship is anything *rendered*: figures, validation plots/CSVs and built
 # docs are regenerable outputs, they dominate the archive size, and PyPI
 # is not an image host. The wheel is unaffected either way: it is built
@@ -24,6 +27,7 @@ include CITATION.cff
 include CONTRIBUTING.md
 include requirements.txt
 include requirements-test.txt
+include requirements-lint.txt
 
 # --- Sources shipped in the sdist ---
 graft src
@@ -31,6 +35,9 @@ graft tests
 graft docs
 graft examples
 graft validation
+# Not in the wheel, but the tests import them (issue #611).
+include app.py streamlit_viz.py usage_tracking.py
+graft scripts
 
 # --- Rendered outputs and repo-only tooling: never in the sdist ---
 prune figures
@@ -43,6 +50,8 @@ global-exclude *.pdf
 prune .github
 prune .claude
 prune .streamlit
+# The app's upload limit. By name: a local secrets.toml must never ship.
+include .streamlit/config.toml
 recursive-exclude validation *.png *.csv *.json *.inp *.vtk
 recursive-exclude examples *.png *.json *.inp *.vtk
 # Source data, not a rendered output: the short-beam loader and tests read it.
