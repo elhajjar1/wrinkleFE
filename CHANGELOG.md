@@ -102,6 +102,146 @@ version produced a given file.
   more than 200 plies.
 
 ### Fixed
+- The critical-value search refuses a knockdown target with the MPa objective
+  (`critical --target-knockdown 0.7 --objective strength_MPa`). On a
+  unidirectional layup it read 0.7 as 0.7 MPa and reported that every defect
+  size meets the criterion. Use `--target-strength` for a target in MPa.
+  (#584)
+- `find_critical_value` and `wrinklefe critical` now return a limit where the
+  objective steps over the target: the last value before the step, with a note
+  that gives the objective on both sides. Every target inside a step was
+  refused before, with a message that quoted a passing value as a failing one
+  (#566).
+- A `sweep`, `compare` or `stochastic` run with `--no-analytical-only` reports
+  what the FE found: the strength and modulus retention of each row, in the
+  table (for `stochastic`, the spread over the samples, and the values in its
+  JSON) and in the new CSV columns `fe_strength_retention` and
+  `fe_modulus_retention`. It solved the FE for every row and showed only the
+  closed-form numbers. The columns come last in every `--output-csv` file,
+  those of `analyze` and `critical` included, and are empty without an FE
+  solve. A cohesive-zone run has no strength retention. (#579)
+- An output path that cannot be written is reported before the solve, on every
+  subcommand, with exit status 2. A directory given as `--output-json` ended
+  in a traceback after the run and lost the other exports. If a file still
+  cannot be written afterwards, the others are, and the exit status is 1 (a
+  failed `--save-czm-figure` stays a warning). `--save-plot` and
+  `--save-czm-figure` create a missing folder, and `converge` reports an
+  invalid configuration as a message instead of a traceback. (#582)
+- `analyze --config` honours `--analytical-only`, `--no-fe` and the file's own
+  `analytical_only` on a saved `tool_flat` case. It ran the FE anyway, because
+  of the surface resin pockets that `tool_flat` switches on itself. (#585)
+- `analyze --help` states the default of `--czm-load-increments` that a run
+  uses, 100. It said 20. (#587)
+- App: the page says that a `gaussian` or `linear` amplitude profile shapes
+  the finite-element mesh, and that the analytical model uses the full
+  amplitude, so the analytical knockdown, and with it the strength loss, the
+  severity, the acceptable limit and the morphology comparison, does not show
+  the taper. The exception is the bending bound in compression, which is
+  measured on the tapered wrinkle. The page drew the tapered wrinkle and said
+  none of this. The text summary, the NCR summary, the README parameter table,
+  `wrinklefe analyze --help` and the `AnalysisConfig` documentation say it
+  too. No number changes (#602).
+- App: switching Expert mode off no longer puts the defaults in place of what
+  was set there. The ply thickness, envelope width, morphology, temperature
+  change, a custom material and the advanced limit-search settings stay in
+  use, and the page lists those that are not at their default. **A run made
+  with Expert mode switched off after such a change now gives the result of
+  those settings (0.566 in the reported case), not that of the defaults
+  (0.606).** FE-only settings wait for Expert mode, and all of them are back
+  when it is switched on. *Reset to defaults* clears them (#603).
+- App: the morphology comparison no longer depends on the sidebar's
+  Morphology. The `graded` and `tool_flat` rows used the decay floor and the
+  pinned surface only while that morphology was selected; with the sidebar on
+  `tool_flat`, `stack`, `convex` and `concave` ran FE solves although
+  *Analytical only* was ticked; and changing the selector marked the
+  comparison as out of date. The settings that not every row has, the
+  surface-pocket option included, are named before the run, in the table and
+  in the exports (new CSV column and JSON key `morphology_settings`; the
+  shared `configuration` of the JSON no longer holds `decay_floor`,
+  `enable_surface_resin_pockets`, `surface_pocket_side` and
+  `surface_transition_plies`). The cost note counts the FE solves the
+  comparison will make (#605).
+- App: results on the page are marked as out of date while the Layup box
+  cannot be read, and the reason is shown under the box. The old results
+  stayed up with no banner. The one-click demo is no longer marked as out of
+  date at once, and an acceptable limit found after it reaches the NCR summary
+  (#606).
+- App: opening a saved case no longer says "This is not the case you opened"
+  over a difference that changes no result: characters the app removes from a
+  custom material's name, the mesh of an analytical-only case, the decay
+  length of a constant amplitude profile, or the decay floor of a morphology
+  that has none (#607).
+- App: an acceptable limit outside what the sidebar accepts is no longer
+  applied as the sidebar's maximum (a wavelength of 1713.5 mm became 200 mm
+  without a word); the page names the accepted range. A stiffness that rises
+  is not called a cost, and the page names LaRC05 as the one failure criterion
+  an FE run evaluates, where it promised four (#608).
+- A wrinkle in a layup without a 0° ply (a ±45 shear web, for example) is
+  flagged as outside the closed-form models. They weigh only what a wrinkle
+  costs the 0° plies, so such a layup reads 1.000 for any wrinkle, or the
+  bending bound of a whole-thickness wave in compression, and it did so with
+  no message beside a "0-degree ply strength" of 1200 MPa.
+  `layup_out_of_scope` and `layup_scope_caveat` are set, and the log, the
+  summary, the results JSON (schema 2.2), the NCR summary, the tables of
+  `compare` and `sweep`, and the app carry the warning.
+  `analytical_strength_basis` is `"no 0-degree ply"`. The summary, the NCR
+  summary, the Monte-Carlo summary and the app print no strength for such a
+  layup. The knockdown itself is not changed (#573).
+- `wrinklefe.sweep.run_sweep` refuses `width`: nothing it returns depends on
+  it, so every row of such a sweep was the same. Sweep the width with
+  `WrinkleAnalysis.parametric_sweep`, whose modulus knockdown does depend on
+  it. Each row also has a `strength_basis`, because `failure_stress_MPa` is a
+  0° ply's strength and not the laminate's (#575).
+- An empty layup and a repeat count of zero are refused by name.
+  `AnalysisConfig(angles=[])` failed with a message about `interface_1`, and
+  `parse_layup` read `[0/90]_0` as an empty layup and dropped the ply in
+  `45_0`. The documentation no longer says that `graded` with `decay_floor =
+  1` is the same as `uniform`: it has the shape, not the compression knockdown
+  (#577).
+- `plot_dual_wrinkle_profiles` labelled the lower wrinkle "Upper" and the
+  upper one "Lower", and left out any wrinkle after the second. It now draws
+  all of them and labels each with its ply interface. `plot_wrinkle_profile`
+  accepts the profile of a through-width wrinkle, and
+  `plot_failure_mode_breakdown` can be imported from `wrinklefe.viz` (#588).
+- The advice for an inverted mesh is now right for the laminate at hand. It
+  was judged by `nz_per_ply * amplitude / ply_thickness` whatever the ply
+  count, so a thin `graded` laminate was told limits it already met, and the
+  app refused to run a thick laminate at 3 or 4 elements per ply that meshes
+  without trouble. The error, the app's check before a run and the
+  finite-element goal seek now read the limit off the deformed mesh.
+  `MeshData.validate` checks the Gauss points, so a mesh that passed no longer
+  fails later with a bare Jacobian error
+  `wrinklefe.core.mesh.mesh_shear_diagnostics` and the `MESH_DECAY_*`
+  constants, which were not in the API documentation, are replaced by
+  `WrinkleAnalysis.mesh_shear_diagnostics()` and
+  `WrinkleMesh.shear_diagnostics()` (#598).
+- Example 08 (crest-to-crest link-up) promised a converged solve, stopped at
+  87.5 % of the load and printed its conclusion all the same. It now applies
+  2.5 % strain, where the solve converges at the default tolerance, and draws
+  no conclusion when a solve stops early. The damage it prints is lower than
+  before (0.11 at the crests, was 0.16). Its docstring says that the size of
+  the damage, unlike the pattern, depends on the number of load increments and
+  on the Newton tolerance (#589).
+- The documentation of `Hex8IElement` gave the ply angle in radians. The
+  element takes degrees, so a 45° ply entered as π/4 came out three times too
+  stiff along x. The theory page and the API reference now also say that it is
+  a standalone class no solver uses (#597).
+- The stiffness of the cohesive element is documented as what it is, the
+  damaged secant, and not a consistent tangent. The theory page says that the
+  Newton solve therefore converges linearly while an interface softens: a step
+  can be accepted while the damage is still growing, and a solve may stop
+  before the full load. No result changes (#599).
+- The source distribution can be tested from the tarball, as `MANIFEST.in`
+  said it could. It now ships `app.py`, `streamlit_viz.py`,
+  `usage_tracking.py`, `scripts/` and the app's `config.toml`, without which
+  `pytest` stopped at collection. CI runs the fast tests from the unpacked
+  tarball. The wheel is unchanged (#611).
+- Tests now check the floor on the kink-band strain budget through the
+  knockdown it protects, the laminate shear modulus `Gxy`, and the sign of the
+  ply shear stress. A planted error in the last two went unnoticed. No result
+  changes (#610).
+- Comments that described removed `xfail` markers and an old ruff ruleset are
+  corrected (#612).
 - The published documentation now links to the repository's README,
   contributing guide and changelog. Broken Markdown page and heading
   links now fail the documentation build.
@@ -289,6 +429,16 @@ version produced a given file.
   goes from 10.5 % to 10.4 % (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
+
+### Numerical results
+- **Finite-element results with `amplitude_profile` along x change.** The
+  fibre angles left out the slope of the profile itself, so they were smaller
+  than the slope of the plies in the mesh: 3.3° against 8° for a linear
+  profile over 4 mm. In an 8-ply `uniform` example the first-ply strength
+  retention goes from 0.503 to 0.582 with that profile, and by less with
+  longer ones (0.544 to 0.583 and 0.582 to 0.591 at the default length). The
+  default constant profile, a profile along y, the closed-form results and
+  every validation case are unchanged (#595).
 
 ### Removed
 - The draft JOSS paper under `paper/` (text, references and figure). A new

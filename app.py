@@ -22,7 +22,7 @@ import re
 import sys
 import tempfile
 from collections.abc import Callable, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -265,6 +265,12 @@ GS_TARGET_STRENGTH = "Strength (MPa)"
 # actually written around, and both have a sidebar widget to seed back.
 GS_PARAMETERS = ("amplitude", "wavelength")
 GS_PARAMETER_UNITS = {"amplitude": "mm", "wavelength": "mm"}
+#: What the sidebar's Amplitude and Wavelength boxes accept.
+AMPLITUDE_RANGE = (0.0, 5.0)
+WAVELENGTH_RANGE = (1.0, 200.0)
+GS_PARAMETER_RANGES = {
+    "amplitude": AMPLITUDE_RANGE, "wavelength": WAVELENGTH_RANGE,
+}
 DEFAULT_GS_PARAMETER = "amplitude"
 DEFAULT_GS_TARGET_MODE = GS_TARGET_KNOCKDOWN
 DEFAULT_GS_TARGET = 0.85
@@ -336,6 +342,34 @@ DEFAULTS: dict[str, object] = {
 }
 
 
+#: Sidebar widgets that are drawn with Expert mode off as well. The others
+#: keep their value while they are hidden (:func:`_keep_hidden_settings`).
+_DRAWN_WITHOUT_EXPERT = frozenset({
+    "expert_mode", "sb_material", "sb_manufacturing_process", "sb_layup",
+    "sb_amplitude", "sb_wavelength", "sb_loading", "sb_strain_mag_pct",
+    "sb_gs_parameter", "sb_gs_target_mode", "sb_gs_target",
+    "sb_gs_target_strength", "sb_compare_morphologies",
+})
+
+#: Expert settings that the quick estimate uses too: name, unit, and the
+#: morphology that has the setting (``None`` for all of them). The rest are
+#: settings of the FE solve, which only Expert mode runs.
+_USED_WITHOUT_EXPERT: dict[str, tuple[str, str, str | None]] = {
+    "sb_ply_thickness": ("ply thickness", " mm", None),
+    "sb_width": ("envelope width", " mm", None),
+    "sb_morphology": ("morphology", "", None),
+    "sb_decay_floor": ("decay floor", "", "graded"),
+    "sb_surface_pocket_side": ("pinned surface", "", "tool_flat"),
+    "sb_surface_transition_plies": (
+        "surface transition plies", "", "tool_flat"),
+    "sb_delta_T": ("ΔT from cure", " °C", None),
+    "sb_gs_bracket_lo": ("limit search from", "", None),
+    "sb_gs_bracket_hi": ("limit search to", "", None),
+    "sb_gs_scan_points": ("limit search points", "", None),
+    "sb_gs_rtol": ("limit search tolerance", "", None),
+}
+
+
 # Permalinks (issue #281). ``PERMALINK_FALLBACK_BASE_URL`` is only used when
 # the browser's own address is unavailable (outside a real script run); the
 # consumed flag makes an inbound ``?cfg=`` seed the sidebar once per session
@@ -384,7 +418,7 @@ def reset_inputs() -> None:
         # The morphology comparison (issue #263) belongs to the
         # configuration it was run against, exactly like the goal-seek
         # result above.
-        "morph_comparison", "morph_comparison_payload",
+        "morph_comparison", "morph_comparison_payloads",
         "morph_comparison_failures",
         "_config_not_loaded", "_config_to_check", "_czm_material_seed",
         _RUN_CACHE_KEY,
@@ -449,6 +483,46 @@ def _follow_material(
     state["_czm_material_seed"] = dict(seeds)
 
 
+def _hidden_value(key: str) -> Any:
+    """The setting of a sidebar widget that this rerun does not draw.
+
+    Streamlit forgets a widget's value after the first rerun that does not
+    draw the widget. A value the script writes itself stays.
+    """
+    if key in st.session_state:
+        st.session_state[key] = st.session_state[key]
+    return st.session_state.get(key, DEFAULTS[key])
+
+
+def _keep_hidden_settings() -> None:
+    """Keep what was set in Expert mode while it is switched off."""
+    for key in [str(k) for k in st.session_state]:
+        if key.startswith("custom_") or (
+            key in DEFAULTS and key not in _DRAWN_WITHOUT_EXPERT
+        ):
+            st.session_state[key] = st.session_state[key]
+
+
+def _expert_settings_in_use() -> list[str]:
+    """The settings the quick estimate takes from Expert mode, in words.
+
+    Only those that are not at their default: the page has to name what it
+    uses and does not show.
+    """
+    out = []
+    if st.session_state.get("sb_material") == CUSTOM_MATERIAL_LABEL:
+        name = _plain_name(str(_hidden_value("sb_custom_name")))
+        out.append(f"the properties of material {name}")
+    morphology = _hidden_value("sb_morphology")
+    for key, (label, unit, needs) in _USED_WITHOUT_EXPERT.items():
+        value = _hidden_value(key)
+        if value == DEFAULTS[key] or needs not in (None, morphology):
+            continue
+        shown = f"{value:g}" if isinstance(value, (int, float)) else value
+        out.append(f"{label} {shown}{unit}")
+    return out
+
+
 def _seed_material_state(
     material: OrthotropicMaterial | None,
     state: MutableMapping[str, Any],
@@ -505,8 +579,8 @@ def _seed_state_from_config(
     """
     state["expert_mode"] = True
     state["sb_manufacturing_process"] = cfg.manufacturing_process
-    state["sb_amplitude"] = _clamp(cfg.amplitude, 0.0, 5.0)
-    state["sb_wavelength"] = _clamp(cfg.wavelength, 1.0, 200.0)
+    state["sb_amplitude"] = _clamp(cfg.amplitude, *AMPLITUDE_RANGE)
+    state["sb_wavelength"] = _clamp(cfg.wavelength, *WAVELENGTH_RANGE)
     state["sb_width"] = _clamp(cfg.width, 1.0, 200.0)
     state["sb_ply_thickness"] = _clamp(cfg.ply_thickness, 0.05, 1.0)
     if cfg.angles is not None:
@@ -561,7 +635,12 @@ def _seed_state_from_config(
     )
     state["sb_czm_newton_tol"] = _clamp(cfg.czm_newton_tol, 1.0e-8, 1.0e-2)
     # Surface resin pockets.
-    state["sb_enable_surface_pockets"] = bool(cfg.enable_surface_resin_pockets)
+    # tool_flat has its pockets by definition: that is not the opt-in, which
+    # would put pockets under the other morphologies of a comparison.
+    state["sb_enable_surface_pockets"] = (
+        bool(cfg.enable_surface_resin_pockets)
+        and cfg.morphology != "tool_flat"
+    )
     state["sb_surface_pocket_side"] = cfg.surface_pocket_side
     state["sb_surface_transition_plies"] = int(
         _clamp(cfg.surface_transition_plies, 1, 12)
@@ -607,13 +686,16 @@ def _parse_uploaded_config(name: str, data: bytes | str) -> AnalysisConfig:
     return AnalysisConfig.from_dict(raw)
 
 
-#: Settings that do nothing unless another one switches them on.
-_INERT_UNLESS: tuple[tuple[str, Any, tuple[str, ...]], ...] = (
-    ("enable_czm", True, ("czm_",)),
-    ("enable_resin_pocket", True, ("resin_pocket_",)),
-    ("enable_surface_resin_pockets", True, ("surface_",)),
-    ("enable_progressive_damage", True, ("progressive_",)),
-    ("solver", "iterative", ("iterative_", "ilu_", "preconditioner")),
+#: Settings that do nothing unless another one holds one of these values.
+_INERT_UNLESS: tuple[tuple[str, tuple[Any, ...], tuple[str, ...]], ...] = (
+    ("enable_czm", (True,), ("czm_",)),
+    ("enable_resin_pocket", (True,), ("resin_pocket_",)),
+    ("enable_surface_resin_pockets", (True,), ("surface_",)),
+    ("enable_progressive_damage", (True,), ("progressive_",)),
+    ("solver", ("iterative",), ("iterative_", "ilu_", "preconditioner")),
+    ("analytical_only", (False,), ("nx", "ny", "nz_per_ply")),
+    ("amplitude_profile", ("gaussian", "linear"), ("amplitude_profile_",)),
+    ("morphology", ("graded",), ("decay_floor",)),
 )
 #: Fields that change nothing the app shows.
 _NOT_COMPARED = frozenset({"config_version", "verbose"})
@@ -653,11 +735,15 @@ def _settings_not_loaded(
     for name, attribute in _CZM_FROM_MATERIAL.items():
         if theirs[name] is None:
             theirs[name] = getattr(loaded.material, attribute)
+    # The sidebar takes a custom material's name without its Markdown.
+    custom = (theirs["material"] or {}).get("custom")
+    if custom:
+        custom["name"] = _plain_name(str(custom["name"]))
 
     def inert(name: str) -> bool:
         return any(
             name.startswith(prefixes)
-            and theirs.get(switch) != on and ours.get(switch) != on
+            and theirs.get(switch) not in on and ours.get(switch) not in on
             for switch, on, prefixes in _INERT_UNLESS
         )
 
@@ -1380,34 +1466,47 @@ def _render_sidebar() -> SidebarInputs:
 
         # Same mechanism for "Apply this limit to the sidebar" (issue #280): the
         # Analyze tab stages ``(parameter, value)`` and reruns, and the geometry
-        # widget key is seeded here, before the widget exists. Values are clamped
-        # to the widget's own range so a limit outside it cannot raise.
+        # widget key is seeded here, before the widget exists. A limit outside
+        # the widget's own range is not offered for applying.
         _pending_gs_apply = st.session_state.pop("_pending_gs_apply", None)
         if _pending_gs_apply is not None:
             _gs_apply_param, _gs_apply_value = _pending_gs_apply
-            if _gs_apply_param == "amplitude":
-                st.session_state["sb_amplitude"] = _clamp(
-                    float(_gs_apply_value), 0.0, 5.0
-                )
-            elif _gs_apply_param == "wavelength":
-                st.session_state["sb_wavelength"] = _clamp(
-                    float(_gs_apply_value), 1.0, 200.0
+            if _gs_apply_param in GS_PARAMETERS:
+                st.session_state[f"sb_{_gs_apply_param}"] = float(
+                    _gs_apply_value
                 )
 
         expert_mode = st.toggle(
             "Expert mode", value=DEFAULT_EXPERT_MODE, key="expert_mode",
             help=(
                 "**Off (default)** — simplified sidebar with the essentials: "
-                "material, layup, amplitude, wavelength, loading, strain.\n\n"
+                "material, layup, amplitude, wavelength, loading, strain. "
+                "Runs are analytical only. Anything else you set in Expert "
+                "mode stays in use and is listed below this switch; *Reset "
+                "to defaults* clears it.\n\n"
                 "**On** — full controls: ply thickness, envelope width, "
                 "morphology selector, custom-material editor, decay floor, "
                 "mesh density, and the full FE solve toggle."
             ),
         )
 
+        if not expert_mode:
+            _keep_hidden_settings()
+            _in_use = _expert_settings_in_use()
+            if _in_use:
+                st.info(
+                    "**Set in Expert mode and still in use:** "
+                    + ", ".join(_in_use)
+                    + ". Switch Expert mode on to change them, or use *Reset "
+                    "to defaults*."
+                )
+
         st.markdown("**Material & layup**")
         _material_options = (
-            MATERIAL_OPTIONS if expert_mode else MATERIAL_NAMES
+            MATERIAL_OPTIONS
+            if expert_mode
+            or st.session_state.get("sb_material") == CUSTOM_MATERIAL_LABEL
+            else MATERIAL_NAMES
         )
         default_idx = (
             _material_options.index(DEFAULT_MATERIAL)
@@ -1475,6 +1574,18 @@ def _render_sidebar() -> SidebarInputs:
             material_dict.update(elastic_vals)
             material_dict.update(strength_vals)
             material_dict["name"] = custom_name.strip() or "custom"
+        elif material_choice == CUSTOM_MATERIAL_LABEL:
+            # Entered in Expert mode; the editor is hidden, not cleared.
+            material_dict = LIB.get(DEFAULT_MATERIAL).to_dict()
+            for key, _label, _fmt in (
+                CUSTOM_MAT_ELASTIC_FIELDS + CUSTOM_MAT_STRENGTH_FIELDS
+            ):
+                material_dict[key] = float(
+                    st.session_state.get(f"custom_{key}", material_dict[key])
+                )
+            material_dict["name"] = (
+                str(_hidden_value("sb_custom_name")).strip() or "custom"
+            )
         else:
             material_dict = LIB.get(material_choice).to_dict()
 
@@ -1506,7 +1617,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            ply_thickness = DEFAULT_PLY_THICKNESS
+            ply_thickness = float(_hidden_value("sb_ply_thickness"))
         layup_str = st.text_area(
             "Layup",
             value=DEFAULT_LAYUP, height=80,
@@ -1534,11 +1645,15 @@ def _render_sidebar() -> SidebarInputs:
                 "edited freely in the textarea above."
             ),
         )
+        try:
+            parse_layup(layup_str)
+        except ValueError as _layup_exc:
+            st.error(f"Could not parse layup: {_layup_exc}")
 
         st.markdown("**Wrinkle geometry**")
         amplitude = st.number_input(
             "Amplitude A [mm]",
-            min_value=0.0, max_value=5.0,
+            min_value=AMPLITUDE_RANGE[0], max_value=AMPLITUDE_RANGE[1],
             value=DEFAULT_AMPLITUDE, step=0.01,
             key="sb_amplitude",
             help=(
@@ -1551,7 +1666,7 @@ def _render_sidebar() -> SidebarInputs:
         )
         wavelength = st.number_input(
             "Wavelength λ [mm]",
-            min_value=1.0, max_value=200.0,
+            min_value=WAVELENGTH_RANGE[0], max_value=WAVELENGTH_RANGE[1],
             value=DEFAULT_WAVELENGTH, step=0.5,
             key="sb_wavelength",
             help=(
@@ -1576,7 +1691,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            width = DEFAULT_WIDTH
+            width = float(_hidden_value("sb_width"))
 
         st.markdown(
             "**Morphology & loading**" if expert_mode else "**Loading**"
@@ -1632,8 +1747,10 @@ def _render_sidebar() -> SidebarInputs:
                     "warning."
                 ),
             )
-            decay_floor = DEFAULT_DECAY_FLOOR
-            if morphology == "graded":
+            if morphology != "graded":
+                # Still the floor of the *graded* row of a comparison.
+                decay_floor = float(_hidden_value("sb_decay_floor"))
+            else:
                 decay_floor = st.slider(
                     "Decay floor", 0.0, 1.0, DEFAULT_DECAY_FLOOR, 0.05,
                     key="sb_decay_floor",
@@ -1720,7 +1837,11 @@ def _render_sidebar() -> SidebarInputs:
                         ),
                     )
                 )
-                enable_surface_pockets = True  # implicit for tool_flat
+                # The opt-in is for the other morphologies; tool_flat has
+                # its pockets without it.
+                enable_surface_pockets = bool(
+                    _hidden_value("sb_enable_surface_pockets")
+                )
                 _nz_hint = int(
                     st.session_state.get("sb_nz_per_ply", DEFAULT_NZ_PER_PLY)
                 )
@@ -1812,9 +1933,12 @@ def _render_sidebar() -> SidebarInputs:
                             "disabled for this run and not drawn in the "
                             "cross-section."
                         )
-                surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
+                # Still used by the *tool_flat* row of a comparison.
+                surface_transition_plies = int(
+                    _hidden_value("sb_surface_transition_plies")
+                )
 
-            st.markdown("**Amplitude profile**")
+            st.markdown("**Amplitude profile (FE mesh)**")
             amplitude_profile = st.selectbox(
                 "Profile shape",
                 ["constant", "gaussian", "linear"],
@@ -1830,7 +1954,9 @@ def _render_sidebar() -> SidebarInputs:
                     "exp(−(s/d)²); 'linear' multiplies A by max(0, 1 − |s|/d) "
                     "(clipped at zero). Here s is the coordinate from the "
                     "wrinkle centre along the chosen axis and d is the "
-                    "decay length."
+                    "decay length. It shapes the FE mesh. The analytical "
+                    "knockdown uses the full A; only its bending bound in "
+                    "compression sees the profile."
                 ),
             )
             _profile_active = amplitude_profile != "constant"
@@ -1871,6 +1997,7 @@ def _render_sidebar() -> SidebarInputs:
                 amplitude_profile_decay_length = float(
                     amplitude_profile_decay_length_ui
                 )
+                st.caption(_constant_amplitude_note(amplitude_profile))
 
             # --- Through-width (transverse / y) variation (#300 / #375) --------
             # The x-only wrinkle is uniform across the specimen width; the
@@ -1938,10 +2065,11 @@ def _render_sidebar() -> SidebarInputs:
                     "x–z slice, so this y-effect is not drawn there."
                 )
         else:
-            # Sensible defaults; the cartoon and morphology selector are exposed
-            # in Expert mode for users who want to compare phase offsets.
-            morphology = DEFAULT_MORPHOLOGY
-            decay_floor = DEFAULT_DECAY_FLOOR
+            # The morphology selector and its cartoon are drawn in Expert mode
+            # only. What was set there stays in use; the FE-only settings do
+            # not, because this path runs no FE solve.
+            morphology = str(_hidden_value("sb_morphology"))
+            decay_floor = float(_hidden_value("sb_decay_floor"))
             amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
             amplitude_profile_decay_length = None
             amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
@@ -1949,10 +2077,12 @@ def _render_sidebar() -> SidebarInputs:
             transverse_span = None
             transverse_width = None
             # Surface resin pockets depend on the expert-only FE solve, so the
-            # novice path leaves them off with the contract defaults.
+            # opt-in is off here.
             enable_surface_pockets = DEFAULT_ENABLE_SURFACE_POCKETS
-            surface_pocket_side = DEFAULT_SURFACE_POCKET_SIDE
-            surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
+            surface_pocket_side = str(_hidden_value("sb_surface_pocket_side"))
+            surface_transition_plies = int(
+                _hidden_value("sb_surface_transition_plies")
+            )
 
         _loading_options = ["compression", "tension"]
         _loading_default_idx = (
@@ -2003,7 +2133,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            delta_T = DEFAULT_DELTA_T
+            delta_T = float(_hidden_value("sb_delta_T"))
 
         if expert_mode:
             with st.expander("Advanced — mesh & solver", expanded=False):
@@ -2013,9 +2143,9 @@ def _render_sidebar() -> SidebarInputs:
                     key="sb_analytical_only",
                     help=(
                         "Default off: the full FE solve runs (mesh, static "
-                        "displacement-controlled solve, multi-criterion failure "
-                        "evaluation) and yields stress fields, modulus retention, "
-                        "and per-criterion strength retention. Tick this to fall "
+                        "displacement-controlled solve, LaRC05 failure "
+                        "evaluation) and yields stress fields, modulus retention "
+                        "and strength retention. Tick this to fall "
                         "back to the closed-form analytical knockdown only — "
                         "much faster but no FE outputs."
                     ),
@@ -2430,10 +2560,10 @@ def _render_sidebar() -> SidebarInputs:
                     ),
                 )
             else:
-                gs_bracket_lo = DEFAULT_GS_BRACKET_LO
-                gs_bracket_hi = DEFAULT_GS_BRACKET_HI
-                gs_scan_points = DEFAULT_GS_SCAN_POINTS
-                gs_rtol = DEFAULT_GS_RTOL
+                gs_bracket_lo = float(_hidden_value("sb_gs_bracket_lo"))
+                gs_bracket_hi = float(_hidden_value("sb_gs_bracket_hi"))
+                gs_scan_points = int(_hidden_value("sb_gs_scan_points"))
+                gs_rtol = float(_hidden_value("sb_gs_rtol"))
 
             # Cost note, before the click. The search runs analytical unless
             # the config enables an FE-only feature — the same flags the run
@@ -2496,25 +2626,12 @@ def _render_sidebar() -> SidebarInputs:
                 help=(
                     "At least two. The sidebar **Morphology** is ignored for "
                     "the comparison — it stays the one a single *Run analysis* "
-                    "uses."
+                    "uses. The settings that only *graded* and *tool_flat* "
+                    "have are named below."
                 ),
             )
-            _n_compare = len(compare_morphologies_selected)
-            if _n_compare < COMPARE_MIN_MORPHOLOGIES:
-                st.caption(
-                    f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
-                    "to enable the comparison."
-                )
-            elif analytical_only and not enable_czm:
-                st.caption(
-                    f"{_n_compare} analytical runs — well under a second."
-                )
-            else:
-                st.warning(
-                    f"This is **{_n_compare} FE solves**, one per morphology, "
-                    "run one after another. Tick *Analytical only* for a "
-                    "quick sensitivity check first."
-                )
+            # Filled at the end, from the jobs the comparison would run.
+            _compare_note = st.container()
 
         st.divider()
         # Reset via an on_click callback (not an inline handler): the callback
@@ -2554,7 +2671,7 @@ def _render_sidebar() -> SidebarInputs:
                 "**Damage index D** — a 0-to-1 score; `0` means no damage from "
                 "the wrinkle, `1` means complete loss of load-carrying capacity."
             )
-    return SidebarInputs(
+    inputs = SidebarInputs(
         expert_mode=expert_mode,
         material_dict=material_dict,
         manufacturing_process=manufacturing_process,
@@ -2604,6 +2721,9 @@ def _render_sidebar() -> SidebarInputs:
         compare_clicked=compare_clicked,
         compare_morphologies_selected=compare_morphologies_selected,
     )
+    with _compare_note:
+        _render_comparison_note(inputs)
+    return inputs
 
 
 
@@ -3302,7 +3422,11 @@ def _assemble_cfg_payload(
         "wavelength": inputs.wavelength,
         "width": inputs.width,
         "morphology": _morph,
-        "decay_floor": inputs.decay_floor,
+        # The sidebar's floor is that of a graded wrinkle; no other
+        # morphology has one.
+        "decay_floor": (
+            inputs.decay_floor if _morph == "graded" else DEFAULT_DECAY_FLOOR
+        ),
         "amplitude_profile": inputs.amplitude_profile,
         "amplitude_profile_decay_length": inputs.amplitude_profile_decay_length,
         "amplitude_profile_axis": inputs.amplitude_profile_axis,
@@ -3422,6 +3546,67 @@ def _comparison_payloads(
     ]
 
 
+def _morphology_settings(cfg_payload: tuple) -> str:
+    """The settings that not every compared morphology has, in words.
+
+    A compared row that has one must name it: the sidebar shows it only
+    while that morphology is selected.
+    """
+    cfg = dict(cfg_payload)
+    named = []
+    if cfg["morphology"] == "graded":
+        named.append(f"decay floor {cfg['decay_floor']:g}")
+    if cfg["morphology"] == "tool_flat":
+        named.append(f"pinned surface {cfg['surface_pocket_side']}")
+        named.append(f"transition plies {cfg['surface_transition_plies']}")
+    if cfg.get("enable_surface_resin_pockets"):
+        # The opt-in: only a morphology with a flat surface takes it.
+        named.append(f"surface resin pockets {cfg['surface_pocket_side']}")
+    return ", ".join(named)
+
+
+def _render_comparison_note(inputs: SidebarInputs) -> None:
+    """What a comparison would run, under its settings."""
+    jobs = _comparison_payloads(
+        inputs, [], inputs.compare_morphologies_selected
+    )
+    if len(jobs) < COMPARE_MIN_MORPHOLOGIES:
+        st.caption(
+            f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
+            "to enable the comparison."
+        )
+        return
+    settings = [
+        f"*{morph}*: {text}" for morph, payload in jobs
+        if (text := _morphology_settings(payload))
+    ]
+    if settings:
+        st.caption(
+            "Settings used — " + "; ".join(settings) + ". They are the ones "
+            "the Expert-mode sidebar shows while that morphology is selected."
+        )
+    n_fe = sum(not dict(payload)["analytical_only"] for _, payload in jobs)
+    if n_fe == 0:
+        st.caption(f"{len(jobs)} analytical runs — well under a second.")
+        return
+    st.warning(
+        f"This is **{n_fe} FE solve{'' if n_fe == 1 else 's'}**"
+        + (
+            ", one per morphology"
+            if n_fe == len(jobs)
+            else f" and {len(jobs) - n_fe} analytical"
+        )
+        + ", run one after another. "
+        + (
+            "Cohesive zones, surface resin pockets and a transverse mode "
+            "need the FE model; switch them off for a quick sensitivity "
+            "check first."
+            if inputs.analytical_only
+            else "Tick *Analytical only* for a quick sensitivity check first."
+        )
+    )
+
+
 def _per_ply_csv(angles: Sequence[float], fe: dict | None) -> str:
     """Per-ply results as CSV text, one row per ply.
 
@@ -3533,11 +3718,15 @@ def _comparison_max_fi(fe: dict | None) -> float | None:
     return max(values) if values else None
 
 
-def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
+def _comparison_rows(
+    comparison: dict[str, dict],
+    payloads: dict[str, tuple] | None = None,
+) -> list[dict]:
     """Flatten the stored comparison into one row per morphology.
 
     Pure: takes the result dicts the run path already builds, so it is
-    testable without Streamlit and without a solve.
+    testable without Streamlit and without a solve. ``payloads`` holds what
+    each was computed from, for the settings only that morphology has.
     """
     rows = []
     for morph, res in comparison.items():
@@ -3560,6 +3749,10 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
             "bending_dominated": bool(res.get("bending_dominated")),
             "graded_warning": res.get("graded_warning"),
             "layup_scope_caveat": res.get("layup_scope_caveat"),
+            "morphology_settings": (
+                _morphology_settings(payloads[morph])
+                if payloads and morph in payloads else ""
+            ),
         })
     return rows
 
@@ -3589,7 +3782,7 @@ def _comparison_csv(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
         "morphology", "knockdown", "strength_MPa", "max_angle_deg",
         "morphology_factor", "damage_index", "max_FI",
         "critical_criterion", "critical_mode", "analytical_only",
-        "strength_basis", "bending_dominated",
+        "strength_basis", "bending_dominated", "morphology_settings",
         *provenance,
     ]
     buf = io.StringIO()
@@ -3644,10 +3837,8 @@ def _comparison_figure(rows: Sequence[dict]):
 
 
 def _live_cfg_payload(inputs: SidebarInputs) -> tuple | None:
-    """Best-effort rebuild of the live sidebar payload for the staleness
-    check. Returns ``None`` when the current inputs can't be assembled
-    (e.g. a half-typed layup) so a transient invalid state never
-    false-flags stale results."""
+    """The payload a run of the current inputs would use, or ``None`` when
+    there is none (a layup that does not parse)."""
     try:
         return _assemble_cfg_payload(
             inputs,
@@ -3656,6 +3847,15 @@ def _live_cfg_payload(inputs: SidebarInputs) -> tuple | None:
         )
     except Exception:
         return None
+
+
+def _is_stale(inputs: SidebarInputs, stored: tuple | None) -> bool:
+    """Whether the sidebar has moved away from what *stored* describes.
+
+    Inputs that make no payload count as moved: a result on display is not
+    for a layup that cannot be read.
+    """
+    return stored is not None and _live_cfg_payload(inputs) != stored
 
 
 def _current_config(inputs: SidebarInputs) -> AnalysisConfig | None:
@@ -3746,31 +3946,46 @@ def _critical_limit_block(
     }
 
 
+def _constant_amplitude_note(amplitude_profile: str) -> str | None:
+    """What an amplitude profile does not change, or ``None`` without one.
+
+    The closed-form models take the wrinkle's angle at the full amplitude.
+    The page draws the tapered wrinkle, so a knockdown that ignores the
+    taper has to say so. The load-path eccentricity does not ignore it,
+    and the bending bound formed from it can govern in compression.
+    """
+    if amplitude_profile == "constant":
+        return None
+    return (
+        f"The {amplitude_profile} amplitude profile shapes the FE mesh. The "
+        "analytical model takes the fibre angle at the full amplitude, so "
+        "the analytical knockdown, and with it the strength loss and the "
+        "severity, does not show the taper. The exception is the bending "
+        "bound in compression, which is measured on the tapered wrinkle."
+    )
+
+
 def _comparison_is_stale(inputs: SidebarInputs) -> bool:
     """Have the sidebar inputs moved since the stored comparison ran?
 
-    Compares the live payload against the stored one with the morphology
-    field removed from both: the comparison deliberately spans several
-    morphologies, so the sidebar's own **Morphology** selector is not part
-    of what makes it stale. Everything else — geometry, laminate,
-    material, loading, mesh — is.
+    Rebuilds what the same comparison would run now and compares it with
+    what it did run. The sidebar's own **Morphology** selector is in
+    neither, nor is a setting that none of the compared morphologies has.
     """
-    stored = st.session_state.get("morph_comparison_payload")
-    live = _live_cfg_payload(inputs)
-    if stored is None or live is None:
+    stored = st.session_state.get("morph_comparison_payloads")
+    if not stored:
         return False
-
-    def _without_morphology(payload: tuple) -> tuple:
-        return tuple(
-            (k, v) for k, v in payload if k != "morphology"
-        )
-
-    return _without_morphology(live) != _without_morphology(stored)
+    try:
+        layup = parse_layup(inputs.layup_str)
+    except ValueError:
+        return True  # as in _is_stale
+    live = dict(_comparison_payloads(inputs, layup, list(stored)))
+    return bool(live != stored)
 
 
 def _render_morphology_comparison(
     comparison: dict[str, dict],
-    cfg_payload: tuple | None,
+    payloads: dict[str, tuple],
     stale: bool,
     failures: dict[str, str] | None = None,
 ) -> None:
@@ -3790,10 +4005,11 @@ def _render_morphology_comparison(
             icon="⚠️",
         )
 
-    rows = _comparison_rows(comparison)
+    rows = _comparison_rows(comparison, payloads)
     if not rows:
         st.info("No comparison results to show.")
         return
+    cfg_payload = next(iter(payloads.values()), None)
 
     if failures:
         st.warning(
@@ -3835,6 +4051,10 @@ def _render_morphology_comparison(
     for row in rows:
         if row.get("graded_warning"):
             st.warning(f"**`{row['morphology']}`:** {row['graded_warning']}")
+    _profile_note = _constant_amplitude_note(
+        str(dict(cfg_payload or ()).get("amplitude_profile", "constant")))
+    if _profile_note:
+        st.warning(f"**Amplitude profile in the analytical model:** {_profile_note}")
 
     # Spread first: it is the answer to the question the view exists for.
     _kds = [r["knockdown"] for r in rows]
@@ -3875,6 +4095,7 @@ def _render_morphology_comparison(
                     round(r["max_FI"], 4) if r["max_FI"] is not None else None
                 ),
                 "governing criterion": r["critical_criterion"],
+                "own settings": r["morphology_settings"],
             }
             for r in rows
         ],
@@ -3929,6 +4150,10 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
             "**Manufacturing process outside the validated scope:** "
             f"{limit.process_scope_caveat}"
         )
+    profile_note = _constant_amplitude_note(
+        result.critical_config.amplitude_profile)
+    if profile_note:
+        st.warning(f"**Amplitude profile in the analytical model:** {profile_note}")
 
 
 def _render_goalseek_result(
@@ -4058,8 +4283,18 @@ def _render_goalseek_result(
         and result.critical_value is not None
         and result.parameter in GS_PARAMETERS
     ):
+        _lowest, _highest = GS_PARAMETER_RANGES[result.parameter]
+        _fits = _lowest <= result.critical_value <= _highest
+        if not _fits:
+            st.warning(
+                f"This limit is outside what the sidebar accepts: a "
+                f"{result.parameter} from {_lowest:g} to {_highest:g}{unit}. "
+                "To analyse the case at the limit, use the Python package or "
+                "the command line."
+            )
         if st.button(
             f"Apply this {result.parameter} to the sidebar",
+            disabled=not _fits,
             help=(
                 f"Seed the sidebar **{result.parameter}** with "
                 f"{result.critical_value:.4g}{unit} so you can run the "
@@ -4087,15 +4322,20 @@ def _comparison_json(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
     """The morphology comparison as JSON, with the configuration it shares.
 
     ``morphology`` is left out of the configuration: it is the one input
-    that differs from row to row.
+    that differs from row to row. So are the settings that not every
+    morphology has, which each row names in ``morphology_settings``.
     """
+    per_row = {
+        "morphology", "decay_floor", "enable_surface_resin_pockets",
+        "surface_pocket_side", "surface_transition_plies",
+    }
     return json.dumps(
         {
             "wrinklefe_version": _app_wrinklefe_version(),
             "configuration": {
                 k: (list(v) if isinstance(v, tuple) else v)
                 for k, v in dict(cfg_payload).items()
-                if k != "morphology"
+                if k not in per_row
             },
             "morphologies": rows,
         },
@@ -4280,11 +4520,12 @@ def _render_comparison_export() -> None:
     compared that there is nothing to export when there plainly is.
     """
     comparison = st.session_state.get("morph_comparison")
-    cfg_payload = st.session_state.get("morph_comparison_payload")
-    if not comparison or cfg_payload is None:
+    payloads = st.session_state.get("morph_comparison_payloads")
+    if not comparison or not payloads:
         return
     st.subheader("Morphology comparison")
-    rows = _comparison_rows(comparison)
+    rows = _comparison_rows(comparison, payloads)
+    cfg_payload = next(iter(payloads.values()))
     st.download_button(
         "Download morphology comparison as CSV",
         data=_comparison_csv(rows, cfg_payload),
@@ -4806,6 +5047,30 @@ def _before_after(results: dict, cfg: dict) -> dict:
     }
 
 
+def _wrinkle_cost(strength_loss: float, stiffness_loss: float | None) -> str:
+    """What the wrinkle does to strength and stiffness, in a sentence or two.
+
+    The losses are percentages of the flat laminate's values. The stiffness
+    of the FE solve can come out a little above the flat laminate's.
+    """
+    cost = f"This wrinkle costs you **{abs(strength_loss):.0f} %** of strength"
+    if stiffness_loss is None:
+        return (
+            f"{cost}. Untick *Analytical only* in the sidebar's *Advanced* "
+            "expander to also see the stiffness drop."
+        )
+    change = f"**{abs(stiffness_loss):.1f} %**"
+    return (
+        cost
+        + (
+            f" and adds {change} to the stiffness"
+            if round(stiffness_loss, 1) < 0
+            else f" and {change} of stiffness"
+        )
+        + ". Wrinkles almost always hurt strength far more than stiffness."
+    )
+
+
 def _render_no_results() -> None:
     """What the Analyze tab says before any run."""
     st.markdown(
@@ -4817,8 +5082,8 @@ def _render_no_results() -> None:
         "Once the analysis completes this view will show:\n\n"
         "- The peak fibre misalignment angle in the wrinkle\n"
         "- The analytical and FE-predicted strength knockdown\n"
-        "- A breakdown by failure criterion "
-        "(Tsai-Wu, Hashin, Puck, LaRC)\n"
+        "- The first ply to fail and its load factor "
+        "(LaRC05 criterion, FE runs)\n"
         "- A 3-D view of the stress field through the laminate\n"
         "- Per-ply failure indices and the controlling ply"
     )
@@ -4839,13 +5104,7 @@ def _render_staleness_banner(inputs: SidebarInputs) -> None:
     # Before/after card, which mixes stored + live values) describe the
     # PREVIOUS configuration — say so prominently rather than silently.
     # ------------------------------------------------------------------
-    _stored_payload = st.session_state.get("cfg_payload")
-    _current_payload = _live_cfg_payload(inputs)
-    if (
-        _stored_payload is not None
-        and _current_payload is not None
-        and _current_payload != _stored_payload
-    ):
+    if _is_stale(inputs, st.session_state.get("cfg_payload")):
         st.warning(
             "⚠️ **Inputs have changed since this run.** The results below "
             "are for the previous configuration. Click **▶ Run analysis** "
@@ -4898,19 +5157,7 @@ def _render_before_after(r: dict) -> None:
                 "Stiffness (Eₓ) · _run with FE on to compute_"
             )
 
-    if stiffness_loss is not None:
-        st.caption(
-            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
-            f"of strength and **{abs(stiffness_loss):.1f} %** of "
-            "stiffness. Wrinkles almost always hurt strength far more "
-            "than stiffness."
-        )
-    else:
-        st.caption(
-            f"This wrinkle costs you **{abs(strength_loss):.0f} %** "
-            "of strength. Untick *Analytical only* in the sidebar's "
-            "*Advanced* expander to also see the stiffness drop."
-        )
+    st.caption(_wrinkle_cost(strength_loss, stiffness_loss))
 
 
 def _render_analytical_predictions(r: dict) -> None:
@@ -4945,6 +5192,11 @@ def _render_analytical_predictions(r: dict) -> None:
             "**Manufacturing process outside the validated scope:** "
             f"{r.get('process_scope_caveat')}"
         )
+    _run_cfg = dict(st.session_state.get("cfg_payload", ()))
+    _profile_note = _constant_amplitude_note(
+        str(_run_cfg.get("amplitude_profile", "constant")))
+    if _profile_note:
+        st.warning(f"**Amplitude profile in the analytical model:** {_profile_note}")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric(
         "Max fibre misalignment", f"{r['max_angle_deg']:.2f}°",
@@ -5575,6 +5827,37 @@ def _render_config_sharing(inputs: SidebarInputs) -> None:
                     st.rerun()
 
 
+def _demo_payload(inputs: SidebarInputs) -> tuple:
+    """The built-in demo: what the untouched sidebar would run.
+
+    Built like any other run, so that it is the same case to the staleness
+    check and to an acceptable limit found after it.
+    """
+    return _assemble_cfg_payload(
+        replace(
+            inputs,
+            material_dict=LIB.get(DEFAULT_MATERIAL).to_dict(),
+            manufacturing_process=DEFAULT_MANUFACTURING_PROCESS,
+            ply_thickness=DEFAULT_PLY_THICKNESS,
+            amplitude=DEFAULT_AMPLITUDE,
+            wavelength=DEFAULT_WAVELENGTH,
+            width=DEFAULT_WIDTH,
+            morphology=DEFAULT_MORPHOLOGY,
+            amplitude_profile=DEFAULT_AMPLITUDE_PROFILE,
+            amplitude_profile_decay_length=None,
+            amplitude_profile_axis=DEFAULT_AMPLITUDE_PROFILE_AXIS,
+            enable_surface_pockets=DEFAULT_ENABLE_SURFACE_POCKETS,
+            loading=DEFAULT_LOADING,
+            applied_strain_pct=-DEFAULT_STRAIN_MAG_PCT,
+            delta_T=DEFAULT_DELTA_T,
+            enable_czm=DEFAULT_ENABLE_CZM,
+            transverse_threaded=False,
+        ),
+        parse_layup(DEFAULT_LAYUP),
+        True,
+    )
+
+
 def _handle_run(inputs: SidebarInputs, *, demo: bool) -> None:
     """Solve the case the sidebar describes, or the built-in demo, and
     store the result for the tabs.
@@ -5584,29 +5867,9 @@ def _handle_run(inputs: SidebarInputs, *, demo: bool) -> None:
     doesn't render alongside the running indicator.
     """
     if demo:
-        # Hardcoded analytical-only demo so a first-time visitor sees results
-        # in the Analyze tab in ~2 s without touching the sidebar.
-        _demo_seed_name = (
-            "IM7_8552" if "IM7_8552" in MATERIAL_NAMES else MATERIAL_NAMES[0]
-        )
-        _demo_material_dict = LIB.get(_demo_seed_name).to_dict()
-        _demo_layup = (
-            0, 45, -45, 90, 0, 45, -45, 90, 0, 45, -45, 90,
-            90, -45, 45, 0, 90, -45, 45, 0, 90, -45, 45, 0,
-        )
-        cfg_payload = tuple(sorted({
-            "amplitude": 0.366,
-            "wavelength": 16.0,
-            "width": 12.0,
-            "morphology": "stack",
-            "decay_floor": 0.0,
-            "loading": "compression",
-            "ply_thickness": 0.183,
-            "angles_tuple": _demo_layup,
-            "applied_strain": -0.01,
-            "material_tuple": tuple(sorted(_demo_material_dict.items())),
-            "analytical_only": True,
-        }.items()))
+        # Analytical only, so a first-time visitor sees results in the
+        # Analyze tab in ~2 s without touching the sidebar.
+        cfg_payload = _demo_payload(inputs)
     else:
         try:
             layup = parse_layup(inputs.layup_str)
@@ -5986,10 +6249,9 @@ def _handle_comparison(inputs: SidebarInputs) -> None:
 
     st.session_state["morph_comparison"] = _cmp_results
     st.session_state["morph_comparison_failures"] = _cmp_failures
-    # The payload of the FIRST compared morphology, kept only for the
-    # provenance columns in the CSV (laminate, geometry, loading) — every
-    # compared payload shares those; only the morphology differs.
-    st.session_state["morph_comparison_payload"] = _cmp_jobs[0][1]
+    # What each row was computed from: the staleness check, the settings a
+    # row names, and the provenance columns of the exports read it.
+    st.session_state["morph_comparison_payloads"] = dict(_cmp_jobs)
 
     usage_tracking.log_event(
         "compare_morphologies",
@@ -6015,15 +6277,9 @@ def _render_stored_goalseek(inputs: SidebarInputs) -> None:
     # ----------------------------------------------------------------------
     _gs_stored = st.session_state.get("goalseek_result")
     if _gs_stored is not None:
-        _gs_stored_payload = st.session_state.get("goalseek_payload")
-        _gs_live_payload = _live_cfg_payload(inputs)
         _render_goalseek_result(
             _gs_stored,
-            stale=bool(
-                _gs_stored_payload is not None
-                and _gs_live_payload is not None
-                and _gs_live_payload != _gs_stored_payload
-            ),
+            stale=_is_stale(inputs, st.session_state.get("goalseek_payload")),
         )
         st.divider()
 
@@ -6041,7 +6297,7 @@ def _render_stored_comparison(inputs: SidebarInputs) -> None:
     if _cmp_stored:
         _render_morphology_comparison(
             _cmp_stored,
-            st.session_state.get("morph_comparison_payload"),
+            st.session_state.get("morph_comparison_payloads") or {},
             stale=_comparison_is_stale(inputs),
             failures=st.session_state.get("morph_comparison_failures"),
         )
@@ -6129,7 +6385,10 @@ with tab_analyze:
         amplitude_profile=_sidebar.amplitude_profile,
         amplitude_profile_decay_length=_sidebar.amplitude_profile_decay_length,
         amplitude_profile_axis=_sidebar.amplitude_profile_axis,
-        enable_surface_pockets=_sidebar.enable_surface_pockets,
+        enable_surface_pockets=(
+            _sidebar.enable_surface_pockets
+            or _sidebar.morphology == "tool_flat"
+        ),
         surface_pocket_side=_sidebar.surface_pocket_side,
         surface_transition_plies=_sidebar.surface_transition_plies,
     )

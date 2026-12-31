@@ -95,7 +95,9 @@ Apps with no traffic for 12 hours go to sleep until a visitor wakes them.
 
 Implications for WrinkleFE:
 - The default sidebar runs analytical-only. Expert mode turns the full FE
-  solve on. The app refuses a model above `MAX_FE_DOF` in `app.py` (30,000
+  solve on. Switching it off again hides the expert settings and stops the
+  FE solve; the other settings made there stay in use and are listed under
+  the switch. The app refuses a model above `MAX_FE_DOF` in `app.py` (30,000
   degrees of freedom, about 0.9 GB while it solves). The limit is per solve:
   several visitors solving large models at once can still use up the memory,
   so lower it if that happens. On your own machine, raise it with the

@@ -91,6 +91,19 @@ class TestBeforeAfter:
         assert card["wrinkled_modulus_GPa"] == pytest.approx(171.42 * 0.95)
         assert card["stiffness_loss_pct"] == pytest.approx(5.0)
 
+    @pytest.mark.parametrize("stiffness_loss, text", [
+        (1.2, "and **1.2 %** of stiffness."),
+        (0.0, "and **0.0 %** of stiffness."),
+        # Not a gain anybody can see.
+        (-0.04, "and **0.0 %** of stiffness."),
+        (-0.1, "and adds **0.1 %** to the stiffness."),
+    ])
+    def test_a_gain_is_not_a_cost(self, app_module, stiffness_loss, text):
+        """Issue #608: a stiffness 0.1 % up read "costs you 0.1 %"."""
+        sentence = app_module._wrinkle_cost(39.4, stiffness_loss)
+        assert sentence.startswith(
+            f"This wrinkle costs you **39 %** of strength {text}")
+
     def test_no_material_modulus_means_no_stiffness_at_all(self, app_module):
         """Without E1 there is nothing to scale, FE run or not."""
         card = app_module._before_after(
@@ -296,6 +309,21 @@ class TestResultsView:
             text.startswith("**No results yet**")
             for text in _texts(at, "markdown")
         )
+
+    def test_the_page_promises_only_the_criterion_that_runs(self):
+        """Issue #608: it listed four criteria; an FE run evaluates one."""
+        from wrinklefe.failure.evaluator import FailureEvaluator
+
+        evaluated = FailureEvaluator.default_criteria().criteria
+        assert [c.name for c in evaluated] == ["larc05"]
+        at = _fresh_app()
+        at.toggle(key="expert_mode").set_value(True)
+        at.run()
+        page = " ".join(_texts(at, "markdown"))
+        assert "LaRC05 criterion" in page
+        assert not any(name in page for name in ("Tsai-Wu", "Hashin", "Puck"))
+        help_text = at.checkbox(key="sb_analytical_only").help
+        assert "LaRC05" in help_text and "multi-criterion" not in help_text
 
     def test_an_analytical_run_says_why_there_is_no_fe_section(self):
         at = _fresh_app()
