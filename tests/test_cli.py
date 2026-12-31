@@ -141,6 +141,7 @@ def _make_fake_result():
     r.damage_index = 0.0
     r.analytical_knockdown = 1.0
     r.analytical_strength_MPa = 100.0
+    r.field_results = None  # no FE solve
     return r
 
 
@@ -361,6 +362,97 @@ def test_compare_output_csv_and_json(tmp_path):
     assert [e["configuration"]["morphology"] for e in arr] == [
         "stack", "convex", "concave"
     ]
+
+
+def _small_fe_case(path):
+    """A coarse four-ply case whose FE solves take under a second."""
+    from wrinklefe.analysis import AnalysisConfig
+
+    AnalysisConfig(
+        amplitude=0.1, angles=[0.0, 90.0, 90.0, 0.0], nx=12, ny=2,
+    ).save_json(path)
+    return str(path)
+
+
+@pytest.mark.parametrize("command", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.05", "--max", "0.1", "--steps", "2"],
+    ["compare", "--morphologies", "stack,convex"],
+])
+def test_a_full_fe_batch_reports_the_fe_retentions(tmp_path, capsys, command):
+    """#579: the FE of a sweep or comparison ran, and only closed-form
+    numbers reached the table and the CSV."""
+    import csv
+    import json
+
+    csv_path, json_path = tmp_path / "fe.csv", tmp_path / "fe.json"
+    cli_main([
+        *command, "--config", _small_fe_case(tmp_path / "case.json"),
+        "--no-analytical-only", "--output-csv", str(csv_path),
+        "--output-json", str(json_path), "--json-schema", "structured",
+    ])
+    out = capsys.readouterr().out
+    assert "FE strength" in out and "FE modulus" in out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    runs = json.loads(json_path.read_text())
+    assert len(rows) == len(runs) == 2
+    for row, run in zip(rows, runs, strict=True):
+        factors = run["knockdown_factors"]
+        assert 0.0 < factors["fe"] < 1.0
+        assert float(row["fe_strength_retention"]) == factors["fe"]
+        assert float(row["fe_modulus_retention"]) == (
+            factors["modulus_retention_global"]
+        )
+        assert (f"{factors['fe']:.4f}       "
+                f"{factors['modulus_retention_global']:.4f}") in out
+
+
+def test_a_full_fe_stochastic_run_reports_the_fe_retentions(tmp_path, capsys):
+    """#579: the summary pointed to FE results that were never written."""
+    import csv
+    import json
+
+    csv_path, json_path = tmp_path / "fe.csv", tmp_path / "fe.json"
+    argv = [
+        "stochastic", "--config", _small_fe_case(tmp_path / "case.json"),
+        "--distribution", "amplitude:uniform:0.05:0.1",
+        "--n-samples", "2", "--seed", "1",
+        "--output-csv", str(csv_path), "--output-json", str(json_path),
+    ]
+    cli_main([*argv, "--no-analytical-only"])
+    out = capsys.readouterr().out
+    assert "FE strength retention:" in out and "FE modulus retention:" in out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    samples = json.loads(json_path.read_text())["samples"]
+    for name in ("fe_strength_retention", "fe_modulus_retention"):
+        assert [float(row[name]) for row in rows] == samples[name]
+    assert all(0.0 < value < 1.0 for value in samples["fe_strength_retention"])
+
+    # Closed-form run: the columns are there and empty.
+    cli_main(argv)
+    assert "FE strength" not in capsys.readouterr().out
+    rows = list(csv.DictReader(csv_path.read_text().splitlines()))
+    assert {row["fe_strength_retention"] for row in rows} == {""}
+    assert "fe_strength_retention" not in (
+        json.loads(json_path.read_text())["samples"]
+    )
+
+
+def test_an_undefined_fe_retention_is_not_reported_as_a_number():
+    """A degenerate strength ratio is stored as 0 and a failed modulus solve
+    as 1; neither is a result."""
+    from wrinklefe.cli import _fe_cells, _fe_retentions
+
+    result = _make_fake_result()
+    result.field_results = object()
+    result.retention_factors = {"hashin": 0.0, "puck": 0.9}
+    result.retention_degenerate = {"hashin": True}
+    result.modulus_retention_global = 1.0
+    result.modulus_retention_global_failed = True
+    assert _fe_retentions(result) == (0.9, None)
+    result.retention_degenerate = {"hashin": True, "puck": True}
+    assert _fe_retentions(result) == (None, None)
+    assert _fe_cells(result).split() == ["n/a", "n/a"]
 
 
 def test_output_json_legacy_layout_is_announced_as_deprecated(

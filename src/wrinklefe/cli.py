@@ -101,15 +101,64 @@ def _per_run_json(result: AnalysisResults, json_schema: str) -> dict:
     return _legacy_results_dict(result)
 
 
-def _announce_legacy_json(json_schema: str) -> None:
+def _announce_legacy_json(json_schema: str, fe_ran: bool = False) -> None:
     """Tell a CLI user, once per write, that the legacy layout is going."""
     if json_schema == "legacy":
         print(
             "note: --output-json wrote the legacy layout, which is "
             "deprecated and will be removed in 2.0; pass --json-schema "
-            "structured for the schema-versioned layout.",
+            "structured for the schema-versioned layout"
+            + (
+                ", the only one with the FE strength and modulus retentions."
+                if fe_ran else "."
+            ),
             file=sys.stderr,
         )
+
+
+def _fe_retentions(result: AnalysisResults) -> tuple[float | None, float | None]:
+    """FE strength and global modulus retention of one run.
+
+    The strength retention is the smallest over the failure criteria.
+    ``None`` stands for a value the run does not have: no FE solve, an
+    undefined ratio (``retention_degenerate``) or a failed modulus solve.
+    """
+    if result.field_results is None:
+        return None, None
+    undefined = result.retention_degenerate or {}
+    strength = min(
+        (float(value) for name, value in (result.retention_factors or {}).items()
+         if not undefined.get(name)),
+        default=None,
+    )
+    modulus = (
+        None if result.modulus_retention_global_failed
+        else float(result.modulus_retention_global)
+    )
+    return strength, modulus
+
+
+#: Table headings of the two :func:`_fe_retentions` columns.
+_FE_HEADINGS = f" {'FE strength':>12} {'FE modulus':>12}"
+
+
+def _fe_cells(result: AnalysisResults) -> str:
+    """The two :func:`_fe_retentions` values under :data:`_FE_HEADINGS`."""
+    return "".join(
+        f" {'n/a' if value is None else format(value, '.4f'):>12}"
+        for value in _fe_retentions(result)
+    )
+
+
+def _print_fe_note() -> None:
+    """Say what the printed :func:`_fe_retentions` values are."""
+    print(textwrap.fill(
+        "FE strength and FE modulus are retentions: the wrinkled laminate's "
+        "first-ply load factor and modulus over the flat laminate's. The "
+        "other results are closed-form. FE strength is indicative, not an "
+        "allowable: see docs/interpreting_results.md.",
+        width=72, initial_indent="  ", subsequent_indent="  ",
+    ))
 
 
 def _resolve_version() -> str:
@@ -1733,7 +1782,7 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
             encoding="utf-8",
         )
         print(f"\nResults exported to: {args.output_json}")
-        _announce_legacy_json(json_schema)
+        _announce_legacy_json(json_schema, result.field_results is not None)
 
     # Export a one-row tidy CSV if requested (issue #375), reusing the
     # sweep/compare per-run writer so the schema matches.
@@ -1824,18 +1873,21 @@ def _cmd_compare(args: argparse.Namespace) -> None:
         sys.exit(2)
 
     # Print comparison table
-    print("=" * 72)
+    show_fe = not args.analytical_only
+    rule = 72 + (len(_FE_HEADINGS) if show_fe else 0)
+    print("=" * rule)
     print("  WrinkleFE Morphology Comparison")
-    print("=" * 72)
+    print("=" * rule)
     print(f"  Amplitude:  {config.amplitude:.3f} mm")
     print(f"  Wavelength: {config.wavelength:.1f} mm")
     print(f"  Width:      {config.width:.1f} mm")
     print()
     print(f"  {'Morphology':<12} {'M_f':>8} {'theta_max':>10} {'theta_eff':>10} "
-          f"{'Damage':>8} {'Knockdown':>10} {'Strength':>10}")
+          f"{'Damage':>8} {'Knockdown':>10} {'Strength':>10}"
+          f"{_FE_HEADINGS if show_fe else ''}")
     print(f"  {'':.<12} {'':.<8} {'(deg)':>10} {'(deg)':>10} "
           f"{'D':>8} {'':>10} {'(MPa)':>10}")
-    print("-" * 72)
+    print("-" * rule)
 
     for morph in morphologies:
         r = all_results[morph]
@@ -1846,20 +1898,24 @@ def _cmd_compare(args: argparse.Namespace) -> None:
             f"{r.damage_index:>8.4f} "
             f"{r.analytical_knockdown:>10.4f} "
             f"{r.analytical_strength_MPa:>10.1f}"
+            f"{_fe_cells(r) if show_fe else ''}"
         )
 
-    print("=" * 72)
+    print("=" * rule)
 
     # Ranking
     ranked = sorted(
         all_results.items(), key=lambda x: x[1].analytical_knockdown,
         reverse=True,
     )
-    print("\n  Ranking (strongest to weakest):")
+    basis = ", by the closed-form knockdown" if show_fe else ""
+    print(f"\n  Ranking (strongest to weakest{basis}):")
     for i, (morph, r) in enumerate(ranked, 1):
         print(f"    {i}. {morph:<10} {r.analytical_knockdown:.4f}")
     print()
     _print_strength_note(config)
+    if show_fe:
+        _print_fe_note()
 
     _write_batch_outputs(
         [
@@ -1911,9 +1967,11 @@ def _write_batch_outputs(
         Path for a tidy CSV (one row per run, full float precision):
         ``parameter_name, parameter_value, morphology, knockdown,
         predicted_strength_MPa, max_failure_index, governing_criterion,
-        strength_basis, knockdown_basis, fe_load_factor``. The index,
+        strength_basis, knockdown_basis, fe_load_factor,
+        fe_strength_retention, fe_modulus_retention``. The index,
         criterion and load factor refer to first-ply failure of the
-        wrinkled laminate and are empty without an FE report.
+        wrinkled laminate, and the retentions are those of
+        :func:`_fe_retentions`; all are empty without an FE report.
     json_schema : {"legacy", "structured"}
         Per-run JSON layout (see :data:`JSON_SCHEMA_CHOICES`).
     """
@@ -1930,7 +1988,9 @@ def _write_batch_outputs(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         print(f"\nResults written to: {path}")
-        _announce_legacy_json(json_schema)
+        _announce_legacy_json(
+            json_schema, any(r.field_results is not None for *_, r in rows)
+        )
 
     if output_csv is not None:
         from wrinklefe.io.results import _fe_first_ply_failure
@@ -1940,6 +2000,7 @@ def _write_batch_outputs(
             "knockdown", "predicted_strength_MPa",
             "max_failure_index", "governing_criterion",
             "strength_basis", "knockdown_basis", "fe_load_factor",
+            "fe_strength_retention", "fe_modulus_retention",
         ]
         path = Path(output_csv)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1949,6 +2010,7 @@ def _write_batch_outputs(
             for name, value, morphology, r in rows:
                 report = _fe_first_ply_failure(r)
                 wrinkled = report["wrinkled"] if report else {}
+                fe_strength, fe_modulus = _fe_retentions(r)
                 writer.writerow({
                     "parameter_name": name,
                     "parameter_value": value,
@@ -1964,6 +2026,8 @@ def _write_batch_outputs(
                     "strength_basis": r.analytical_strength_basis,
                     "knockdown_basis": "analytical",
                     "fe_load_factor": wrinkled.get("load_factor"),
+                    "fe_strength_retention": fe_strength,
+                    "fe_modulus_retention": fe_modulus,
                 })
         print(f"\nResults written to: {path}")
 
@@ -2048,22 +2112,30 @@ def _cmd_sweep(args: argparse.Namespace) -> None:
         print(f"error: sweep failed: {exc}", file=sys.stderr)
         sys.exit(2)
 
-    print("=" * 60)
+    show_fe = not args.analytical_only
+    rule = 60 + (len(_FE_HEADINGS) if show_fe else 0)
+    print("=" * rule)
     print(f"  WrinkleFE Parametric Sweep: {args.parameter}")
     print(f"  Morphology: {config.morphology}")
-    print("=" * 60)
+    print("=" * rule)
     print()
-    print(f"  {args.parameter:>14} {'Knockdown':>12} {'Strength (MPa)':>16} {'Damage':>10}")
-    print("-" * 60)
+    print(
+        f"  {args.parameter:>14} {'Knockdown':>12} {'Strength (MPa)':>16} "
+        f"{'Damage':>10}{_FE_HEADINGS if show_fe else ''}"
+    )
+    print("-" * rule)
 
     for val, r in zip(values, results, strict=True):
         print(
             f"  {val:>14.4f} {r.analytical_knockdown:>12.4f} "
             f"{r.analytical_strength_MPa:>16.1f} {r.damage_index:>10.4f}"
+            f"{_fe_cells(r) if show_fe else ''}"
         )
 
-    print("=" * 60)
+    print("=" * rule)
     _print_strength_note(config)
+    if show_fe:
+        _print_fe_note()
 
     _write_batch_outputs(
         [
@@ -2227,14 +2299,38 @@ def _cmd_stochastic(args: argparse.Namespace) -> None:
             method=args.method,
             analytical_only=args.analytical_only,
             n_workers=args.parallel,
+            # The FE values of each sample are only in its results.
+            keep_results=not args.analytical_only,
         )
     except (ValueError, TypeError) as exc:
         print(f"error: stochastic analysis failed: {exc}", file=sys.stderr)
         sys.exit(2)
 
     print(prob.summary())
+    if prob.results is not None:
+        _print_fe_sample_statistics(prob.results)
 
     _write_stochastic_outputs(prob, args.output_json, args.output_csv)
+
+
+def _print_fe_sample_statistics(results: Sequence[AnalysisResults]) -> None:
+    """Print the spread of the FE retentions over the samples."""
+    strength, modulus = zip(*(_fe_retentions(r) for r in results), strict=True)
+    for label, column in (
+        ("FE strength retention:", strength), ("FE modulus retention:", modulus),
+    ):
+        values = [value for value in column if value is not None]
+        if not values:
+            print(f"  {label:<24}undefined for every sample")
+            continue
+        p5, p50, p95 = np.percentile(values, [5.0, 50.0, 95.0])
+        missing = len(column) - len(values)
+        print(
+            f"  {label:<24}mean={np.mean(values):.4f}  P5={p5:.4f}  "
+            f"P50={p50:.4f}  P95={p95:.4f}"
+            + (f"  ({missing} undefined)" if missing else "")
+        )
+    _print_fe_note()
 
 
 def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
@@ -2251,6 +2347,11 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
     percentiles = [1.0, 5.0, 10.0, 25.0, 50.0, 75.0, 90.0, 95.0, 99.0]
     input_names = sorted(prob.input_samples)
     basis = strength_basis(prob.base_config.angles)
+    # One (strength, modulus) retention pair per sample when the FE ran.
+    fe_retentions = (
+        None if prob.results is None
+        else [_fe_retentions(r) for r in prob.results]
+    )
 
     if output_json is not None:
         payload = {
@@ -2289,6 +2390,11 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
                 },
             },
         }
+        if fe_retentions is not None:
+            payload["samples"].update(
+                fe_strength_retention=[pair[0] for pair in fe_retentions],
+                fe_modulus_retention=[pair[1] for pair in fe_retentions],
+            )
         path = Path(output_json)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -2299,6 +2405,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
             *(f"input_{name}" for name in input_names),
             "knockdown", "strength_MPa", "modulus_knockdown",
             "strength_basis", "knockdown_basis",
+            "fe_strength_retention", "fe_modulus_retention",
         ]
         path = Path(output_csv)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -2306,7 +2413,7 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
             for i in range(prob.n_samples):
-                row = {
+                row: dict[str, str | float | None] = {
                     f"input_{name}": repr(float(prob.input_samples[name][i]))
                     for name in input_names
                 }
@@ -2317,6 +2424,9 @@ def _write_stochastic_outputs(prob, output_json, output_csv) -> None:
                 row["modulus_knockdown"] = repr(
                     float(prob.modulus_knockdown[i])
                 )
+                if fe_retentions is not None:
+                    (row["fe_strength_retention"],
+                     row["fe_modulus_retention"]) = fe_retentions[i]
                 writer.writerow(row)
         print(f"\nResults written to: {path}")
 

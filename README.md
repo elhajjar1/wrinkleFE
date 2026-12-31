@@ -1039,6 +1039,15 @@ largest gauge-section element value on the first ply to fail. Read the
 factor directly from `fe_load_factor` because the index can be nonlinear
 in the load. All three fields are empty without an FE report.
 
+When the FE ran, two more columns hold its own answer, for `stochastic`
+too: `fe_strength_retention` (the wrinkled laminate's first-ply load factor
+over the flat laminate's, the smallest over the failure criteria) and
+`fe_modulus_retention` (the same ratio for the axial modulus). They are
+`knockdown_factors.fe` and `knockdown_factors.modulus_retention_global` in
+structured JSON. A `sweep`, `compare` or `stochastic` run with
+`--no-analytical-only` prints them next to the closed-form results. A value
+is empty when its ratio is undefined.
+
 Numeric outputs (load factor, per-ply failure index, knockdown factors,
 stress-field summary) can be written to a schema-versioned JSON or a
 Pandas-friendly per-ply CSV for downstream comparison and plotting in
