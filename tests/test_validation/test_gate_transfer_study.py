@@ -70,7 +70,7 @@ def test_blind_presets_miss_new_carbon_in_opposite_directions(
     moulded = [e for c in pooled.values()
                for e in study.blind_errors(c, GATE_LI2024_MOULDED)]
     assert sum(e > 0.5 for e in moulded) == 0
-    assert max(moulded) == pytest.approx(0.3, abs=0.2)
+    assert max(moulded) == pytest.approx(-0.4, abs=0.2)
     assert min(moulded) == pytest.approx(-82.2, abs=0.5)
     assert sum(e < -5.0 for e in moulded) == 9
     assert all(e > 0.5 for c in pooled.values()
@@ -96,10 +96,10 @@ def test_one_test_calibration_works_on_pilato(study, cases):
 
 def test_one_test_calibration_is_mixed_on_shi_and_thor(study, cases):
     """Shi's three cases and Thor's two: never more than 15% unsafe, but
-    misses of 26% and 23% on the conservative side."""
+    misses of 26% and 24% on the conservative side."""
     for label, n, mae, low, high in (
             ("H Shi (2025)", 6, 13.2, -26.1, 13.6),
-            ("J Thor (2021)", 2, 18.0, -23.3, 12.7)):
+            ("J Thor (2021)", 2, 18.7, -24.2, 13.1)):
         errs, gammas, failed = study.anchored_errors(
             cases[label], GATE_LI2024_MOULDED)
         assert failed == 0 and len(errs) == n

@@ -9,20 +9,24 @@
     "reproducible-harness precondition named in issue #254 (and the revert of",
     "00584b4) for re-landing the graded compression decay fix. Re-pin deliberately",
     "with 'python scripts/validate.py --update' after an intentional model change.",
+    "RECIPE: amplitude_p2p_mm is always twice AnalysisConfig.amplitude. For a wave,",
+    "an embedded wrinkle and a strip bump that is the trough-to-crest height; for a",
+    "rod wrinkle, a dent and a hump, whose amplitude is the full height, it is twice",
+    "the height. A field set on a case overrides the dataset's. 'stations' lists the",
+    "strips of a coupon with several; the prediction is the lowest. 'fe_recipe'",
+    "(dataset, then case) replaces the fields the finite-element scoring needs",
+    "differently: there is no mesh of a rod, a dent, a hump or a strip.",
     "STIFFNESS (issue #326): cases that also carry expected_analytical_modulus_kd",
     "pin the closed-form CLT axial-modulus knockdown (analytical_modulus_knockdown,",
     "added in #324) the same way; measured_kd_modulus is the matching experimental",
-    "stiffness knockdown, stored for reference only. The modulus baseline was",
-    "first UD-scoped and pinned on F (Li 2025) and G (Hsiao & Daniel 1996) only;",
-    "it now covers any layup, and later datasets pin it too.",
+    "stiffness knockdown, stored for reference only.",
+    "SOURCES: every dataset names its paper, and data_note, geometry_note and the",
+    "case notes say from which table, figure or text each value was read and how.",
     "NOTE: the 'KD analytical' column published in VALIDATION.md for Li (2025) was",
     "produced by an uncommitted script whose configuration could not be reproduced",
     "from a clean checkout \u2014 exactly the gap this ledger closes going forward.",
-    "Datasets A-D (Elhajjar 2025 compression and tension, Mukhopadhyay 2015",
-    "compression and tension, Wang 2021) joined in issue #462 with the recipes",
-    "validation/plot_all_validation.py scores them on, so each pin is the value the",
-    "parity chart plots; Mukhopadhyay's onset points stay out (issue #463). Li (2026)",
-    "case-level data are not in the repository."
+    "Mukhopadhyay's onset points stay out (issue #463). Li (2026) case-level data",
+    "are not in the repository."
   ],
   "rel_tolerance": 0.001,
   "datasets": [
@@ -58,7 +62,7 @@
           "peak_angle_deg": 10,
           "measured_strength_MPa": 298.81,
           "measured_kd": 0.891,
-          "expected_analytical_kd": 0.428859,
+          "expected_analytical_kd": 0.428189,
           "measured_kd_modulus": 0.931,
           "expected_analytical_modulus_kd": 0.949288,
           "expected_gate_kd": 0.778045
@@ -70,7 +74,7 @@
           "peak_angle_deg": 20,
           "measured_strength_MPa": 211.1,
           "measured_kd": 0.629,
-          "expected_analytical_kd": 0.308699,
+          "expected_analytical_kd": 0.308088,
           "measured_kd_modulus": 0.864,
           "expected_analytical_modulus_kd": 0.839641,
           "expected_gate_kd": 0.642705
@@ -82,7 +86,7 @@
           "peak_angle_deg": 30,
           "measured_strength_MPa": 158.41,
           "measured_kd": 0.472,
-          "expected_analytical_kd": 0.247616,
+          "expected_analytical_kd": 0.247103,
           "measured_kd_modulus": 0.811,
           "expected_analytical_modulus_kd": 0.722632,
           "expected_gate_kd": 0.545168
@@ -94,7 +98,7 @@
           "peak_angle_deg": 20,
           "measured_strength_MPa": 316.34,
           "measured_kd": 0.943,
-          "expected_analytical_kd": 0.316646,
+          "expected_analytical_kd": 0.316028,
           "measured_kd_modulus": 0.967,
           "expected_analytical_modulus_kd": 0.850933,
           "expected_gate_kd": 0.937759
@@ -106,7 +110,7 @@
           "peak_angle_deg": 20,
           "measured_strength_MPa": 335.63,
           "measured_kd": 1.0,
-          "expected_analytical_kd": 0.36273,
+          "expected_analytical_kd": 0.362091,
           "measured_kd_modulus": 0.975,
           "expected_analytical_modulus_kd": 0.895154,
           "expected_gate_kd": 0.996862
@@ -118,7 +122,7 @@
           "peak_angle_deg": 20,
           "measured_strength_MPa": 329.29,
           "measured_kd": 0.981,
-          "expected_analytical_kd": 0.308699,
+          "expected_analytical_kd": 0.308088,
           "measured_kd_modulus": 0.923,
           "expected_analytical_modulus_kd": 0.839641,
           "note": "S-M-2 geometry at a near-surface interface (z = 10/14 through the thickness, carried as z_frac). The plain-BF strength and modulus predictions are identical to S-M-2 by construction; the penetration gate applies its through-thickness position factor P(z) (item D.5, calibrated to this single case), so expected_gate_kd reproduces the measured near-surface mildness.",
@@ -172,7 +176,7 @@
           "layup": "[0]_24",
           "ply_thickness_mm": 0.381,
           "measured_kd": 0.66,
-          "expected_analytical_kd": 0.512695,
+          "expected_analytical_kd": 0.512054,
           "measured_kd_modulus": 0.941,
           "expected_analytical_modulus_kd": 0.935871,
           "note": "Graded-waviness coupon (A = 0.29 mm, lambda = 14.5 mm, 24 plies, t_ply = 0.381 mm, theta ~ 7.2 deg). Measured strength knockdown 0.660, measured modulus knockdown 0.941. expected_analytical_kd is the CURRENT code's graded profile-proportional Budiansky-Fleck output for this recipe (0.5127); the issue's indicative 'BF ~ 0.716' uses a textbook gamma_Y rather than the package's confinement-weighted gamma_Y_eff = 0.032 for [0]_24, so it is not the pinned value."
@@ -181,7 +185,7 @@
     },
     {
       "name": "shi_2025_ud_cfrp_compression",
-      "status": "active - Dataset H (UD half). First carbon strength dataset with an amplitude sweep at fixed span (t/T = 0.1-0.3, peak angles 12-33 deg). Peak-angle Budiansky-Fleck (UD budget S12/Xc) pinned on the one-sided tool_flat recipe (issue #461); no penetration-gate preset is calibrated for this material yet. See VALIDATION.md 'Dataset H'.",
+      "status": "active - Dataset H (UD half). One surface dent at three depths and one length (t/T = 0.1-0.3, peak angles 12-33 deg). No penetration-gate preset is calibrated for this material. See VALIDATION.md 'Dataset H'.",
       "layup": "[0]_20",
       "pristine_strength_MPa": 866.2,
       "reference": "Shi, Yang, Sun, Zheng, Qian, Wang & Song (2025), Materials 18:4503, DOI 10.3390/ma18194503 (CC BY 4.0)",
@@ -200,14 +204,19 @@
       },
       "ply_thickness_mm": 0.19,
       "loading": "compression",
-      "morphology": "tool_flat",
-      "surface_pocket_side": "bottom",
-      "surface_transition_plies": 10,
+      "morphology": "dent",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = trough depth t (the paper's wrinkle amplitude, one-sided surface dip); amplitude_p2p_mm = 2t only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
-      "width_convention": "wavelength_mm = 2 x the paper's wrinkle span L = 5.5 mm (the span is the half-wave trough); width_mm = L/2-scale Gaussian envelope isolating the single trough.",
-      "width_mm": 5.5,
-      "geometry_note": "One-sided wrinkle: trough depth t at the TOP surface decaying to a flat bottom over roughly the lower half of the laminate (paper Figs. 3 and 8). Modelled as morphology='tool_flat' with the flat tool face on the bottom and a 10-ply ramp: a uniform-amplitude CREST over the upper plies. For these symmetric layups the flat-bottom crest is the z-mirror of the paper's flat-bottom dip, and the mirror is a symmetry of the specimen, so the response is equivalent; the unmeasured decay shape (sketched only) is the real modelling assumption. The bottom ply is exactly flat on the tool (zero gap) and the top surface follows the wrinkle in the specimens. Surface resin pockets are FE-only: the analytical recipe runs without them (analytical_only), and the FE head-to-head enables them (validation/strength_error_summary.py). Specimens 140 x 12 mm, ASTM D6641 clamped; the t/T = 30% failures involve buckling participation (stated in the paper), which a first-ply strength path cannot capture.",
+      "fe_recipe": {
+        "morphology": "tool_flat",
+        "surface_pocket_side": "bottom",
+        "surface_transition_plies": 10,
+        "width_mm": 5.5
+      },
+      "amplitude_convention": "config amplitude = the depth t of the dent (the paper's wrinkle amplitude, one-sided); amplitude_p2p_mm = 2t only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
+      "width_convention": "wavelength_mm = 2 x the paper's wrinkle span L = 5.5 mm (the dent is one bump of length L); the envelope is L (AnalysisConfig derives it).",
+      "geometry_note": "Surface dent: nominal depth t (10, 20 and 30% of the 3.8 mm thickness) at one face, the other face flat (paper Figs. 3 and 8). The closed form uses morphology='dent': the section at the dent is thinner by t, and the misalignment is largest at the dented face. FE recipe: morphology='tool_flat' with the flat face at the bottom and a 10-ply ramp, a uniform-amplitude CREST over the upper plies. For these symmetric layups the flat-bottom crest is the z-mirror of a flat-bottom dip, and the mirror is a symmetry of the specimen. It is not the closed form's dent: the mesh has a full-amplitude core, a linear ramp and side lobes; the decay through the thickness was not measured (sketched only). The FE head-to-head enables its surface resin pockets. Specimens 140 x 12 mm, ASTM D6641 clamped; the t/T = 30% failures involve buckling participation (stated in the paper).",
+      "data_note": "Mean ultimate loads of the paper (text of Secs. 3 and 6): 25.2, 19.5 and 15.8 kN over 39.5 kN pristine; load ratios equal strength ratios on the common section. Sizes: Sec. 3 and Fig. 3. The pristine strength this gives, 866 MPa, is well below the 1450 MPa the paper lists for its ply, so these knockdowns may be too favourable to the wrinkled coupons.",
+      "recipe_note": "Issue #461 replaced an embedded 'graded' profile by the one-sided 'tool_flat' geometry, which the closed form reads at its peak angle in every ply and without a bending bound. The 'dent' recipe replaces that one: it averages the angle over the bump and fades it through the thickness, and the bending bound applies. 'tool_flat' stays as the FE recipe. See VALIDATION.md 'Dataset H'.",
       "cases": [
         {
           "case": "H-UD-10",
@@ -215,10 +224,10 @@
           "wavelength_mm": 11.0,
           "peak_angle_deg": 12.2,
           "measured_strength_MPa": 552.6,
-          "measured_kd": 0.638,
+          "measured_kd": 0.637975,
           "note": "t = 0.38 mm (t/T = 10%); mean ultimate load 25.2 kN of 39.5 kN pristine (paper Sec. 6).",
-          "expected_analytical_kd": 0.261953,
-          "expected_analytical_modulus_kd": 0.866011
+          "expected_analytical_kd": 0.646582,
+          "expected_analytical_modulus_kd": 0.88261
         },
         {
           "case": "H-UD-20",
@@ -226,10 +235,10 @@
           "wavelength_mm": 11.0,
           "peak_angle_deg": 23.5,
           "measured_strength_MPa": 427.6,
-          "measured_kd": 0.494,
+          "measured_kd": 0.493671,
           "note": "t = 0.76 mm (t/T = 20%); mean 19.5 kN.",
-          "expected_analytical_kd": 0.15628,
-          "expected_analytical_modulus_kd": 0.640643
+          "expected_analytical_kd": 0.457143,
+          "expected_analytical_modulus_kd": 0.672927
         },
         {
           "case": "H-UD-30",
@@ -239,15 +248,14 @@
           "measured_strength_MPa": 346.5,
           "measured_kd": 0.4,
           "note": "t = 1.14 mm (t/T = 30%); mean 15.8 kN; buckling participation in the failures.",
-          "expected_analytical_kd": 0.116165,
-          "expected_analytical_modulus_kd": 0.477228
+          "expected_analytical_kd": 0.30625,
+          "expected_analytical_modulus_kd": 0.509253
         }
-      ],
-      "recipe_note": "Ledger (analytical) recipe since issue #461: the specimen's one-sided trough, morphology='tool_flat' with the flat tool face on the bottom and a 10-ply ramp (see geometry_note), the geometry the FE scoring in validation/strength_error_summary.py also meshes (adding the FE-only surface pockets). analytical_only=true because tool_flat otherwise auto-enables those pockets, which the analytical path refuses. tool_flat takes the peak-angle kink-band path (a UD-dominated layup takes the S12/Xc budget of issue #451), and the bending flag is measured on this geometry (e/t 0.05-0.18), so no separate eccentricity recipe is needed. Until issue #461 the recipe was a plain graded profile at the default mid interfaces, an embedded wrinkle with both outer surfaces flat; it was corrected after its results were known, because the specimens are one-sided and tool_flat is the documented morphology for that geometry (before/after in VALIDATION.md 'Dataset H')."
+      ]
     },
     {
       "name": "shi_2025_md_cfrp_compression",
-      "status": "active - Dataset H (multidirectional half). THE FIRST measured multidirectional strength set in the ledger: scores the analytical path here and the FE LaRC05 retention path in validation/strength_error_summary.py (the caveat's multidirectional claim). See VALIDATION.md 'Dataset H'.",
+      "status": "active - Dataset H (multidirectional half). The same dent in a multidirectional laminate: scores the analytical path here and the FE LaRC05 retention path in validation/strength_error_summary.py. See VALIDATION.md 'Dataset H'.",
       "layup": "[45/0/-45/90/45/0/-45/0/45/0]s",
       "pristine_strength_MPa": 739.0,
       "reference": "Shi, Yang, Sun, Zheng, Qian, Wang & Song (2025), Materials 18:4503, DOI 10.3390/ma18194503 (CC BY 4.0)",
@@ -266,14 +274,19 @@
       },
       "ply_thickness_mm": 0.19,
       "loading": "compression",
-      "morphology": "tool_flat",
-      "surface_pocket_side": "bottom",
-      "surface_transition_plies": 10,
+      "morphology": "dent",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = trough depth t (the paper's wrinkle amplitude, one-sided surface dip); amplitude_p2p_mm = 2t only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
-      "width_convention": "wavelength_mm = 2 x the paper's wrinkle span L = 5.5 mm (the span is the half-wave trough); width_mm = L/2-scale Gaussian envelope isolating the single trough.",
-      "width_mm": 5.5,
-      "geometry_note": "One-sided wrinkle: trough depth t at the TOP surface decaying to a flat bottom over roughly the lower half of the laminate (paper Figs. 3 and 8). Modelled as morphology='tool_flat' with the flat tool face on the bottom and a 10-ply ramp: a uniform-amplitude CREST over the upper plies. For these symmetric layups the flat-bottom crest is the z-mirror of the paper's flat-bottom dip, and the mirror is a symmetry of the specimen, so the response is equivalent; the unmeasured decay shape (sketched only) is the real modelling assumption. The bottom ply is exactly flat on the tool (zero gap) and the top surface follows the wrinkle in the specimens. Surface resin pockets are FE-only: the analytical recipe runs without them (analytical_only), and the FE head-to-head enables them (validation/strength_error_summary.py). Specimens 140 x 12 mm, ASTM D6641 clamped; the t/T = 30% failures involve buckling participation (stated in the paper), which a first-ply strength path cannot capture.",
+      "fe_recipe": {
+        "morphology": "tool_flat",
+        "surface_pocket_side": "bottom",
+        "surface_transition_plies": 10,
+        "width_mm": 5.5
+      },
+      "amplitude_convention": "config amplitude = the depth t of the dent (the paper's wrinkle amplitude, one-sided); amplitude_p2p_mm = 2t only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
+      "width_convention": "wavelength_mm = 2 x the paper's wrinkle span L = 5.5 mm (the dent is one bump of length L); the envelope is L (AnalysisConfig derives it).",
+      "geometry_note": "Surface dent: nominal depth t (10, 20 and 30% of the 3.8 mm thickness) at one face, the other face flat (paper Figs. 3 and 8). The closed form uses morphology='dent': the section at the dent is thinner by t, and the misalignment is largest at the dented face. FE recipe: morphology='tool_flat' with the flat face at the bottom and a 10-ply ramp, a uniform-amplitude CREST over the upper plies. For these symmetric layups the flat-bottom crest is the z-mirror of a flat-bottom dip, and the mirror is a symmetry of the specimen. It is not the closed form's dent: the mesh has a full-amplitude core, a linear ramp and side lobes; the decay through the thickness was not measured (sketched only). The FE head-to-head enables its surface resin pockets. Specimens 140 x 12 mm, ASTM D6641 clamped; the t/T = 30% failures involve buckling participation (stated in the paper).",
+      "data_note": "Mean ultimate loads of the paper (text of Secs. 3 and 6): 25.6, 16.0 and 11.0 kN over 33.7 kN pristine; load ratios equal strength ratios on the common section. Sizes: Sec. 3 and Fig. 3.",
+      "recipe_note": "Issue #461 replaced an embedded 'graded' profile by the one-sided 'tool_flat' geometry, which the closed form reads at its peak angle in every ply and without a bending bound. The 'dent' recipe replaces that one: it averages the angle over the bump and fades it through the thickness, and the bending bound applies. 'tool_flat' stays as the FE recipe. See VALIDATION.md 'Dataset H'.",
       "cases": [
         {
           "case": "H-MD-10",
@@ -281,10 +294,10 @@
           "wavelength_mm": 11.0,
           "peak_angle_deg": 12.2,
           "measured_strength_MPa": 561.4,
-          "measured_kd": 0.76,
+          "measured_kd": 0.759644,
           "note": "loads 24.5/26.2/26.0 kN, mean 25.6 +/- 0.9 of 33.7 pristine (paper Sec. 3).",
-          "expected_analytical_kd": 0.43969,
-          "expected_analytical_modulus_kd": 0.891867
+          "expected_analytical_kd": 0.675,
+          "expected_analytical_modulus_kd": 0.904198
         },
         {
           "case": "H-MD-20",
@@ -292,10 +305,10 @@
           "wavelength_mm": 11.0,
           "peak_angle_deg": 23.5,
           "measured_strength_MPa": 350.9,
-          "measured_kd": 0.475,
+          "measured_kd": 0.474777,
           "note": "loads 16.9/15.8/15.4 kN, mean 16.0 +/- 0.8.",
-          "expected_analytical_kd": 0.36868,
-          "expected_analytical_modulus_kd": 0.718981
+          "expected_analytical_kd": 0.457143,
+          "expected_analytical_modulus_kd": 0.742269
         },
         {
           "case": "H-MD-30",
@@ -303,18 +316,17 @@
           "wavelength_mm": 11.0,
           "peak_angle_deg": 33.1,
           "measured_strength_MPa": 241.2,
-          "measured_kd": 0.326,
+          "measured_kd": 0.326409,
           "note": "loads 10.2/11.8/11.1 kN, mean 11.0 +/- 0.8; buckling participation in the failures.",
-          "expected_analytical_kd": 0.342256,
-          "expected_analytical_modulus_kd": 0.591702
+          "expected_analytical_kd": 0.30625,
+          "expected_analytical_modulus_kd": 0.615702
         }
-      ],
-      "recipe_note": "Ledger (analytical) recipe since issue #461: the specimen's one-sided trough, morphology='tool_flat' with the flat tool face on the bottom and a 10-ply ramp (see geometry_note), the geometry the FE scoring in validation/strength_error_summary.py also meshes (adding the FE-only surface pockets). analytical_only=true because tool_flat otherwise auto-enables those pockets, which the analytical path refuses. tool_flat takes the peak-angle kink-band path (a UD-dominated layup takes the S12/Xc budget of issue #451), and the bending flag is measured on this geometry (e/t 0.05-0.18), so no separate eccentricity recipe is needed. Until issue #461 the recipe was a plain graded profile at the default mid interfaces, an embedded wrinkle with both outer surfaces flat; it was corrected after its results were known, because the specimens are one-sided and tool_flat is the documented morphology for that geometry (before/after in VALIDATION.md 'Dataset H')."
+      ]
     },
     {
       "name": "calvo_2023_md_cfrp_tension",
       "reference": "Calvo, Quinonero-Moya, Feito, Miguelez et al. (2023), Composite Structures 323:117498, DOI 10.1016/j.compstruct.2023.117498",
-      "status": "active - Dataset I. First TENSION strength set since B/C, first distributed multi-wave case, and the first experimental exercise of WrinkleFE's multi-wrinkle composition. Batch means (B5 with waves vs B4 without); effectively one strength point. See VALIDATION.md 'Dataset I'.",
+      "status": "active - Dataset I. One tension coupon type with seven wrinkles over inserted strips at four depths. Batch means (B5 with waves vs B4 without); effectively one strength point. See VALIDATION.md 'Dataset I'.",
       "material": "M21E_IMA",
       "process": {
         "route": null,
@@ -329,62 +341,84 @@
         "source": "prepreg M21E/34%/UD194 (34% is resin content by weight, not Vf); Vf, porosity and test validity not reported in the paper"
       },
       "layup": "[45/0/-45/90/0/90/0/90/-45/0/45]s",
-      "ply_thickness_mm": 0.186364,
+      "ply_thickness_mm": 0.18636363636363634,
       "loading": "tension",
-      "morphology": "graded",
-      "decay_floor": 0.5,
-      "domain_length_mm": 200.0,
-      "domain_width_mm": 15.0,
+      "morphology": "strip",
+      "applied_strain": 0.01,
+      "fe_recipe": {
+        "morphology": "graded",
+        "stations": null,
+        "amplitude_p2p_mm": 1.0,
+        "wavelength_mm": 26.4,
+        "width_mm": 6.6,
+        "decay_floor": 0.5,
+        "domain_length_mm": 200.0,
+        "domain_width_mm": 15.0,
+        "wrinkle_placements": [
+          {
+            "x_mm": 35.0,
+            "ply_interface": 3
+          },
+          {
+            "x_mm": 55.0,
+            "ply_interface": 8
+          },
+          {
+            "x_mm": 75.0,
+            "ply_interface": 14
+          },
+          {
+            "x_mm": 95.0,
+            "ply_interface": 19
+          },
+          {
+            "x_mm": 115.0,
+            "ply_interface": 14
+          },
+          {
+            "x_mm": 135.0,
+            "ply_interface": 8
+          },
+          {
+            "x_mm": 155.0,
+            "ply_interface": 3
+          }
+        ]
+      },
+      "modulus_from_fe_recipe": true,
       "pristine_strength_MPa": 1106.0,
-      "amplitude_convention": "config amplitude = wave height delta (paper Fig. 2) = 0.5 mm; amplitude_p2p_mm = 2*delta only to fit the shared schema.",
-      "width_convention": "wavelength_mm = 2 x the single-bump length; width_mm = half the bump length (Gaussian envelope isolating one bump per wave).",
-      "geometry_note": "Seven transverse-strip waves at 17.5/27.5/.../77.5% of the 200 mm specimen (20 mm pitch), centre wave 2 plies below the top and the others 7, 13, 18 plies below it moving outward symmetrically (paper Sec. 2.1). The paper's three wave numbers are mutually inconsistent for a sinusoidal bump: lambda = 9.6 +/- 1 mm and delta = 0.5 mm give a 9.3 deg peak tangent, but the measured inclination is theta = 6.8 +/- 1.3 deg. The recipe keeps the measured height and matches the measured angle (bump length 13.2 mm), because the peak angle is what the analytical models consume; matching via delta = 0.366 instead gives the same analytical KD within 0.4 %. The literal 9.6/0.5 reading (9.3 deg) gives 0.613 - a documented sensitivity, not the recipe. Decay toward the tool side is unmeasured: graded with floor 0.5 (the wave persists toward the bag side); FE retention is 0.595 at that floor and 0.55 at 0.75.",
-      "wrinkle_placements": [
-        {
-          "x_mm": 35.0,
-          "ply_interface": 3
-        },
-        {
-          "x_mm": 55.0,
-          "ply_interface": 8
-        },
-        {
-          "x_mm": 75.0,
-          "ply_interface": 14
-        },
-        {
-          "x_mm": 95.0,
-          "ply_interface": 19
-        },
-        {
-          "x_mm": 115.0,
-          "ply_interface": 14
-        },
-        {
-          "x_mm": 135.0,
-          "ply_interface": 8
-        },
-        {
-          "x_mm": 155.0,
-          "ply_interface": 3
-        }
-      ],
-      "width_mm": 6.6,
+      "amplitude_convention": "config amplitude = half the height of the wave, delta = 0.5 mm (Sec. 2.1, mean of seven, 0.5 +/- 0.04 mm); amplitude_p2p_mm = delta.",
+      "width_convention": "wavelength_mm = the length of the wave, 9.6 mm (Sec. 2.1, mean of seven, 9.6 +/- 1 mm). The strip shape uses no envelope.",
+      "geometry_note": "Seven transverse strips of the same prepreg at 17.5/27.5/.../77.5% of the 200 mm specimen (20 mm pitch): the centre one under 2 plies from the top face, the others under 7, 13 and 18 plies moving outward symmetrically (Sec. 2.1). The plies above a strip arch over it and those below stay flat (the paper's model description: 'keeping the lower plies in their straight configuration'); the top face bulges. The two strips under 18 plies lie under the end tabs and are left out, as in the paper's own model. Each of the other depths is one 'station': the plies above the strip and the height of the bulge of the top face over the height of the strip, 0.84, 0.94 and 0.83 for 2, 7 and 13 plies, read from the photographs of the paper's Fig. 4. The prediction is the lowest of the three. The paper's mean inclination, 6.8 deg, runs from foot to crest; the peak tangent of a sine of this height and length is 9.3 deg, and peak_angle_deg is that. FE recipe (and the modulus, which was measured over the whole coupon): all seven waves placed at their stations and interfaces, bump length 13.2 mm so that the peak angle is 6.8 deg, a graded decay with floor 0.5 (unmeasured).",
+      "data_note": "Strengths: Table 3, batch means 930 MPa (B5, with waves) and 1106 MPa (B4, without). measured_kd is their ratio, 0.841.",
       "cases": [
         {
           "case": "I-B5",
-          "amplitude_p2p_mm": 1.0,
-          "wavelength_mm": 26.4,
-          "peak_angle_deg": 6.8,
+          "amplitude_p2p_mm": 0.5,
+          "wavelength_mm": 9.6,
+          "stations": [
+            {
+              "strip_plies_above": 2,
+              "decay_floor": 0.84
+            },
+            {
+              "strip_plies_above": 7,
+              "decay_floor": 0.94
+            },
+            {
+              "strip_plies_above": 13,
+              "decay_floor": 0.83
+            }
+          ],
+          "peak_angle_deg": 9.3,
           "measured_strength_MPa": 930.0,
           "measured_kd": 0.841,
           "measured_kd_modulus": 0.992,
-          "expected_analytical_kd": 0.770313,
+          "expected_analytical_kd": 0.807073,
           "expected_analytical_modulus_kd": 0.93615,
           "note": "Batch means: B5 (7 waves) 930 MPa vs B4 (no waves) 1106 MPa (paper Table 3). measured_kd_modulus is the INITIAL apparent modulus ratio 76.2/76.8; the end-of-test ratio (after off-axis ply cracking) is 64.3/71.0 = 0.906. Calvo's own CLT-with-waviness model predicts strength KD 815/1268 = 0.643 and modulus 0.916 initial."
         }
-      ],
-      "applied_strain": 0.01
+      ]
     },
     {
       "name": "thor_2021_qi_im7_compression",
@@ -405,13 +439,13 @@
         "pristine_failure_strain_pct": null,
         "source": "Vf, porosity, test standard and validity not reported in the paper"
       },
-      "ply_thickness_mm": 0.131,
+      "ply_thickness_mm": 0.1275,
       "loading": "compression",
       "morphology": "uniform",
       "reference": "Thor, Mandel, Nagler, Maier, Tauchner, Sause & Hinterhoelzl (2021), Int. J. Material Forming 14:19-37, DOI 10.1007/s12289-020-01540-5 (CC BY 4.0)",
       "amplitude_convention": "config amplitude = A, the half peak-to-peak amplitude of the paper's Fig. 1 (2A); amplitude_p2p_mm = 2A.",
       "width_convention": "config width = wavelength (one sinusoidal wave of length L; matches the Li 2025 / Hsiao-Daniel recipe).",
-      "geometry_note": "Waves were moulded on a one-sided female metal tool, so the WHOLE laminate (both surfaces) follows the sine: a globally curved coupon, modelled as morphology='uniform'. Wave 1: A = 1.19 mm, L = 27.9 mm. Wave 2: the methods text gives A2 = 0.58 mm, but Figs. 7, 8, 16 and 20 give A = 0.29 mm and the measured profile in Fig. 10b shows 2A = 0.58 mm, so A = 0.29 mm is used; with A = 0.58 mm the peak angle would be 14.1 deg instead of 7.2 deg. Wavy coupons are 40 plies (5.1 mm), 25 mm wide (QI) or 10 mm (UD); the 0.131 mm data-sheet ply gives 5.24 mm.",
+      "geometry_note": "Waves were moulded on a one-sided female metal tool, so the WHOLE laminate (both surfaces) follows the sine: a globally curved coupon, modelled as morphology='uniform'. Wave 1: A = 1.19 mm, L = 27.9 mm. Wave 2: the methods text gives A2 = 0.58 mm, but Figs. 7, 8, 16 and 20 give A = 0.29 mm and the measured profile in Fig. 10b shows 2A = 0.58 mm, so A = 0.29 mm is used; with A = 0.58 mm the peak angle would be 14.1 deg instead of 7.2 deg. Wavy coupons are 40 plies and 5.1 mm thick, 25 mm wide (QI) or 10 mm (UD), so 0.1275 mm a ply; the 0.131 mm of the data sheet, used here before, would give 5.24 mm.",
       "baseline_note": "Measured strengths and moduli are Table 3 means of 5 specimens per wave. The pristine reference is a THINNER planar coupon: 16 plies (2.1 mm), 10 mm wide, 3 specimens (QI) or 5 (UD). Knockdowns are wavy / reference as published, so they may carry a thickness effect.",
       "failure_note": "Thor et al. report that wave 1 (A/t = 0.23) fails by bending from the wave geometry: delamination first, then fibre breakage. Wave 2 (A/t = 0.06) fails by fibre kinking followed by delamination. See issue #439.",
       "cases": [
@@ -421,11 +455,11 @@
           "wavelength_mm": 27.9,
           "peak_angle_deg": 15.0,
           "measured_strength_MPa": 237.9,
-          "measured_kd": 0.3466,
+          "measured_kd": 0.346591,
           "measured_kd_modulus": 0.537,
           "note": "wave 1, Table 3: 237.9 MPa, E 33.4 GPa vs reference 686.4 MPa, 62.2 GPa.",
-          "expected_analytical_kd": 0.399009,
-          "expected_analytical_modulus_kd": 0.77795
+          "expected_analytical_kd": 0.416667,
+          "expected_analytical_modulus_kd": 0.777952
         },
         {
           "case": "J-QI-2",
@@ -433,11 +467,11 @@
           "wavelength_mm": 14.5,
           "peak_angle_deg": 7.2,
           "measured_strength_MPa": 465.7,
-          "measured_kd": 0.6785,
+          "measured_kd": 0.678467,
           "measured_kd_modulus": 1.0675,
           "note": "wave 2, Table 3: 465.7 MPa, E 66.4 GPa. The modulus ratio above 1 points to the thinner reference coupon.",
-          "expected_analytical_kd": 0.62499,
-          "expected_analytical_modulus_kd": 0.93315
+          "expected_analytical_kd": 0.636455,
+          "expected_analytical_modulus_kd": 0.933148
         }
       ]
     },
@@ -460,13 +494,13 @@
         "pristine_failure_strain_pct": null,
         "source": "Vf, porosity, test standard and validity not reported in the paper"
       },
-      "ply_thickness_mm": 0.131,
+      "ply_thickness_mm": 0.1275,
       "loading": "compression",
       "morphology": "uniform",
       "reference": "Thor, Mandel, Nagler, Maier, Tauchner, Sause & Hinterhoelzl (2021), Int. J. Material Forming 14:19-37, DOI 10.1007/s12289-020-01540-5 (CC BY 4.0)",
       "amplitude_convention": "config amplitude = A, the half peak-to-peak amplitude of the paper's Fig. 1 (2A); amplitude_p2p_mm = 2A.",
       "width_convention": "config width = wavelength (one sinusoidal wave of length L; matches the Li 2025 / Hsiao-Daniel recipe).",
-      "geometry_note": "Waves were moulded on a one-sided female metal tool, so the WHOLE laminate (both surfaces) follows the sine: a globally curved coupon, modelled as morphology='uniform'. Wave 1: A = 1.19 mm, L = 27.9 mm. Wave 2: the methods text gives A2 = 0.58 mm, but Figs. 7, 8, 16 and 20 give A = 0.29 mm and the measured profile in Fig. 10b shows 2A = 0.58 mm, so A = 0.29 mm is used; with A = 0.58 mm the peak angle would be 14.1 deg instead of 7.2 deg. Wavy coupons are 40 plies (5.1 mm), 25 mm wide (QI) or 10 mm (UD); the 0.131 mm data-sheet ply gives 5.24 mm.",
+      "geometry_note": "Waves were moulded on a one-sided female metal tool, so the WHOLE laminate (both surfaces) follows the sine: a globally curved coupon, modelled as morphology='uniform'. Wave 1: A = 1.19 mm, L = 27.9 mm. Wave 2: the methods text gives A2 = 0.58 mm, but Figs. 7, 8, 16 and 20 give A = 0.29 mm and the measured profile in Fig. 10b shows 2A = 0.58 mm, so A = 0.29 mm is used; with A = 0.58 mm the peak angle would be 14.1 deg instead of 7.2 deg. Wavy coupons are 40 plies and 5.1 mm thick, 25 mm wide (QI) or 10 mm (UD), so 0.1275 mm a ply; the 0.131 mm of the data sheet, used here before, would give 5.24 mm.",
       "baseline_note": "Measured strengths and moduli are Table 3 means of 5 specimens per wave. The pristine reference is a THINNER planar coupon: 16 plies (2.1 mm), 10 mm wide, 3 specimens (QI) or 5 (UD). Knockdowns are wavy / reference as published, so they may carry a thickness effect.",
       "failure_note": "Thor et al. report that wave 1 (A/t = 0.23) fails by bending from the wave geometry: delamination first, then fibre breakage. Wave 2 (A/t = 0.06) fails by fibre kinking followed by delamination. See issue #439.",
       "cases": [
@@ -476,11 +510,11 @@
           "wavelength_mm": 27.9,
           "peak_angle_deg": 15.0,
           "measured_strength_MPa": 333.5,
-          "measured_kd": 0.2522,
+          "measured_kd": 0.252212,
           "measured_kd_modulus": 0.49,
           "note": "wave 1, Table 3: 333.5 MPa, E 78.7 GPa vs reference 1322.3 MPa, 160.6 GPa.",
           "expected_analytical_kd": 0.227056,
-          "expected_analytical_modulus_kd": 0.69824
+          "expected_analytical_modulus_kd": 0.698241
         },
         {
           "case": "J-UD-2",
@@ -488,11 +522,54 @@
           "wavelength_mm": 14.5,
           "peak_angle_deg": 7.2,
           "measured_strength_MPa": 655.5,
-          "measured_kd": 0.4957,
+          "measured_kd": 0.495727,
           "measured_kd_modulus": 0.8462,
           "note": "wave 2, Table 3: 655.5 MPa, E 135.9 GPa.",
           "expected_analytical_kd": 0.380917,
-          "expected_analytical_modulus_kd": 0.91
+          "expected_analytical_modulus_kd": 0.909999
+        }
+      ]
+    },
+    {
+      "name": "thor_2021_ud_im7_tension",
+      "status": "active - Dataset J (UD, tension). One wave of the UD laminate pulled instead of pushed; the only tension test of a whole-thickness wave in the ledger. See VALIDATION.md 'Dataset J'.",
+      "layup": "[0]_40",
+      "pristine_strength_MPa": 2094.3,
+      "pristine_modulus_GPa": 172.9,
+      "material": "IM7_8552",
+      "process": {
+        "route": "prepreg_autoclave",
+        "source": "IM7/8552 prepreg, 'fabricated in an autoclave following the recommended curing cycle' (Thor 2021, Sec. 2)"
+      },
+      "quality": {
+        "fibre_volume_fraction": null,
+        "porosity_pct": null,
+        "test_standard": null,
+        "baseline_meets_standard": null,
+        "pristine_failure_strain_pct": null,
+        "source": "Vf, porosity, test standard and validity not reported in the paper"
+      },
+      "ply_thickness_mm": 0.1275,
+      "loading": "tension",
+      "morphology": "uniform",
+      "reference": "Thor, Mandel, Nagler, Maier, Tauchner, Sause & Hinterhoelzl (2021), Int. J. Material Forming 14:19-37, DOI 10.1007/s12289-020-01540-5 (CC BY 4.0)",
+      "amplitude_convention": "config amplitude = A, the half peak-to-peak amplitude of the paper's Fig. 1 (2A); amplitude_p2p_mm = 2A.",
+      "width_convention": "config width = wavelength (one sinusoidal wave of length L; matches the Li 2025 / Hsiao-Daniel recipe).",
+      "geometry_note": "Waves were moulded on a one-sided female metal tool, so the WHOLE laminate (both surfaces) follows the sine: a globally curved coupon, modelled as morphology='uniform'. Wave 1: A = 1.19 mm, L = 27.9 mm. Wave 2: the methods text gives A2 = 0.58 mm, but Figs. 7, 8, 16 and 20 give A = 0.29 mm and the measured profile in Fig. 10b shows 2A = 0.58 mm, so A = 0.29 mm is used; with A = 0.58 mm the peak angle would be 14.1 deg instead of 7.2 deg. Wavy coupons are 40 plies and 5.1 mm thick, 25 mm wide (QI) or 10 mm (UD), so 0.1275 mm a ply; the 0.131 mm of the data sheet, used here before, would give 5.24 mm.",
+      "baseline_note": "Tension strengths and moduli are those of Table 3 (wave 1 UD against the planar UD reference). The reference is a thinner planar coupon, as in compression.",
+      "failure_note": "Tension straightens the wave; the paper reports delamination at its centre from the through-thickness tension there.",
+      "cases": [
+        {
+          "case": "J-UD-T1",
+          "amplitude_p2p_mm": 2.38,
+          "wavelength_mm": 27.9,
+          "peak_angle_deg": 15.0,
+          "measured_strength_MPa": 584.3,
+          "measured_kd": 0.278995,
+          "measured_kd_modulus": 0.6038,
+          "note": "wave 1 in tension, Table 3: 584.3 MPa, E 104.4 GPa vs reference 2094.3 MPa, 172.9 GPa.",
+          "expected_analytical_kd": 0.153942,
+          "expected_analytical_modulus_kd": 0.698241
         }
       ]
     },
@@ -514,7 +591,7 @@
         "source": "Sec. 2; all wrinkled coupons failed in the gauge length as D3410 requires; Vf, porosity and the baseline's validity not reported in the paper"
       },
       "layup": "[0_8/0/90/0_4/0/90/0_2]",
-      "ply_thickness_mm": 0.17222,
+      "ply_thickness_mm": 0.172222,
       "loading": "compression",
       "morphology": "uniform",
       "pristine_strength_MPa": 689.9,
@@ -530,10 +607,10 @@
           "wavelength_mm": 8.685,
           "peak_angle_deg": 5.3,
           "measured_strength_MPa": 471.7,
-          "measured_kd": 0.6837,
+          "measured_kd": 0.683722,
           "note": "Table 12: 471.7 MPa; Table 13 Side 1 2A 0.214/0.296 mm, L 8.55/8.82 mm.",
           "expected_analytical_kd": 0.529958,
-          "expected_analytical_modulus_kd": 0.94399
+          "expected_analytical_modulus_kd": 0.943987
         },
         {
           "case": "K-7",
@@ -541,10 +618,10 @@
           "wavelength_mm": 7.83,
           "peak_angle_deg": 5.6,
           "measured_strength_MPa": 458.8,
-          "measured_kd": 0.665,
+          "measured_kd": 0.665024,
           "note": "Table 12: 458.8 MPa; Table 13 Side 1 2A 0.283/0.21 mm, L 8.01/7.65 mm.",
           "expected_analytical_kd": 0.512792,
-          "expected_analytical_modulus_kd": 0.93621
+          "expected_analytical_modulus_kd": 0.936215
         },
         {
           "case": "K-8",
@@ -552,10 +629,10 @@
           "wavelength_mm": 8.55,
           "peak_angle_deg": 6.2,
           "measured_strength_MPa": 404.5,
-          "measured_kd": 0.5863,
+          "measured_kd": 0.586317,
           "note": "Table 12: 404.5 MPa; Table 13 Side 1 2A 0.324/0.27 mm, L 8.55/8.55 mm.",
           "expected_analytical_kd": 0.488571,
-          "expected_analytical_modulus_kd": 0.92355
+          "expected_analytical_modulus_kd": 0.923553
         },
         {
           "case": "K-9",
@@ -563,10 +640,10 @@
           "wavelength_mm": 8.3,
           "peak_angle_deg": 6.6,
           "measured_strength_MPa": 417.3,
-          "measured_kd": 0.6049,
+          "measured_kd": 0.60487,
           "note": "Table 12: 417.3 MPa; Table 13 Side 1 2A 0.329/0.282 mm, L 8.3/8.3 mm.",
           "expected_analytical_kd": 0.474365,
-          "expected_analytical_modulus_kd": 0.91508
+          "expected_analytical_modulus_kd": 0.915079
         },
         {
           "case": "K-10",
@@ -574,10 +651,10 @@
           "wavelength_mm": 8.08,
           "peak_angle_deg": 5.8,
           "measured_strength_MPa": 426.8,
-          "measured_kd": 0.6186,
+          "measured_kd": 0.61864,
           "note": "Table 12: 426.8 MPa; Table 13 Side 1 2A 0.261/0.26 mm, L 7.36/8.8 mm.",
           "expected_analytical_kd": 0.506928,
-          "expected_analytical_modulus_kd": 0.93334
+          "expected_analytical_modulus_kd": 0.933341
         }
       ]
     },
@@ -629,7 +706,7 @@
             "surface_transition_plies": 7
           },
           "expected_analytical_kd": 0.412504,
-          "expected_analytical_modulus_kd": 0.9212
+          "expected_analytical_modulus_kd": 0.921196
         },
         {
           "case": "L-WL-2-2",
@@ -646,7 +723,7 @@
             "surface_transition_plies": 7
           },
           "expected_analytical_kd": 0.314212,
-          "expected_analytical_modulus_kd": 0.83291
+          "expected_analytical_modulus_kd": 0.832912
         },
         {
           "case": "L-WL-2-3",
@@ -673,7 +750,7 @@
           "measured_strength_MPa": 319.9,
           "measured_kd": 0.7393,
           "note": "strip between the middle plies: an embedded wrinkle; strip 2 mm wide, 1 ply. Table 1: theta 7.8 deg, A/lambda 0.039. Strength 319.9 MPa +/- 5.0 (Fig. 7); A = 0.182 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.48577,
+          "expected_analytical_kd": 0.485111,
           "expected_analytical_modulus_kd": 0.92197
         },
         {
@@ -684,8 +761,8 @@
           "measured_strength_MPa": 245.4,
           "measured_kd": 0.5671,
           "note": "strip between the middle plies: an embedded wrinkle; strip 2 mm wide, 2 ply. Table 1: theta 9.0 deg, A/lambda 0.045. Strength 245.4 MPa +/- 8.5 (Fig. 7); A = 0.302 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.45505,
-          "expected_analytical_modulus_kd": 0.89704
+          "expected_analytical_kd": 0.454382,
+          "expected_analytical_modulus_kd": 0.897037
         },
         {
           "case": "L-WM-2-3",
@@ -695,8 +772,8 @@
           "measured_strength_MPa": 180.1,
           "measured_kd": 0.4162,
           "note": "strip between the middle plies: an embedded wrinkle; strip 2 mm wide, 3 ply. Table 1: theta 12.7 deg, A/lambda 0.066. Strength 180.1 MPa +/- 5.4 (Fig. 7); A = 0.477 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.38733,
-          "expected_analytical_modulus_kd": 0.81367
+          "expected_analytical_kd": 0.386666,
+          "expected_analytical_modulus_kd": 0.813669
         },
         {
           "case": "L-WR-2-1",
@@ -708,7 +785,7 @@
           "note": "strip under the first (tool-side) ply: every ply lifted, a whole-thickness wave; strip 2 mm wide, 1 ply. Table 1: theta 9.7 deg, A/lambda 0.069. Strength 243.6 MPa +/- 19.3 (Fig. 7); A = 0.448 mm (Fig. 8a).",
           "morphology": "uniform",
           "expected_analytical_kd": 0.357892,
-          "expected_analytical_modulus_kd": 0.88054
+          "expected_analytical_modulus_kd": 0.880539
         },
         {
           "case": "L-WR-2-2",
@@ -720,7 +797,7 @@
           "note": "strip under the first (tool-side) ply: every ply lifted, a whole-thickness wave; strip 2 mm wide, 2 ply. Table 1: theta 14.7 deg, A/lambda 0.086. Strength 151.9 MPa +/- 12.8 (Fig. 7); A = 0.698 mm (Fig. 8a).",
           "morphology": "uniform",
           "expected_analytical_kd": 0.268893,
-          "expected_analytical_modulus_kd": 0.76284
+          "expected_analytical_modulus_kd": 0.762835
         },
         {
           "case": "L-WR-2-3",
@@ -732,7 +809,7 @@
           "note": "strip under the first (tool-side) ply: every ply lifted, a whole-thickness wave; strip 2 mm wide, 3 ply. Table 1: theta 20.7 deg, A/lambda 0.12. Strength 135.7 MPa +/- 15.2 (Fig. 7); A = 0.984 mm (Fig. 8a).",
           "morphology": "uniform",
           "expected_analytical_kd": 0.207094,
-          "expected_analytical_modulus_kd": 0.61947
+          "expected_analytical_modulus_kd": 0.619469
         },
         {
           "case": "L-WL-4-1",
@@ -749,7 +826,7 @@
             "surface_transition_plies": 7
           },
           "expected_analytical_kd": 0.397346,
-          "expected_analytical_modulus_kd": 0.91158
+          "expected_analytical_modulus_kd": 0.911576
         },
         {
           "case": "L-WL-4-2",
@@ -766,7 +843,7 @@
             "surface_transition_plies": 7
           },
           "expected_analytical_kd": 0.394447,
-          "expected_analytical_modulus_kd": 0.9096
+          "expected_analytical_modulus_kd": 0.909604
         },
         {
           "case": "L-WL-4-3",
@@ -783,7 +860,7 @@
             "surface_transition_plies": 7
           },
           "expected_analytical_kd": 0.290571,
-          "expected_analytical_modulus_kd": 0.79944
+          "expected_analytical_modulus_kd": 0.799442
         },
         {
           "case": "L-WM-4-1",
@@ -793,8 +870,8 @@
           "measured_strength_MPa": 248.5,
           "measured_kd": 0.5743,
           "note": "strip between the middle plies: an embedded wrinkle; strip 4 mm wide, 1 ply. Table 1: theta 8.1 deg, A/lambda 0.026. Strength 248.5 MPa +/- 23.7 (Fig. 7); A = 0.158 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.47969,
-          "expected_analytical_modulus_kd": 0.91752
+          "expected_analytical_kd": 0.479031,
+          "expected_analytical_modulus_kd": 0.917517
         },
         {
           "case": "L-WM-4-2",
@@ -804,8 +881,8 @@
           "measured_strength_MPa": 260.5,
           "measured_kd": 0.602,
           "note": "strip between the middle plies: an embedded wrinkle; strip 4 mm wide, 2 ply. Table 1: theta 8.1 deg, A/lambda 0.037. Strength 260.5 MPa +/- 16.8 (Fig. 7); A = 0.320 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.47572,
-          "expected_analytical_modulus_kd": 0.91453
+          "expected_analytical_kd": 0.475058,
+          "expected_analytical_modulus_kd": 0.914533
         },
         {
           "case": "L-WM-4-3",
@@ -815,8 +892,8 @@
           "measured_strength_MPa": 178.6,
           "measured_kd": 0.4128,
           "note": "strip between the middle plies: an embedded wrinkle; strip 4 mm wide, 3 ply. Table 1: theta 18.3 deg, A/lambda 0.14. Strength 178.6 MPa +/- 17.3 (Fig. 7); A = 0.578 mm (Fig. 8a).",
-          "expected_analytical_kd": 0.3205,
-          "expected_analytical_modulus_kd": 0.67977
+          "expected_analytical_kd": 0.319879,
+          "expected_analytical_modulus_kd": 0.679772
         },
         {
           "case": "L-WR-4-1",
@@ -828,7 +905,7 @@
           "note": "strip under the first (tool-side) ply: every ply lifted, a whole-thickness wave; strip 4 mm wide, 1 ply. Table 1: theta 14.3 deg, A/lambda 0.049. Strength 156.1 MPa +/- 31.3 (Fig. 7); A = 0.317 mm (Fig. 8a).",
           "morphology": "uniform",
           "expected_analytical_kd": 0.27435,
-          "expected_analytical_modulus_kd": 0.77263
+          "expected_analytical_modulus_kd": 0.772635
         },
         {
           "case": "L-WR-4-2",
@@ -840,7 +917,7 @@
           "note": "strip under the first (tool-side) ply: every ply lifted, a whole-thickness wave; strip 4 mm wide, 2 ply. Table 1: theta 21.3 deg, A/lambda 0.11. Strength 122.1 MPa +/- 7.2 (Fig. 7); A = 0.943 mm (Fig. 8a).",
           "morphology": "uniform",
           "expected_analytical_kd": 0.202441,
-          "expected_analytical_modulus_kd": 0.60601
+          "expected_analytical_modulus_kd": 0.606005
         },
         {
           "case": "L-WR-4-3",
@@ -876,11 +953,11 @@
       "layup": "[0/45/90/-45/0/45/-45/0]s",
       "ply_thickness_mm": 0.152,
       "loading": "tension",
-      "morphology": "graded",
+      "morphology": "rod",
       "applied_strain": 0.01,
-      "amplitude_convention": "config amplitude = wrinkle height A (Table 1; the depth of the one-sided dip under the resin pocket); amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "width_mm = the wrinkle length L (single-bump envelope, as Dataset H). wavelength_mm = 2*pi*A/tan(theta) where the paper measured theta (specimens 1-5: 30 and 23 deg, Fig. 2); otherwise 2L (Dataset H convention), which gives 22-36 deg, consistent with the 34 deg Gaussian-fit slope of the same rod method (El-Hajjar & Petersen 2011, Table 3).",
-      "geometry_note": "Wrinkles made with close-tolerance steel rods separated from the layup by a Teflon sheet, removed after cure. The fibre waviness is sharpest in the plies next to the rod and gets gentler through the thickness. The rod-side face is flat (resin fills where the rod sat); the rod locally thickens the laminate, so the opposite face carries a gentle bump sloping down on each side of the wrinkle centreline (the author, October 2026). The DIC filmed the bumped back face on seven coupons and the flat, resin-pocket front face on six; each case note names its face (2016 paper, per-specimen notes). Analytical recipe: graded at the mid interfaces, an approximation of the through-thickness decay; analytical tool_flat would put every ply at the peak angle (it equals uniform on that path) and is 32-78% conservative here. FE recipe (each case's fe_recipe, applied by validation/strength_error_summary.py; issue #469): tool_flat pinned flat at the bottom (the rod face, with its surface resin pocket), the shortest ramp (1-4 plies by wrinkle height) that keeps the squeezed trough-side elements within the package's inversion bound, and a core decaying to tool_flat_free_face_fraction = 0.25 of the wrinkle height at the far face. The far-face bump was not measured; 0.25 was chosen from the geometry before scoring (far-face slope 5-9 deg against 20-33 deg next to the rod), and 0 and 0.5 bracket it. Until issue #469 the recipe was a 15-ply ramp from the bottom, which put the waviness at zero next to the flat face and at full height at the other: the reverse of the coupons.",
+      "amplitude_convention": "config amplitude = the wrinkle height A (Table 1; the depth of the resin pocket); amplitude_p2p_mm = 2A only to fit the shared schema.",
+      "width_convention": "wavelength_mm = 2*pi*A/tan(theta) where the paper measured theta (specimens 1-5: 30 and 23 deg, Fig. 2), otherwise 2L with L the reported length, which gives 22-36 deg, consistent with the 34 deg Gaussian-fit slope of the same rod method (El-Hajjar & Petersen 2011, Table 3). The closed form's envelope is half of it. width_mm, the reported length L, is read by the FE recipe only.",
+      "geometry_note": "Wrinkles made with close-tolerance steel rods separated from the layup by a Teflon sheet, removed after cure. The fibre waviness is sharpest in the plies next to the rod and gets gentler through the thickness. The rod-side face is flat (resin fills where the rod sat); the rod locally thickens the laminate, so the opposite face carries a gentle bump sloping down on each side of the wrinkle centreline (the author, October 2026). The DIC filmed the bumped back face on seven coupons and the flat, resin-pocket front face on six; each case note names its face (2016 paper, per-specimen notes). Analytical recipe: morphology='rod' with the far face flat (decay_floor 0): the waviness is full next to the resin pocket and fades linearly over the wrinkle length, or to the far face if that is nearer. The fading and the far-face bulge were not measured. FE recipe (each case's fe_recipe, applied by validation/strength_error_summary.py; issue #469): tool_flat pinned flat at the bottom (the rod face, with its surface resin pocket), the shortest ramp (1-4 plies by wrinkle height) that keeps the squeezed trough-side elements within the package's inversion bound, and a core decaying to tool_flat_free_face_fraction = 0.25 of the wrinkle height at the far face. The far-face bump was not measured; 0.25 was chosen from the geometry before scoring (far-face slope 5-9 deg against 20-33 deg next to the rod), and 0 and 0.5 bracket it. Until issue #469 the recipe was a 15-ply ramp from the bottom, which put the waviness at zero next to the flat face and at full height at the other: the reverse of the coupons.",
       "onset_note": "measured_onset is the DIC 'limit point': the first jump in the out-of-plane displacement of the surface, which optical microscopy shows is interlaminar damage onset; there is no load drop at it. No pristine onset is reported, so measured_onset_kd = limit point / pristine ULTIMATE (the paper's own Table 2 normalisation). FE first-ply onset is scored in absolute stress against it.",
       "pristine_strength_MPa": 765.0,
       "baseline_note": "Control (unwrinkled) ultimate 765 MPa: the value the 2016 paper normalised by. Its Table 2 ratio column (limit point / control ultimate, two decimals) bounds it to 763-768 MPa across the nine specimens; El-Hajjar & Petersen (2011) Fig. 10 plots the same layup's controls at 106-111 ksi (731-765 MPa), CoV < 1%.",
@@ -901,7 +978,7 @@
             "surface_transition_plies": 4,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.600822,
+          "expected_analytical_kd": 0.587394,
           "note": "Specimen 1: wrinkle height A = 0.8 mm, length L = 4.6 mm (Table 1); measured peak angle 30 deg (paper Fig. 2). DIC limit point 81.9 MPa, ultimate 433.3 MPa (Table 2); DIC on the back face."
         },
         {
@@ -920,7 +997,7 @@
             "surface_transition_plies": 4,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.600822,
+          "expected_analytical_kd": 0.587394,
           "note": "Specimen 2: wrinkle height A = 0.8 mm, length L = 4.6 mm (Table 1); measured peak angle 30 deg (paper Fig. 2). DIC limit point 110.6 MPa, ultimate 414.4 MPa (Table 2); DIC on the back face."
         },
         {
@@ -939,7 +1016,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.643075,
+          "expected_analytical_kd": 0.644789,
           "note": "Specimen 3: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 213.5 MPa, ultimate 596.7 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -958,7 +1035,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.643075,
+          "expected_analytical_kd": 0.644789,
           "note": "Specimen 4: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 189.7 MPa, ultimate 529.1 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -977,7 +1054,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.643075,
+          "expected_analytical_kd": 0.644789,
           "note": "Specimen 5: wrinkle height A = 0.6 mm, length L = 3.5 mm (Table 1); measured peak angle 23 deg (paper Fig. 2). DIC limit point 203.5 MPa, ultimate 504.0 MPa (Table 2); DIC on the back face."
         },
         {
@@ -996,7 +1073,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.525352,
+          "expected_analytical_kd": 0.77347,
           "note": "Specimen 6: wrinkle height A = 0.3 mm, length L = 1.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 180.5 MPa, ultimate 530.5 MPa (Table 2); DIC on the back face."
         },
         {
@@ -1015,7 +1092,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.525352,
+          "expected_analytical_kd": 0.77347,
           "note": "Specimen 7: wrinkle height A = 0.3 mm, length L = 1.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 229.7 MPa, ultimate 586.1 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -1034,7 +1111,7 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.548691,
+          "expected_analytical_kd": 0.579526,
           "note": "Specimen 8: wrinkle height A = 0.5 mm, length L = 2.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 221.8 MPa, ultimate 535.0 MPa (Table 2); DIC on the back face."
         },
         {
@@ -1053,10 +1130,11 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.548691,
+          "expected_analytical_kd": 0.579526,
           "note": "Specimen 9: wrinkle height A = 0.5 mm, length L = 2.3 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 169.8 MPa, ultimate 447.3 MPa (Table 2); DIC on the front face (resin-pocket side)."
         }
-      ]
+      ],
+      "data_note": "Sizes: Table 1 of Elhajjar & Shams (2016). Angles of specimens 1-5: Fig. 2. Ultimates and DIC limit points: Table 2."
     },
     {
       "name": "elhajjar_shams_2016_ud_cfrp_tension",
@@ -1078,11 +1156,11 @@
       "layup": "[0]_16",
       "ply_thickness_mm": 0.152,
       "loading": "tension",
-      "morphology": "graded",
+      "morphology": "rod",
       "applied_strain": 0.01,
-      "amplitude_convention": "config amplitude = wrinkle height A (Table 1; the depth of the one-sided dip under the resin pocket); amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "width_mm = the wrinkle length L (single-bump envelope, as Dataset H). wavelength_mm = 2*pi*A/tan(theta) where the paper measured theta (specimens 1-5: 30 and 23 deg, Fig. 2); otherwise 2L (Dataset H convention), which gives 22-36 deg, consistent with the 34 deg Gaussian-fit slope of the same rod method (El-Hajjar & Petersen 2011, Table 3).",
-      "geometry_note": "Wrinkles made with close-tolerance steel rods separated from the layup by a Teflon sheet, removed after cure. The fibre waviness is sharpest in the plies next to the rod and gets gentler through the thickness. The rod-side face is flat (resin fills where the rod sat); the rod locally thickens the laminate, so the opposite face carries a gentle bump sloping down on each side of the wrinkle centreline (the author, October 2026). The DIC filmed the bumped back face on seven coupons and the flat, resin-pocket front face on six; each case note names its face (2016 paper, per-specimen notes). Analytical recipe: graded at the mid interfaces, an approximation of the through-thickness decay; analytical tool_flat would put every ply at the peak angle (it equals uniform on that path) and is 32-78% conservative here. FE recipe (each case's fe_recipe, applied by validation/strength_error_summary.py; issue #469): tool_flat pinned flat at the bottom (the rod face, with its surface resin pocket), the shortest ramp (1-4 plies by wrinkle height) that keeps the squeezed trough-side elements within the package's inversion bound, and a core decaying to tool_flat_free_face_fraction = 0.25 of the wrinkle height at the far face. The far-face bump was not measured; 0.25 was chosen from the geometry before scoring (far-face slope 5-9 deg against 20-33 deg next to the rod), and 0 and 0.5 bracket it. Until issue #469 the recipe was a 15-ply ramp from the bottom, which put the waviness at zero next to the flat face and at full height at the other: the reverse of the coupons.",
+      "amplitude_convention": "config amplitude = the wrinkle height A (Table 1; the depth of the resin pocket); amplitude_p2p_mm = 2A only to fit the shared schema.",
+      "width_convention": "wavelength_mm = 2*pi*A/tan(theta) where the paper measured theta (specimens 1-5: 30 and 23 deg, Fig. 2), otherwise 2L with L the reported length, which gives 22-36 deg, consistent with the 34 deg Gaussian-fit slope of the same rod method (El-Hajjar & Petersen 2011, Table 3). The closed form's envelope is half of it. width_mm, the reported length L, is read by the FE recipe only.",
+      "geometry_note": "Wrinkles made with close-tolerance steel rods separated from the layup by a Teflon sheet, removed after cure. The fibre waviness is sharpest in the plies next to the rod and gets gentler through the thickness. The rod-side face is flat (resin fills where the rod sat); the rod locally thickens the laminate, so the opposite face carries a gentle bump sloping down on each side of the wrinkle centreline (the author, October 2026). The DIC filmed the bumped back face on seven coupons and the flat, resin-pocket front face on six; each case note names its face (2016 paper, per-specimen notes). Analytical recipe: morphology='rod' with the far face flat (decay_floor 0): the waviness is full next to the resin pocket and fades linearly over the wrinkle length, or to the far face if that is nearer. The fading and the far-face bulge were not measured. FE recipe (each case's fe_recipe, applied by validation/strength_error_summary.py; issue #469): tool_flat pinned flat at the bottom (the rod face, with its surface resin pocket), the shortest ramp (1-4 plies by wrinkle height) that keeps the squeezed trough-side elements within the package's inversion bound, and a core decaying to tool_flat_free_face_fraction = 0.25 of the wrinkle height at the far face. The far-face bump was not measured; 0.25 was chosen from the geometry before scoring (far-face slope 5-9 deg against 20-33 deg next to the rod), and 0 and 0.5 bracket it. Until issue #469 the recipe was a 15-ply ramp from the bottom, which put the waviness at zero next to the flat face and at full height at the other: the reverse of the coupons.",
       "onset_note": "measured_onset is the DIC 'limit point': the first jump in the out-of-plane displacement of the surface, which optical microscopy shows is interlaminar damage onset; there is no load drop at it. No pristine onset is reported, so measured_onset_kd = limit point / pristine ULTIMATE (the paper's own Table 2 normalisation). FE first-ply onset is scored in absolute stress against it.",
       "pristine_strength_MPa": 1785.0,
       "baseline_note": "Control ultimate 1785 MPa, inferred from the 2016 paper's Table 2 ratio column, which bounds it to 1783-1786 MPa across the four specimens. The 2011 paper does not tabulate a [0]16 control strength.",
@@ -1103,8 +1181,8 @@
             "surface_transition_plies": 1,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.366023,
-          "expected_analytical_modulus_kd": 0.630229,
+          "expected_analytical_kd": 0.558687,
+          "expected_analytical_modulus_kd": 0.72978,
           "note": "Specimen 10: wrinkle height A = 0.28 mm, length L = 1.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 434.8 MPa, ultimate 971.4 MPa (Table 2); DIC on the front face (resin-pocket side)."
         },
         {
@@ -1123,8 +1201,8 @@
             "surface_transition_plies": 1,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.366023,
-          "expected_analytical_modulus_kd": 0.630229,
+          "expected_analytical_kd": 0.558687,
+          "expected_analytical_modulus_kd": 0.72978,
           "note": "Specimen 11: wrinkle height A = 0.28 mm, length L = 1.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 419.0 MPa, ultimate 966.6 MPa (Table 2); DIC on the back face."
         },
         {
@@ -1143,8 +1221,8 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.416186,
-          "expected_analytical_modulus_kd": 0.700763,
+          "expected_analytical_kd": 0.417476,
+          "expected_analytical_modulus_kd": 0.737831,
           "note": "Specimen 12: wrinkle height A = 0.35 mm, length L = 2.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 241.1 MPa, ultimate 729.9 MPa (Table 2); DIC on the back face. Excluded from onset scoring: preloaded to 600 MPa and re-tested with DIC, after which the paper reports no z-displacement jumps, so its tabulated limit point is not a first-loading onset.",
           "onset_excluded": true
         },
@@ -1164,300 +1242,681 @@
             "surface_transition_plies": 2,
             "tool_flat_free_face_fraction": 0.25
           },
-          "expected_analytical_kd": 0.416186,
-          "expected_analytical_modulus_kd": 0.700763,
+          "expected_analytical_kd": 0.417476,
+          "expected_analytical_modulus_kd": 0.737831,
           "note": "Specimen 13: wrinkle height A = 0.35 mm, length L = 2.7 mm (Table 1); peak angle from wavelength = 2L (Dataset H convention; not measured). DIC limit point 251.5 MPa, ultimate 720.4 MPa (Table 2); DIC on the front face (resin-pocket side)."
         }
-      ]
+      ],
+      "data_note": "Sizes: Table 1 of Elhajjar & Shams (2016). Angles of specimens 1-5: Fig. 2. Ultimates and DIC limit points: Table 2."
     },
     {
       "name": "elhajjar_2025_md_cfrp_compression",
-      "status": "active - Dataset A (compression half of Elhajjar 2025). Multidirectional T700/2510 compression over 13 wrinkle severities (D/T 0.003-0.30). Scored by validation/plot_all_validation.py since v1.0; in the ledger since issue #462 with the same recipe and prediction. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset A (compression half of Elhajjar 2025). Thirty multidirectional T700GC/2510 coupons in compression, each with one wrinkle made over a rod, depth/thickness 0.034 to 0.268. See VALIDATION.md 'Included datasets'.",
       "reference": "Elhajjar (2025), Scientific Reports 15:25977, DOI 10.1038/s41598-025-06693-4 (Fig. 5b, fibre-waviness group)",
-      "material": "T700_2510",
+      "material": "T700GC_2510_AGATE",
+      "material_note": "T700GC-12K-31E carbon fibre / #2510 epoxy prepreg (paper, Methods), the prepreg of Dataset M; the card holds its published AGATE allowables, not values measured in this study.",
       "process": {
-        "route": null,
-        "source": "two routes, so no single route: prepreg_autoclave and prepreg_press. T700/2510 prepreg, autoclave or hot-press cure, with high consolidation and fibre volume fraction (the author, R. Elhajjar, 2026; wrinklefe.core.process.VALIDATION_EVIDENCE 'A/B')"
+        "route": "prepreg_press",
+        "source": "prepreg cured in a compression hot press, two hours at 132 C and at most 100 kPa (paper, Methods)"
       },
       "quality": {
-        "fibre_volume_fraction": null,
+        "fibre_volume_fraction": 0.544,
         "porosity_pct": null,
-        "test_standard": null,
+        "test_standard": "ASTM D6641",
         "baseline_meets_standard": null,
         "pristine_failure_strain_pct": null,
-        "source": "the author (2026) states high consolidation and fibre volume fraction but no value is recorded in the repository; porosity, test standard and baseline validity not recorded"
+        "source": "paper, Methods: reported fibre volume fraction of the prepreg 54.4%, baseline porosity below 2%, ASTM D6641; validity of the baseline failures not reported"
       },
       "layup": "[0/45/90/-45/0/45/-45/0]s",
-      "ply_thickness_mm": 0.152,
+      "ply_thickness_mm": 0.151875,
       "loading": "compression",
-      "morphology": "uniform",
+      "morphology": "rod",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = A = (D/T) x 2.43 mm (the laminate thickness), rounded to 0.1 um, with D/T the wrinkle depth over thickness of the paper's Fig. 5b; amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "The paper reports D/T, not a wavelength. wavelength_mm = max(19.9 A, 8.2 mm), the legacy linear rule (wrinklefe.analysis.estimate_wavelength_from_amplitude with scaling='linear'; validation/plot_all_validation.py elhajjar_wavelength), so the peak angle is fixed at 17.5 deg from A = 0.41 mm up. width_mm = 0.75 x wavelength, the A-D recipe (plot_all_validation.case_config).",
-      "geometry_note": "Modelled as morphology='uniform': every ply carries the full amplitude, a whole-thickness wave. That is the validation scripts' recipe since v1.0; the specimens' through-thickness wrinkle shape is not recorded in the repository. 16 plies x 0.152 mm = 2.43 mm.",
-      "data_note": "Knockdowns are normalised strengths read from the paper's Fig. 5b scatter plot, the midpoint of each D/T group's observed range: the repository's original transcription (validation/reference_elhajjar2025.json in v1.0.0), not tabulated values.",
+      "amplitude_convention": "config amplitude = the full depth h of the wrinkle, h = (depth/thickness) x 2.43 mm, with the depth/thickness ratio of the paper's Fig. 5b; amplitude_p2p_mm = 2h only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
+      "width_convention": "wavelength_mm = 2 l, with l the length of the wrinkle; the envelope is l (AnalysisConfig derives it). The paper does not report l, and it is ESTIMATED from the height h: l = 3.77 h^0.52 (mm). The exponent is a least-squares fit of ln l against ln h over 24 measured wrinkles of this ledger: the six rod-made sizes of Dataset M (h = 0.28 to 0.8 mm, l as reported) and the 18 strip-made ones of Dataset L (l = wavelength_mm / 2). They form seven groups with a common exponent, 0.52 with a standard error of 0.10, and one coefficient each; 3.77 is the coefficient of the rods. 47 of the 60 heights of Datasets A and B lie below 0.28 mm, the smallest rod-made wrinkle measured, so the relation is extrapolated there. For the one wrinkle of the paper with a marked angle (Fig. 2c: depth ratio 0.25, 30 deg) it gives 33 deg.",
+      "geometry_note": "Wrinkle over a rod: a small-diameter rod on a Teflon sheet disturbs the plies of the uncured laminate and is removed before the final cure (paper, Methods and Fig. 2a; the method of El-Hajjar & Petersen 2011). The resin pocket it leaves at that face is taken to carry no load, so the section at the crest is thinner by h, and the plies next to it are the most wrinkled. The far face is taken as flat: the laminates were cured in a press, which left it nearly flat (the author, December 2026); the height of any bulge left there was not measured. 16 plies, 2.43 mm, so 0.151875 mm a ply.",
+      "data_note": "Read from the vector graphics of the paper's Fig. 5b, one value per plotted coupon marker, not by eye. The case number is the marker's number in drawing order. A strength is the centre of its circle (resolution 0.0003). The panel draws 34 compression markers for the 30 coupons the paper reports. Four, drawn one after another (numbers 11 to 14), are not among the 30 strengths of the paper's histogram (Fig. 4a) and are left out: (depth/thickness, strength) = (0.1102, 0.8199), (0.1052, 0.8136), (0.0827, 0.6941), (0.2211, 0.3640). Until this change the ledger held 13 compression values, midpoints of groups of points; they do not match the markers of the figure and are withdrawn.",
       "pristine_strength_MPa": null,
-      "baseline_note": "Knockdowns are the paper's normalised strengths; the absolute pristine strength is not recorded in the repository.",
-      "failure_note": "Reported mode: kinking, with an early kink band at the severe end (validation/bending_mode_study.py). On the uniform recipe the five largest wrinkles (A-9 to A-13, A >= 0.243 mm) are bending-dominated whole-thickness waves (e/t 0.10 to 0.31); the eccentric-column bound of issue #452 governs on the two most severe (A-12, A-13), the kink-band on the others.",
-      "recipe_note": "Transcribed field for field from validation/plot_all_validation.py (dataset_A; strength_error_summary._md_cases builds the same configs), so expected_analytical_kd is the prediction the parity chart plots, bit for bit; tests/test_validation/test_ledger.py keeps the two in step. analytical_only=true because those configs set it. Added in issue #462, which needed these cases for the regime-conditional validation margins; the recipe and the prediction are unchanged.",
+      "baseline_note": "Knockdowns are strengths over the mean of the paper's baseline group of the same layup and loading; the absolute pristine strength is not given.",
+      "failure_note": "Reported mode: kinking, with an early kink band at the severe end (validation/bending_mode_study.py). In the model the bending bound governs 28 of the 30 cases and the kink band the two smallest wrinkles; the four deepest reach e/t = 0.10 and are flagged as bending-dominated.",
       "cases": [
         {
-          "case": "A-1",
-          "amplitude_p2p_mm": 0.0146,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 0.3,
-          "measured_kd": 1.02,
-          "expected_analytical_kd": 0.942891,
-          "expected_analytical_modulus_kd": 0.999915,
-          "note": "D/T = 0.003: A = 0.0073 mm; normalised compression strength 1.02 (Fig. 5b)."
+          "case": "A-p1",
+          "amplitude_p2p_mm": 0.4010472,
+          "wavelength_mm": 3.269620910368902,
+          "peak_angle_deg": 21.1,
+          "measured_kd": 0.7937,
+          "expected_analytical_kd": 0.722524,
+          "expected_analytical_modulus_kd": 0.862037,
+          "note": "Fig. 5b, compression marker 1: depth/thickness 0.08252, so h = 0.2005 mm; strength 0.7937 of the pristine mean."
         },
         {
-          "case": "A-2",
-          "amplitude_p2p_mm": 0.0244,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 0.5,
-          "measured_kd": 1.0,
-          "expected_analytical_kd": 0.909466,
-          "expected_analytical_modulus_kd": 0.999763,
-          "note": "D/T = 0.005: A = 0.0122 mm; normalised compression strength 1.00 (Fig. 5b)."
+          "case": "A-p2",
+          "amplitude_p2p_mm": 0.4009014,
+          "wavelength_mm": 3.26900275068202,
+          "peak_angle_deg": 21.1,
+          "measured_kd": 0.786,
+          "expected_analytical_kd": 0.722609,
+          "expected_analytical_modulus_kd": 0.862094,
+          "note": "Fig. 5b, compression marker 2: depth/thickness 0.08249, so h = 0.2005 mm; strength 0.7860 of the pristine mean."
         },
         {
-          "case": "A-3",
-          "amplitude_p2p_mm": 0.0388,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 0.9,
-          "measured_kd": 0.95,
-          "expected_analytical_kd": 0.866155,
-          "expected_analytical_modulus_kd": 0.9994,
-          "note": "D/T = 0.008: A = 0.0194 mm; normalised compression strength 0.95 (Fig. 5b)."
+          "case": "A-p3",
+          "amplitude_p2p_mm": 0.3375756,
+          "wavelength_mm": 2.9894320973814485,
+          "peak_angle_deg": 19.5,
+          "measured_kd": 0.808,
+          "expected_analytical_kd": 0.760286,
+          "expected_analytical_modulus_kd": 0.887371,
+          "note": "Fig. 5b, compression marker 3: depth/thickness 0.06946, so h = 0.1688 mm; strength 0.8080 of the pristine mean."
         },
         {
-          "case": "A-4",
-          "amplitude_p2p_mm": 0.0486,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 1.1,
-          "measured_kd": 0.9,
-          "expected_analytical_kd": 0.840003,
-          "expected_analytical_modulus_kd": 0.999059,
-          "note": "D/T = 0.010: A = 0.0243 mm; normalised compression strength 0.90 (Fig. 5b)."
+          "case": "A-p4",
+          "amplitude_p2p_mm": 0.32698080000000007,
+          "wavelength_mm": 2.9402707205118466,
+          "peak_angle_deg": 19.3,
+          "measured_kd": 0.8485,
+          "expected_analytical_kd": 0.766788,
+          "expected_analytical_modulus_kd": 0.891662,
+          "note": "Fig. 5b, compression marker 4: depth/thickness 0.06728, so h = 0.1635 mm; strength 0.8485 of the pristine mean."
         },
         {
-          "case": "A-5",
-          "amplitude_p2p_mm": 0.0972,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 2.1,
-          "measured_kd": 0.8,
-          "expected_analytical_kd": 0.739105,
-          "expected_analytical_modulus_kd": 0.996257,
-          "note": "D/T = 0.020: A = 0.0486 mm; normalised compression strength 0.80 (Fig. 5b)."
+          "case": "A-p5",
+          "amplitude_p2p_mm": 0.390258,
+          "wavelength_mm": 3.22358177446063,
+          "peak_angle_deg": 20.8,
+          "measured_kd": 0.838,
+          "expected_analytical_kd": 0.728802,
+          "expected_analytical_modulus_kd": 0.866284,
+          "note": "Fig. 5b, compression marker 5: depth/thickness 0.08030, so h = 0.1951 mm; strength 0.8380 of the pristine mean."
         },
         {
-          "case": "A-6",
-          "amplitude_p2p_mm": 0.1458,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 3.2,
-          "measured_kd": 0.72,
-          "expected_analytical_kd": 0.669707,
-          "expected_analytical_modulus_kd": 0.991651,
-          "note": "D/T = 0.030: A = 0.0729 mm; normalised compression strength 0.72 (Fig. 5b)."
+          "case": "A-p6",
+          "amplitude_p2p_mm": 1.147689,
+          "wavelength_mm": 5.648645787889854,
+          "peak_angle_deg": 32.6,
+          "measured_kd": 0.3654,
+          "expected_analytical_kd": 0.396296,
+          "expected_analytical_modulus_kd": 0.663481,
+          "note": "Fig. 5b, compression marker 6: depth/thickness 0.23615, so h = 0.5738 mm; strength 0.3654 of the pristine mean."
         },
         {
-          "case": "A-7",
-          "amplitude_p2p_mm": 0.243,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 5.3,
-          "measured_kd": 0.62,
-          "expected_analytical_kd": 0.580539,
-          "expected_analytical_modulus_kd": 0.977423,
-          "note": "D/T = 0.050: A = 0.1215 mm; normalised compression strength 0.62 (Fig. 5b)."
+          "case": "A-p7",
+          "amplitude_p2p_mm": 1.3048128,
+          "wavelength_mm": 6.038385234229978,
+          "peak_angle_deg": 34.2,
+          "measured_kd": 0.3784,
+          "expected_analytical_kd": 0.348169,
+          "expected_analytical_modulus_kd": 0.639496,
+          "note": "Fig. 5b, compression marker 7: depth/thickness 0.26848, so h = 0.6524 mm; strength 0.3784 of the pristine mean."
         },
         {
-          "case": "A-8",
-          "amplitude_p2p_mm": 0.3888,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 8.5,
-          "measured_kd": 0.52,
-          "expected_analytical_kd": 0.505687,
-          "expected_analytical_modulus_kd": 0.945641,
-          "note": "D/T = 0.080: A = 0.1944 mm; normalised compression strength 0.52 (Fig. 5b)."
+          "case": "A-p8",
+          "amplitude_p2p_mm": 0.85779,
+          "wavelength_mm": 4.855051680503714,
+          "peak_angle_deg": 29.0,
+          "measured_kd": 0.3638,
+          "expected_analytical_kd": 0.501221,
+          "expected_analytical_modulus_kd": 0.720238,
+          "note": "Fig. 5b, compression marker 8: depth/thickness 0.17650, so h = 0.4289 mm; strength 0.3638 of the pristine mean."
         },
         {
-          "case": "A-9",
-          "amplitude_p2p_mm": 0.486,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 10.5,
-          "measured_kd": 0.47,
-          "expected_analytical_kd": 0.474574,
-          "expected_analytical_modulus_kd": 0.919396,
-          "note": "D/T = 0.100: A = 0.243 mm; normalised compression strength 0.47 (Fig. 5b)."
+          "case": "A-p9",
+          "amplitude_p2p_mm": 1.1629494,
+          "wavelength_mm": 5.687578108969018,
+          "peak_angle_deg": 32.7,
+          "measured_kd": 0.3837,
+          "expected_analytical_kd": 0.391375,
+          "expected_analytical_modulus_kd": 0.660976,
+          "note": "Fig. 5b, compression marker 9: depth/thickness 0.23929, so h = 0.5815 mm; strength 0.3837 of the pristine mean."
         },
         {
-          "case": "A-10",
-          "amplitude_p2p_mm": 0.729,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 15.6,
-          "measured_kd": 0.4,
-          "expected_analytical_kd": 0.426841,
-          "expected_analytical_modulus_kd": 0.845143,
-          "note": "D/T = 0.150: A = 0.3645 mm; normalised compression strength 0.40 (Fig. 5b)."
+          "case": "A-p10",
+          "amplitude_p2p_mm": 1.0790172,
+          "wavelength_mm": 5.470291874126173,
+          "peak_angle_deg": 31.8,
+          "measured_kd": 0.3567,
+          "expected_analytical_kd": 0.419139,
+          "expected_analytical_modulus_kd": 0.675278,
+          "note": "Fig. 5b, compression marker 10: depth/thickness 0.22202, so h = 0.5395 mm; strength 0.3567 of the pristine mean."
         },
         {
-          "case": "A-11",
-          "amplitude_p2p_mm": 0.972,
-          "wavelength_mm": 9.6714,
-          "width_mm": 7.25355,
-          "peak_angle_deg": 17.5,
-          "measured_kd": 0.37,
-          "expected_analytical_kd": 0.414702,
-          "expected_analytical_modulus_kd": 0.815215,
-          "note": "D/T = 0.200: A = 0.486 mm; normalised compression strength 0.37 (Fig. 5b)."
+          "case": "A-p15",
+          "amplitude_p2p_mm": 0.2583576,
+          "wavelength_mm": 2.6013021130440457,
+          "peak_angle_deg": 17.3,
+          "measured_kd": 0.7058,
+          "expected_analytical_kd": 0.81035,
+          "expected_analytical_modulus_kd": 0.919504,
+          "note": "Fig. 5b, compression marker 15: depth/thickness 0.05316, so h = 0.1292 mm; strength 0.7058 of the pristine mean."
         },
         {
-          "case": "A-12",
-          "amplitude_p2p_mm": 1.215,
-          "wavelength_mm": 12.08925,
-          "width_mm": 9.0669375,
-          "peak_angle_deg": 17.5,
-          "measured_kd": 0.35,
-          "expected_analytical_kd": 0.395849,
-          "expected_analytical_modulus_kd": 0.815215,
-          "note": "D/T = 0.250: A = 0.6075 mm; normalised compression strength 0.35 (Fig. 5b)."
+          "case": "A-p16",
+          "amplitude_p2p_mm": 0.2999592,
+          "wavelength_mm": 2.8113057779416755,
+          "peak_angle_deg": 18.5,
+          "measured_kd": 0.7615,
+          "expected_analytical_kd": 0.783637,
+          "expected_analytical_modulus_kd": 0.902636,
+          "note": "Fig. 5b, compression marker 16: depth/thickness 0.06172, so h = 0.1500 mm; strength 0.7615 of the pristine mean."
         },
         {
-          "case": "A-13",
-          "amplitude_p2p_mm": 1.458,
-          "wavelength_mm": 14.5071,
-          "width_mm": 10.880325,
-          "peak_angle_deg": 17.5,
-          "measured_kd": 0.32,
-          "expected_analytical_kd": 0.353175,
-          "expected_analytical_modulus_kd": 0.815215,
-          "note": "D/T = 0.300: A = 0.729 mm; normalised compression strength 0.32 (Fig. 5b)."
+          "case": "A-p17",
+          "amplitude_p2p_mm": 0.2333772,
+          "wavelength_mm": 2.4673236927134745,
+          "peak_angle_deg": 16.5,
+          "measured_kd": 0.7908,
+          "expected_analytical_kd": 0.826855,
+          "expected_analytical_modulus_kd": 0.929528,
+          "note": "Fig. 5b, compression marker 17: depth/thickness 0.04802, so h = 0.1167 mm; strength 0.7908 of the pristine mean."
+        },
+        {
+          "case": "A-p18",
+          "amplitude_p2p_mm": 0.16679520000000003,
+          "wavelength_mm": 2.0719114636273486,
+          "peak_angle_deg": 14.2,
+          "measured_kd": 0.7543,
+          "expected_analytical_kd": 0.865294,
+          "expected_analytical_modulus_kd": 0.955287,
+          "note": "Fig. 5b, compression marker 18: depth/thickness 0.03432, so h = 0.0834 mm; strength 0.7543 of the pristine mean."
+        },
+        {
+          "case": "A-p19",
+          "amplitude_p2p_mm": 0.24990120000000002,
+          "wavelength_mm": 2.556673592729518,
+          "peak_angle_deg": 17.1,
+          "measured_kd": 0.7237,
+          "expected_analytical_kd": 0.815897,
+          "expected_analytical_modulus_kd": 0.922911,
+          "note": "Fig. 5b, compression marker 19: depth/thickness 0.05142, so h = 0.1250 mm; strength 0.7237 of the pristine mean."
+        },
+        {
+          "case": "A-p20",
+          "amplitude_p2p_mm": 0.29164860000000004,
+          "wavelength_mm": 2.7705302353182977,
+          "peak_angle_deg": 18.3,
+          "measured_kd": 0.7372,
+          "expected_analytical_kd": 0.788898,
+          "expected_analytical_modulus_kd": 0.906014,
+          "note": "Fig. 5b, compression marker 20: depth/thickness 0.06001, so h = 0.1458 mm; strength 0.7372 of the pristine mean."
+        },
+        {
+          "case": "A-p21",
+          "amplitude_p2p_mm": 0.24990120000000002,
+          "wavelength_mm": 2.556673592729518,
+          "peak_angle_deg": 17.1,
+          "measured_kd": 0.7495,
+          "expected_analytical_kd": 0.815897,
+          "expected_analytical_modulus_kd": 0.922911,
+          "note": "Fig. 5b, compression marker 21: depth/thickness 0.05142, so h = 0.1250 mm; strength 0.7495 of the pristine mean."
+        },
+        {
+          "case": "A-p22",
+          "amplitude_p2p_mm": 0.2250666,
+          "wavelength_mm": 2.4212380722001936,
+          "peak_angle_deg": 16.3,
+          "measured_kd": 0.8431,
+          "expected_analytical_kd": 0.832425,
+          "expected_analytical_modulus_kd": 0.932832,
+          "note": "Fig. 5b, compression marker 22: depth/thickness 0.04631, so h = 0.1125 mm; strength 0.8431 of the pristine mean."
+        },
+        {
+          "case": "A-p23",
+          "amplitude_p2p_mm": 0.2000862,
+          "wavelength_mm": 2.277553875416702,
+          "peak_angle_deg": 15.4,
+          "measured_kd": 0.7899,
+          "expected_analytical_kd": 0.849108,
+          "expected_analytical_modulus_kd": 0.942635,
+          "note": "Fig. 5b, compression marker 23: depth/thickness 0.04117, so h = 0.1000 mm; strength 0.7899 of the pristine mean."
+        },
+        {
+          "case": "A-p24",
+          "amplitude_p2p_mm": 0.2333772,
+          "wavelength_mm": 2.4673236927134745,
+          "peak_angle_deg": 16.5,
+          "measured_kd": 0.6941,
+          "expected_analytical_kd": 0.826855,
+          "expected_analytical_modulus_kd": 0.929528,
+          "note": "Fig. 5b, compression marker 24: depth/thickness 0.04802, so h = 0.1167 mm; strength 0.6941 of the pristine mean."
+        },
+        {
+          "case": "A-p25",
+          "amplitude_p2p_mm": 0.32484240000000003,
+          "wavelength_mm": 2.930255957466326,
+          "peak_angle_deg": 19.2,
+          "measured_kd": 0.5009,
+          "expected_analytical_kd": 0.768107,
+          "expected_analytical_modulus_kd": 0.892529,
+          "note": "Fig. 5b, compression marker 25: depth/thickness 0.06684, so h = 0.1624 mm; strength 0.5009 of the pristine mean."
+        },
+        {
+          "case": "A-p26",
+          "amplitude_p2p_mm": 0.28333800000000003,
+          "wavelength_mm": 2.729193049715283,
+          "peak_angle_deg": 18.1,
+          "measured_kd": 0.5719,
+          "expected_analytical_kd": 0.794196,
+          "expected_analytical_modulus_kd": 0.909389,
+          "note": "Fig. 5b, compression marker 26: depth/thickness 0.05830, so h = 0.1417 mm; strength 0.5719 of the pristine mean."
+        },
+        {
+          "case": "A-p27",
+          "amplitude_p2p_mm": 0.29198880000000005,
+          "wavelength_mm": 2.7722102733829836,
+          "peak_angle_deg": 18.3,
+          "measured_kd": 0.6166,
+          "expected_analytical_kd": 0.788682,
+          "expected_analytical_modulus_kd": 0.905875,
+          "note": "Fig. 5b, compression marker 27: depth/thickness 0.06008, so h = 0.1460 mm; strength 0.6166 of the pristine mean."
+        },
+        {
+          "case": "A-p28",
+          "amplitude_p2p_mm": 0.2582118,
+          "wavelength_mm": 2.6005386478314967,
+          "peak_angle_deg": 17.3,
+          "measured_kd": 0.6026,
+          "expected_analytical_kd": 0.810445,
+          "expected_analytical_modulus_kd": 0.919563,
+          "note": "Fig. 5b, compression marker 28: depth/thickness 0.05313, so h = 0.1291 mm; strength 0.6026 of the pristine mean."
+        },
+        {
+          "case": "A-p29",
+          "amplitude_p2p_mm": 0.5665788,
+          "wavelength_mm": 3.913191618452466,
+          "peak_angle_deg": 24.5,
+          "measured_kd": 0.5846,
+          "expected_analytical_kd": 0.632871,
+          "expected_analytical_modulus_kd": 0.801654,
+          "note": "Fig. 5b, compression marker 29: depth/thickness 0.11658, so h = 0.2833 mm; strength 0.5846 of the pristine mean."
+        },
+        {
+          "case": "A-p30",
+          "amplitude_p2p_mm": 0.45805500000000005,
+          "wavelength_mm": 3.503587068783725,
+          "peak_angle_deg": 22.3,
+          "measured_kd": 0.5743,
+          "expected_analytical_kd": 0.690268,
+          "expected_analytical_modulus_kd": 0.840146,
+          "note": "Fig. 5b, compression marker 30: depth/thickness 0.09425, so h = 0.2290 mm; strength 0.5743 of the pristine mean."
+        },
+        {
+          "case": "A-p31",
+          "amplitude_p2p_mm": 0.32493960000000005,
+          "wavelength_mm": 2.930711859228669,
+          "peak_angle_deg": 19.2,
+          "measured_kd": 0.606,
+          "expected_analytical_kd": 0.768047,
+          "expected_analytical_modulus_kd": 0.892489,
+          "note": "Fig. 5b, compression marker 31: depth/thickness 0.06686, so h = 0.1625 mm; strength 0.6060 of the pristine mean."
+        },
+        {
+          "case": "A-p32",
+          "amplitude_p2p_mm": 0.33325020000000005,
+          "wavelength_mm": 2.969452385556019,
+          "peak_angle_deg": 19.4,
+          "measured_kd": 0.5841,
+          "expected_analytical_kd": 0.762933,
+          "expected_analytical_modulus_kd": 0.889122,
+          "note": "Fig. 5b, compression marker 32: depth/thickness 0.06857, so h = 0.1666 mm; strength 0.5841 of the pristine mean."
+        },
+        {
+          "case": "A-p33",
+          "amplitude_p2p_mm": 0.28333800000000003,
+          "wavelength_mm": 2.729193049715283,
+          "peak_angle_deg": 18.1,
+          "measured_kd": 0.5997,
+          "expected_analytical_kd": 0.794196,
+          "expected_analytical_modulus_kd": 0.909389,
+          "note": "Fig. 5b, compression marker 33: depth/thickness 0.05830, so h = 0.1417 mm; strength 0.5997 of the pristine mean."
+        },
+        {
+          "case": "A-p34",
+          "amplitude_p2p_mm": 0.48308400000000007,
+          "wavelength_mm": 3.601865803229592,
+          "peak_angle_deg": 22.8,
+          "measured_kd": 0.5805,
+          "expected_analytical_kd": 0.676577,
+          "expected_analytical_modulus_kd": 0.830874,
+          "note": "Fig. 5b, compression marker 34: depth/thickness 0.09940, so h = 0.2415 mm; strength 0.5805 of the pristine mean."
         }
       ]
     },
     {
       "name": "elhajjar_2025_md_cfrp_tension",
-      "status": "active - Dataset B (tension half of Elhajjar 2025). Multidirectional T700/2510 tension over 7 wrinkle severities (D/T 0.003-0.30). Scored by validation/plot_all_validation.py since v1.0; in the ledger since issue #462 with the same recipe and prediction. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset B (tension half of Elhajjar 2025). Thirty multidirectional T700GC/2510 coupons in tension, each with one wrinkle made over a rod, depth/thickness 0.054 to 0.163. See VALIDATION.md 'Included datasets'.",
       "reference": "Elhajjar (2025), Scientific Reports 15:25977, DOI 10.1038/s41598-025-06693-4 (Fig. 5b, fibre-waviness group)",
-      "material": "T700_2510",
+      "material": "T700GC_2510_AGATE",
+      "material_note": "T700GC-12K-31E carbon fibre / #2510 epoxy prepreg (paper, Methods), the prepreg of Dataset M; the card holds its published AGATE allowables, not values measured in this study.",
       "process": {
-        "route": null,
-        "source": "two routes, so no single route: prepreg_autoclave and prepreg_press. T700/2510 prepreg, autoclave or hot-press cure, with high consolidation and fibre volume fraction (the author, R. Elhajjar, 2026; wrinklefe.core.process.VALIDATION_EVIDENCE 'A/B')"
+        "route": "prepreg_press",
+        "source": "prepreg cured in a compression hot press, two hours at 132 C and at most 100 kPa (paper, Methods)"
       },
       "quality": {
-        "fibre_volume_fraction": null,
+        "fibre_volume_fraction": 0.544,
         "porosity_pct": null,
-        "test_standard": null,
+        "test_standard": "ASTM D3039",
         "baseline_meets_standard": null,
         "pristine_failure_strain_pct": null,
-        "source": "the author (2026) states high consolidation and fibre volume fraction but no value is recorded in the repository; porosity, test standard and baseline validity not recorded"
+        "source": "paper, Methods: reported fibre volume fraction of the prepreg 54.4%, baseline porosity below 2%, ASTM D3039; validity of the baseline failures not reported"
       },
       "layup": "[0/45/90/-45/0/45/-45/0]s",
-      "ply_thickness_mm": 0.152,
+      "ply_thickness_mm": 0.151875,
       "loading": "tension",
-      "morphology": "uniform",
+      "morphology": "rod",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = A = (D/T) x 2.43 mm (the laminate thickness), rounded to 0.1 um, with D/T the wrinkle depth over thickness of the paper's Fig. 5b; amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "The paper reports D/T, not a wavelength. wavelength_mm = max(19.9 A, 8.2 mm), the legacy linear rule (wrinklefe.analysis.estimate_wavelength_from_amplitude with scaling='linear'; validation/plot_all_validation.py elhajjar_wavelength), so the peak angle is fixed at 17.5 deg from A = 0.41 mm up. width_mm = 0.75 x wavelength, the A-D recipe (plot_all_validation.case_config).",
-      "geometry_note": "Modelled as morphology='uniform': every ply carries the full amplitude, a whole-thickness wave. That is the validation scripts' recipe since v1.0; the specimens' through-thickness wrinkle shape is not recorded in the repository. 16 plies x 0.152 mm = 2.43 mm.",
-      "data_note": "Knockdowns are normalised strengths read from the paper's Fig. 5b scatter plot, the midpoint of each D/T group's observed range: the repository's original transcription (validation/reference_elhajjar2025.json in v1.0.0), not tabulated values.",
+      "amplitude_convention": "config amplitude = the full depth h of the wrinkle, h = (depth/thickness) x 2.43 mm, with the depth/thickness ratio of the paper's Fig. 5b; amplitude_p2p_mm = 2h only to fit the shared schema (config amplitude = amplitude_p2p_mm / 2).",
+      "width_convention": "wavelength_mm = 2 l, with l the length of the wrinkle; the envelope is l (AnalysisConfig derives it). The paper does not report l, and it is ESTIMATED from the height h: l = 3.77 h^0.52 (mm). The exponent is a least-squares fit of ln l against ln h over 24 measured wrinkles of this ledger: the six rod-made sizes of Dataset M (h = 0.28 to 0.8 mm, l as reported) and the 18 strip-made ones of Dataset L (l = wavelength_mm / 2). They form seven groups with a common exponent, 0.52 with a standard error of 0.10, and one coefficient each; 3.77 is the coefficient of the rods. 47 of the 60 heights of Datasets A and B lie below 0.28 mm, the smallest rod-made wrinkle measured, so the relation is extrapolated there. For the one wrinkle of the paper with a marked angle (Fig. 2c: depth ratio 0.25, 30 deg) it gives 33 deg.",
+      "geometry_note": "Wrinkle over a rod: a small-diameter rod on a Teflon sheet disturbs the plies of the uncured laminate and is removed before the final cure (paper, Methods and Fig. 2a; the method of El-Hajjar & Petersen 2011). The resin pocket it leaves at that face is taken to carry no load, so the section at the crest is thinner by h, and the plies next to it are the most wrinkled. The far face is taken as flat: the laminates were cured in a press, which left it nearly flat (the author, December 2026); the height of any bulge left there was not measured. 16 plies, 2.43 mm, so 0.151875 mm a ply.",
+      "data_note": "Read from the vector graphics of the paper's Fig. 5b, one value per plotted coupon marker, not by eye. The case number is the marker's number in drawing order. The tension markers are squares drawn slightly off their value: the strength is the centre less 0.0061 and the ratio the centre times 0.9987, an offset found on the value lattice of Fig. 5a and confirmed by the histogram of Fig. 3a (resolution 0.0007). Until this change the ledger held 7 tension values, midpoints of groups of points; they do not match the markers of the figure and are withdrawn.",
       "pristine_strength_MPa": null,
-      "baseline_note": "Knockdowns are the paper's normalised strengths; the absolute pristine strength is not recorded in the repository.",
-      "recipe_note": "Transcribed field for field from validation/plot_all_validation.py (dataset_B; strength_error_summary._md_cases builds the same configs), so expected_analytical_kd is the prediction the parity chart plots, bit for bit; tests/test_validation/test_ledger.py keeps the two in step. analytical_only=true because those configs set it. Added in issue #462, which needed these cases for the regime-conditional validation margins; the recipe and the prediction are unchanged.",
+      "baseline_note": "Knockdowns are strengths over the mean of the paper's baseline group of the same layup and loading; the absolute pristine strength is not given.",
       "cases": [
         {
-          "case": "B-1",
-          "amplitude_p2p_mm": 0.0146,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 0.3,
-          "measured_kd": 1.0,
-          "expected_analytical_kd": 0.99886,
-          "expected_analytical_modulus_kd": 0.999915,
-          "note": "D/T = 0.003: A = 0.0073 mm; normalised tension strength 1.00 (Fig. 5b)."
+          "case": "B-p1",
+          "amplitude_p2p_mm": 0.7008606000000001,
+          "wavelength_mm": 4.370832906812552,
+          "peak_angle_deg": 26.7,
+          "measured_kd": 0.7374,
+          "expected_analytical_kd": 0.635219,
+          "expected_analytical_modulus_kd": 0.760372,
+          "note": "Fig. 5b, tension marker 1: depth/thickness 0.14421, so h = 0.3504 mm; strength 0.7374 of the pristine mean."
         },
         {
-          "case": "B-2",
-          "amplitude_p2p_mm": 0.0244,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 0.5,
-          "measured_kd": 0.95,
-          "expected_analytical_kd": 0.996829,
-          "expected_analytical_modulus_kd": 0.999763,
-          "note": "D/T = 0.005: A = 0.0122 mm; normalised tension strength 0.95 (Fig. 5b)."
+          "case": "B-p2",
+          "amplitude_p2p_mm": 0.7913052,
+          "wavelength_mm": 4.655589053219487,
+          "peak_angle_deg": 28.1,
+          "measured_kd": 0.8102,
+          "expected_analytical_kd": 0.616928,
+          "expected_analytical_modulus_kd": 0.736275,
+          "note": "Fig. 5b, tension marker 2: depth/thickness 0.16282, so h = 0.3957 mm; strength 0.8102 of the pristine mean."
         },
         {
-          "case": "B-3",
-          "amplitude_p2p_mm": 0.0486,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 1.1,
-          "measured_kd": 0.9,
-          "expected_analytical_kd": 0.987666,
-          "expected_analytical_modulus_kd": 0.999059,
-          "note": "D/T = 0.010: A = 0.0243 mm; normalised tension strength 0.90 (Fig. 5b)."
+          "case": "B-p3",
+          "amplitude_p2p_mm": 0.6556626000000001,
+          "wavelength_mm": 4.221915746020485,
+          "peak_angle_deg": 26.0,
+          "measured_kd": 0.8214,
+          "expected_analytical_kd": 0.645292,
+          "expected_analytical_modulus_kd": 0.773497,
+          "note": "Fig. 5b, tension marker 3: depth/thickness 0.13491, so h = 0.3278 mm; strength 0.8214 of the pristine mean."
         },
         {
-          "case": "B-4",
-          "amplitude_p2p_mm": 0.243,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 5.3,
-          "measured_kd": 0.77,
-          "expected_analytical_kd": 0.806482,
-          "expected_analytical_modulus_kd": 0.977423,
-          "note": "D/T = 0.050: A = 0.1215 mm; normalised tension strength 0.77 (Fig. 5b)."
+          "case": "B-p4",
+          "amplitude_p2p_mm": 0.45217440000000003,
+          "wavelength_mm": 3.480125077816717,
+          "peak_angle_deg": 22.2,
+          "measured_kd": 0.8635,
+          "expected_analytical_kd": 0.750867,
+          "expected_analytical_modulus_kd": 0.842356,
+          "note": "Fig. 5b, tension marker 4: depth/thickness 0.09304, so h = 0.2261 mm; strength 0.8635 of the pristine mean."
         },
         {
-          "case": "B-5",
-          "amplitude_p2p_mm": 0.486,
-          "wavelength_mm": 8.2,
-          "width_mm": 6.15,
-          "peak_angle_deg": 10.5,
-          "measured_kd": 0.65,
-          "expected_analytical_kd": 0.604588,
-          "expected_analytical_modulus_kd": 0.919396,
-          "note": "D/T = 0.100: A = 0.243 mm; normalised tension strength 0.65 (Fig. 5b)."
+          "case": "B-p5",
+          "amplitude_p2p_mm": 0.4295754,
+          "wavelength_mm": 3.388568253671604,
+          "peak_angle_deg": 21.7,
+          "measured_kd": 0.906,
+          "expected_analytical_kd": 0.759412,
+          "expected_analytical_modulus_kd": 0.850957,
+          "note": "Fig. 5b, tension marker 5: depth/thickness 0.08839, so h = 0.2148 mm; strength 0.9060 of the pristine mean."
         },
         {
-          "case": "B-6",
-          "amplitude_p2p_mm": 0.972,
-          "wavelength_mm": 9.6714,
-          "width_mm": 7.25355,
-          "peak_angle_deg": 17.5,
-          "measured_kd": 0.55,
-          "expected_analytical_kd": 0.463529,
-          "expected_analytical_modulus_kd": 0.815215,
-          "note": "D/T = 0.200: A = 0.486 mm; normalised tension strength 0.55 (Fig. 5b)."
+          "case": "B-p6",
+          "amplitude_p2p_mm": 0.5072382000000001,
+          "wavelength_mm": 3.6944174214533056,
+          "peak_angle_deg": 23.3,
+          "measured_kd": 0.7904,
+          "expected_analytical_kd": 0.718111,
+          "expected_analytical_modulus_kd": 0.822144,
+          "note": "Fig. 5b, tension marker 6: depth/thickness 0.10437, so h = 0.2536 mm; strength 0.7904 of the pristine mean."
         },
         {
-          "case": "B-7",
-          "amplitude_p2p_mm": 1.458,
-          "wavelength_mm": 14.5071,
-          "width_mm": 10.880325,
-          "peak_angle_deg": 17.5,
-          "measured_kd": 0.47,
-          "expected_analytical_kd": 0.463529,
-          "expected_analytical_modulus_kd": 0.815215,
-          "note": "D/T = 0.300: A = 0.729 mm; normalised tension strength 0.47 (Fig. 5b)."
+          "case": "B-p7",
+          "amplitude_p2p_mm": 0.5072382000000001,
+          "wavelength_mm": 3.6944174214533056,
+          "peak_angle_deg": 23.3,
+          "measured_kd": 0.8858,
+          "expected_analytical_kd": 0.718111,
+          "expected_analytical_modulus_kd": 0.822144,
+          "note": "Fig. 5b, tension marker 7: depth/thickness 0.10437, so h = 0.2536 mm; strength 0.8858 of the pristine mean."
+        },
+        {
+          "case": "B-p8",
+          "amplitude_p2p_mm": 0.5882544000000001,
+          "wavelength_mm": 3.9903376321255806,
+          "peak_angle_deg": 24.9,
+          "measured_kd": 0.8171,
+          "expected_analytical_kd": 0.664402,
+          "expected_analytical_modulus_kd": 0.794516,
+          "note": "Fig. 5b, tension marker 8: depth/thickness 0.12104, so h = 0.2941 mm; strength 0.8171 of the pristine mean."
+        },
+        {
+          "case": "B-p9",
+          "amplitude_p2p_mm": 0.6795738000000001,
+          "wavelength_mm": 4.301290690664003,
+          "peak_angle_deg": 26.4,
+          "measured_kd": 0.8533,
+          "expected_analytical_kd": 0.639741,
+          "expected_analytical_modulus_kd": 0.76646,
+          "note": "Fig. 5b, tension marker 9: depth/thickness 0.13983, so h = 0.3398 mm; strength 0.8533 of the pristine mean."
+        },
+        {
+          "case": "B-p10",
+          "amplitude_p2p_mm": 0.6086663999999999,
+          "wavelength_mm": 4.061748219747448,
+          "peak_angle_deg": 25.2,
+          "measured_kd": 0.7913,
+          "expected_analytical_kd": 0.657982,
+          "expected_analytical_modulus_kd": 0.787964,
+          "note": "Fig. 5b, tension marker 10: depth/thickness 0.12524, so h = 0.3043 mm; strength 0.7913 of the pristine mean."
+        },
+        {
+          "case": "B-p11",
+          "amplitude_p2p_mm": 0.36275040000000003,
+          "wavelength_mm": 3.1033578421661483,
+          "peak_angle_deg": 20.2,
+          "measured_kd": 0.6631,
+          "expected_analytical_kd": 0.772473,
+          "expected_analytical_modulus_kd": 0.877233,
+          "note": "Fig. 5b, tension marker 11: depth/thickness 0.07464, so h = 0.1814 mm; strength 0.6631 of the pristine mean."
+        },
+        {
+          "case": "B-p12",
+          "amplitude_p2p_mm": 0.4919778,
+          "wavelength_mm": 3.636197059722377,
+          "peak_angle_deg": 23.0,
+          "measured_kd": 0.8248,
+          "expected_analytical_kd": 0.730672,
+          "expected_analytical_modulus_kd": 0.827634,
+          "note": "Fig. 5b, tension marker 12: depth/thickness 0.10123, so h = 0.2460 mm; strength 0.8248 of the pristine mean."
+        },
+        {
+          "case": "B-p13",
+          "amplitude_p2p_mm": 0.4219452,
+          "wavelength_mm": 3.3571356856581485,
+          "peak_angle_deg": 21.5,
+          "measured_kd": 0.7439,
+          "expected_analytical_kd": 0.762623,
+          "expected_analytical_modulus_kd": 0.853897,
+          "note": "Fig. 5b, tension marker 13: depth/thickness 0.08682, so h = 0.2110 mm; strength 0.7439 of the pristine mean."
+        },
+        {
+          "case": "B-p14",
+          "amplitude_p2p_mm": 0.49596300000000004,
+          "wavelength_mm": 3.651483754904982,
+          "peak_angle_deg": 23.1,
+          "measured_kd": 0.6741,
+          "expected_analytical_kd": 0.728105,
+          "expected_analytical_modulus_kd": 0.826192,
+          "note": "Fig. 5b, tension marker 14: depth/thickness 0.10205, so h = 0.2480 mm; strength 0.6741 of the pristine mean."
+        },
+        {
+          "case": "B-p15",
+          "amplitude_p2p_mm": 0.3923478,
+          "wavelength_mm": 3.2325465188548277,
+          "peak_angle_deg": 20.9,
+          "measured_kd": 0.7994,
+          "expected_analytical_kd": 0.767905,
+          "expected_analytical_modulus_kd": 0.865459,
+          "note": "Fig. 5b, tension marker 15: depth/thickness 0.08073, so h = 0.1962 mm; strength 0.7994 of the pristine mean."
+        },
+        {
+          "case": "B-p16",
+          "amplitude_p2p_mm": 0.4589784,
+          "wavelength_mm": 3.507258019366767,
+          "peak_angle_deg": 22.3,
+          "measured_kd": 0.8093,
+          "expected_analytical_kd": 0.748448,
+          "expected_analytical_modulus_kd": 0.8398,
+          "note": "Fig. 5b, tension marker 16: depth/thickness 0.09444, so h = 0.2295 mm; strength 0.8093 of the pristine mean."
+        },
+        {
+          "case": "B-p17",
+          "amplitude_p2p_mm": 0.2613708,
+          "wavelength_mm": 2.61703435008183,
+          "peak_angle_deg": 17.4,
+          "measured_kd": 0.7999,
+          "expected_analytical_kd": 0.829724,
+          "expected_analytical_modulus_kd": 0.918288,
+          "note": "Fig. 5b, tension marker 17: depth/thickness 0.05378, so h = 0.1307 mm; strength 0.7999 of the pristine mean."
+        },
+        {
+          "case": "B-p18",
+          "amplitude_p2p_mm": 0.35366220000000004,
+          "wavelength_mm": 3.06268155567422,
+          "peak_angle_deg": 19.9,
+          "measured_kd": 0.8561,
+          "expected_analytical_kd": 0.774038,
+          "expected_analytical_modulus_kd": 0.880882,
+          "note": "Fig. 5b, tension marker 18: depth/thickness 0.07277, so h = 0.1768 mm; strength 0.8561 of the pristine mean."
+        },
+        {
+          "case": "B-p19",
+          "amplitude_p2p_mm": 0.4151412,
+          "wavelength_mm": 3.328875731396866,
+          "peak_angle_deg": 21.4,
+          "measured_kd": 0.8355,
+          "expected_analytical_kd": 0.764847,
+          "expected_analytical_modulus_kd": 0.856534,
+          "note": "Fig. 5b, tension marker 19: depth/thickness 0.08542, so h = 0.2076 mm; strength 0.8355 of the pristine mean."
+        },
+        {
+          "case": "B-p20",
+          "amplitude_p2p_mm": 0.5304204,
+          "wavelength_mm": 3.7812749869214377,
+          "peak_angle_deg": 23.8,
+          "measured_kd": 0.8109,
+          "expected_analytical_kd": 0.697439,
+          "expected_analytical_modulus_kd": 0.813975,
+          "note": "Fig. 5b, tension marker 20: depth/thickness 0.10914, so h = 0.2652 mm; strength 0.8109 of the pristine mean."
+        },
+        {
+          "case": "B-p21",
+          "amplitude_p2p_mm": 0.33062579999999997,
+          "wavelength_mm": 2.9572691517877447,
+          "peak_angle_deg": 19.4,
+          "measured_kd": 0.7739,
+          "expected_analytical_kd": 0.778418,
+          "expected_analytical_modulus_kd": 0.890184,
+          "note": "Fig. 5b, tension marker 21: depth/thickness 0.06803, so h = 0.1653 mm; strength 0.7739 of the pristine mean."
+        },
+        {
+          "case": "B-p22",
+          "amplitude_p2p_mm": 0.35366220000000004,
+          "wavelength_mm": 3.06268155567422,
+          "peak_angle_deg": 19.9,
+          "measured_kd": 0.8567,
+          "expected_analytical_kd": 0.774038,
+          "expected_analytical_modulus_kd": 0.880882,
+          "note": "Fig. 5b, tension marker 22: depth/thickness 0.07277, so h = 0.1768 mm; strength 0.8567 of the pristine mean."
+        },
+        {
+          "case": "B-p23",
+          "amplitude_p2p_mm": 0.46894140000000006,
+          "wavelength_mm": 3.546642446789098,
+          "peak_angle_deg": 22.6,
+          "measured_kd": 0.8794,
+          "expected_analytical_kd": 0.744038,
+          "expected_analytical_modulus_kd": 0.836086,
+          "note": "Fig. 5b, tension marker 23: depth/thickness 0.09649, so h = 0.2345 mm; strength 0.8794 of the pristine mean."
+        },
+        {
+          "case": "B-p24",
+          "amplitude_p2p_mm": 0.43049880000000007,
+          "wavelength_mm": 3.3923539535183567,
+          "peak_angle_deg": 21.7,
+          "measured_kd": 0.838,
+          "expected_analytical_kd": 0.759035,
+          "expected_analytical_modulus_kd": 0.850602,
+          "note": "Fig. 5b, tension marker 24: depth/thickness 0.08858, so h = 0.2152 mm; strength 0.8380 of the pristine mean."
+        },
+        {
+          "case": "B-p25",
+          "amplitude_p2p_mm": 0.4074624,
+          "wavelength_mm": 3.296713969240025,
+          "peak_angle_deg": 21.2,
+          "measured_kd": 0.8794,
+          "expected_analytical_kd": 0.765838,
+          "expected_analytical_modulus_kd": 0.859525,
+          "note": "Fig. 5b, tension marker 25: depth/thickness 0.08384, so h = 0.2037 mm; strength 0.8794 of the pristine mean."
+        },
+        {
+          "case": "B-p26",
+          "amplitude_p2p_mm": 0.40760820000000003,
+          "wavelength_mm": 3.2973273318606062,
+          "peak_angle_deg": 21.2,
+          "measured_kd": 0.9177,
+          "expected_analytical_kd": 0.765819,
+          "expected_analytical_modulus_kd": 0.859468,
+          "note": "Fig. 5b, tension marker 26: depth/thickness 0.08387, so h = 0.2038 mm; strength 0.9177 of the pristine mean."
+        },
+        {
+          "case": "B-p27",
+          "amplitude_p2p_mm": 0.423306,
+          "wavelength_mm": 3.3627613619856622,
+          "peak_angle_deg": 21.6,
+          "measured_kd": 0.903,
+          "expected_analytical_kd": 0.762037,
+          "expected_analytical_modulus_kd": 0.853372,
+          "note": "Fig. 5b, tension marker 27: depth/thickness 0.08710, so h = 0.2117 mm; strength 0.9030 of the pristine mean."
+        },
+        {
+          "case": "B-p28",
+          "amplitude_p2p_mm": 0.31983659999999997,
+          "wavelength_mm": 2.9066878237977973,
+          "peak_angle_deg": 19.1,
+          "measured_kd": 0.9104,
+          "expected_analytical_kd": 0.780706,
+          "expected_analytical_modulus_kd": 0.89456,
+          "note": "Fig. 5b, tension marker 28: depth/thickness 0.06581, so h = 0.1599 mm; strength 0.9104 of the pristine mean."
+        },
+        {
+          "case": "B-p29",
+          "amplitude_p2p_mm": 0.49382460000000006,
+          "wavelength_mm": 3.643288499153404,
+          "peak_angle_deg": 23.1,
+          "measured_kd": 0.9148,
+          "expected_analytical_kd": 0.729487,
+          "expected_analytical_modulus_kd": 0.826965,
+          "note": "Fig. 5b, tension marker 29: depth/thickness 0.10161, so h = 0.2469 mm; strength 0.9148 of the pristine mean."
+        },
+        {
+          "case": "B-p30",
+          "amplitude_p2p_mm": 0.5878656,
+          "wavelength_mm": 3.9889659832031845,
+          "peak_angle_deg": 24.8,
+          "measured_kd": 0.9286,
+          "expected_analytical_kd": 0.664531,
+          "expected_analytical_modulus_kd": 0.794643,
+          "note": "Fig. 5b, tension marker 30: depth/thickness 0.12096, so h = 0.2939 mm; strength 0.9286 of the pristine mean."
         }
       ]
     },
     {
       "name": "mukhopadhyay_2015_md_im7_compression",
-      "status": "active - Dataset C (compression). IM7/8552 blocked quasi-isotropic laminate with an embedded wrinkle, 3 severities. Scored by validation/plot_all_validation.py since v1.0; in the ledger since issue #462 with the same recipe and prediction. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset C (compression). IM7/8552 blocked quasi-isotropic laminate with an embedded wrinkle, 3 severities. See VALIDATION.md 'Included datasets'.",
       "reference": "Mukhopadhyay, Jones & Hallett (2015), Composites Part A 73:132-142, DOI 10.1016/j.compositesa.2015.03.012",
       "material": "IM7_8552",
       "process": {
@@ -1477,53 +1936,53 @@
       "loading": "compression",
       "morphology": "graded",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = the wrinkle amplitude A as transcribed in validation/plot_all_validation.py; amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "wavelength_mm = max(22 A, 10 mm) (plot_all_validation.mukhopadhyay_wavelength), an amplitude-scaled rule, not a measured wavelength; width_mm = 0.75 x wavelength, the A-D recipe (plot_all_validation.case_config).",
-      "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at the default mid interfaces: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
-      "data_note": "Amplitudes and knockdowns as transcribed in validation/plot_all_validation.py; the figure or table they were read from is not recorded in the repository.",
-      "pristine_strength_MPa": null,
-      "baseline_note": "Knockdowns are wrinkled over pristine strength as the papers report them; the absolute pristine strength is not recorded in the repository.",
-      "failure_note": "Reported mode: fibre compression below 8-9 deg, delamination above (validation/bending_mode_study.py). No case is bending-dominated (e/t at most 0.015).",
-      "recipe_note": "Transcribed field for field from validation/plot_all_validation.py (dataset_C_comp; strength_error_summary._md_cases builds the same configs), so expected_analytical_kd is the prediction the parity chart plots, bit for bit; tests/test_validation/test_ledger.py keeps the two in step. analytical_only=true because those configs set it. Added in issue #462, which needed these cases for the regime-conditional validation margins; the recipe and the prediction are unchanged.",
+      "width_mm": 11.25,
+      "amplitude_convention": "config amplitude = A, half the trough-to-crest height; amplitude_p2p_mm = 2A.",
+      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for an embedded wrinkle (the sources give none).",
+      "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at mid-thickness: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
+      "data_note": "Peak angles 5.6, 9.9 and 11.4 deg, measured by the authors on images of the coupons. The wavelength, 15 mm, and the amplitudes that follow from it and the angles, 0.234, 0.417 and 0.482 mm, are those of Table 8 of Pilato et al. (2022), Materials & Design 222:111055, who model the same tests. Strengths: 527.9, 428.4 and 432.0 MPa, tabulated in Table 11 of Pilato et al. (2022) as the experimental results of this paper. Until this change the ledger held amplitudes of 0.168, 0.372 and 0.492 mm with wavelengths of 10 to 10.8 mm from an amplitude rule, of which no table or figure was recorded.",
+      "pristine_strength_MPa": 643.5,
+      "baseline_note": "Knockdowns are the strengths over the paper's pristine strength, 643.5 MPa.",
+      "failure_note": "Reported mode: fibre compression below 8-9 deg, delamination above (validation/bending_mode_study.py). No case is bending-dominated: both surfaces are flat.",
       "cases": [
         {
           "case": "C-COMP-1",
-          "amplitude_p2p_mm": 0.336,
-          "wavelength_mm": 10.0,
-          "width_mm": 7.5,
-          "peak_angle_deg": 6.0,
-          "measured_kd": 0.82,
-          "expected_analytical_kd": 0.731417,
-          "expected_analytical_modulus_kd": 0.964962,
-          "note": "A = 0.168 mm; measured compression knockdown 0.82."
+          "amplitude_p2p_mm": 0.468,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 5.6,
+          "measured_strength_MPa": 527.9,
+          "measured_kd": 0.820357,
+          "expected_analytical_kd": 0.743576,
+          "expected_analytical_modulus_kd": 0.968185,
+          "note": "wrinkle 1: A = 0.234 mm, peak angle 5.6 deg; 527.9 MPa over the pristine 643.5 MPa."
         },
         {
           "case": "C-COMP-2",
-          "amplitude_p2p_mm": 0.744,
-          "wavelength_mm": 10.0,
-          "width_mm": 7.5,
-          "peak_angle_deg": 13.2,
-          "measured_kd": 0.68,
-          "expected_analytical_kd": 0.644355,
-          "expected_analytical_modulus_kd": 0.862147,
-          "note": "A = 0.372 mm; measured compression knockdown 0.68."
+          "amplitude_p2p_mm": 0.834,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 9.9,
+          "measured_strength_MPa": 428.4,
+          "measured_kd": 0.665734,
+          "expected_analytical_kd": 0.681421,
+          "expected_analytical_modulus_kd": 0.910305,
+          "note": "wrinkle 2: A = 0.417 mm, peak angle 9.9 deg; 428.4 MPa over the pristine 643.5 MPa."
         },
         {
           "case": "C-COMP-3",
-          "amplitude_p2p_mm": 0.984,
-          "wavelength_mm": 10.824,
-          "width_mm": 8.118,
-          "peak_angle_deg": 15.9,
-          "measured_kd": 0.67,
-          "expected_analytical_kd": 0.622739,
-          "expected_analytical_modulus_kd": 0.813739,
-          "note": "A = 0.492 mm; measured compression knockdown 0.67."
+          "amplitude_p2p_mm": 0.964,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 11.4,
+          "measured_strength_MPa": 432.0,
+          "measured_kd": 0.671329,
+          "expected_analytical_kd": 0.666254,
+          "expected_analytical_modulus_kd": 0.886192,
+          "note": "wrinkle 3: A = 0.482 mm, peak angle 11.4 deg; 432.0 MPa over the pristine 643.5 MPa."
         }
       ]
     },
     {
       "name": "mukhopadhyay_2015_md_im7_tension",
-      "status": "active - Dataset C (tension, ultimate). The same laminate and wrinkle in tension, 3 severities, scored against the ultimate. The paper's delamination-onset points are NOT in the ledger: the analytical onset estimate is unvalidated (issue #463); validation/plot_all_validation.py plots them in the second figure. In the ledger since issue #462 with the scripts' recipe and prediction. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset C (tension, ultimate). The same laminate and wrinkle in tension, 3 severities, scored against the ultimate. The paper's delamination-onset points are NOT in the ledger: the analytical onset estimate is unvalidated (issue #463); validation/plot_all_validation.py plots them in the second figure. See VALIDATION.md 'Included datasets'.",
       "reference": "Mukhopadhyay, Jones & Hallett (2015), Composites Part A 77:219-228, DOI 10.1016/j.compositesa.2015.07.007 (tension); compression companion Composites Part A 73:132-142, DOI 10.1016/j.compositesa.2015.03.012",
       "material": "IM7_8552",
       "process": {
@@ -1543,58 +2002,55 @@
       "loading": "tension",
       "morphology": "graded",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = the wrinkle amplitude A as transcribed in validation/plot_all_validation.py; amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "wavelength_mm = max(22 A, 10 mm) (plot_all_validation.mukhopadhyay_wavelength), an amplitude-scaled rule, not a measured wavelength; width_mm = 0.75 x wavelength, the A-D recipe (plot_all_validation.case_config).",
-      "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at the default mid interfaces: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
-      "data_note": "Amplitudes and knockdowns as transcribed in validation/plot_all_validation.py; the figure or table they were read from is not recorded in the repository.",
+      "width_mm": 11.25,
+      "amplitude_convention": "config amplitude = A, half the trough-to-crest height; amplitude_p2p_mm = 2A.",
+      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for an embedded wrinkle (the sources give none).",
+      "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at mid-thickness: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
+      "data_note": "Peak angles 5.6, 9.9 and 11.4 deg, measured by the authors on images of the coupons. The wavelength, 15 mm, and the amplitudes that follow from it and the angles, 0.234, 0.417 and 0.482 mm, are those of Table 8 of Pilato et al. (2022), Materials & Design 222:111055, who model the same tests. These are the wrinkles of the compression coupons; the tension coupons are given the same geometry. The knockdowns 0.94, 0.83 and 0.77 are the repository's earlier transcription of the tension paper; the figure or table they were read from is not recorded. Until this change the ledger held amplitudes of 0.168, 0.372 and 0.492 mm with wavelengths of 10 to 10.8 mm from an amplitude rule, of which no table or figure was recorded.",
       "pristine_strength_MPa": null,
-      "baseline_note": "Knockdowns are wrinkled over pristine strength as the papers report them; the absolute pristine strength is not recorded in the repository.",
-      "recipe_note": "Transcribed field for field from validation/plot_all_validation.py (dataset_C_tens; strength_error_summary._md_cases builds the same configs), so expected_analytical_kd is the prediction the parity chart plots, bit for bit; tests/test_validation/test_ledger.py keeps the two in step. analytical_only=true because those configs set it. Added in issue #462, which needed these cases for the regime-conditional validation margins; the recipe and the prediction are unchanged.",
+      "baseline_note": "Knockdowns are wrinkled over pristine strength as the paper reports them; the absolute pristine strength is not recorded in the repository.",
       "cases": [
         {
           "case": "C-TENS-1",
-          "amplitude_p2p_mm": 0.336,
-          "wavelength_mm": 10.0,
-          "width_mm": 7.5,
-          "peak_angle_deg": 6.0,
+          "amplitude_p2p_mm": 0.468,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 5.6,
           "measured_kd": 0.94,
-          "expected_analytical_kd": 0.871359,
-          "expected_analytical_modulus_kd": 0.964962,
-          "note": "A = 0.168 mm; measured tension (ultimate) knockdown 0.94."
+          "expected_analytical_kd": 0.925144,
+          "expected_analytical_modulus_kd": 0.968185,
+          "note": "wrinkle 1: A = 0.234 mm, peak angle 5.6 deg; tension ultimate 0.94 of the pristine."
         },
         {
           "case": "C-TENS-2",
-          "amplitude_p2p_mm": 0.744,
-          "wavelength_mm": 10.0,
-          "width_mm": 7.5,
-          "peak_angle_deg": 13.2,
+          "amplitude_p2p_mm": 0.834,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 9.9,
           "measured_kd": 0.83,
-          "expected_analytical_kd": 0.694602,
-          "expected_analytical_modulus_kd": 0.862147,
-          "note": "A = 0.372 mm; measured tension (ultimate) knockdown 0.83."
+          "expected_analytical_kd": 0.798354,
+          "expected_analytical_modulus_kd": 0.910305,
+          "note": "wrinkle 2: A = 0.417 mm, peak angle 9.9 deg; tension ultimate 0.83 of the pristine."
         },
         {
           "case": "C-TENS-3",
-          "amplitude_p2p_mm": 0.984,
-          "wavelength_mm": 10.824,
-          "width_mm": 8.118,
-          "peak_angle_deg": 15.9,
+          "amplitude_p2p_mm": 0.964,
+          "wavelength_mm": 15.0,
+          "peak_angle_deg": 11.4,
           "measured_kd": 0.77,
-          "expected_analytical_kd": 0.658879,
-          "expected_analytical_modulus_kd": 0.813739,
-          "note": "A = 0.492 mm; measured tension (ultimate) knockdown 0.77."
+          "expected_analytical_kd": 0.765243,
+          "expected_analytical_modulus_kd": 0.886192,
+          "note": "wrinkle 3: A = 0.482 mm, peak angle 11.4 deg; tension ultimate 0.77 of the pristine."
         }
       ]
     },
     {
       "name": "wang_2021_md_cfrp_compression",
-      "status": "active - Dataset D. Concave and convex dual wrinkles in a multidirectional T800/epoxy laminate under compression, two amplitudes each. Scored by validation/plot_all_validation.py since v1.0; in the ledger since issue #462 with the same recipe and prediction. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset D. Two surface humps and two surface dents of the same nominal heights in a multidirectional T800/epoxy laminate under compression. See VALIDATION.md 'Included datasets'.",
       "reference": "Wang, Zhu, Li, Zhou & Yi (2021), Polymers 13(19):3204, DOI 10.3390/polym13193204",
-      "material": "T800S_M21",
-      "material_note": "Wang's T800/epoxy is not in the material library; T800S_M21 is the closest built-in card. The concave/convex asymmetry, not the exact modulus, is what this dataset tests (plot_all_validation.dataset_D).",
+      "material": "T800_WANG2021",
+      "material_note": "The paper's own ply values (E1, E2, G12, nu12, Xt, Xc, Yt, S12). The finite-element recipe keeps the T800S_M21 card its pinned values were solved with.",
       "process": {
         "route": "prepreg_autoclave",
-        "source": "T800/epoxy unidirectional prepreg (modelled with the T800S_M21 card), 'cured together in an autoclave following the material supplier's instructions' (Wang et al. 2021, Sec. 2)"
+        "source": "T800/epoxy unidirectional prepreg, 'cured together in an autoclave following the material supplier's instructions' (Wang et al. 2021, Sec. 2)"
       },
       "quality": {
         "fibre_volume_fraction": 0.566,
@@ -1607,60 +2063,76 @@
       "layup": "[45/0/-45/90/45/0/-45/0/45/0]s",
       "ply_thickness_mm": 0.19,
       "loading": "compression",
-      "morphology": "convex",
+      "morphology": "dent",
       "analytical_only": true,
-      "amplitude_convention": "config amplitude = the wrinkle amplitude A as transcribed in validation/plot_all_validation.py; amplitude_p2p_mm = 2A only to fit the shared schema.",
-      "width_convention": "wavelength_mm = 24 mm for every case and width_mm = 0.75 x 24 = 18 mm, the A-D recipe (plot_all_validation.dataset_D and case_config).",
-      "width_mm": 18.0,
-      "geometry_note": "Dual-wrinkle morphologies (two phase-shifted wrinkles whose interface bulges outward, 'convex', or pinches inward, 'concave'), each case naming its own; both outer surfaces flat. 20 plies x 0.19 mm = 3.8 mm.",
-      "data_note": "Wang et al. (2021), Table 1: wrinkle severity A/H of +10% and +20% (convex) and -10% and -20% (concave) of the 3.8 mm nominal thickness, so A = 0.38 and 0.76 mm; each knockdown is the mean failure load over the pristine mean (26.55, 24.73, 23.21 and 15.27 kN over 36.53 kN). Checked against the paper in October 2026.",
+      "fe_recipe": {
+        "material": "T800S_M21",
+        "wavelength_mm": 24.0,
+        "width_mm": 18.0
+      },
+      "amplitude_convention": "config amplitude = the full height h of the hump or depth of the dent; amplitude_p2p_mm = 2h only to fit the shared schema.",
+      "width_convention": "wavelength_mm = 2 l with the length l = 5.5 mm, read from the paper's micrographs of the 20% coupons and assumed for the 10% ones; the envelope is l (AnalysisConfig derives it).",
+      "geometry_note": "The paper's 'convex' wrinkles are humps of one outer surface and its 'concave' ones dents; the opposite face is flat, and the plies at the wrinkled face are the most wrinkled. 20 plies x 0.19 mm = 3.8 mm. Heights are nominal: the one 20% dent shown in a micrograph is about 28% of the thickness deep. The closed form uses morphology='hump' and 'dent'. FE recipe: the dual-wrinkle meshes ('convex' and 'concave', two phase-shifted wrinkles between flat faces, 24 mm wavelength) this dataset was read as before. They are not the geometry of the coupons, so the FE errors on Dataset D say how those meshes compare with the strengths, not how good the FE is on a hump or a dent.",
+      "data_note": "Wang et al. (2021), Table 1: wrinkle severity A/H of +10% and +20% (convex) and -10% and -20% (concave) of the 3.8 mm nominal thickness, so h = 0.38 and 0.76 mm; each knockdown is the mean failure load over the pristine mean (26.55, 24.73, 23.21 and 15.27 kN over 36.53 kN), to three decimals.",
       "pristine_strength_MPa": null,
       "baseline_note": "Knockdowns are mean failure loads over the pristine mean of 36.53 kN (Wang et al. 2021, Table 1); load ratios equal strength ratios on the common 12 mm x 3.8 mm section.",
-      "recipe_note": "Transcribed field for field from validation/plot_all_validation.py (dataset_D; strength_error_summary._md_cases builds the same configs), so expected_analytical_kd is the prediction the parity chart plots, bit for bit; tests/test_validation/test_ledger.py keeps the two in step. analytical_only=true because those configs set it. Added in issue #462, which needed these cases for the regime-conditional validation margins; the recipe and the prediction are unchanged.",
+      "failure_note": "The paper attributes the early failure of its deep dent to bending around the thinnest section. In the model the bending bound governs both dents and the kink band both humps.",
       "cases": [
         {
-          "case": "D-CONVEX-1",
+          "case": "D-HUMP-1",
           "amplitude_p2p_mm": 0.76,
-          "wavelength_mm": 24.0,
-          "morphology": "convex",
-          "peak_angle_deg": 5.7,
+          "wavelength_mm": 11.0,
+          "morphology": "hump",
+          "peak_angle_deg": 12.2,
           "measured_kd": 0.729,
-          "expected_analytical_kd": 0.609705,
-          "expected_analytical_modulus_kd": 0.955692,
-          "note": "convex dual wrinkle, A = 0.38 mm; measured knockdown 0.729."
+          "expected_analytical_kd": 0.813652,
+          "expected_analytical_modulus_kd": 0.902302,
+          "fe_recipe": {
+            "morphology": "convex"
+          },
+          "note": "surface hump, h = 0.38 mm (the paper's convex wrinkle, severity +10%); 26.55 kN over 36.53 kN, rounded to 0.001."
         },
         {
-          "case": "D-CONVEX-2",
+          "case": "D-HUMP-2",
           "amplitude_p2p_mm": 1.52,
-          "wavelength_mm": 24.0,
-          "morphology": "convex",
-          "peak_angle_deg": 11.3,
+          "wavelength_mm": 11.0,
+          "morphology": "hump",
+          "peak_angle_deg": 23.5,
           "measured_kd": 0.677,
-          "expected_analytical_kd": 0.491553,
-          "expected_analytical_modulus_kd": 0.85253,
-          "note": "convex dual wrinkle, A = 0.76 mm; measured knockdown 0.677."
+          "expected_analytical_kd": 0.750363,
+          "expected_analytical_modulus_kd": 0.737691,
+          "fe_recipe": {
+            "morphology": "convex"
+          },
+          "note": "surface hump, h = 0.76 mm (the paper's convex wrinkle, severity +20%); 24.73 kN over 36.53 kN, rounded to 0.001."
         },
         {
-          "case": "D-CONCAVE-1",
+          "case": "D-DENT-1",
           "amplitude_p2p_mm": 0.76,
-          "wavelength_mm": 24.0,
-          "morphology": "concave",
-          "peak_angle_deg": 5.7,
+          "wavelength_mm": 11.0,
+          "morphology": "dent",
+          "peak_angle_deg": 12.2,
           "measured_kd": 0.635,
-          "expected_analytical_kd": 0.508755,
-          "expected_analytical_modulus_kd": 0.955692,
-          "note": "concave dual wrinkle, A = 0.38 mm; measured knockdown 0.635."
+          "expected_analytical_kd": 0.675,
+          "expected_analytical_modulus_kd": 0.902302,
+          "fe_recipe": {
+            "morphology": "concave"
+          },
+          "note": "surface dent, h = 0.38 mm (the paper's concave wrinkle, severity -10%); 23.21 kN over 36.53 kN, rounded to 0.001."
         },
         {
-          "case": "D-CONCAVE-2",
+          "case": "D-DENT-2",
           "amplitude_p2p_mm": 1.52,
-          "wavelength_mm": 24.0,
-          "morphology": "concave",
-          "peak_angle_deg": 11.3,
+          "wavelength_mm": 11.0,
+          "morphology": "dent",
+          "peak_angle_deg": 23.5,
           "measured_kd": 0.419,
-          "expected_analytical_kd": 0.412093,
-          "expected_analytical_modulus_kd": 0.85253,
-          "note": "concave dual wrinkle, A = 0.76 mm; measured knockdown 0.419."
+          "expected_analytical_kd": 0.457143,
+          "expected_analytical_modulus_kd": 0.737691,
+          "fe_recipe": {
+            "morphology": "concave"
+          },
+          "note": "surface dent, h = 0.76 mm (the paper's concave wrinkle, severity -20%); 15.27 kN over 36.53 kN, rounded to 0.001."
         }
       ]
     }

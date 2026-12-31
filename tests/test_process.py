@@ -120,13 +120,13 @@ def test_a_quarantined_dataset_does_not_widen_the_scope():
 
 
 def test_each_validated_route_has_its_evidence():
-    """Autoclave rests on Elhajjar A/B, Wang and Thor; press on Elhajjar A/B,
-    Li 2024 and Elhajjar & Shams (M); vacuum bag on Li 2025 alone."""
+    """Autoclave rests on Wang and Thor; press on Elhajjar A/B, Li 2024 and
+    Elhajjar & Shams (M); vacuum bag on Li 2025 alone."""
     def datasets(p):
         return sorted(e.dataset.split()[0] for e in VALIDATION_EVIDENCE
                       if p in e.processes and not e.quarantined)
 
-    assert datasets(MP.PREPREG_AUTOCLAVE) == ["A/B", "D", "J"]
+    assert datasets(MP.PREPREG_AUTOCLAVE) == ["D", "J"]
     assert datasets(MP.PREPREG_PRESS) == ["A/B", "E", "M"]
     assert datasets(MP.PREPREG_VACUUM_BAG) == ["F"]
 
@@ -150,8 +150,8 @@ def test_ledger_process_entries_match_the_evidence_table():
         expected = [p.value for p in evidence.processes]
         assert route == (expected[0] if len(expected) == 1 else None), (
             ds["name"])
-        # A null route is either "not stated" or "more than one" (A/B,
-        # issue #462); for the second, the source names every route.
+        # A null route is either "not stated" or "more than one"; for the
+        # second, the source names every route.
         if len(expected) > 1:
             for value in expected:
                 assert value in ds["process"]["source"], (ds["name"], value)

@@ -52,7 +52,7 @@ LEDGER = REPO / "tests" / "test_validation" / "ledger.json"
 #: The UD carbon datasets no shipped preset was fitted to.
 CARBON_DATASETS = (
     ("shi_2025_ud", "H Shi (2025)"),
-    ("thor_2021_ud", "J Thor (2021)"),
+    ("thor_2021_ud_im7_compression", "J Thor (2021)"),
     ("pilato_2022", "K Pilato (2022)"),
     ("krishnappa_2024", "L Krishnappa (2024)"),
 )

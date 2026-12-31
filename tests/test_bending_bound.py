@@ -69,13 +69,13 @@ def _ledger():
         (_ROOT / "tests" / "test_validation" / "ledger.json").read_text())
 
 
-def _ledger_case(prefix, name, **overrides):
+def _ledger_case(prefix, name, *, fe=False, **overrides):
     sys.path.insert(0, str(_ROOT / "scripts"))
     from validate import case_config
 
     ds = next(d for d in _ledger()["datasets"] if d["name"].startswith(prefix))
     case = next(c for c in ds["cases"] if c["case"] == name)
-    cfg = case_config(ds, case)
+    cfg = case_config(ds, case, fe=fe)
     if overrides:
         kw = {f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)}
         kw.update(overrides)
@@ -243,10 +243,11 @@ def test_below_the_threshold_the_bound_is_compared_and_does_not_govern():
 
 
 def test_one_sided_trough_keeps_the_kink_band_and_the_warning():
-    """Shi (2025), Dataset H, on its ledger recipe (the one-sided
-    ``tool_flat`` trough, issue #461): bending-dominated, but a one-sided
-    trough, so the bound is not applied."""
-    cfg, _ = _ledger_case("shi_2025_md", "H-MD-30")
+    """Shi (2025), Dataset H, on the one-sided ``tool_flat`` geometry of
+    its finite-element recipe (issue #461): bending-dominated, but not a
+    whole-thickness wave, so the bound is not applied. The closed form
+    scores the same coupon as a ``dent``, which takes the bound."""
+    cfg, _ = _ledger_case("shi_2025_md", "H-MD-30", fe=True)
     assert cfg.morphology == "tool_flat"
     res = _run(cfg)
     assert res.bending_dominated and not res.whole_thickness_wave
@@ -365,29 +366,32 @@ def test_a_bound_governed_result_below_the_threshold_says_so():
     assert "Bending bound governs" not in render_summary_markdown(kink)
 
 
-def test_ledger_cases_below_the_threshold_are_untouched():
-    """Every compression case in the validation ledger below e/t = 0.10
-    predicts exactly what it did before the bound existed: where the
-    bound is compared (a whole-thickness wave) it never governs."""
+def test_the_bound_below_the_flag_on_the_ledger():
+    """The bound is compared at any eccentricity, and the flag at e/t =
+    0.10 is for reporting. On the whole-thickness waves of the ledger it
+    never sets a prediction below the flag; on the small bumps at one face
+    it often does (24 wrinkles over a rod, 2 dents)."""
     sys.path.insert(0, str(_ROOT / "scripts"))
-    from validate import case_config
+    from validate import governing_result
 
-    checked = compared = 0
+    waves = 0
+    bumps = {"rod": 0, "dent": 0, "hump": 0}
     for ds in _ledger()["datasets"]:
         if ds["loading"] != "compression":
             continue
         for case in ds["cases"]:
-            res = _run(case_config(ds, case))
-            if res.load_path_eccentricity_ratio >= (
-                    ECCENTRICITY_REGIME_THRESHOLD):
+            res = governing_result(ds, case)
+            if res.bending_dominated:
                 continue
-            checked += 1
-            compared += bool(res.bending_bound_applied)
-            assert res.governing_bound == "kink_band", case["case"]
-            assert res.analytical_knockdown == pytest.approx(
-                float(case["expected_analytical_kd"]), rel=1e-3), case["case"]
-    assert checked >= 25
-    assert compared >= 15
+            assert res.load_path_eccentricity_ratio < (
+                ECCENTRICITY_REGIME_THRESHOLD)
+            if res.whole_thickness_wave:
+                waves += 1
+                assert res.governing_bound == "kink_band", case["case"]
+            elif res.governing_bound == "bending":
+                bumps[res.config.morphology] += 1
+    assert waves == 10
+    assert bumps == {"rod": 24, "dent": 2, "hump": 0}
 
 
 def test_tension_is_untouched(monkeypatch):
@@ -424,26 +428,34 @@ def test_thor_wave_1_is_the_worst_unsafe_wave_the_bound_governs():
     assert "20% unsafe" in BENDING_BOUND_CAVEAT
 
 
-def test_elhajjar_severe_cases_move_within_15_percent():
-    """Dataset A (Elhajjar 2025), the head-to-head recipe: the two cases
-    where the bound governs, before and after."""
-    sys.path.insert(0, str(_ROOT / "validation"))
-    import plot_all_validation as pav
+def test_the_bound_halves_the_unsafe_misses_on_the_ledger():
+    """Every compression case of the closed-form set: 22 are more than 20%
+    unsafe on the kink band alone and 10 with the bound. On the four
+    deepest wrinkles over a rod (Dataset A, 22 to 27% of the thickness)
+    the kink band alone is 89 to 104% unsafe and the bound -8 to +18%."""
+    sys.path.insert(0, str(_ROOT / "scripts"))
+    from validate import governing_result
 
-    expected = {0.6075: (18.5, 13.1), 0.729: (29.6, 10.4)}
-    rows = dict(pav.A_ROWS)
-    for amplitude, (before, after) in expected.items():
-        cfg = pav.case_config(
-            amplitude, pav.elhajjar_wavelength(amplitude),
-            material="T700_2510", angles=pav.ELHAJJAR, t_ply=0.152,
-            loading="compression")
-        res = _run(cfg)
-        meas = rows[amplitude]
-        assert res.governing_bound == "bending"
-        assert _err(res.kink_band_knockdown, meas) == pytest.approx(
-            before, abs=0.05)
-        assert _err(res.analytical_knockdown, meas) == pytest.approx(
-            after, abs=0.05)
+    kink, final, deep = [], [], []
+    for ds in _ledger()["datasets"]:
+        if ds["loading"] != "compression" or ds["name"].startswith(
+                ("li_", "hsiao", "krishnappa")):
+            continue
+        for case in ds["cases"]:
+            res = governing_result(ds, case)
+            meas = float(case["measured_kd"])
+            kink.append(_err(res.kink_band_knockdown, meas))
+            final.append(_err(res.analytical_knockdown, meas))
+            if ds["name"].startswith("elhajjar") and res.bending_dominated:
+                deep.append((kink[-1], final[-1]))
+    assert len(final) == 52
+    assert sum(e > 20.0 for e in kink) == 22
+    assert sum(e > 20.0 for e in final) == 10
+    assert len(deep) == 4
+    assert min(k for k, _ in deep) == pytest.approx(88.7, abs=0.1)
+    assert max(k for k, _ in deep) == pytest.approx(104.1, abs=0.1)
+    assert min(b for _, b in deep) == pytest.approx(-8.0, abs=0.1)
+    assert max(b for _, b in deep) == pytest.approx(17.5, abs=0.1)
 
 
 # ----------------------------------------------------------------------

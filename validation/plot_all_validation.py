@@ -15,41 +15,37 @@ way:
     quantity, so these are scored on their own. :func:`is_headline`
     decides which figure a series belongs to.
 
+Every analytical series but Li (2024) and Li (2025) is read from the
+validation ledger (``tests/test_validation/ledger.json``): the recipes,
+the measured values and where they come from are there, and
+``scripts/validate.py`` pins the predictions. Without the quarantined
+Dataset L they are the 100 cases of
+``tests/test_validation/closed_form_cases.json``.
+
 The rest of this docstring describes the series themselves.
 
-Plots every *single-wrinkle* experimental case in the WrinkleFE validation
-database (Datasets A-F, transcribed below, plus the ledger's Datasets H
-to L; I is a distributed seven-wave tension case) on one parity axes,
-with the +/-20 % pass corridor around the y = x diagonal.
+Plots the experimental cases of the WrinkleFE validation database
+(Datasets A-F and H-M) on one parity axes, with the +/-20 % pass corridor
+around the y = x diagonal. Colour encodes the dataset and marker shape
+the model that applies to it:
 
-The point of putting them on one chart is to show, at a glance, that we do
-**not** use one method everywhere: each dataset is predicted with the model
-that physically applies to it (encoded by marker shape), while colour
-encodes the dataset:
-
-  * Multidirectional laminates (A, B, C, D)  -> the angle-based analytical
-    models run through ``WrinkleAnalysis`` (Budiansky-Fleck kink-band for
-    compression, the two-mechanism min() for tension, with the
-    morphology factor for Wang's concave/convex cases).  These are
-    scale-invariant in D/T.
-  * Dataset H (Shi 2025, UD + multidirectional) -> shown TWICE: the
-    angle-based analytical prediction (hollow-side markers, like A-D;
-    no penetration-gate preset is calibrated for this carbon material)
-    AND the first-ply FE LaRC05 retention (X markers), which is the
-    measured-checked path for the multidirectional half. The ledger
-    recipe drives both, via scripts/validate.py case_config.
-  * Datasets J (Thor 2021, quasi-isotropic + UD IM7/8552), K (Pilato
-    2022, near-UD industrial wrinkles) and L (Krishnappa & Gururaja 2024,
-    UD carbon, 18 strip-induced wrinkles) -> shown twice the same way. No
-    gate preset is calibrated for any of their materials.
-  * Dataset M (Elhajjar & Shams 2016, tension) -> the two-mechanism
-    prediction against each coupon's ultimate, and first-ply FE onset
-    against its measured damage onset (the DIC limit point), both over
-    the pristine ultimate.
+  * Compression (A, C, D, H, J, K, L) -> the lower of the kink band and,
+    for a wrinkle that moves the load path (a whole-thickness wave, a
+    wrinkle over a rod, a surface dent or hump), the eccentric bending
+    bound.
+  * Tension (B, C, I, J, M) -> the two-mechanism model.
+  * Datasets H (Shi 2025, surface dents), J (Thor 2021, whole-thickness
+    waves), K (Pilato 2022, near-UD industrial wrinkles) and L (Krishnappa
+    & Gururaja 2024, UD carbon, 18 strip-induced wrinkles) are shown
+    twice: the closed form here, and the first-ply FE LaRC05 retention
+    (X markers) in the second figure, on each dataset's ``fe_recipe``.
+  * Dataset M (Elhajjar & Shams 2016, tension) -> the closed form against
+    each coupon's ultimate, and first-ply FE onset against its measured
+    damage onset (the DIC limit point), both over the pristine ultimate.
   * Ledger datasets carrying a ``quarantine`` entry (L: a low-quality wet
     lay-up laminate, issue #445) are drawn with hollow markers and left
     out of the headline count, which is printed for them separately.
-  * Unidirectional laminates (E, F)          -> the two-parameter
+  * Li (2024) and Li (2025), UD glass (E, F) -> the two-parameter
     penetration gate ``KD = 1 - (1 - KD_angle(theta)) * S(D/T) * P(z)``,
     which the angle-only models cannot reproduce (the Li grids vary
     knockdown at *fixed* angle).  E uses the moulded preset, F the
@@ -80,6 +76,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
+from wrinklefe.core.layup import parse_layup
 from wrinklefe.core.material import MaterialLibrary
 from wrinklefe.core.penetration_gate import (
     GATE_LI2024_MOULDED,
@@ -87,63 +84,19 @@ from wrinklefe.core.penetration_gate import (
     penetration_gate_kd,
 )
 
-ML = MaterialLibrary()
-
-# --- Layups ------------------------------------------------------------
-ELHAJJAR = [0, 45, 90, -45, 0, 45, -45, 0]
-ELHAJJAR = ELHAJJAR + ELHAJJAR[::-1]                       # [...]_s, 16 plies
-MUKHO = [45, 45, 90, 90, -45, -45, 0, 0] * 3
-MUKHO = MUKHO + MUKHO[::-1]                                # [...]_3s, 48 plies
-WANG = [45, 0, -45, 90, 45, 0, -45, 0, 45, 0]
-WANG = WANG + WANG[::-1]                                   # [...]_s, 20 plies
-
-
-def case_config(A, lam, *, material, angles, t_ply, loading,
-                morphology="uniform"):
-    """The A-D recipe: one ``AnalysisConfig`` per experimental case.
-
-    Shared with ``strength_error_summary.py``, which runs the same
-    configs through the FE so the two paths see identical inputs.
-    """
-    return AnalysisConfig(
-        amplitude=A, wavelength=lam, width=0.75 * lam,
-        morphology=morphology, loading=loading,
-        material=ML.get(material), angles=angles, ply_thickness=t_ply,
-        analytical_only=True,
-    )
-
-
-def _analytical_kd(A, lam, *, material, angles, t_ply, loading,
-                   morphology="uniform", onset=False):
-    """Run the analytical pipeline and return the predicted knockdown."""
-    cfg = case_config(A, lam, material=material, angles=angles,
-                      t_ply=t_ply, loading=loading, morphology=morphology)
-    res = WrinkleAnalysis(cfg).run()
-    if onset and res.analytical_onset_knockdown is not None:
-        return float(res.analytical_onset_knockdown)
-    return float(res.analytical_knockdown)
-
-
 # ----------------------------------------------------------------------
-# Experimental cases.  Each entry yields (KD_exp, KD_pred).
+# Cases that are not in the ledger
 # ----------------------------------------------------------------------
-A_ROWS = [  # Elhajjar (2025) compression: (A_mm, KD_exp)
-    (0.0073, 1.02), (0.0122, 1.00), (0.0194, 0.95), (0.0243, 0.90),
-    (0.0486, 0.80), (0.0729, 0.72), (0.1215, 0.62), (0.1944, 0.52),
-    (0.2430, 0.47), (0.3645, 0.40), (0.4860, 0.37), (0.6075, 0.35),
-    (0.7290, 0.32),
-]
-B_ROWS = [  # Elhajjar (2025) tension: (A_mm, KD_exp)
-    (0.0073, 1.00), (0.0122, 0.95), (0.0243, 0.90), (0.1215, 0.77),
-    (0.2430, 0.65), (0.4860, 0.55), (0.7290, 0.47),
-]
-C_COMP_ROWS = [(0.168, 0.82), (0.372, 0.68), (0.492, 0.67)]
-C_TENS_ROWS = [(0.168, 0.94), (0.372, 0.83), (0.492, 0.77)]
+
+#: Mukhopadhyay (2015) tension, delamination onset: (A mm, onset
+#: knockdown). Not in the ledger, because the analytical onset estimate is
+#: unvalidated (issue #463). These sizes are the repository's earlier
+#: transcription, with a wavelength from an amplitude rule
+#: (:func:`onset_config`); no table or figure is recorded for them, and
+#: they have not been re-read the way the ultimate series was, so the
+#: three points show a trend at most.
 C_ONSET_ROWS = [(0.372, 0.70), (0.492, 0.67), (0.570, 0.51)]
-D_ROWS = [  # Wang (2021): (A_mm, morphology, KD_exp)
-    (0.38, "convex", 0.729), (0.76, "convex", 0.677),
-    (0.38, "concave", 0.635), (0.76, "concave", 0.419),
-]
+
 # Li (2024), Dataset E. The paper gives strengths, not knockdowns, and tested
 # no pristine laminate. Its material data are those of Li et al. (2023),
 # Mater. Des. 231:112079, Table 3: a compressive strength of 1216 MPa from the
@@ -170,86 +123,23 @@ F_GRID = [  # Li (2025), ledger case order: (theta_deg, D/T, z, KD_exp);
 ]
 
 
-def elhajjar_wavelength(A):
-    return max(19.9 * A, 8.2)
-
-
-def mukhopadhyay_wavelength(A):
-    return max(22.0 * A, 10.0)
-
-
-def dataset_A():
-    """Elhajjar (2025) compression -- BF kink-band, T700/2510."""
-    out = []
-    for A, kd in A_ROWS:
-        lam = elhajjar_wavelength(A)
-        out.append((kd, _analytical_kd(A, lam, material="T700_2510",
-                                       angles=ELHAJJAR, t_ply=0.152,
-                                       loading="compression")))
-    return out
-
-
-def dataset_B():
-    """Elhajjar (2025) tension -- two-mechanism, T700/2510."""
-    out = []
-    for A, kd in B_ROWS:
-        lam = elhajjar_wavelength(A)
-        out.append((kd, _analytical_kd(A, lam, material="T700_2510",
-                                       angles=ELHAJJAR, t_ply=0.152,
-                                       loading="tension")))
-    return out
-
-
-def dataset_C_comp():
-    """Mukhopadhyay (2015) compression -- BF kink-band, IM7/8552."""
-    out = []
-    for A, kd in C_COMP_ROWS:
-        lam = mukhopadhyay_wavelength(A)
-        out.append((kd, _analytical_kd(A, lam, material="IM7_8552",
-                                       angles=MUKHO, t_ply=0.125,
-                                       loading="compression",
-                                       morphology="graded")))
-    return out
-
-
-def dataset_C_tens():
-    """Mukhopadhyay (2015) tension ultimate -- two-mechanism."""
-    out = []
-    for A, kd in C_TENS_ROWS:
-        lam = mukhopadhyay_wavelength(A)
-        out.append((kd, _analytical_kd(A, lam, material="IM7_8552",
-                                       angles=MUKHO, t_ply=0.125,
-                                       loading="tension",
-                                       morphology="graded")))
-    return out
+def onset_config(A: float) -> AnalysisConfig:
+    """The recipe of one of Mukhopadhyay's onset points (C_ONSET_ROWS)."""
+    lam = max(22.0 * A, 10.0)
+    return AnalysisConfig(
+        amplitude=A, wavelength=lam, width=0.75 * lam,
+        morphology="graded", loading="tension",
+        material=MaterialLibrary().get("IM7_8552"),
+        angles=parse_layup("[45_2/90_2/-45_2/0_2]_3s"), ply_thickness=0.125,
+        analytical_only=True,
+    )
 
 
 def dataset_C_onset():
     """Mukhopadhyay (2015) delamination onset -- KD_oop mechanism."""
-    out = []
-    for A, kd in C_ONSET_ROWS:
-        lam = mukhopadhyay_wavelength(A)
-        out.append((kd, _analytical_kd(A, lam, material="IM7_8552",
-                                       angles=MUKHO, t_ply=0.125,
-                                       loading="tension", onset=True,
-                                       morphology="graded")))
-    return out
-
-
-def dataset_D():
-    """Wang (2021) compression -- BF with morphology factor.
-
-    Wang's T800/epoxy alias is not in the library; T800S_M21 is the
-    closest built-in card (the morphology asymmetry, not the exact
-    modulus, is the feature under test here).
-    """
-    out = []
-    for A, morph, kd in D_ROWS:
-        out.append((kd, _analytical_kd(A, 24.0, material="T800S_M21",
-                                       angles=WANG, t_ply=0.19,
-                                       loading="compression",
-                                       morphology=morph)))
-    return out
+    return [(kd, float(WrinkleAnalysis(onset_config(A)).run()
+                       .analytical_onset_knockdown))
+            for A, kd in C_ONSET_ROWS]
 
 
 def dataset_E():
@@ -276,28 +166,49 @@ def _ledger_dataset(name_prefix: str):
                 if d["name"].startswith(name_prefix))
 
 
-def _dataset_H_analytical(half: str):
-    """Shi (2025) Dataset H, analytical path, recipe-exact via the ledger."""
+def _ledger_analytical(prefix: str):
+    """A ledger dataset's analytical prediction, recipe-exact."""
     sys.path.insert(0, str(REPO / "scripts"))
-    from validate import case_config
+    from validate import run_case
 
-    ds = _ledger_dataset(f"shi_2025_{half}")
-    out = []
-    for case in ds["cases"]:
-        res = WrinkleAnalysis(case_config(ds, case)).run(analytical_only=True)
-        out.append((float(case["measured_kd"]),
-                    float(res.analytical_knockdown)))
-    return out
+    ds = _ledger_dataset(prefix)
+    return [(float(case["measured_kd"]), run_case(ds, case))
+            for case in ds["cases"]]
+
+
+def dataset_A():
+    """Elhajjar (2025) compression, wrinkles over a rod, T700GC/2510."""
+    return _ledger_analytical("elhajjar_2025_md_cfrp_compression")
+
+
+def dataset_B():
+    """Elhajjar (2025) tension, the same wrinkles -- two-mechanism."""
+    return _ledger_analytical("elhajjar_2025_md_cfrp_tension")
+
+
+def dataset_C_comp():
+    """Mukhopadhyay (2015) compression, embedded wrinkles, IM7/8552."""
+    return _ledger_analytical("mukhopadhyay_2015_md_im7_compression")
+
+
+def dataset_C_tens():
+    """Mukhopadhyay (2015) tension ultimate -- two-mechanism."""
+    return _ledger_analytical("mukhopadhyay_2015_md_im7_tension")
+
+
+def dataset_D():
+    """Wang (2021) compression, two surface humps and two dents."""
+    return _ledger_analytical("wang_2021")
 
 
 def dataset_H_ud():
-    """Shi (2025) UD CFRP -- plain BF (no gate preset for this carbon)."""
-    return _dataset_H_analytical("ud")
+    """Shi (2025) UD CFRP, surface dents (no gate preset for it)."""
+    return _ledger_analytical("shi_2025_ud")
 
 
 def dataset_H_md():
-    """Shi (2025) multidirectional CFRP -- angle-based analytical."""
-    return _dataset_H_analytical("md")
+    """Shi (2025) multidirectional CFRP, surface dents."""
+    return _ledger_analytical("shi_2025_md")
 
 
 _H_FE_CACHE: dict[str, list] = {}
@@ -315,17 +226,8 @@ def _dataset_H_fe(prefix: str):
 
 
 def dataset_I():
-    """Calvo (2023) MD CFRP tension, 7 distributed waves -- two-mechanism."""
-    sys.path.insert(0, str(REPO / "scripts"))
-    from validate import case_config
-
-    ds = _ledger_dataset("calvo_2023")
-    out = []
-    for case in ds["cases"]:
-        res = WrinkleAnalysis(case_config(ds, case)).run(analytical_only=True)
-        out.append((float(case["measured_kd"]),
-                    float(res.analytical_knockdown)))
-    return out
+    """Calvo (2023) MD CFRP tension, wrinkles over strips at four depths."""
+    return _ledger_analytical("calvo_2023")
 
 
 def dataset_I_fe():
@@ -334,20 +236,6 @@ def dataset_I_fe():
     from strength_error_summary import fe_larc05_errors_calvo
 
     return [(meas, kd) for kd, meas, _e in fe_larc05_errors_calvo().values()]
-
-
-def _ledger_analytical(prefix: str):
-    """A ledger dataset's analytical prediction, recipe-exact."""
-    sys.path.insert(0, str(REPO / "scripts"))
-    from validate import case_config
-
-    ds = _ledger_dataset(prefix)
-    out = []
-    for case in ds["cases"]:
-        res = WrinkleAnalysis(case_config(ds, case)).run(analytical_only=True)
-        out.append((float(case["measured_kd"]),
-                    float(res.analytical_knockdown)))
-    return out
 
 
 def _ledger_fe(prefix: str):
@@ -366,7 +254,12 @@ def dataset_J_qi():
 
 def dataset_J_ud():
     """Thor (2021) UD IM7/8552 -- plain BF (no gate preset for IM7/8552)."""
-    return _ledger_analytical("thor_2021_ud")
+    return _ledger_analytical("thor_2021_ud_im7_compression")
+
+
+def dataset_J_ud_tens():
+    """Thor (2021) UD IM7/8552 in tension, wave 1 -- two-mechanism."""
+    return _ledger_analytical("thor_2021_ud_im7_tension")
 
 
 def dataset_K():
@@ -418,7 +311,7 @@ def dataset_J_qi_fe():
 
 
 def dataset_J_ud_fe():
-    return _ledger_fe("thor_2021_ud")
+    return _ledger_fe("thor_2021_ud_im7_compression")
 
 
 def dataset_K_fe():
@@ -435,16 +328,16 @@ def dataset_H_md_fe():
 
 # Dataset -> (cases, colour, marker, method label, method family).
 DATASETS = {
-    "A Elhajjar comp": (dataset_A, "#1f77b4", "o", "BF kink-band"),
+    "A Elhajjar comp": (dataset_A, "#1f77b4", "o", "kink band / bending"),
     "B Elhajjar tens": (dataset_B, "#17becf", "s", "2-mechanism"),
-    "C Mukhopadhyay comp": (dataset_C_comp, "#2ca02c", "o", "BF kink-band"),
+    "C Mukhopadhyay comp": (dataset_C_comp, "#2ca02c", "o", "kink band"),
     "C Mukhopadhyay tens": (dataset_C_tens, "#98df8a", "s", "2-mechanism"),
     "C Mukhopadhyay onset": (dataset_C_onset, "#bcbd22", "P", "analytical onset"),
-    "D Wang conc/conv": (dataset_D, "#9467bd", "^", "BF + morphology"),
+    "D Wang dent/hump": (dataset_D, "#9467bd", "^", "kink band / bending"),
     "E Li2024 UD comp": (dataset_E, "#ff7f0e", "D", "penetration gate"),
     "F Li2025 UD comp": (dataset_F, "#d62728", "*", "penetration gate (+pos)"),
-    "H Shi2025 UD comp": (dataset_H_ud, "#8c564b", "v", "BF kink-band"),
-    "H Shi2025 MD comp": (dataset_H_md, "#e377c2", "v", "BF kink-band"),
+    "H Shi2025 UD comp": (dataset_H_ud, "#8c564b", "v", "kink band / bending"),
+    "H Shi2025 MD comp": (dataset_H_md, "#e377c2", "v", "kink band / bending"),
     "H Shi2025 UD comp (FE)": (dataset_H_ud_fe, "#8c564b", "X",
                           "FE LaRC05 retention"),
     "H Shi2025 MD comp (FE)": (dataset_H_md_fe, "#e377c2", "X",
@@ -452,16 +345,18 @@ DATASETS = {
     "I Calvo2023 MD tens": (dataset_I, "#7f7f7f", "h", "2-mechanism"),
     "I Calvo2023 MD tens (FE)": (dataset_I_fe, "#7f7f7f", "X",
                                  "FE LaRC05 retention"),
-    "J Thor2021 QI comp": (dataset_J_qi, "#393b79", "p", "BF kink-band"),
+    "J Thor2021 QI comp": (dataset_J_qi, "#393b79", "p", "kink band / bending"),
     "J Thor2021 QI comp (FE)": (dataset_J_qi_fe, "#393b79", "X",
                                 "FE LaRC05 retention"),
-    "J Thor2021 UD comp": (dataset_J_ud, "#6b6ecf", "p", "BF kink-band"),
+    "J Thor2021 UD comp": (dataset_J_ud, "#6b6ecf", "p", "kink band / bending"),
     "J Thor2021 UD comp (FE)": (dataset_J_ud_fe, "#6b6ecf", "X",
                                 "FE LaRC05 retention"),
-    "K Pilato2022 UD comp": (dataset_K, "#e7ba52", "<", "BF kink-band"),
+    "J Thor2021 UD tens": (dataset_J_ud_tens, "#6b6ecf", "s",
+                           "2-mechanism"),
+    "K Pilato2022 UD comp": (dataset_K, "#e7ba52", "<", "kink band / bending"),
     "K Pilato2022 UD comp (FE)": (dataset_K_fe, "#e7ba52", "X",
                                   "FE LaRC05 retention"),
-    "L Krishnappa2024 UD comp": (dataset_L, "#000000", ">", "BF kink-band"),
+    "L Krishnappa2024 UD comp": (dataset_L, "#000000", ">", "kink band / bending"),
     "L Krishnappa2024 UD comp (FE)": (dataset_L_fe, "#000000", "X",
                                       "FE LaRC05 retention"),
     "M ElhajjarShams2016 MD tens": (dataset_M_md, "#006d77", "s",
@@ -473,17 +368,16 @@ DATASETS = {
 }
 
 
-#: Parity series backed by a ledger dataset, by ledger name prefix. A-D
-#: joined the ledger in issue #462 with the recipes above (their series
-#: still run those recipes; tests/test_validation/test_ledger.py keeps the
-#: two in step), so a ledger quarantine reaches them too. Mukhopadhyay's
-#: onset points are not in the ledger (issue #463).
+#: Parity series backed by a ledger dataset, by ledger name prefix, so a
+#: ledger quarantine reaches them. Li (2024) and Mukhopadhyay's onset
+#: points (issue #463) are not in the ledger; Li (2025) is, and is plotted
+#: here from its grid.
 _LEDGER_SERIES = {
     "A Elhajjar comp": "elhajjar_2025_md_cfrp_compression",
     "B Elhajjar tens": "elhajjar_2025_md_cfrp_tension",
     "C Mukhopadhyay comp": "mukhopadhyay_2015_md_im7_compression",
     "C Mukhopadhyay tens": "mukhopadhyay_2015_md_im7_tension",
-    "D Wang conc/conv": "wang_2021_md_cfrp_compression",
+    "D Wang dent/hump": "wang_2021_md_cfrp_compression",
     "H Shi2025 UD comp": "shi_2025_ud",
     "H Shi2025 MD comp": "shi_2025_md",
     "H Shi2025 UD comp (FE)": "shi_2025_ud",
@@ -492,8 +386,9 @@ _LEDGER_SERIES = {
     "I Calvo2023 MD tens (FE)": "calvo_2023",
     "J Thor2021 QI comp": "thor_2021_qi",
     "J Thor2021 QI comp (FE)": "thor_2021_qi",
-    "J Thor2021 UD comp": "thor_2021_ud",
-    "J Thor2021 UD comp (FE)": "thor_2021_ud",
+    "J Thor2021 UD comp": "thor_2021_ud_im7_compression",
+    "J Thor2021 UD comp (FE)": "thor_2021_ud_im7_compression",
+    "J Thor2021 UD tens": "thor_2021_ud_im7_tension",
     "K Pilato2022 UD comp": "pilato_2022",
     "K Pilato2022 UD comp (FE)": "pilato_2022",
     "L Krishnappa2024 UD comp": "krishnappa_2024",

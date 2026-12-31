@@ -10,7 +10,7 @@
   },
   "notes": {
     "A": "The strength plot has 34 compression markers. Markers 11 to 14 are not among the 30 strengths of the paper's histogram (Fig. 4a) and are left out.",
-    "A, B": "Read from the markers of the strength plot; the case number is the marker's. The length l of these wrinkles is not reported: it is estimated from their height h as l = 3.77 h^0.52 (mm), so wavelength_mm = 2 l."
+    "A, B": "Read from the markers of the strength plot; the case number is the marker's. The length l of these wrinkles is not reported: it is estimated from their height h as l = 3.77 h^0.52 (mm), so wavelength_mm = 2 l. The relation is a fit to 24 measured wrinkles of the validation ledger (test_ledger.py recomputes it)."
   },
   "sources": {
     "A": "Elhajjar (2025), Scientific Reports 15:25977, DOI 10.1038/s41598-025-06693-4 (Fig. 5b, fibre-waviness group)",

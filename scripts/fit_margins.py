@@ -25,12 +25,12 @@ values are used, not recomputed: ``validate.py`` guarantees they equal
 the current code's output.
 
 Regime: model path, load, laminate type (``laminate_class`` in
-``wrinklefe.core.margins``, from the case's layup) and the
-bending-dominated flag. The flag is measured on the case's knockdown
-recipe, which models the specimen's wrinkle geometry. (Dataset H's
-one-sided trough used to need separate ``eccentricity_recipe`` overrides
-for this, because its recipe was an embedded ``graded`` profile; issue
-#461 made the recipe itself ``tool_flat``.)
+``wrinklefe.core.margins``, from the case's layup) and whether the case is
+in the bending regime (``bending_regime``: flagged as bending-dominated,
+or set by the bending bound below the flag). That is the rule the reports
+look a margin up by, so a case is counted where a result like it is
+reported. Both are read from the case's knockdown recipe, which models
+the specimen's wrinkle geometry.
 """
 
 from __future__ import annotations
@@ -50,8 +50,9 @@ TABLE = REPO / "src" / "wrinklefe" / "core" / "validation_margins.json"
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
 
-from validate import case_config  # noqa: E402
+from validate import governing_result  # noqa: E402
 
+from wrinklefe.core.eccentricity import bending_regime  # noqa: E402
 from wrinklefe.core.margins import (  # noqa: E402
     MarginResidual,
     build_margin_table,
@@ -65,17 +66,14 @@ _TOL = 2e-4
 
 
 def _geometry_results(dataset: dict, case: dict):
-    """Analytical results on the case's recipe, for its regime.
-
-    The knockdown recipe models the specimen's wrinkle geometry, so its
-    ``bending_dominated`` flag is the case's bending regime.
-    """
-    from wrinklefe.analysis import WrinkleAnalysis
-
+    """The analytical result on the case's recipe, for its regime."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return WrinkleAnalysis(case_config(dataset, case)).run(
-            analytical_only=True)
+        return governing_result(dataset, case)
+
+
+def _in_bending_regime(result) -> bool:
+    return bending_regime(result.bending_dominated, result.governing_bound)
 
 
 def ledger_residuals(ledger: dict) -> list[MarginResidual]:
@@ -102,7 +100,7 @@ def ledger_residuals(ledger: dict) -> list[MarginResidual]:
             for model, predicted in predictions:
                 out.append(MarginResidual(
                     regime=regime_for(model, loading, angles,
-                                      geo.bending_dominated),
+                                      _in_bending_regime(geo)),
                     ratio=float(measured) / float(predicted),
                     dataset=ds["name"], case=case["case"],
                 ))
@@ -119,7 +117,7 @@ def ledger_residuals(ledger: dict) -> list[MarginResidual]:
                 out.append(MarginResidual(
                     regime=regime_for(
                         "progressive_damage", geo.config.loading,
-                        geo.config.angles, geo.bending_dominated),
+                        geo.config.angles, _in_bending_regime(geo)),
                     ratio=(float(case["measured_kd"])
                            / float(case["expected_progressive_kd"])),
                     dataset=pd["dataset"],
