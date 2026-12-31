@@ -502,7 +502,7 @@ delamination-*onset* knockdown, a mode I energy criterion driven by the
 unbounded $\sigma_{33}$ at a notional interface flaw, is reported
 alongside the ultimate value. It is unvalidated (issue #463): against
 Dataset M's measured onset it is above the measurement on every
-multidirectional coupon, by up to about 240%, and 94–98% below it on the
+multidirectional coupon, by up to about 260%, and 94–98% below it on the
 UD ones, whose notional interface flaw spans the full thickness. The output flags it (`analytical_onset_caveat`).
 
 For every shape but the whole-thickness wave the 0° plies are averaged at

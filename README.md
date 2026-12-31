@@ -29,11 +29,11 @@ Public link, no account needed.
 
 ## Features
 
-- **Compression model:** CLT-weighted Budiansky-Fleck kink-band with layup-dependent confinement
+- **Compression model:** the lower of a CLT-weighted Budiansky-Fleck kink band with layup-dependent confinement and an eccentric bending bound for wrinkles that move the load path
 - **Tension model:** Two-mechanism (Hashin matrix, curved-beam sigma_33 delamination) with thick-ply in-situ correction
 - **3D finite element:** Structured hexahedral mesh with LaRC04/05 failure criteria
-- **Six morphologies:** Stack, convex, concave, uniform, graded (with configurable decay floor) and tool_flat (one surface flat on the tool, for one-sided surface troughs) — compared side by side in one click from the app (**Compare morphologies**, any of the six) or the CLI (`wrinklefe compare --morphologies ...`, any of the six; stack, convex and concave by default)
-- **Graded averaging:** Through-thickness ply-averaged knockdown for graded wrinkles
+- **Ten morphologies:** uniform (a wave through the whole thickness), graded (an embedded wrinkle), rod (a wrinkle made over a rod, with its resin pocket), dent, hump, strip (a wrinkle over an internal strip, tension only), tool_flat (one surface flat on the tool, for the finite elements), and the dual wrinkles stack, convex and concave. rod, dent, hump and strip have a closed-form knockdown only. Those that share one definition of amplitude and wavelength can be compared side by side in one click from the app (**Compare morphologies**) or with `wrinklefe compare --morphologies ...`
+- **Averaging over the wrinkle:** knockdown averaged over the profile and the plies for every wrinkle that does not run through the whole thickness
 - **Movable wrinkle position:** Configurable through-thickness placement (`wrinkle_z_position`, 0.5 = mid-plane)
 - **Multi-wrinkle configurations:** Arbitrary N-wrinkle layouts via `AnalysisConfig.wrinkles` — a list of `WrinkleSpec(amplitude, wavelength, width, ply_interface, phase_offset)` — through the analytical, FE, penetration-gate (per-spec, weakest-link) and CZM paths
 - **Resin-pocket material zone:** Graded neat-epoxy lens at the wrinkle crest (modulus + fibre-angle blend, counted once) via `wrinklefe.core.resin_pocket`
@@ -41,12 +41,12 @@ Public link, no account needed.
 - **Compaction Vf / ply-thickness gradient:** Under rigid tooling the resin is squeezed out of the compacted regions and pools where the geometry opens up, so ply thickness and local fibre volume fraction vary through the wrinkle (`enable_vf_gradient`, `tool_flat` only — `surface_pocket_side="both"` is the two-caul-plate case). `Vf_local = vf_nominal · h0/h` per element (fibre content conserved), and the local ply is the preset **scaled by the micromechanics Vf ratio** (`wrinklefe.core.compaction`); FE-only, opt-in, and the continuous generalization of the binary surface pockets
 - **Penetration gate (θ, D/T, z):** Closed-form two-parameter UD predictor `KD = 1 − (1 − KD_angle(θ))·S(D/T)·P(z)` with calibrated presets; zero FE cost (`wrinklefe.core.penetration_gate`)
 - **Linear buckling:** Geometric-stiffness eigenvalue solve (`LinearBucklingSolver`) with a microbuckling knockdown. It is verified structural-buckling infrastructure, **not** the UD wrinkle predictor (the penetration gate is): a homogenised-continuum eigenvalue misses the *fibre-scale* knockdown, and its bifurcation load even *rises* with the wrinkle; see the [modelling findings](docs/wrinkle_modeling_findings.md)
-- **16 built-in laminate materials:**
+- **17 built-in laminate materials:**
   - carbon/epoxy: AS4/3501-6, IM7/8552, T300/914, T700/2510, T700GC/2510 (AGATE allowables), T800S/M21, M21E/IMA, IM10/8552 and IM6G/3501-6 (the Hsiao & Daniel 1996 wavy-UD study);
-  - three dataset-specific carbon cards: `T700_SHI2025`, `UD_CFRP_PILATO2022` and `YC300_LY5052`;
+  - four dataset-specific carbon cards: `T700_SHI2025`, `T800_WANG2021`, `UD_CFRP_PILATO2022` and `YC300_LY5052`;
   - glass and aramid: AC318/S6C10 S-glass/epoxy (moulded, plus `AC318_S6C10_vacbag`, the Li 2025 vacuum-bag realization with measured Xc = 335.5 MPa and E1 = 50.8 GPa), S-2 glass/epoxy and Kevlar-49/epoxy;
   - plus an isotropic neat-epoxy card (`EPOXY_S6C10`) for the resin-pocket zone.
-- **Applicability warnings:** every analysis reports how far the wrinkle moves the laminate's load path (e/t) and flags a bending-dominated wrinkle. On a whole-thickness wave in compression the analytical knockdown is also capped by an eccentric-column bending bound, at any eccentricity, and the result says which bound governed (issues #452, #565). `manufacturing_process` flags a laminate made outside the validated processes (wet lay-up, infusion, RTM), and a penetration-gate preset used outside its fitted material or process is flagged too. The warnings reach the summary, the exports and the app; apart from the bending bound, they change no number.
+- **Applicability warnings:** every analysis reports how far the wrinkle moves the laminate's load path (e/t) and flags a bending-dominated wrinkle. On a whole-thickness wave, a wrinkle over a rod, a dent and a hump in compression the analytical knockdown is also capped by an eccentric-column bending bound, at any eccentricity, and the result says which bound governed (issues #452, #565). `manufacturing_process` flags a laminate made outside the validated processes (wet lay-up, infusion, RTM), and a penetration-gate preset used outside its fitted material or process is flagged too. The warnings reach the summary, the exports and the app; apart from the bending bound, they change no number.
 - **Validation ledger:** 13 published datasets (A–M) from 10 research groups; every one but Dataset E is in the ledger with each prediction pinned, so a model change shows up as test drift; see [Validation](docs/validation.md)
 - **Inverse goal-seek (acceptance limits):** `wrinklefe.goalseek.find_critical_value` / `wrinklefe critical` answer the disposition question directly — the largest wrinkle amplitude (or any float config field) that still meets a target knockdown or allowable strength. The answer is backed off to the safe side and verified by a real forward run, and the search refuses with an actionable message when the curve admits no unique root
 - **Process-parallel sweeps:** `n_workers=N` on both sweep APIs and `wrinklefe sweep --parallel N` fan the independent per-point solves across CPU cores (results identical to and ordered like the sequential run)
@@ -211,6 +211,17 @@ cross-section micrograph or CT slice), `A = (z_max − z_min) / 2`. The
 peak fibre misalignment angle scales as `θ_max ≈ arctan(2πA/λ)`, which
 drives the Budiansky-Fleck compressive knockdown.
 
+For a wrinkle at one face (`rod`, `dent`, `hump`) `amplitude` is instead the
+**full height** of the bump and `wavelength` **twice its length**:
+
+```python
+config = AnalysisConfig(
+    amplitude=0.38, wavelength=11.0,      # a dent 0.38 mm deep, 5.5 mm long
+    morphology="dent", loading="compression", analytical_only=True,
+)
+print(WrinkleAnalysis(config).run().governing_bound)   # "bending"
+```
+
 ### Wrinkle geometry parameters
 
 All wrinkle length parameters use a single, consistent unit:
@@ -230,12 +241,14 @@ the docs and the dataclass cannot drift.
 
 | Parameter | Units | Default | Definition | Constraint |
 |-----------|-------|---------|------------|------------|
-| `amplitude` (A) | mm | `0.366` | Half-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, with `z(x) = A·cos(2π(x − x₀)/λ)` (modulated by the envelope) and peak-to-trough height `2A`. For a measured wrinkle, `A = (z_max − z_min)/2`. | ≥ 0 (`0` = flat / no wrinkle) |
-| `wavelength` (λ) | mm | `16.0` | Spatial period of the `cos(2π(x − x₀)/λ)` carrier along the longitudinal x-direction (crest-to-crest distance). Wavenumber `k = 2π/λ`. | > 0 |
-| `width` (w) | mm | `12.0` | Longitudinal envelope decay length about the centre `x₀`. Exact meaning is profile-dependent: Gaussian 1/e length scale in `exp(−(x−x₀)²/w²)`, tapered flat-top extent (`\|x−x₀\| < w/2`), or triangular half-base (`\|x−x₀\| < w`). Also used as the transverse (y-direction) extent of the wrinkle in 3-D dual-wrinkle / graded mesh deformation. | > 0 |
-| `phase` (φ) | rad | `None` | Explicit dual-wrinkle phase offset between the two wrinkle centrelines. `None` derives φ from `morphology` via `MORPHOLOGY_PHASES` (stack φ=0, convex φ=+π/2, concave φ=−π/2). A float overrides the named-morphology phase so arbitrary offsets can be swept (e.g. `0` to `π`). Ignored for single-wrinkle morphologies (`uniform`, `graded`). | finite when set |
-| `decay_floor` | dimensionless | `0.0` | Graded morphology only: minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces. `0.0` = full decay to zero amplitude at the surfaces (pure graded); `1.0` = no decay: the shape of `uniform`, but not its compression knockdown, which `graded` averages over the wrinkle. Use `uniform` for a wave through the whole thickness. | in `[0, 1]` |
-| `amplitude_profile` | name | `"constant"` | Spatially varying in-plane modulation of the wrinkle amplitude `A`, applied on top of the wrinkle's own longitudinal envelope. `"constant"` (default) preserves the legacy uniform `A`; `"gaussian"` multiplies `A` by `exp(−(s/d)²)`; `"linear"` multiplies `A` by `max(0, 1 − \|s\|/d)` (clipped). `s` is the coordinate from the wrinkle centre along `amplitude_profile_axis` and `d` is `amplitude_profile_decay_length`. It shapes the finite-element mesh. The closed-form models use the full `A`, except for the load-path eccentricity and the compression bending bound formed from it, which are measured on the tapered wrinkle. | one of `constant`, `gaussian`, `linear` |
+| `amplitude` (A) | mm | `0.366` | Half-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, with `z(x) = A·cos(2π(x − x₀)/λ)` (modulated by the envelope) and peak-to-trough height `2A`. For a measured wrinkle, `A = (z_max − z_min)/2`. For `rod`, `dent` and `hump`, the full height of the bump. | ≥ 0 (`0` = flat / no wrinkle) |
+| `wavelength` (λ) | mm | `16.0` | Spatial period of the `cos(2π(x − x₀)/λ)` carrier along the longitudinal x-direction (crest-to-crest distance). Wavenumber `k = 2π/λ`. For `rod`, `dent` and `hump`, twice the length of the bump; for `strip`, its length. | > 0 |
+| `width` (w) | mm | `12.0` | Longitudinal envelope decay length about the centre `x₀`. Exact meaning is profile-dependent: Gaussian 1/e length scale in `exp(−(x−x₀)²/w²)`, tapered flat-top extent (`\|x−x₀\| < w/2`), or triangular half-base (`\|x−x₀\| < w`). Also used as the transverse (y-direction) extent of the wrinkle in 3-D dual-wrinkle / graded mesh deformation. Not used by `rod`, `dent`, `hump` and `strip`, whose envelope is the length of the bump. | > 0 |
+| `phase` (φ) | rad | `None` | Explicit dual-wrinkle phase offset between the two wrinkle centrelines. `None` derives φ from `morphology` via `MORPHOLOGY_PHASES` (stack φ=0, convex φ=+π/2, concave φ=−π/2). A float overrides the named-morphology phase so arbitrary offsets can be swept (e.g. `0` to `π`). Ignored for single-wrinkle morphologies. | finite when set |
+| `decay_floor` | dimensionless | `0.0` | `graded`: minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces (for `rod`, the fraction the far face keeps; for `strip`, the bulge of the face over the height of the strip). `0.0` = full decay to zero amplitude at the surfaces (pure graded); `1.0` = no decay: the shape of `uniform`, but not its compression knockdown, which `graded` averages over the wrinkle. Use `uniform` for a wave through the whole thickness. | in `[0, 1]` |
+| `wrinkled_face` | face | `"top"` | `rod`, `dent`, `hump`: the face the wrinkle is at. `strip`: the face the plies above the strip are counted from. No effect on the other morphologies. | one of `top`, `bottom` |
+| `strip_plies_above` | count | `None` | `strip` only, and required there: plies between the internal strip and the wrinkled face. | integer from 1 to `n_plies − 1` |
+| `amplitude_profile` | name | `"constant"` | Spatially varying in-plane modulation of the wrinkle amplitude `A`, applied on top of the wrinkle's own longitudinal envelope. `"constant"` (default) preserves the legacy uniform `A`; `"gaussian"` multiplies `A` by `exp(−(s/d)²)`; `"linear"` multiplies `A` by `max(0, 1 − \|s\|/d)` (clipped). `s` is the coordinate from the wrinkle centre along `amplitude_profile_axis` and `d` is `amplitude_profile_decay_length`. It shapes the finite-element mesh. The closed-form models use the full `A`. | one of `constant`, `gaussian`, `linear` |
 | `amplitude_profile_decay_length` | mm | `None` | Decay length `d` (mm) for the Gaussian sigma or linear-decay extent. `None` falls back to the wrinkle profile's own `width`. Ignored when `amplitude_profile == "constant"`. | finite and > 0 when set |
 | `amplitude_profile_axis` | axis | `"x"` | In-plane axis along which the amplitude modulation runs. Pick `"y"` for an independent transverse tapering of `A` that does not stack with the existing longitudinal envelope on `x`. | one of `x`, `y` |
 | `transverse_mode` | name | `"uniform"` | Through-width (transverse, y-direction) wrinkle-surface envelope `f(y)`. `"uniform"` (default) builds the bare x-only wrinkle. The non-uniform modes wrap the profile in a `WrinkleSurface3D` so the crest amplitude varies across the specimen width: `"gaussian_decay"` decays it toward the edges (localized mid-width defect), `"sinusoidal_y"` ripples it across the width, and `"elliptical"` confines it to a mid-width patch. **FE-only** — a non-uniform mode requires `analytical_only=False` and is not yet combinable with multi-wrinkle (`wrinkles`) or `enable_czm` (both rejected at construction). | one of `uniform`, `gaussian_decay`, `sinusoidal_y`, `elliptical` |
@@ -804,6 +817,11 @@ wrinklefe analyze --resin-pocket --progressive --increments 15 \
 # Surface resin pockets under a tool-flat surface (FE)
 wrinklefe analyze --surface-resin-pockets --surface-pocket-side both
 
+# A surface dent 0.38 mm deep and 5.5 mm long (closed form): the
+# wavelength is twice the length
+wrinklefe analyze --morphology dent --amplitude 0.38 --wavelength 11 \
+    --wrinkled-face top
+
 # tool_flat morphology — significant pockets (auto-enabled). The
 # hyphenated --morphology tool-flat is an alias for tool_flat; amplitude
 # is bounded by 0.8 * surface-transition-plies * ply_thickness / nz_per_ply.
@@ -818,6 +836,7 @@ wrinklefe analyze --morphology tool-flat --amplitude 0.25 \
 | Flag | Config field | Notes |
 | --- | --- | --- |
 | `--wrinkle-z-position Z` | `wrinkle_z_position` | Fraction of thickness in `[0, 1]` (0.5 = midplane); graded morphology **and the penetration gate on every morphology** — see note below |
+| `--wrinkled-face {top,bottom}` / `--strip-plies-above K` / `--decay-floor F` | `wrinkled_face` / `strip_plies_above` / `decay_floor` | The face of a `rod`, `dent`, `hump` or `strip`; the depth of a strip; the fraction of the height kept at the far face (`rod`) or the face above (`strip`) |
 | `--gate {li2024-moulded,li2025-vacbag}` | `penetration_gate` | Calibrated `GateParameters` preset; UD-scoped |
 | `--process {prepreg-autoclave,…,wet-layup,unspecified}` | `manufacturing_process` | How the laminate was made. A process outside the validated scope (anything but the three prepreg routes) adds a warning, as does a `--gate` preset used outside its fitted material or process; no number changes (issue #445) |
 | `--resin-pocket` | `enable_resin_pocket` | Crest resin lens (FE-only) |
@@ -1175,7 +1194,7 @@ plot-identity checks.
 
 ### Building a ply from its constituents (fibre volume fraction)
 
-The 16 built-in laminate cards above are fixed. When the question is
+The 17 built-in laminate cards above are fixed. When the question is
 *"what if my fibre volume fraction is 0.55 rather than 0.60?"*,
 `wrinklefe.core.micromechanics` builds the ply from its constituents —
 a fibre, a neat resin, and a Vf — instead:
@@ -1253,8 +1272,9 @@ strengths:
 These act as regression guards on the analytical model. The measured
 knockdowns live in the committed validation ledger
 ([`tests/test_validation/ledger.json`](tests/test_validation/ledger.json)):
-85 cases in 16 entries covering Datasets A–D and F–M, each with its
-analysis recipe and a pinned prediction (Dataset E, Li et al. 2024, is
+126 cases in 17 entries covering Datasets A–D and F–M, each with its
+analysis recipe, a note on where its values were read, and a pinned
+prediction (Dataset E, Li et al. 2024, is
 scored by the validation scripts only). One command regenerates the
 full per-case predicted-vs-measured table, with drift detection against
 the pinned baselines:
@@ -1286,7 +1306,7 @@ data is documented in the accompanying paper:
   manufacturing defects in advanced composites.* Scientific Reports,
   15:25977. https://doi.org/10.1038/s41598-025-06693-4
 
-Additional datasets referenced by the model calibration (Mukhopadhyay
+Additional datasets (Mukhopadhyay
 et al., 2015; Li et al., 2026) are cited in [References](#references)
 below. Mukhopadhyay's case data are in the validation ledger (Dataset C,
 issue #462); Li et al. (2026)'s raw data are not included (tracking
@@ -1300,39 +1320,36 @@ regenerates two parity figures against a ±20% band. The headline,
 prediction the package reports by default against each case's
 ultimate strength, one point per case (Datasets A–F and H–M), with
 each dataset predicted by the model that physically applies to it
-(Budiansky–Fleck / two-mechanism for the multidirectional cases,
-the penetration gate for the UD glass cases E/F). 59 of its 74 cases
-fall inside the band and none is more than 20% unsafe. The 15 outside
-it are all conservative: five of Dataset H's one-sided troughs (−22%
-to −71%), four kink-band predictions on UD carbon (Datasets J and K,
-−22% to −23%, with the UD strain budget read from the material card,
-issue #451), five Dataset M tension coupons (−22% to −33%) and one of
-Wang's wrinkles (−27%).
+(kink band with the bending bound in compression, two mechanisms in
+tension, the penetration gate for the UD glass cases E/F). 94 of the 115
+analytical strength cases fall within ±20%. Without the 15 glass cases,
+which the gate presets were fitted to, it is 79 of 100.
+
+**Ten are more than 20% unsafe:** nine of the 30 compression coupons of
+Dataset A, by up to 53%, and a severe wave through the whole thickness in a
+quasi-isotropic laminate (Dataset J), by 20.2%. The other 11 outside the
+band are conservative. The shapes, the use of the bending bound on wrinkles
+at one face and the estimated lengths of 60 of the wrinkles were chosen with
+the measured strengths known, and 73 of the 100 coupons come from one
+laboratory, so this is a benchmark in hindsight and not a blind test. No
+constant was fitted to it. The data of eight datasets, two of which were
+wrong, were replaced in December 2026; every value before and after is in
+[VALIDATION.md](docs/internal/VALIDATION.md).
 
 The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 14 of its 31 points fall
+Mukhopadhyay's analytical onset estimate. 16 of its 31 points fall
 inside the band. The 8 more than 20% unsafe are all first-ply FE onset
 estimates on Dataset M, +37% to +224% against the measured damage
-onset, as the FE warning and the guidance state; the other 9 outside
+onset, as the FE warning and the guidance state; the other 7 outside
 it are conservative.
 
-No analytical point falls outside the band on the unsafe side. On
-Dataset H's one-sided troughs, scored on the specimens' `tool_flat`
-geometry (issue #461), the analytical path is conservative except +5%
-on the deepest multidirectional trough, which it flags as
-bending-dominated (run FE: on that half the FE retention, on the
-specimen's own geometry, is within −16% to +15%). A one-sided trough is
-nonetheless outside the closed-form scope: one laboratory's six cases
-support no model or bound for it yet, so the guidance is FE on the
-measured profile (issue #461). The most severe
-whole-thickness waves (in Datasets A and J) carry an eccentric-column
-bending bound and sit at +10% and +15% (issue #452). The earlier unsafe
-points and the changes that removed them (issues #452, #454 and #461)
-are recorded in [CHANGELOG.md](CHANGELOG.md) and
-[VALIDATION.md](docs/internal/VALIDATION.md).
+Which shape a wrinkle has decides as much as its size. On Dataset H's
+surface dents the analytical path is within −23% to +1% as `dent`, up to
+71% conservative as `tool_flat` and up to 117% unsafe as `graded`:
+[Interpreting results](docs/interpreting_results.md) says how to choose.
 
 Dataset L, a low-quality wet lay-up laminate, is **quarantined**
 (issue #445): it is plotted with hollow markers and left out of that
@@ -1346,9 +1363,9 @@ kink-band is conservative on all 18 cases, and the FE runs from −48% to
 > `progressive_knockdown` — have been checked against published tests,
 > and how good they are depends on the laminate and the loading. On
 > multidirectional laminates in compression FE LaRC05 is within 16% of
-> the measurement on four studies (21 coupons, worst +16%) but up to
-> +54% unsafe on a fifth (Dataset D), where it does not tell a concave
-> pair of wrinkles from a convex one. On unidirectional laminates in
+> the measurement on three studies (8 coupons, worst +15%) but up to
+> +54% unsafe on a fourth (Dataset D), whose surface dents and humps have
+> no mesh of their own and were run as pairs of embedded wrinkles. On unidirectional laminates in
 > compression it is conservative on all 16 coupons of four studies, by
 > 11% to 66%. On a fifth (Dataset E, nine glass/epoxy coupons scored
 > against a supplier's pristine strength) it runs from −29% to +12% and
@@ -1393,15 +1410,17 @@ three datasets.
 
 ## Supported morphologies
 
-WrinkleFE ships six wrinkle morphologies (defined in
-`src/wrinklefe/core/morphology.py`). They differ along *two* independent
-axes: **how many wrinkles** are placed in the laminate and **how the
+WrinkleFE ships ten wrinkle morphologies (defined in
+`src/wrinklefe/core/morphology.py`). Six of them have a finite-element mesh
+as well as a closed form, and four a closed form only. The six differ along
+*two* independent axes: **how many wrinkles** are placed in the laminate and **how the
 amplitude varies through the thickness**. The first three names below
 are *dual-wrinkle* modes distinguished by the phase offset φ between
 two adjacent wrinkle centrelines (the through-thickness amplitude
 follows a linear taper from the wrinkle interface plies down to zero
-at the laminate outer surfaces). The last three are *single-wrinkle*
-modes that swap that taper for a different through-thickness profile.
+at the laminate outer surfaces). The next three are *single-wrinkle*
+modes that swap that taper for a different through-thickness profile. The
+last four are one bump each, at a face or over an internal strip.
 
 | Morphology   | # wrinkles | Phase φ | Through-thickness amplitude            | M_f (compression) | When to use                                                                                                                                          |
 |--------------|------------|---------|-----------------------------------------|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1410,7 +1429,11 @@ modes that swap that taper for a different through-thickness profile.
 | `concave`    | 2          | −π/2    | Linear decay, 1 at interface → 0 at surfaces | > 1               | Two phase-shifted wrinkles whose interface pinches inward. *Most* damaging dual-wrinkle case in compression — design-driving.                       |
 | `uniform`    | 1          | n/a     | Full amplitude on **every** ply (no decay)   | 1.0 (no pairing)  | A single through-thickness-wide wrinkle — every ply wavy with the same A. Conservative bound and sanity-check baseline.                              |
 | `graded`     | 1          | n/a     | Linear decay from mid-ply to surfaces, with floor `decay_floor` ∈ [0, 1] | 1.0 (no pairing) | An embedded wrinkle that fades toward the surface plies. `decay_floor=0` is pure graded; `decay_floor=1` has the shape of `uniform`, but not its compression knockdown. |
-| `tool_flat`  | 1          | n/a     | Full-amplitude core, linear ramp over `surface_transition_plies`, **flat** at the pinned surface | 1.0 (no pairing) | A wrinkle cured against rigid tooling / a caul sheet: the pinned-flat surface fills the wrinkle troughs with **significant** resin pockets (auto-enabled). Also the morphology for a one-sided surface trough over a flat tool face (issue #461). Shares `uniform`'s kink-band knockdown but not its bending bound (it is not a whole-thickness wave); amplitude is bounded (see [The `tool_flat` morphology](#the-tool_flat-morphology-significant-pockets)). |
+| `tool_flat`  | 1          | n/a     | Full-amplitude core, linear ramp over `surface_transition_plies`, **flat** at the pinned surface | 1.0 (no pairing) | A wrinkle cured against rigid tooling / a caul sheet: the pinned-flat surface fills the wrinkle troughs with **significant** resin pockets (auto-enabled). Also the nearest mesh for a one-sided dent or hump; for its closed-form knockdown use `dent`, `hump` or `rod` (issue #461). Shares `uniform`'s kink-band knockdown but not its bending bound (it is not a whole-thickness wave); amplitude is bounded (see [The `tool_flat` morphology](#the-tool_flat-morphology-significant-pockets)). |
+| `rod`        | 1          | n/a     | Largest at the wrinkled face, fading to the far one (`decay_floor` of the height kept there) | 1.0 (no pairing) | A wrinkle made over a rod or a similar insert on the tool: the plies arch over a resin pocket. Closed form only. |
+| `dent`       | 1          | n/a     | As `rod`, far face flat                      | 1.0 (no pairing)  | A surface dent: the section is thinner by its depth. Closed form only.                                                                               |
+| `hump`       | 1          | n/a     | As `rod`, far face flat                      | 1.0 (no pairing)  | A surface hump: the section is thicker by its height. Closed form only.                                                                              |
+| `strip`      | 1          | n/a     | Full at the strip, falling to `decay_floor` at the wrinkled face, zero below the strip | 1.0 (no pairing) | A wrinkle over a strip or dropped plies inside the laminate (`strip_plies_above`). Closed form, tension only. |
 
 ### `stack` vs `uniform` — what's the difference?
 
@@ -1480,7 +1503,9 @@ theta_max = arctan(2*pi*A / lambda)
 (half-amplitude `A`, wavelength `λ`) and — for unidirectional laminates —
 its through-thickness penetration `D/T = A/T` (`T` = laminate thickness).
 `theta_eff = M_f * theta_max` folds in the morphology factor `M_f`
-(`stack` = 1, `convex` < 1, `concave` > 1).
+(`stack` = 1, `convex` < 1, `concave` > 1, every single wrinkle 1). For a
+rod wrinkle, a dent and a hump `A` is the full height and `λ` twice the
+length.
 
 ### Compression — CLT-weighted Budiansky–Fleck kink-band
 
@@ -1502,9 +1527,25 @@ wrinkle knockdown far better than a blocked `[0_4/90_4]s`. The optional
 Argon–Fleck quadratic term `c_AF` (`kink_band_quadratic_coeff`) defaults
 to `0` — the pure linear Budiansky–Fleck floor.
 
+For a wrinkle that does not run through the whole thickness (`graded`,
+`rod`, `dent`, `hump`) `KD_BF` is averaged over the wrinkle's profile and the
+plies.
+
+A wrinkle that moves the load path also bends the section. For a wave
+through the whole thickness, a rod wrinkle, a dent and a hump the result is
+the lower of `KD_lam` and
+
+```
+KD_bend = (t_c / t_0) / (1 + 6 * e / t_c)
+```
+
+with `t_c` the thickness of the section at the crest and `e` the offset of
+its centroid from the load line (a wave: `t_0` and `A`; a dent or a rod
+wrinkle of height `h`: `t_0 - h` and `h/2`; a hump: `t_0 + h` and `h/2`).
+Nothing in it is fitted.
+
 Unidirectional and near-unidirectional laminates (at least 87.5% 0°
-plies) are the exception on every morphology except `graded` (issue
-#451). The confinement model does not read the material and left UD
+plies) modelled as a wave are the exception (issue #451). The confinement model does not read the material and left UD
 carbon 58–78% conservative, so these laminates take the strain budget
 from the material card instead:
 
@@ -1513,12 +1554,11 @@ gamma_Y_eff = g = S12 / Xc,   KD_BF = g / (g + theta_eff)   (c_AF = 0)
 ```
 
 This is Budiansky–Fleck with an intrinsic misalignment, normalised by
-the pristine `Xc`. The `graded` path keeps the confinement budget,
-which was calibrated together with its profile average.
+the pristine `Xc`. The averaged path keeps the confinement budget.
 
 Between 40% and 87.5% 0° plies the budget is blended (issue #569):
 linearly from the layup formula to `S12 / Xc` on the peak-angle path,
-and on the `graded` path the block penalty fades out up to 0.032. It
+and on the averaged path the block penalty fades out up to 0.032. It
 used to switch at 75% 0° plies and at pure UD, where one ply changed
 the knockdown by up to 0.24. The two ends of the blend are set by a gap
 in the validation layups, none of which lies between 40% and 88.9%:
@@ -1542,12 +1582,13 @@ mode I delamination-*onset* knockdown is reported alongside; it is
 unvalidated, and the output flags it as such (issue #463). The tension knockdown is not floored by
 the compression (kink-band) value (issue #454).
 
-### Graded morphology
+### Averaging over the wrinkle
 
-For the `graded` morphology the knockdown is averaged over the wrinkle
+For every shape but the wave through the whole thickness the knockdown is averaged over the wrinkle
 profile in both the longitudinal (`x`) and through-thickness (`z`)
 directions. The **compression** path weights each ply by a Gaussian
-through-thickness envelope centred at `wrinkle_z_position` (decay scale
+through-thickness envelope centred at `wrinkle_z_position`, or at the
+wrinkled face for a rod wrinkle, a dent and a hump (decay scale
 `max(λ/2, A)`); the **tension** path uses a linear taper instead,
 applied to each ply's angle and to its amplitude (so its curvature and
 interlaminar stress) alike. It reaches zero at the laminate surfaces,
@@ -1555,8 +1596,8 @@ so an outer ply keeps 1/n of the wrinkle (issue #567; until then it was
 zero at the centres of the outer plies, and a laminate with its 0°
 plies at the surfaces reported no tension loss). In
 both, `decay_floor` sets the surface-ply amplitude: `0` is a fully
-embedded wrinkle that fades to flat at the surfaces, `1` collapses to
-`uniform`.
+embedded wrinkle that fades to flat at the surfaces, `1` has the shape of
+`uniform` but not its compression knockdown.
 
 The longitudinal average of the compression path is taken over three
 wavelengths centred on the wrinkle, whatever the model length
@@ -1578,10 +1619,10 @@ not change the closed-form strength of a single wrinkle.
 - Luong, H.M., Trevarthen, J., Butler, R., Srisuriyachot, J. & Lunt, A.J.G. (2025). Composites Part B, 307:112818. https://doi.org/10.1016/j.compositesb.2025.112818 (review; knockdown context)
 - Calvo, J.V., Quiñonero-Moya, A.R., Feito, N., Miguélez, M.H. et al. (2023). Composite Structures, 323:117498. https://doi.org/10.1016/j.compstruct.2023.117498 (Dataset I)
 - Thor, M., Mandel, U., Nagler, M., Maier, F., Tauchner, J., Sause, M.G.R. & Hinterhölzl, R.M. (2021). International Journal of Material Forming, 14:19-37. https://doi.org/10.1007/s12289-020-01540-5 (Dataset J)
-- Pilato, N.R., Butler, R., Trevarthen, J. & Lunt, A.J.G. (2022). Materials & Design, 222:111055. https://doi.org/10.1016/j.matdes.2022.111055 (Dataset K)
+- Pilato, N.R., Butler, R., Trevarthen, J. & Lunt, A.J.G. (2022). Materials & Design, 222:111055. https://doi.org/10.1016/j.matdes.2022.111055 (Dataset K; wrinkle sizes and compression strengths of Dataset C)
 - Krishnappa, S. & Gururaja, S. (2024). Composites Part B, 284:111688. https://doi.org/10.1016/j.compositesb.2024.111688 (Dataset L)
 - Elhajjar, R.F. & Shams, S.S. (2016). Composites Science and Technology, 122:140-148. https://doi.org/10.1016/j.compscitech.2015.11.026 (Dataset M)
-- El-Hajjar, R.F. & Petersen, D.R. (2011). Composite Structures, 93(9):2400-2408. https://doi.org/10.1016/j.compstruct.2011.03.029 (Dataset M control strengths)
+- El-Hajjar, R.F. & Petersen, D.R. (2011). Composite Structures, 93(9):2400-2408. https://doi.org/10.1016/j.compstruct.2011.03.029 (Dataset M control strengths; the rod method of Datasets A, B and M)
 - Budiansky, B. & Fleck, N.A. (1993). J. Mech. Phys. Solids, 41(1), 183-211.
 - Pinho, S.T. et al. (2005). NASA-TM-2005-213530.
 - Camanho, P.P. et al. (2006). Composites Part A, 37(2), 165-176.
