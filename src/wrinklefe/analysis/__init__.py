@@ -50,6 +50,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _GAMMA_Y_FLOOR,
     _GAMMA_Y_UD,
     _N_PROFILE_PTS,
+    _N_STRENGTH_PTS,
     _THETA_CRIT,
     _UD_BLEND_END,
     _UD_BLEND_START,

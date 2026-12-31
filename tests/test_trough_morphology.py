@@ -77,13 +77,13 @@ def _err(pred, meas):
     ("prefix", "case", "graded_et", "graded_err", "trough_et", "trough_err",
      "flagged"),
     [
-        ("shi_2025_ud", "H-UD-10", 0.000, 0.2, 0.050, -58.9, False),
-        # e/t = depth / (2 T) on UD: 0.10001, just on the threshold.
-        ("shi_2025_ud", "H-UD-20", 0.000, 11.8, 0.100, -68.4, True),
-        ("shi_2025_ud", "H-UD-30", 0.000, 25.9, 0.150, -71.0, True),
-        ("shi_2025_md", "H-MD-10", 0.013, 5.8, 0.0565, -42.1, False),
-        ("shi_2025_md", "H-MD-20", 0.026, 55.6, 0.113, -22.4, True),
-        ("shi_2025_md", "H-MD-30", 0.040, 115.2, 0.170, 5.0, True),
+        ("shi_2025_ud", "H-UD-10", 0.000, 0.1, 0.050, -58.9, False),
+        # e/t = depth / (2 T) on UD: 0.10, just on the threshold.
+        ("shi_2025_ud", "H-UD-20", 0.000, 11.6, 0.100, -68.4, True),
+        ("shi_2025_ud", "H-UD-30", 0.000, 25.7, 0.150, -71.0, True),
+        ("shi_2025_md", "H-MD-10", 0.013, 6.3, 0.0565, -40.4, False),
+        ("shi_2025_md", "H-MD-20", 0.026, 56.8, 0.113, -19.3, True),
+        ("shi_2025_md", "H-MD-30", 0.040, 117.2, 0.170, 9.6, True),
     ],
 )
 def test_shi_trough_is_flagged_on_tool_flat_and_not_on_graded(
@@ -189,7 +189,7 @@ def test_on_ud_graded_reads_zero_and_tool_flat_reads_half_the_depth(case):
 def test_other_morphologies_for_the_same_trough(label, overrides, flagged,
                                                whole_thickness):
     """The docs' "Other choices" list, on Shi's 20% multidirectional
-    trough (+55.6% unsafe on ``graded``): a morphology that frees one
+    trough (+56.8% unsafe on ``graded``): a morphology that frees one
     outer surface is flagged; one that keeps both flat is not."""
     cfg, _ = _case_config("shi_2025_md", "H-MD-20", **overrides)
     res = _run(cfg)

@@ -315,9 +315,10 @@ class AnalysisConfig:
         the in-plane coordinate (relative to the wrinkle centre) along
         ``amplitude_profile_axis`` and *d* is
         ``amplitude_profile_decay_length``.  It shapes the finite-element
-        mesh.  The closed-form models use the full *A*, except for the
-        load-path eccentricity and the compression bending bound formed
-        from it, which are measured on the tapered wrinkle.
+        mesh.  The closed-form knockdowns use the full *A*: the taper
+        leaves the crest of the wrinkle, where the load-path eccentricity
+        is largest, at *A*.  Only the crests of a ``wrinkles`` list that
+        a ``phase_offset`` moves off the centre are lowered.
     amplitude_profile_decay_length : float or None
         Length scale *d* (mm) controlling the Gaussian sigma or the
         linear-decay extent.  ``None`` (default) falls back to the

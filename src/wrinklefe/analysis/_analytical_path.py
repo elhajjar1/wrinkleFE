@@ -896,13 +896,11 @@ class _AnalyticalPathMixin(_AnalysisPart):
         )
 
         cfg = self.config
-        # Issue #564: a single wrinkle is measured on a fixed window about
-        # its centre, the one the graded strength average uses, so the
-        # offset does not depend on where the model is cut. The window is
-        # not shortened to a model shorter than it. A multi-wrinkle layout
+        # Issue #564: a single wrinkle is searched on a fixed window about
+        # its centre, the one the graded strength average uses, whatever
+        # the length of the model. A multi-wrinkle layout
         # (``cfg.wrinkles``) has no one wavelength or centre to hang a
-        # window on, so it is still measured between the ends of the
-        # domain, and still depends on a ``domain_length`` set by hand.
+        # window on, so the whole domain is searched.
         window = (
             CLOSED_FORM_WINDOW_WAVELENGTHS * cfg.wavelength
             if cfg.wrinkles is None and cfg.wavelength > 0.0 else None
@@ -915,8 +913,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         results.load_path_eccentricity_ratio = ecc.ratio
         results.whole_thickness_wave = ecc.whole_thickness
         compression = str(cfg.loading).lower().strip() != "tension"
+        # The margin of 1e-9 keeps the rounding of the summed ply
+        # thicknesses from deciding a ratio of exactly 0.10.
         results.bending_dominated = bool(
-            compression and ecc.ratio >= ECCENTRICITY_REGIME_THRESHOLD
+            compression and ecc.ratio >= ECCENTRICITY_REGIME_THRESHOLD - 1e-9
         )
         if not compression:
             # Tension is left alone: an axial pull straightens the wave

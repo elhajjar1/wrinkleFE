@@ -31,7 +31,7 @@ _LABELS: dict[str, tuple[str, str]] = {
     "wrinkle_z_position": (
         "Wrinkle position (0 bottom, 1 top)", ""),
     "amplitude_profile": (
-        "Amplitude profile (finite-element mesh and bending bound only)", ""),
+        "Amplitude profile (finite-element mesh only)", ""),
     "amplitude_profile_decay_length": ("Amplitude profile length", "mm"),
     "amplitude_profile_axis": ("Amplitude profile axis", ""),
     "transverse_mode": ("Shape across the width", ""),

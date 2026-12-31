@@ -1955,8 +1955,7 @@ def _render_sidebar() -> SidebarInputs:
                     "(clipped at zero). Here s is the coordinate from the "
                     "wrinkle centre along the chosen axis and d is the "
                     "decay length. It shapes the FE mesh. The analytical "
-                    "knockdown uses the full A; only its bending bound in "
-                    "compression sees the profile."
+                    "knockdown uses the full A."
                 ),
             )
             _profile_active = amplitude_profile != "constant"
@@ -3951,8 +3950,9 @@ def _constant_amplitude_note(amplitude_profile: str) -> str | None:
 
     The closed-form models take the wrinkle's angle at the full amplitude.
     The page draws the tapered wrinkle, so a knockdown that ignores the
-    taper has to say so. The load-path eccentricity does not ignore it,
-    and the bending bound formed from it can govern in compression.
+    taper has to say so. The bending bound ignores it too: the taper
+    leaves the crest, where the load path is furthest off, at the full
+    amplitude.
     """
     if amplitude_profile == "constant":
         return None
@@ -3960,8 +3960,7 @@ def _constant_amplitude_note(amplitude_profile: str) -> str | None:
         f"The {amplitude_profile} amplitude profile shapes the FE mesh. The "
         "analytical model takes the fibre angle at the full amplitude, so "
         "the analytical knockdown, and with it the strength loss and the "
-        "severity, does not show the taper. The exception is the bending "
-        "bound in compression, which is measured on the tapered wrinkle."
+        "severity, does not show the taper."
     )
 
 

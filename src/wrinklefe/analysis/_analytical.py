@@ -37,8 +37,15 @@ _BETA_ANGLE = 3.0  # Angle sensitivity
 _THETA_CRIT = 0.1  # Critical angle (rad)
 _A_REF = 0.183    # Reference amplitude (1 ply thickness, mm)
 
-# Number of x-integration points for profile-proportional knockdown
+# Number of x points of the modulus knockdown's series average.
 _N_PROFILE_PTS = 500
+
+# Number of x points of the profile-proportional strength knockdown,
+# integrated with the trapezoid rule over a window of three wavelengths.
+# The local angle has a kink at every crest and trough, so the average
+# converges slowly: a plain mean of 500 points was up to 7e-4 off, and
+# 6001 points (2000 steps per wavelength) are within 2e-6.
+_N_STRENGTH_PTS = 6001
 
 # Confinement model constants
 # Calibrated with CLT-weighted BF against Elhajjar (2025), T700/2510, and
@@ -535,7 +542,7 @@ def _profile_proportional_kd(
     c_AF = float(kink_band_quadratic_coeff)
 
     # Longitudinal profile: compute |dz/dx| at each x-point
-    x = np.linspace(-L_s / 2.0, L_s / 2.0, _N_PROFILE_PTS)
+    x = np.linspace(-L_s / 2.0, L_s / 2.0, _N_STRENGTH_PTS)
 
     # z(x) = A * exp(-x^2/w^2) * cos(2*pi*x/lambda)
     gauss_env = np.exp(-(x ** 2) / (width ** 2))
@@ -549,7 +556,10 @@ def _profile_proportional_kd(
     )
     theta_x = np.abs(np.arctan(dz_dx)) * morphology_factor  # M_f-scaled angle
 
-    # Average over plies and x-positions
+    # Average over plies and x-positions: trapezoid weights along x,
+    # which sum to 1.
+    weights = np.full(x.size, 1.0 / (x.size - 1))
+    weights[[0, -1]] *= 0.5
     kd_sum = 0.0
     for p in range(n_plies):
         z_p = (p + 0.5) * ply_thickness
@@ -561,7 +571,7 @@ def _profile_proportional_kd(
         theta_xz = theta_x * phi_p  # local angle at (x, z_p)
         r = theta_xz / gamma_Y
         kd_xz = 1.0 / (1.0 + r + c_AF * r * r)
-        kd_sum += np.mean(kd_xz)
+        kd_sum += float(np.dot(weights, kd_xz))
 
     return kd_sum / n_plies
 

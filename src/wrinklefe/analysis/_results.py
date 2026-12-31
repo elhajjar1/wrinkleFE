@@ -700,7 +700,7 @@ class AnalysisResults:
             f"(d={cfg.amplitude_profile_decay_length}, "
             f"axis={cfg.amplitude_profile_axis})"
             + ("" if cfg.amplitude_profile == "constant"
-               else ", FE mesh and bending bound only"),
+               else ", shapes the FE mesh only"),
             f"    Loading:         {cfg.loading}",
             f"    Applied strain:  {cfg.applied_strain:.4f}",
             "",

@@ -344,7 +344,7 @@ def test_the_page_says_the_analytical_knockdown_has_no_profile():
         results = at.session_state["results"]
         knockdown[shape] = results["analytical_knockdown"]
         assert len(notes(at)) == tapered
-        assert ("FE mesh and bending bound only" in results["summary"]) is tapered
+        assert ("shapes the FE mesh only" in results["summary"]) is tapered
         # So are the acceptable limit and the morphology comparison.
         click(at, "Find acceptable limit")
         assert len(notes(at)) == 2 * tapered
@@ -353,20 +353,22 @@ def test_the_page_says_the_analytical_knockdown_has_no_profile():
     assert knockdown["gaussian"] == knockdown["constant"]
 
 
-def test_the_profile_note_names_the_one_bound_that_sees_the_profile():
-    """The load path is measured on the tapered wrinkle, so where the
-    bending bound governs the analytical knockdown does move."""
+def test_the_bending_bound_does_not_see_the_profile_either():
+    """The load path is furthest off at the crest, which a taper leaves at
+    the full amplitude, so no analytical knockdown moves."""
     constant, tapered = (
         WrinkleAnalysis(AnalysisConfig(
-            morphology="uniform", width=40.0, amplitude_profile=shape,
+            morphology="uniform", amplitude=0.8, width=40.0,
+            amplitude_profile=shape,
             amplitude_profile_decay_length=1.0, analytical_only=True)).run()
         for shape in ("constant", "gaussian"))
     assert constant.governing_bound == "bending"
     assert tapered.kink_band_knockdown == constant.kink_band_knockdown
-    assert tapered.analytical_knockdown > constant.analytical_knockdown + 0.05
+    assert tapered.governing_bound == "bending"
+    assert tapered.analytical_knockdown == pytest.approx(
+        constant.analytical_knockdown, rel=1e-12)
     note = app_module._constant_amplitude_note("gaussian")
-    assert "exception is the bending bound" in note
-    assert "bending bound" in tapered.summary().split("Loading:")[0]
+    assert "does not show the taper" in note
     assert app_module._constant_amplitude_note("constant") is None
 
 

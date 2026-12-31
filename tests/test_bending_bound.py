@@ -234,7 +234,8 @@ def test_below_the_threshold_the_bound_is_compared_and_does_not_govern():
     assert res.load_path_eccentricity_ratio < ECCENTRICITY_REGIME_THRESHOLD
     assert res.whole_thickness_wave and not res.bending_dominated
     assert res.bending_bound_applied
-    assert res.bending_knockdown == pytest.approx(0.7315, abs=5e-4)
+    assert res.bending_knockdown == pytest.approx(
+        1.0 / (1.0 + 6.0 * 0.29 / 5.24))
     assert res.kink_band_knockdown == pytest.approx(0.6365, abs=5e-4)
     assert res.governing_bound == "kink_band"
     assert res.analytical_knockdown == res.kink_band_knockdown
@@ -308,17 +309,20 @@ def test_the_bound_is_reached_on_either_side_of_the_threshold(monkeypatch):
 
 def test_the_knockdown_has_no_step_at_the_threshold():
     """Issue #565: 5 microns of amplitude took 16 points of strength off
-    this wave (0.780 at e/t = 0.0997, 0.623 at 0.1009). The flag still
-    switches there; the knockdown no longer does."""
+    this wave where e/t passed 0.10. The flag still switches there; the
+    knockdown no longer does."""
     def run(amplitude):
         return WrinkleAnalysis(AnalysisConfig(
             amplitude=amplitude, morphology="uniform", wavelength=60.0,
             width=45.0, analytical_only=True)).run()
 
-    below, above = run(0.430), run(0.435)
+    # t = 24 * 0.183 = 4.392 mm, so the flag switches at A = 0.4392 mm.
+    below, above = run(0.437), run(0.442)
     assert not below.bending_dominated and above.bending_dominated
-    assert below.analytical_knockdown == pytest.approx(0.6257, abs=5e-4)
-    assert above.analytical_knockdown == pytest.approx(0.6230, abs=5e-4)
+    for res, amplitude in ((below, 0.437), (above, 0.442)):
+        assert res.governing_bound == "bending"
+        assert res.analytical_knockdown == pytest.approx(
+            1.0 / (1.0 + 6.0 * amplitude / 4.392))
     scan = [float(run(0.40 + 0.005 * i).analytical_knockdown)
             for i in range(15)]
     steps = [a - b for a, b in zip(scan, scan[1:], strict=False)]

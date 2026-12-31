@@ -72,11 +72,28 @@ def test_whole_thickness_wave_offsets_the_load_path_by_its_amplitude():
     ecc = load_path_eccentricity(res.laminate, res.wrinkle_config,
                                  res.config.domain_length,
                                  res.config.domain_width)
-    # The Gaussian side lobe at the domain ends puts the load line a
-    # little below the far-field mid-plane, so e sits just above A.
-    assert 0.5 <= ecc.e_mm <= 0.56
-    assert ecc.ratio == pytest.approx(ecc.e_mm / 4.0)
+    assert ecc.e_mm == pytest.approx(0.5, rel=1e-9)
+    assert ecc.ratio == pytest.approx(0.5 / 4.0)
     assert ecc.section_thickness_mm == pytest.approx(4.0, rel=1e-6)
+
+
+@pytest.mark.parametrize("width", [5.0, 20.0, 400.0])
+@pytest.mark.parametrize("domain_length", [23.0, 60.0, 61.3])
+def test_the_offset_is_the_amplitude_for_any_envelope_and_cut(
+        width, domain_length):
+    """Measured from the flat laminate, neither the envelope nor the
+    length of the model enters. A load line through the two ends read
+    1.1 A to 2 A where the wave had not faded there."""
+    cfg = AnalysisConfig(
+        amplitude=0.5, wavelength=20.0, width=width, morphology="uniform",
+        angles=_QI, domain_length=domain_length, analytical_only=True)
+    res = _run(cfg)
+    assert res.load_path_eccentricity_mm == pytest.approx(0.5, rel=1e-9)
+    whole = load_path_eccentricity(
+        res.laminate, res.wrinkle_config, cfg.domain_length, cfg.domain_width)
+    assert whole.e_mm == pytest.approx(0.5, rel=1e-9)
+    assert whole.top_surface_offset_mm == pytest.approx(0.5, rel=1e-9)
+    assert whole.bottom_surface_offset_mm == pytest.approx(0.5, rel=1e-9)
 
 
 def test_embedded_flat_surface_wrinkle_leaves_the_load_path_in_place():
@@ -102,9 +119,9 @@ def test_thor_wave_1_is_flagged_and_wave_2_is_not():
     wave 2 by kinking (analytical -8%)."""
     severe = _run(_config())
     mild = _run(_config(amplitude=0.29, wavelength=14.5))
-    assert severe.load_path_eccentricity_ratio == pytest.approx(0.251, abs=0.005)
+    assert severe.load_path_eccentricity_ratio == pytest.approx(1.19 / 5.24)
     assert severe.bending_dominated
-    assert mild.load_path_eccentricity_ratio == pytest.approx(0.061, abs=0.005)
+    assert mild.load_path_eccentricity_ratio == pytest.approx(0.29 / 5.24)
     assert not mild.bending_dominated
 
 
@@ -122,7 +139,8 @@ def test_the_flag_alone_does_not_change_the_knockdown():
     res = _run(_config())
     assert res.kink_band_knockdown == pytest.approx(0.5416, abs=5e-4)
     assert res.bending_bound_applied
-    assert res.analytical_knockdown == pytest.approx(0.3990, abs=5e-4)
+    assert res.analytical_knockdown == pytest.approx(
+        1.0 / (1.0 + 6.0 * 1.19 / 5.24))
 
 
 def test_validation_cases_fall_on_the_documented_sides():
@@ -151,9 +169,9 @@ def test_validation_cases_fall_on_the_documented_sides():
 def test_summary_reports_the_ratio_and_warns_only_when_flagged():
     severe = _run(_config()).summary()
     mild = _run(_config(amplitude=0.29, wavelength=14.5)).summary()
-    assert "Load-path eccentricity: e/t = 0.251" in severe
+    assert "Load-path eccentricity: e/t = 0.227" in severe
     assert "WARNING (bending-dominated" in severe
-    assert "Load-path eccentricity: e/t = 0.061" in mild
+    assert "Load-path eccentricity: e/t = 0.055" in mild
     assert "WARNING" not in mild
 
 
@@ -166,7 +184,7 @@ def test_results_json_carries_the_keys(tmp_path):
     analytical = data["analytical"]
     assert analytical["bending_dominated"] is True
     assert analytical["load_path_eccentricity_ratio"] == pytest.approx(
-        0.251, abs=0.005)
+        1.19 / 5.24)
     assert analytical["load_path_eccentricity_mm"] > 0.0
 
 
@@ -223,4 +241,4 @@ def test_app_result_dict_carries_the_flag():
     }.items())
     result = app._run_analysis(payload)
     assert result["bending_dominated"] is True
-    assert result["load_path_eccentricity_ratio"] == pytest.approx(0.251, abs=0.005)
+    assert result["load_path_eccentricity_ratio"] == pytest.approx(1.19 / 5.24)

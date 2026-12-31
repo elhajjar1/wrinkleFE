@@ -2,10 +2,10 @@
 
 A wrinkle that moves the laminate's outer surfaces moves its load path:
 the axial-stiffness-weighted centroid of the section at the wrinkle sits
-off the straight line joining the centroids at the two ends, so an axial
-load also bends the section there. Whole-thickness waves offset it by
-roughly their amplitude, and a one-sided surface trough by roughly half
-its depth. An embedded wrinkle with flat outer surfaces barely offsets it
+off the centroid of the flat laminate, where the load is introduced, so an
+axial load also bends the section there. A whole-thickness wave offsets it
+by its amplitude, and a one-sided surface trough by roughly half its
+depth. An embedded wrinkle with flat outer surfaces barely offsets it
 at all: it misaligns fibres, which is what the kink-band model
 represents, but it leaves the load path where it was.
 
@@ -189,14 +189,14 @@ _Y_SAMPLES = 5
 
 @dataclass(frozen=True)
 class LoadPathEccentricity:
-    """The largest offset of the load path from its far-field line.
+    """The largest offset of the load path from the flat laminate's.
 
     Attributes
     ----------
     e_mm : float
         Largest offset (mm) of the section's axial-stiffness-weighted
-        centroid from the straight line joining the centroids at the two
-        ends of the measurement window (:func:`load_path_eccentricity`).
+        centroid from the centroid of the flat laminate
+        (:func:`load_path_eccentricity`).
     ratio : float
         ``e_mm`` over the laminate thickness: the regime metric.
     thickness_mm : float
@@ -208,11 +208,11 @@ class LoadPathEccentricity:
         where the wrinkle thins the section (a one-sided trough).
     top_surface_offset_mm, bottom_surface_offset_mm : float
         How far each outer surface is itself displaced at that position
-        (mm), from the straight line joining its own values at the two
-        ends of the measurement window, signed positive in the direction
-        of the load-path offset (issue #452). A whole-thickness wave moves both
-        by about ``e_mm``; a surface pinned flat by the tool gives ~0;
-        a negative value means the surface moved the other way.
+        (mm), from its height in the flat laminate, signed positive in
+        the direction of the load-path offset (issue #452). A
+        whole-thickness wave moves both by ``e_mm``; a surface pinned
+        flat by the tool gives 0; a negative value means the surface
+        moved the other way.
     """
 
     e_mm: float
@@ -304,38 +304,27 @@ def load_path_eccentricity(
     fine x grid and a few y lines, without building or solving a mesh.
     For each (x, y) column the plies' mid-heights are weighted by their
     thickness and their CLT axial modulus to give the centroid; the result
-    is the largest offset of that centroid from the straight line between
-    its values at the two ends of the measurement window. The two outer
-    surfaces are measured the same way, at that section, so the caller
-    can tell a whole-thickness wave from a one-sided trough
+    is the largest offset of that centroid from the centroid of the same
+    laminate without the wrinkle. The two outer surfaces are measured the
+    same way, at that section, so the caller can tell a whole-thickness
+    wave from a one-sided trough
     (:attr:`LoadPathEccentricity.whole_thickness`).
 
-    **The measurement window (issue #564).** A wave with no envelope has
-    no far field, so the line between two end sections depends on where
-    they are: cutting a ``uniform`` wave of 16 mm wavelength at 40, 44,
-    48 or 56 mm gave ``e / t`` of 0.08, 0.14, 0.17 and 0.08, and the
-    bending bound governed at two of the four. What each caller gets:
+    The reference is the flat laminate and not a line between two end
+    sections. The load enters a coupon where it is flat, so a wave of
+    amplitude ``A`` through the whole thickness gives ``e = A`` whatever
+    its envelope and wherever the model is cut. A line through the ends
+    of a wave that has not faded there sat on a side lobe instead, which
+    gave 1.1 ``A`` for an envelope as long as the wavelength and up to
+    2 ``A`` for a wave with no envelope (issue #564).
 
-    * ``WrinkleAnalysis`` on a single-wrinkle configuration (every
-      morphology, ``AnalysisConfig.wrinkles`` unset) passes
-      ``window_length`` =
-      :data:`~wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`
-      wavelengths, so its result does not depend on ``domain_length``.
-      The threshold and the bending bound were validated on that window.
-    * ``WrinkleAnalysis`` on a multi-wrinkle layout
-      (``AnalysisConfig.wrinkles``) passes ``None``. Its wrinkles have
-      their own wavelengths and stations along the model, so there is no
-      one window to centre, and none has been validated (the one
-      validation dataset of this kind places seven waves along its
-      200 mm specimen, in tension). The result is the old one, between
-      the ends of the domain. It is insensitive to ``domain_length``
-      while every wave has faded before the ends, which the default
-      domain ensures (three envelope widths either side of each). It
-      still changes with a ``domain_length`` that cuts through the
-      waves, and the bending bound with it.
-    * A direct call without ``window_length`` measures between the ends
-      of the domain, as this function always did. Pass ``window_length``
-      to get the value ``WrinkleAnalysis`` reports.
+    ``window_length`` therefore only sets the stretch of x that is
+    searched for the largest offset. ``WrinkleAnalysis`` passes
+    :data:`~wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`
+    wavelengths for a single wrinkle, so its result does not depend on
+    ``domain_length``, and ``None`` (the whole domain) for a multi-wrinkle
+    layout (``AnalysisConfig.wrinkles``), whose wrinkles have their own
+    wavelengths and stations along the model.
 
     Parameters
     ----------
@@ -347,8 +336,8 @@ def load_path_eccentricity(
         The analysis domain (mm), as used by the FE mesh. The wrinkle
         configuration is laid out in the coordinates of this domain.
     window_length : float or None
-        Length (mm) of the window the offset is measured on, centred on
-        the middle of the domain, where a single wrinkle sits. ``None``
+        Length (mm) of the window that is searched, centred on the
+        middle of the domain, where a single wrinkle sits. ``None``
         (the default) is the whole domain. The window is not limited to
         the domain: where it is longer, the wrinkle's profile is read
         beyond the ends of the model, so the result describes the
@@ -370,45 +359,46 @@ def load_path_eccentricity(
     if lam_min > 0.0:
         nx = int(math.ceil(_SAMPLES_PER_WAVELENGTH * length / lam_min))
     nx = min(max(nx, _MIN_X_SAMPLES), _MAX_X_SAMPLES)
+    # An even count puts a station on the middle of the window, on the
+    # crest of a single wrinkle.
+    nx += nx % 2
     ny = _Y_SAMPLES - 1
-
-    gen = WrinkleMesh(
-        laminate=laminate, wrinkle_config=wrinkle_config,
-        Lx=length, Ly=domain_width, nx=nx, ny=ny, nz_per_ply=1,
-    )
+    n_plies = laminate.n_plies
     # The window is centred on the middle of the domain, in the domain's
     # own coordinates: with no window this is the FE grid itself.
-    nodes, _ = gen.deformed_nodes(x_origin=0.5 * (domain_length - length))
-    n_plies = laminate.n_plies
-    # Node order is k (z, slowest) -> j (y) -> i (x, fastest).
-    z = nodes[:, 2].reshape(n_plies + 1, ny + 1, nx + 1)
-    x = nodes[: nx + 1, 0]
-
-    mid = 0.5 * (z[1:] + z[:-1])
-    t = np.diff(z, axis=0)
+    x_origin = 0.5 * (domain_length - length)
     moduli = np.array(
         [_axial_modulus(p.material, p.angle) for p in laminate.plies]
     )[:, None, None]
-    weight = moduli * t
-    centroid = np.sum(weight * mid, axis=0) / np.sum(weight, axis=0)
 
-    # Straight load line through the centroids at the two ends of the
-    # window, per y line.
-    frac = (x - x[0]) / (x[-1] - x[0])
+    def _boundaries_and_centroid(
+        config: WrinkleConfiguration | None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Stations x, the ply boundaries z(k, y, x) and the centroid."""
+        nodes, _ = WrinkleMesh(
+            laminate=laminate, wrinkle_config=config,
+            Lx=length, Ly=domain_width, nx=nx, ny=ny, nz_per_ply=1,
+        ).deformed_nodes(x_origin=x_origin)
+        # Node order is k (z, slowest) -> j (y) -> i (x, fastest).
+        z = nodes[:, 2].reshape(n_plies + 1, ny + 1, nx + 1)
+        weight = moduli * np.diff(z, axis=0)
+        mid = 0.5 * (z[1:] + z[:-1])
+        centroid = np.sum(weight * mid, axis=0) / np.sum(weight, axis=0)
+        return nodes[: nx + 1, 0], z, np.asarray(centroid)
 
-    def _from_end_line(surface: np.ndarray) -> np.ndarray:
-        line = surface[:, :1] + (surface[:, -1:] - surface[:, :1]) * frac
-        return np.asarray(surface - line)
+    x, z, centroid = _boundaries_and_centroid(wrinkle_config)
+    # The same sums on the same grid, so a flat laminate gives exactly 0.
+    _, z_flat, centroid_flat = _boundaries_and_centroid(None)
 
-    signed = _from_end_line(centroid)
+    signed = centroid - centroid_flat
     offset = np.abs(signed)
     j, i = np.unravel_index(int(np.argmax(offset)), offset.shape)
     e = float(offset[j, i])
     # Each outer surface at the same section, positive in the direction
     # the load path moved (issue #452).
     direction = float(np.sign(signed[j, i]))
-    top = direction * float(_from_end_line(z[-1])[j, i])
-    bottom = direction * float(_from_end_line(z[0])[j, i])
+    top = direction * float(z[-1, j, i] - z_flat[-1, j, i])
+    bottom = direction * float(z[0, j, i] - z_flat[0, j, i])
     return LoadPathEccentricity(
         e_mm=e,
         ratio=e / thickness if thickness > 0.0 else 0.0,

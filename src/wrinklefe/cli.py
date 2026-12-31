@@ -376,8 +376,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "max(0, 1-|s|/d); 's' is the coordinate from the wrinkle "
             "centre along --amplitude-profile-axis and 'd' is "
             "--amplitude-profile-decay-length. It shapes the FE "
-            "mesh; the analytical knockdown uses the full A, except for "
-            "its bending bound in compression."
+            "mesh; the analytical knockdown uses the full A."
         ),
     )
     p_analyze.add_argument(
