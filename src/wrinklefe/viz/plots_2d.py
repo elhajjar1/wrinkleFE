@@ -113,7 +113,7 @@ def _base_profile(profile: WrinkleProfile | WrinkleSurface3D) -> WrinkleProfile:
 
 @publication_styled
 def plot_wrinkle_profile(
-    profile: WrinkleProfile,
+    profile: WrinkleProfile | WrinkleSurface3D,
     ax: Axes | None = None,
     n_points: int = 500,
 ) -> Axes:
@@ -121,8 +121,9 @@ def plot_wrinkle_profile(
 
     Parameters
     ----------
-    profile : WrinkleProfile
+    profile : WrinkleProfile or WrinkleSurface3D
         Wrinkle profile instance providing ``displacement(x)`` and ``domain()``.
+        Of a through-width surface, its longitudinal section is drawn.
     ax : Axes, optional
         Matplotlib axes. A new figure is created if ``None``.
     n_points : int, optional
@@ -135,6 +136,7 @@ def plot_wrinkle_profile(
     """
     ax = ensure_axes(ax)
 
+    profile = _base_profile(profile)
     xlo, xhi = profile.domain()
     x = np.linspace(xlo, xhi, n_points)
     z = profile.displacement(x)
@@ -155,76 +157,63 @@ def plot_dual_wrinkle_profiles(
     n_points: int = 500,
     show_gap: bool = True,
 ) -> Axes:
-    """Plot upper and lower wrinkle profiles from a dual-wrinkle configuration.
+    """Plot the profile of every wrinkle in a configuration.
 
-    For a configuration with two wrinkles, the first is labeled "Upper"
-    and the second "Lower". If ``show_gap`` is True, the interface gap
-    (difference between profiles) is shown as a shaded region.
+    Each curve is labelled with the ply interface its wrinkle sits at,
+    counted from the bottom of the laminate. For a configuration with two
+    wrinkles and ``show_gap`` True, the interface gap (difference between
+    the profiles) is shown as a shaded region.
 
     Parameters
     ----------
     config : WrinkleConfiguration
-        Wrinkle configuration with at least two wrinkles.
+        Wrinkle configuration, usually with two wrinkles.
     ax : Axes, optional
         Matplotlib axes. A new figure is created if ``None``.
     n_points : int, optional
         Number of evaluation points along x. Default is 500.
     show_gap : bool, optional
-        Whether to shade the gap between profiles. Default is True.
+        Whether to shade the gap between two profiles. Default is True.
 
     Returns
     -------
     Axes
-        The axes with dual wrinkle profiles plotted.
+        The axes with the wrinkle profiles plotted.
     """
     ax = ensure_axes(ax, figsize=FIGSIZE_DOUBLE_COLUMN)
 
-    if config.n_wrinkles() < 2:
-        # Fall back to single profile
-        wrinkle = config.wrinkles[0]
-        profile = _base_profile(wrinkle.profile)
-        xlo, xhi = profile.domain()
-        x = np.linspace(xlo, xhi, n_points)
-        z = profile.displacement(x)
-        ax.plot(x, z, label="Wrinkle 1")
-        ax.set_xlabel("$x$ (mm)")
-        ax.set_ylabel("$z$ (mm)")
-        ax.set_title("Wrinkle Profile")
-        ax.legend()
-        return ax
-
-    w_upper = config.wrinkles[0]
-    w_lower = config.wrinkles[1]
-    p_upper = _base_profile(w_upper.profile)
-    p_lower = _base_profile(w_lower.profile)
+    placements = config.wrinkles
+    profiles = [_base_profile(w.profile) for w in placements]
 
     # Use union of domains
-    xlo_u, xhi_u = p_upper.domain()
-    xlo_l, xhi_l = p_lower.domain()
-    xlo = min(xlo_u, xlo_l)
-    xhi = max(xhi_u, xhi_l)
-    x = np.linspace(xlo, xhi, n_points)
+    domains = [profile.domain() for profile in profiles]
+    x = np.linspace(
+        min(lo for lo, _ in domains), max(hi for _, hi in domains), n_points)
 
     # The phase offset moves a wrinkle along x, as the mesh does.
-    z_upper, z_lower = (
+    heights = [
         profile.displacement(
             x - placement.phase_offset * profile.wavelength / (2.0 * np.pi))
-        for profile, placement in ((p_upper, w_upper), (p_lower, w_lower))
-    )
+        for profile, placement in zip(profiles, placements, strict=True)
+    ]
 
-    ax.plot(x, z_upper, color=MORPHOLOGY_COLORS["stack"], linewidth=1.5, label="Upper wrinkle")
-    ax.plot(x, z_lower, color=MORPHOLOGY_COLORS["concave"], linewidth=1.5, label="Lower wrinkle")
+    colors = [MORPHOLOGY_COLORS["stack"], MORPHOLOGY_COLORS["concave"]]
+    colors += [f"C{i}" for i in range(2, len(placements))]
+    for placement, z, color in zip(placements, heights, colors, strict=False):
+        ax.plot(x, z, color=color, linewidth=1.5,
+                label=f"Wrinkle at interface {placement.ply_interface}")
 
-    if show_gap:
+    if show_gap and len(placements) == 2:
         ax.fill_between(
-            x, z_lower, z_upper,
+            x, heights[1], heights[0],
             alpha=0.15, color=MORPHOLOGY_COLORS["convex"], label="Interface gap",
         )
 
     ax.axhline(0, color="0.6", linewidth=0.5, zorder=0)
     ax.set_xlabel("$x$ (mm)")
     ax.set_ylabel("$z$ (mm)")
-    ax.set_title("Dual-Wrinkle Profiles")
+    ax.set_title(
+        "Dual-Wrinkle Profiles" if len(placements) == 2 else "Wrinkle Profiles")
     ax.legend(loc="upper right", fontsize=8)
 
     return ax

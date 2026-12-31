@@ -97,3 +97,73 @@ def test_the_dual_wrinkle_plot_shows_the_phase_offset(morphology, shift):
         crests.append(x[near][np.argmax(z[near])])
     plt.close("all")
     assert crests[1] - crests[0] == pytest.approx(shift * 16.0, abs=0.1)
+
+
+def test_the_wrinkle_plot_names_and_draws_every_wrinkle():
+    """Issue #588: the lower wrinkle was labelled "Upper", and a third one
+    was left out."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from wrinklefe.core.morphology import (
+        WrinkleConfiguration,
+        WrinklePlacement,
+    )
+    from wrinklefe.core.wrinkle import GaussianSinusoidal
+    from wrinklefe.viz import plot_dual_wrinkle_profiles
+
+    heights = {1: 0.1, 3: 0.05, 5: 0.2}
+    for interfaces in ((1,), (1, 5), (1, 3, 5)):
+        ax = plot_dual_wrinkle_profiles(WrinkleConfiguration([
+            WrinklePlacement(
+                profile=GaussianSinusoidal(
+                    amplitude=heights[k], wavelength=16.0, width=12.0,
+                    center=24.0),
+                ply_interface=k, phase_offset=0.0)
+            for k in interfaces
+        ]), n_points=2001)
+        drawn = {
+            line.get_label(): float(np.max(line.get_ydata()))
+            for line in ax.get_lines() if line.get_label()[0] != "_"
+        }
+        assert drawn == {
+            f"Wrinkle at interface {k}": pytest.approx(heights[k], rel=1e-3)
+            for k in interfaces
+        }
+        shaded = [c.get_label() for c in ax.collections]
+        assert shaded == (["Interface gap"] if len(interfaces) == 2 else [])
+        plt.close(ax.figure)
+
+
+def test_the_profile_plot_takes_a_through_width_surface():
+    """Issue #588: the profile of a through-width result has no domain()."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from wrinklefe.core.wrinkle import GaussianSinusoidal, WrinkleSurface3D
+    from wrinklefe.viz import plot_wrinkle_profile
+
+    section = GaussianSinusoidal(
+        amplitude=0.3, wavelength=16.0, width=12.0, center=24.0)
+    surface = WrinkleSurface3D(
+        section, transverse_mode="gaussian_decay", width_y=5.0, span_y=20.0)
+    drawn, expected = (
+        plot_wrinkle_profile(p).get_lines()[0].get_ydata()
+        for p in (surface, section)
+    )
+    plt.close("all")
+    np.testing.assert_array_equal(drawn, expected)
+
+
+def test_every_2d_plot_is_exported():
+    """Issue #588: plot_failure_mode_breakdown was not."""
+    from wrinklefe import viz
+    from wrinklefe.viz import plots_2d
+
+    public = {name for name in vars(plots_2d) if name.startswith("plot_")}
+    assert "plot_failure_mode_breakdown" in public
+    assert public <= set(viz.__all__)
