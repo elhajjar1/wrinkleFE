@@ -234,8 +234,9 @@ class CriticalValueResult:
     """``'converged'`` | ``'no_crossing'`` | ``'target_unreachable'`` |
     ``'non_monotonic'`` | ``'flat'``."""
     message: str
-    """One-paragraph, actionable explanation. Always populated; it is the
-    text the CLI prints for every non-``'converged'`` status."""
+    """One-paragraph, actionable explanation of every
+    non-``'converged'`` status. Empty for a ``'converged'`` one, unless
+    the objective steps over the target: then it says so (issue #566)."""
 
     critical_value: float | None
     """The **conservative** answer: for a decreasing objective, the
@@ -349,6 +350,8 @@ class CriticalValueResult:
                 f"Criterion satisfied: {self.objective_name} "
                 f"{self.achieved_objective:.6f} >= {self.target:.6f}"
             )
+            if self.message:
+                lines.append(f"Note: {self.message}")
             if self.target_is_strength and self.pristine_reference_MPa:
                 lines.append(
                     f"Equivalent knockdown target: "
@@ -888,6 +891,23 @@ def _unreachable_message(
     )
 
 
+def _step_message(
+    parameter: str,
+    objective_name: str,
+    target: float,
+    safe: GoalSeekEvaluation,
+    failing: GoalSeekEvaluation,
+) -> str:
+    """Note on a limit that sits at a step in the objective."""
+    return (
+        f"'{objective_name}' is discontinuous here, or too steep to "
+        f"resolve: it goes from {safe.objective:.6g} at "
+        f"{parameter}={safe.value:.8g} to {failing.objective:.6g} at "
+        f"{parameter}={failing.value:.8g}, past the target {target:.6g}. "
+        f"The limit is the safe side of that step."
+    )
+
+
 def _validate_target(
     target_knockdown: float | None, target_strength_MPa: float | None
 ) -> tuple[float, bool]:
@@ -1396,19 +1416,28 @@ def find_critical_value(
         probe, row, root, target, direction, xtol, rtol, lo, cap
     )
 
-    if row.objective >= target and abs(row.objective - target) <= rtol * abs(
-        target
-    ):
-        return _build("converged", "", row, row.value, root)
+    if row.objective >= target:
+        message = ""
+        if row.objective - target > rtol * abs(target):
+            # The curve steps over the target; the values next to the
+            # limit that fail lie beyond it, because brentq keeps a
+            # passing and a failing end in the order of the scan.
+            failing = min(
+                (ev for ev in evaluations if ev.residual < 0.0),
+                key=lambda ev: abs(ev.value - row.value),
+            )
+            message = _step_message(
+                parameter, objective_name, target, row, failing
+            )
+        return _build("converged", message, row, row.value, root)
     return _build(
         "flat",
-        f"the safe-side back-off could not satisfy '{objective_name} >= "
-        f"{target:.6g}' within rtol * |root| of the root "
-        f"{root:.6g}: the closest real evaluation gave "
-        f"{row.objective:.10g} at {parameter}={row.value:.6g}. The "
-        f"objective is near-degenerate there (a near-vertical or "
-        f"near-flat curve). Widen rtol, or narrow the bracket around "
-        f"the crossing.",
+        f"no limit was found at the root {parameter}={root:.6g}: on the "
+        f"side of it that should be safe, '{objective_name}' is still "
+        f"{row.objective:.10g} at {parameter}={row.value:.6g}, below the "
+        f"target {target:.6g}. The objective crosses the target more than "
+        f"once there, or is too flat to resolve it. Narrow the bracket "
+        f"around one crossing.",
         row,
         None,
         root,

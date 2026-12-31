@@ -3965,6 +3965,8 @@ def _render_goalseek_result(
             f"{'—' if _root is None else format(_root, '.6g')}{unit}; the "
             f"conservative value is the one to quote."
         )
+        if result.message:
+            st.warning(result.message)
         st.caption(CRITICAL_LIMIT_SCOPE)
         _warn_about_limit(result)
     elif result.status == "no_crossing":

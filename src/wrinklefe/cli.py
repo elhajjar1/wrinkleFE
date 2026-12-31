@@ -2513,6 +2513,8 @@ def _print_critical_banner(result, config) -> None:
             f"  Criterion satisfied: {result.objective_name} "
             f"{result.achieved_objective:.6f} >= {result.target:.6f}"
         )
+        if result.message:
+            print(f"  Note: {result.message}")
         if result.target_is_strength and result.pristine_reference_MPa:
             print(
                 f"  Equivalent knockdown target: "

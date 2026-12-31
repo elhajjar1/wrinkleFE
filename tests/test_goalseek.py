@@ -160,16 +160,41 @@ def test_backoff_actually_runs(stubbed):
     assert backed_off >= 1
 
 
-def test_backoff_budget_exhausted_is_flat(stubbed):
-    """T-4: a near-vertical law cannot be resolved — refuse, don't hang."""
+@pytest.mark.parametrize("target", [0.8, 0.5, 0.2])
+@pytest.mark.parametrize("increasing", [False, True])
+def test_a_step_over_the_target_returns_its_safe_side(
+    stubbed, target, increasing,
+):
+    """T-4: a jump has a limit, the last value before it (issue #566)."""
 
     def cliff(value: float) -> float:
-        return 0.9 if value < 1.0 else 0.1
+        return 0.9 if (value < 1.0) != increasing else 0.1
 
     stubbed["law"] = cliff
-    result = find_critical_value(_base(), target_knockdown=0.5)
-    assert result.status in {"flat", "non_monotonic"}
+    result = find_critical_value(_base(), target_knockdown=target)
+    assert result.status == "converged"
+    assert result.achieved_objective == 0.9
+    assert result.critical_value == pytest.approx(1.0, rel=2e-3)
+    assert cliff(result.critical_value) >= target
+    assert "discontinuous" in result.message
+    assert "0.1" in result.message
+    assert result.message in result.summary()
+
+
+def test_an_isolated_passing_value_is_refused(stubbed):
+    """T-4 (cont.): the refusal quotes a value that does fail."""
+
+    def spike(value: float) -> float:
+        return 0.9 if value <= 2.5 or abs(value - 3.5) < 1e-9 else 0.1
+
+    stubbed["law"] = spike
+    result = find_critical_value(
+        _base(), target_knockdown=0.5, bracket=(0.5, 4.5), scan_points=3,
+    )
+    assert result.status == "flat"
     assert result.critical_value is None
+    assert result.achieved_objective == 0.1
+    assert "is still 0.1" in result.message
 
 
 def test_target_below_floor_is_no_crossing(stubbed):
