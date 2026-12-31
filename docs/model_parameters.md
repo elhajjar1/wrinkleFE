@@ -98,7 +98,7 @@ a hump.
 
 | Parameter | Symbol | Value | Code | Set on, or source | Material-specific |
 |---|---|---|---|---|---|
-| Reference mode II fracture toughness in the in-situ shear strength | $G_\text{II}^\text{ref}$ | 1.0 N/mm | `wrinklefe.analysis._GIIC_REF` | assumed; one value for every material, because measured values scatter widely | yes |
+| Reference mode II fracture toughness in the in-situ shear strength | $G_\text{II}^\text{ref}$ | 1.0 N/mm | `wrinklefe.analysis._GIIC_REF` | assumed; one value for every material, because measured values scatter widely | yes: a property of the material, held at one value |
 | Upper limit of the ratio of interlaminar tension to transverse strength in the out-of-plane mechanism | $\sigma_{33}/Y_t$ | 1 | `wrinklefe.analysis._SIGMA33_RATIO_LIMIT` | assumed: a delaminated ply can still carry load in its plane | no |
 
 The in-situ transverse strength $Y_t^\text{is} = 1.12\sqrt{2}\,Y_t$ is the
@@ -177,7 +177,7 @@ better summary of how far a prediction can be trusted.
 
 | Parameter | Symbol | Value | Code | Set on, or source | Material-specific |
 |---|---|---|---|---|---|
-| Window about a single wrinkle for the average over the wrinkle profile, in wavelengths | $L_s/\lambda$ | 3 | `wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS` | not fitted: the default model length, at which every validation case on this path was run; no other window has been compared with a measurement | no |
+| Window about a single wrinkle for the average over the wrinkle profile, in wavelengths | $L_s/\lambda$ | 3 | `wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS` | not fitted: the default model length, at which every validation case on this path was run; windows of 2 and 5 wavelengths give 80 and 78 of the 100 pooled cases within ±20%, against 79 | no |
 | Points of that average (trapezoid rule) | | 6001 | `wrinklefe.analysis._N_STRENGTH_PTS` | numerical: within about 2e-6 of the converged average on the validation cases | no |
 | Default model length, in wavelengths | $L/\lambda$ | 3 | `wrinklefe.analysis.AnalysisConfig(wavelength=1.0).domain_length` | modelling choice; the FE mesh length and the gauge length of the closed-form modulus knockdown, which depends on it | no |
 

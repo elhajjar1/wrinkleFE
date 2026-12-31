@@ -281,7 +281,9 @@ Current sources:
   wrinkles as humps (L-WR unchanged), 15 of the 33 are within 20% and five
   are more than 20% unsafe. Of E's own nine, 6 instead of 9 are within 20%
   and three are more than 20% unsafe (−2% to +35% instead of −18% to +7%);
-  one of the three passes the limit by less than 0.1 points.
+  one of the three passes the limit by less than 0.1 points, and stays just
+  inside it with the measured knockdowns rounded to three decimals, as the
+  validation scripts hold them.
 - **Dataset F — Li, Li, Ge & Liang (2025)**, *Polymer Composites*
   46:15176–15187 — UD glass/epoxy single-wrinkle compression, 6 cases
   (incl. the near-surface position case S-A-2), **vacuum-bag**
@@ -556,7 +558,7 @@ Current sources:
     UD cases the kink-band stays conservative, unlike on the
     multidirectional cases. They are whole-thickness waves (`uniform`
     recipe), so the eccentric-column bending bound of issue #452 is
-    applied (0.25 to 0.57), but the kink-band (0.06 to 0.18) is lower on
+    applied (0.27 to 0.60), but the kink-band (0.15 to 0.39) is lower on
     every one, so no pin moved.
   - **Caveats:**
     - Low-quality laminate: wet layup, 46% Vf, porosity, and micro-wrinkles
@@ -584,11 +586,12 @@ Current sources:
     down on each side of the wrinkle centreline. This is the author's
     description of October 2026 (until then this record said both faces
     were flat), and the FE recipe uses it. The height of the bump was not
-    measured. The closed form now assumes a nearly flat face, because the
-    laminates were cured in a press. The DIC filmed that back face on seven
-    coupons and the flat, resin-pocket front face on six (MD-3, MD-4, MD-7,
-    MD-9, UD-10, UD-13), as the 2016 paper's per-specimen notes record; each
-    case note in the ledger names its face. Heights A = 0.3–0.8 mm
+    measured. The closed form now takes that face as flat: it is assumed
+    nearly flat, because the laminates were cured in a press. The DIC
+    filmed that back face on seven coupons and the flat, resin-pocket
+    front face on six (MD-3, MD-4, MD-7, MD-9, UD-10, UD-13), as the 2016
+    paper's per-specimen notes record; each case note in the ledger names
+    its face. Heights A = 0.3–0.8 mm
     (multidirectional, four sizes) and 0.28–0.35 mm (UD, two sizes),
     lengths L = 1.3–4.6 mm.
   - **Recipe.**
