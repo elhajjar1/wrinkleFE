@@ -126,7 +126,7 @@ Anti-goals
 ----------
 - No solver / element / mesh changes -- only a test file + a plot.
 - Tolerances NOT loosened to fit; if FE can't match within +/- 15 %
-  on peak the test xfails with a documented reason.
+  on peak the test fails.
 - Fixed 200 equal increments -- no adaptive sub-stepping.
 
 References

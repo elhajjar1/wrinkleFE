@@ -7,7 +7,7 @@ way:
   * ``fig_all_validation_parity.png`` (the headline): the analytical
     prediction the package reports by default against each case's
     ultimate strength, one point per case. Its pooled count is the one
-    the README, the docs and the JOSS paper quote.
+    the README and the docs quote.
   * ``fig_fe_onset_parity.png``: the first-ply FE retention (Datasets H
     to L) and the damage-onset estimates (Dataset M's first-ply FE
     onset, Mukhopadhyay's analytical onset). FE strength is indicative,

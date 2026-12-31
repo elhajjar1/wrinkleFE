@@ -115,8 +115,7 @@ Anti-goals
 ----------
 - No solver / element / mesh changes -- only a test file + a plot.
 - Tolerances NOT loosened to fit; if the model can't match
-  experimental within +/- 15 % on peak the whole test xfails with a
-  documented reason.
+  experimental within +/- 15 % on peak the test fails.
 - Fixed 200 equal increments -- no adaptive sub-stepping (Phase 7
   finding from the DCB test).
 

@@ -3,8 +3,8 @@
 Recomputes every case in ``ledger.json`` and asserts the analytical
 knockdown matches the pinned baseline within the ledger's tolerance —
 the committed, reproducible harness whose absence forced the revert of
-the graded-decay fix (commit ``00584b4``). Also documents the two #254
-defects as strict xfails so that fixing them flips these tests loudly.
+the graded-decay fix (commit ``00584b4``). Also tests that
+``decay_floor`` acts alike in tension and compression (#254).
 """
 
 from __future__ import annotations
