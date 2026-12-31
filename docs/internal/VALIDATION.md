@@ -733,7 +733,7 @@ Current sources:
     - +140% and +224% on the 30° multidirectional pair (A = 0.8 mm), +5%
       to +63% on the other multidirectional coupons, and +71% on the
       larger UD wrinkle; −29% and −32% on the smaller UD one.
-    - Version 1.6.0 read −45% to +74%, unsafe on
+    - The state of 22 December 2026 read −45% to +74%, unsafe on
       3. That was an artefact: elements of the 90° plies with a share of
       pocket resin (7% to 18% in the two geometries examined) were given
       the strength of an unconstrained ply and failed at half the load of
@@ -1269,8 +1269,8 @@ mesh and the stress area. The ones they replace, with the version 1.5
 criterion: first-ply +37.2 / +50.5 / +33.8 / +61.1 / +47.2% mean, (a)
 +38.8 / +57.9 / −12.9 / +42.0 / +129.0%, (b) +39.4 / +70.3 / +4.9 /
 +53.6 / −21.8%. Dataset M's first two columns moved again when the
-in-situ strength was made to fade with the share of pocket resin (version
-1.6.0: −7.4% and +193.7% mean). The decision is unchanged.
+in-situ strength was made to fade with the share of pocket resin (state of
+22 December 2026: −7.4% and +193.7% mean). The decision is unchanged.
 
 Dataset C's row was solved again in December 2026 on the corrected wrinkle
 sizes, with its pristine coupon at the new length: 347.9 MPa where the
@@ -1608,13 +1608,13 @@ the evidence above in December 2026:
   the same code gives 530 N (−2%) on some processors and 404 N (−26%) on
   others. Their math libraries round differently, and near the first
   failure the Newton iteration settles on one of two paths. The −2% was
-  quoted here as a match until 1.5.1.
+  quoted here as a match until December 2026.
 
 What the tests do check is that the crack-tip mode mixity lands on its
 target (0.25, 0.50, 0.72 against 0.75) and that damage propagates. They
 stay in the suite as regression checks on the cohesive-zone solver, with
 the 25 % and 75 % peak loads pinned at the values above, and no longer
-draw comparison figures. The 50 % peak load is not checked. (Until 1.5.1 they were marked as expected
+draw comparison figures. The 50 % peak load is not checked. (Until December 2026 they were marked as expected
 failures, so that nothing they did could fail.)
 
 The synthesis figure below, produced by

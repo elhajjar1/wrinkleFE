@@ -874,7 +874,7 @@ wrinklefe sweep --parameter wrinkle_z_position --min 0.2 --max 0.8 \
 `solver="iterative"` runs a Krylov solver — BiCGSTAB with the
 incomplete-LU (ILU) preconditioner, conjugate gradient with `"jacobi"` or
 `"none"` — memory-efficient for large meshes (>100 k DOFs). It gives the
-direct solver's answer or raises; releases before 1.5.1 could return a
+direct solver's answer or raises; releases before 1.6.0 could return a
 wrong one without a warning. Its knobs are `AnalysisConfig` fields, reachable through `--config`:
 
 | Config field | Default | Meaning |
@@ -1667,7 +1667,7 @@ If you use WrinkleFE in your research, please cite it. The quickest way is the
 [`CITATION.cff`](CITATION.cff) and exports APA or BibTeX. The full software
 citation:
 
-> Elhajjar, R. (2026). WrinkleFE: An open-source finite element package for strength prediction of wrinkled composite laminates (Version 1.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.23105908
+> Elhajjar, R. (2026). WrinkleFE: An open-source finite element package for strength prediction of wrinkled composite laminates (Version 1.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.23105908
 
 ```bibtex
 @software{elhajjar2025wrinklefe,
@@ -1675,7 +1675,7 @@ citation:
   title = {{WrinkleFE}: An Open-Source Finite Element Package for Strength
            Prediction of Wrinkled Composite Laminates},
   year = {2026},
-  version = {1.7.0},
+  version = {1.6.0},
   publisher = {Zenodo},
   doi = {10.5281/zenodo.23105908},
   url = {https://github.com/elhajjar1/wrinkleFE},

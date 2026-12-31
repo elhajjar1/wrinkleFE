@@ -132,7 +132,7 @@ def _worksheet() -> Any:
 
     # Best-effort header on a fresh sheet. Failure here is non-fatal. The
     # "email" column is always blank: the app collects no email, and the
-    # column only keeps sheets made before 1.5.1 lined up.
+    # column only keeps sheets made before 22 December 2026 lined up.
     try:
         if not ws.row_values(1):
             ws.append_row(
@@ -167,7 +167,7 @@ def log_event(
             [
                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 event,
-                "",  # the "email" column of sheets made before 1.5.1; always blank
+                "",  # the "email" column of sheets made before 22 December 2026; always blank
                 "" if anonymous else _session_id(),
                 json.dumps(props or {}, default=str),
             ],
