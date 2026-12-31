@@ -20,8 +20,11 @@ Expected output:  printed CZM summary with converged=True, the single
                   shared interface [3], and bridge damage between the
                   crests comparable to the crest damage itself (about
                   0.09 against 0.11).  Read the pattern, not the size:
-                  the damage still grows with the number of load
-                  increments (0.30 at the crests with 16).
+                  the default Newton tolerance accepts the last step
+                  while the damage is still growing, so more load
+                  increments or a tighter ``czm_newton_tol`` give more
+                  of it (0.30 at the crests with 16 increments, 0.27 at
+                  half the tolerance).
 """
 
 import numpy as np

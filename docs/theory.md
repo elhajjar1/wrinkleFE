@@ -730,10 +730,11 @@ solve uses Newton–Raphson with backtracking line search
 (`solver/nonlinear.py`). The cohesive stiffness it iterates with is the
 damaged secant $(1-d)\,K$, not the derivative of the traction, which is
 negative where the interface softens. A converged step is in equilibrium
-all the same, but convergence there is linear rather than quadratic,
-which is one reason a solve may stop before the full load. An arc-length continuation exists
-(`solver/arclength.py`) but is experimental: no analysis option uses it,
-and it does not yet handle DCB-style snap-back.
+to within `czm_newton_tol` all the same, but convergence there is linear
+rather than quadratic: a step can be accepted while the damage is still
+growing, and a solve may stop before the full load. An arc-length
+continuation exists (`solver/arclength.py`) but is experimental: no
+analysis option uses it, and it does not yet handle DCB-style snap-back.
 
 The CZM is validated against the NASA/TM-2020-220498 IM7/8552 coupon
 data in pure mode I and mode II, under `tests/integration/`: the peak

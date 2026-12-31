@@ -594,8 +594,9 @@ class Cohesive8Element:
         penalty ``K`` on a closed interface's normal component), not the
         derivative of the force.  The two differ only at points whose
         damage is growing, where the true tangent is negative along the
-        opening.  A converged step is in equilibrium either way; Newton
-        converges linearly, not quadratically, while an interface softens.
+        opening.  A converged step is in equilibrium to the solver's
+        tolerance either way; Newton converges linearly, not
+        quadratically, while an interface softens.
 
         Parameters
         ----------
