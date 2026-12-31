@@ -105,7 +105,7 @@ def test_analytical_parity_count():
     assert len(rest) == 100
     assert sum(abs(e) <= 20.0 for e in rest) == 79
     assert sum(abs(e) <= 25.0 for e in rest) == 89
-    assert statistics.mean(rest) == pytest.approx(-1.5, abs=0.05)
+    assert statistics.mean(rest) == pytest.approx(-1.6, abs=0.05)
     assert max(rest) == pytest.approx(53.3, abs=0.05)
     for name in ("docs/interpreting_results.md", "README.md"):
         text = " ".join((_ROOT / name).read_text().split())

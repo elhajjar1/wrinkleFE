@@ -838,8 +838,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # Delamination-onset KD (Mukhopadhyay et al. 2015 first-load-drop)
         # ----------------------------------------------------------------
         # The two-mechanism kd_0 above is the *ultimate* fibre-failure
-        # KD.  Embedded-wrinkle tests (Mukhopadhyay 2015) also exhibit an
-        # earlier *first-load-drop* corresponding to delamination
+        # KD.  Embedded wrinkles can also show an earlier
+        # *first-load-drop* (the two severer of Mukhopadhyay's three
+        # tension levels did), corresponding to delamination
         # initiation at the curved 0-block interface.  We estimate that
         # initiation knockdown with a mode I energy criterion driven by
         # the σ₃₃ already computed for the OOP mechanism, compared with
@@ -856,11 +857,13 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # τ₁₃ was dropped together with that stress; see above.)
         #
         # Flaw size: a = t_eff (the 0-block thickness ``n_adj * t_ply``).
-        # The spec proposed a = t_ply but with that single-ply scale the
-        # criterion gives λ_onset > 1 for all the Mukhopadhyay cases —
-        # i.e. no onset before fibre fracture, which is unphysical.  An
-        # embedded delamination at the 0-block interface naturally spans
-        # the block thickness, so a = t_eff is the correct local scale.
+        # An embedded delamination at the 0-block interface naturally
+        # spans the block thickness.  With a single-ply flaw, a = t_ply,
+        # the criterion gives λ_onset > 1, no onset before fibre fracture,
+        # for Mukhopadhyay's middle level (C-TENS-2 of the ledger), whose
+        # coupons delaminated at 0.71 of the pristine strength.  With
+        # a = t_eff it gives 0.59 and 0.43 for the two levels that
+        # delaminated and more than 1 for the mildest, which did not.
         #
         # The gate still asks for both GIc and GIIc, so an onset is
         # reported for exactly the materials it was reported for before.

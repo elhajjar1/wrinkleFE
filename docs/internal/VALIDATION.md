@@ -17,7 +17,7 @@ issue #N").
   (nine of Dataset A, by up to 53%, and Thor's severe quasi-isotropic wave,
   by 20.2%); the other 11 outside the band are conservative. Without the 15
   cases the gate presets were fitted to it is 79 of 100, 89 within ±25%.
-  Second figure (first-ply FE and onset estimates): 16 of 31 inside. The
+  Second figure (first-ply FE and onset estimates): 15 of 30 inside. The
   quarantined Dataset L is in none of these counts. See "Consolidated parity
   chart".
 - Datasets A–D, H, I, J and M were read again and remodelled in December
@@ -26,7 +26,7 @@ issue #N").
 - Validation margins are fitted for three regimes: UD kink-band
   compression that does not bend (1.00, n = 14); multidirectional
   compression in the bending regime (0.718, n = 35); and
-  multidirectional two-mechanism tension (0.916, n = 43). The other
+  multidirectional two-mechanism tension (0.915, n = 43). The other
   regimes have too few cases. See "Regime-conditional validation
   margins".
 
@@ -115,7 +115,7 @@ cases that did not bend, eight of them Dataset A values that turned out not
 to match their source's figure. With the data replaced that regime has 7
 cases and no margin, and the bending regime, which had 8 and none, has 35
 and 0.718. The tension margin went 0.881 → 0.896 (issue #462) → 0.908
-(issue #567) → 0.916.
+(issue #567) → 0.915.
 
 **A one-sided dent entered as `graded`** gets no bending warning and no
 bound. `graded` with decay floor 0 keeps
@@ -179,21 +179,48 @@ Current sources:
   - **Tension:** mean −11.4%, −28.4% to +16.5%, 25 of 30 within 20%.
 - **Dataset C — Mukhopadhyay, Jones & Hallett (2015)**, *Compos. A*
   73:132–142 (compression) and 77:219–228 (tension, DOI
-  10.1016/j.compositesa.2015.07.007). An embedded wrinkle in 48-ply
-  `[45_2/90_2/-45_2/0_2]_3s` IM7/8552, 6.0 mm, three severities, `graded`.
-  - **How it was read.** Peak angles 5.6°, 9.9° and 11.4°, measured by the
-    authors on images. The wavelength, 15 mm, and the amplitudes 0.234, 0.417
-    and 0.482 mm that follow are from Table 8 of Pilato et al. (2022), who
-    model the same tests. Compression strengths 527.9, 428.4 and 432.0 MPa
-    (tabulated in Table 11 of Pilato et al.) over the pristine 643.5 MPa. The
-    tension coupons are given the same geometry; their knockdowns (0.94,
-    0.83, 0.77) are an older transcription whose figure or table is not
-    recorded.
-  - Compression −9.4 / +2.4 / −0.8%; tension −1.6 / −3.8 / −0.6%. First-ply
-    FE −3.6 / +5.3 / +1.3% and −12.5 / −17.5 / −18.1%.
-  - The three delamination-onset points are not in the ledger (issue #463).
-    They keep the sizes they had (0.372, 0.492 and 0.570 mm, an
-    amplitude-scaled wavelength), which have not been read again.
+  10.1016/j.compositesa.2015.07.007). Embedded wrinkles in 48-ply
+  `[45_2/90_2/-45_2/0_2]_3s` IM7/8552, 6.0 mm, `graded`. Three severities
+  under each load; the tension coupons are other coupons with other
+  wrinkles.
+  - **How the compression cases were read.** Peak angles 5.6°, 9.9° and
+    11.4°, measured by the authors on images. The wavelength, 15 mm, and the
+    amplitudes 0.234, 0.417 and 0.482 mm that follow are from Table 8 of
+    Pilato et al. (2022), who model the same tests. Strengths 527.9, 428.4
+    and 432.0 MPa (tabulated in Table 11 of Pilato et al.) over the pristine
+    643.5 MPa.
+  - **How the tension cases were read** (from the paper, December 2026).
+    Final failure 717.6, 648.6 and 580.2 MPa over the pristine 750.0 MPa
+    (Table 4, means): 0.957, 0.865 and 0.774. Mean peak angles 4.9°, 8.8°
+    and 12.1° (Section 2.1). Eight coupons were made per level and generally
+    six tested.
+    - *The sizes are derived.* The paper prints no wavelength and no height.
+      A cosine fitted to the mid-thickness wavy ply in its Fig. 3 has a
+      wavelength of 11.7 mm, is 0.80 mm high from trough to crest and has a
+      peak angle of 12.1°, the mean of level 3. The same wavelength is used
+      for the other two levels, as an assumption: the paper varies the
+      severity of its own model through the height alone (Section 4.2.5). The
+      heights follow from the angles, h = 11.7 tan θ / π = 0.319, 0.577 and
+      0.798 mm.
+    - *The taper is the paper's.* Its model has the waviness largest at the
+      centerline and falling linearly to zero at the surfaces (Section 3.1),
+      as `graded` does in tension.
+    - *What this replaces.* Knockdowns of 0.94, 0.83 and 0.77, of which no
+      table or figure was recorded, on the sizes of the compression coupons.
+  - Compression −9.4 / +2.4 / −0.8%; tension −3.4 / −5.2 / −4.1%. First-ply
+    FE −3.6 / +5.3 / +1.3% and −11.9 / −15.2 / −19.8%.
+  - In the ply with the full angle, matrix cracking governs on the two
+    severer tension wrinkles and the out-of-plane mechanism on the mildest.
+    On the other 45 of the 48 pooled tension cases it is matrix cracking.
+  - **Delamination onset.** Table 4 gives the stress at the first load drop
+    for levels 2 and 3, 529.6 and 379.6 MPa (0.706 and 0.506 of the
+    pristine). Level 1 had none before it failed. They are not in the ledger
+    (issue #463) and are plotted in the second figure, on the sizes of the
+    same coupons: analytical onset estimate −5.2 / +17.1%, first-ply FE +3.9 /
+    +22.5%. The record had three onset points before, 0.70, 0.67 and 0.51 at
+    amplitudes of 0.372, 0.492 and 0.570 mm. The first and the last are close
+    to the paper's two values. The paper reports no test value near 0.67, so
+    that point is dropped.
 - **Dataset D — Wang, Zhu, Li, Zhou & Yi (2021)**, *Polymers*
   13(19):3204, DOI 10.3390/polym13193204 — two surface **humps** and two
   surface **dents** (the paper's convex and concave wrinkles) of 10% and 20%
@@ -1314,9 +1341,10 @@ Findings:
       96 and 192), but it changes little: on M it raises the onset by 2%
       to 21% (mean −16% against the DIC limit point, against −22% for the
       point onset), and M-MD-1 goes from +62% to +66% unsafe.
-    - On Mukhopadhyay's tension onsets it moves the load by under 1% and
-      still gives the two 15.9° coupons the same load (388 and 384 MPa)
-      where the measured knockdown falls from 0.67 to 0.51.
+    - On Mukhopadhyay's tension onsets, as this record held them then
+      (three points, on sizes since replaced: see Dataset C), it moved the
+      load by under 1% and gave the two at 15.9° the same load (388 and
+      384 MPa). It was not run again on the two onsets the paper reports.
     - An earlier version of this bullet reported +35% to +60% (M-MD-1
       +135%): that spike grouped interface points by a cohesive-element
       id that the CZM path renumbers across interfaces, so its
@@ -1359,7 +1387,7 @@ counted some cases twice and two quantities as one.
 |---|---|---|---|
 | A Elhajjar, compression | 30 | 16.7% | 21 |
 | B Elhajjar, tension | 30 | 13.5% | 25 |
-| C Mukhopadhyay, compression / tension | 3 / 3 | 4.2% / 2.0% | 3 / 3 |
+| C Mukhopadhyay, compression / tension | 3 / 3 | 4.2% / 4.2% | 3 / 3 |
 | D Wang, dents and humps | 4 | 9.5% | 4 |
 | E Li 2024, gate (fitted) | 9 | 2.8% | 9 |
 | F Li 2025, gate (fitted) | 6 | 5.0% | 6 |
@@ -1373,7 +1401,7 @@ counted some cases twice and two quantities as one.
 
 Ten of the 115 are more than 20% unsafe, nine of Dataset A and J-QI-1
 (+20.2%); the other 11 outside the band are conservative. The second figure
-has **16 of 31** inside; its 8 points more than 20% unsafe are all Dataset
+has **15 of 30** inside; its 8 points more than 20% unsafe are all Dataset
 M's first-ply FE onset estimates, and the other 7 outside are conservative.
 The quarantined Dataset L (hollow markers; issue #445) is in neither count:
 its FE lands 10 of 18 inside, conservative on 15 (mean −19%, worst +11%).
@@ -1397,8 +1425,8 @@ each coupon a wave through the whole thickness with a wavelength from an
 amplitude rule. The coupons have one wrinkle over a rod. All 20 values, the
 errors quoted on them (−9% to +13% in compression, −16% to +10% in tension)
 and the FE agreement measured against them are withdrawn. The rest of the
-data were right in the strengths, to within 2%, and wrong in a size (C, J) or a
-shape (D, H, I, M).
+data were right in the strengths, to within 2% (4% on one tension case of
+C), and wrong in a size (C, J) or a shape (D, H, I, M).
 
 **The rules, one at a time**, on the ledger as it was:
 
@@ -1453,9 +1481,9 @@ with before). Positive errors are unsafe:
 | C-COMP-1 | `graded` | 0.7314 → 0.7436 | −10.8% → −9.4% |
 | C-COMP-2 | `graded` | 0.6444 → 0.6814 | −5.2% → +2.4% |
 | C-COMP-3 | `graded` | 0.6227 → 0.6663 | −7.1% → −0.8% |
-| C-TENS-1 | `graded` | 0.8714 → 0.9251 | −7.3% → −1.6% |
-| C-TENS-2 | `graded` | 0.6946 → 0.7984 | −16.3% → −3.8% |
-| C-TENS-3 | `graded` | 0.6589 → 0.7652 | −14.4% → −0.6% |
+| C-TENS-1 | `graded` | 0.8714 → 0.9243 | −7.3% → −3.4% |
+| C-TENS-2 | `graded` | 0.6946 → 0.8197 | −16.3% → −5.2% |
+| C-TENS-3 | `graded` | 0.6589 → 0.7422 | −14.4% → −4.1% |
 | D-HUMP-1 | `convex` → `hump` | 0.6097 → 0.8137 | −16.4% → +11.6% |
 | D-HUMP-2 | `convex` → `hump` | 0.4916 → 0.7504 | −27.4% → +10.8% |
 | D-DENT-1 | `concave` → `dent` | 0.5088 → 0.6750 | −19.9% → +6.3% |

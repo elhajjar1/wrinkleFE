@@ -89,11 +89,27 @@ version produced a given file.
   match the figure they were said to come from. The 60 coupon markers of that
   figure take their place. **Agreement quoted on Datasets A and B in earlier
   versions, for the closed form and for the finite elements, is withdrawn.**
-  Mukhopadhyay's sizes (C) are the measured ones, Thor's laminates (J) are
-  5.1 mm thick and not 5.24 mm, and Wang's, Shi's, Calvo's and Elhajjar &
-  Shams' coupons (D, H, I, M) are modelled as the dents, humps, strips and rod
-  wrinkles they have. Thor's unidirectional tension test joins. The new
-  scores are under "Numerical results".
+  Mukhopadhyay's compression coupons (C) have their measured sizes and the
+  tension coupons sizes and strengths of their own (next entry), Thor's
+  laminates (J) are 5.1 mm thick and not 5.24 mm, and Wang's, Shi's, Calvo's
+  and Elhajjar & Shams' coupons (D, H, I, M) are modelled as the dents, humps,
+  strips and rod wrinkles they have. Thor's unidirectional tension test joins.
+  The new scores are under "Numerical results".
+- **Dataset C in tension (Mukhopadhyay, Jones & Hallett 2015, *Composites
+  Part A* 77:219–228) is read from the paper's own table.**
+  - *Strengths.* Final failure at 717.6, 648.6 and 580.2 MPa over the pristine
+    750.0 MPa, knockdowns 0.957, 0.865 and 0.774. The record had 0.94, 0.83
+    and 0.77, of which no table or figure was recorded.
+  - *Sizes.* The tension coupons were given the wrinkles of the compression
+    coupons. They have their own: peak angles 4.9, 8.8 and 12.1°. The paper
+    prints no wavelength; 11.7 mm is that of a cosine fitted to the wavy ply
+    in its Fig. 3 and is assumed for all three. The heights that follow are
+    0.319, 0.577 and 0.798 mm from trough to crest.
+  - *Delamination onset.* The paper has two onsets, 529.6 and 379.6 MPa (0.706
+    and 0.506); the mildest coupons showed none before they failed. The
+    record plotted three points, 0.70, 0.67 and 0.51, on other sizes. The
+    middle one is in no table of the paper and is dropped.
+  - The compression cases of the dataset do not change with this.
 - `scripts/validate.py` has an `fe_recipe` for a dataset or a case, where the
   finite elements need another geometry than the closed form, and `stations`
   for a coupon with strips at several depths. `validation/plot_all_validation.py`
@@ -565,7 +581,7 @@ version produced a given file.
   74), and **10 are more than 20 % unsafe, where none was**: nine of the 30
   compression coupons of Dataset A, by up to +53 %, and Thor's severe
   quasi-isotropic wave, +20.2 %. Without the 15 cases the gate presets were
-  fitted to: 79 of 100 within ±20 %, 89 within ±25 %, mean error −1.5 %. The
+  fitted to: 79 of 100 within ±20 %, 89 within ±25 %, mean error −1.6 %. The
   shapes, the bending bound for wrinkles at one face, the fading in tension
   and the lengths of 60 of the wrinkles were chosen with the strengths known.
   No constant was fitted. Every ledger case that moved, corrections and data
@@ -576,7 +592,7 @@ version produced a given file.
   | A, 30 rod-made coupons in compression | (13 withdrawn) → 0.348 to 0.865 | −13 % to +53 %, mean +13.1 % |
   | B, 30 rod-made coupons in tension | (7 withdrawn) → 0.617 to 0.830 | −28 % to +16 %, mean −11.4 % |
   | C compression 1, 2, 3 | 0.731, 0.644, 0.623 → 0.744, 0.681, 0.666 | −10.8, −5.2, −7.1 % → −9.4, +2.4, −0.8 % |
-  | C tension 1, 2, 3 | 0.871, 0.695, 0.659 → 0.925, 0.798, 0.765 | −7.3, −16.3, −14.4 % → −1.6, −3.8, −0.6 % |
+  | C tension 1, 2, 3 | 0.871, 0.695, 0.659 → 0.924, 0.820, 0.742 | −7.3, −16.3, −14.4 % → −3.4, −5.2, −4.1 % |
   | D humps 10, 20 % (were convex) | 0.610, 0.492 → 0.814, 0.750 | −16.4, −27.4 % → +11.6, +10.8 % |
   | D dents 10, 20 % (were concave) | 0.509, 0.412 → 0.675, 0.457 | −19.9, −1.6 % → +6.3, +9.1 % |
   | H-UD dents 10, 20, 30 % (were `tool_flat`) | 0.262, 0.156, 0.116 → 0.647, 0.457, 0.306 | −58.9, −68.4, −71.0 % → +1.3, −7.4, −23.4 % |
@@ -595,16 +611,22 @@ version produced a given file.
   Unchanged: J-UD-1 and -2, K, L-WL, L-WR, G uniform, and every gate value.
   The modulus knockdowns of C, D, H, J and M follow their new sizes and
   shapes (J's, the only ones with a measured modulus, do not move).
+
+  The second figure (first-ply FE and the onset estimates) has 15 of 30 points
+  within ±20 % (14 of 31), with two onset points of Dataset C in place of
+  three. The analytical onset estimate is −5.2 and +17.1 % on them (−22.5 to
+  +1.9 % on the three), and the first-ply FE, which is not in the figure for
+  them, +3.9 and +22.5 % (−23 to +1 %).
 - **Validation margins.** Multidirectional compression in the bending regime
   now has one, **0.718** (n = 35; it had 8 cases and none), and
   multidirectional compression that does not bend **no longer has one** (7
   cases; it was 1.00 on 17, eight of them withdrawn values). An NCR summary of
   such a wrinkle therefore reads "insufficient evidence" where it read "1.00".
-  Tension, multidirectional: 0.908 → 0.916 (n = 43). Unidirectional
+  Tension, multidirectional: 0.908 → 0.915 (n = 43). Unidirectional
   compression stays at 1.00.
 - **Finite-element validation.** Datasets C and J were solved again on their
   corrected sizes: first-ply retention −3.6, +5.3 and +1.3 % on C in
-  compression (−4.5 to −2.8 %), −12.5 to −18.1 % on C in tension (−25 % on
+  compression (−4.5 to −2.8 %), −11.9 to −19.8 % on C in tension (−25 % on
   average), +14.5 and +1.6 % on J quasi-isotropic (+15.7 and +2.1 %), −16.0
   and −21.2 % on J unidirectional (−15.5 and −20.9 %). The progressive-damage
   peak on C reads +21.7 to +33.8 % (worst +32.6 % before) and the load at

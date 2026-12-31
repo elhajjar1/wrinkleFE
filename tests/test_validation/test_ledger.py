@@ -199,6 +199,43 @@ def test_every_dataset_says_where_its_values_come_from():
             dataset["name"])
 
 
+def test_dataset_c_tension_follows_the_paper():
+    """Mukhopadhyay, Jones & Hallett (2015), tension: strengths over the
+    pristine 750.0 MPa, and heights that follow from the mean peak angles
+    and one wavelength, h = lambda tan(angle) / pi. The delamination onsets
+    are those of the two severer levels, on the same wrinkles."""
+    import math
+
+    sys.path.insert(0, str(_HERE.parents[1] / "validation"))
+    import plot_all_validation as pav
+
+    dataset, _ = _by_case()["C-TENS-1"]
+    assert dataset["pristine_strength_MPa"] == 750.0
+    assert [(c["peak_angle_deg"], c["measured_strength_MPa"])
+            for c in dataset["cases"]] == [
+        (4.9, 717.6), (8.8, 648.6), (12.1, 580.2)]
+    modes = []
+    for case in dataset["cases"]:
+        assert case["wavelength_mm"] == 11.7
+        assert case["measured_kd"] == pytest.approx(
+            case["measured_strength_MPa"] / 750.0, abs=5e-7)
+        assert case["amplitude_p2p_mm"] == pytest.approx(
+            11.7 * math.tan(math.radians(case["peak_angle_deg"])) / math.pi,
+            abs=2e-6)
+        result = validate.governing_result(dataset, case)
+        modes.append(result.tension_mechanisms["mode"].split()[0])
+    # In the ply with the full angle: out of plane on the mildest wrinkle,
+    # matrix cracking on the others.
+    assert modes == ["OOP", "matrix", "matrix"]
+
+    points = pav.c_onset_points()
+    assert [case["case"] for case, _, _ in points] == ["C-TENS-2", "C-TENS-3"]
+    assert [kd for _, kd, _ in points] == pytest.approx(
+        [529.6 / 750.0, 379.6 / 750.0])
+    for case, _, cfg in points:
+        assert 2.0 * cfg.amplitude == case["amplitude_p2p_mm"]
+
+
 def _rod_and_strip_wrinkles() -> list[tuple[str, float, float]]:
     """(group, height, length) of the wrinkles behind the length estimate:
     the six rod-made sizes of Dataset M and Dataset L's 18 strip-made ones,

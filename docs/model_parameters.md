@@ -105,7 +105,7 @@ thin-ply value of Pinho et al. (2005) and has no fitted constant.
 pooled tension cases (validation Datasets B, C, I, J and M) 42 are within
 ±20% of the measurement. Halving it to 0.5 N/mm leaves 38, all four of
 those that leave the band on the conservative side; doubling it to 2.0 N/mm
-puts 44 within but makes 18 predictions unsafe instead of 13. Neither change
+puts 44 within but makes 17 predictions unsafe instead of 13. Neither change
 makes any prediction more than 20% unsafe. The unidirectional coupons do
 not respond: their thick 0° block takes the lamina strength $S_{12}$, which
 bounds the in-situ value from below.

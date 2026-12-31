@@ -11,6 +11,7 @@ Expected contents (not committed):
 
 - `Shi_2025_Materials_18_4503_wrinkled_CFRP_compression.pdf` — Dataset H
   (CC BY 4.0, may be committed explicitly if ever wanted).
+- `Mukhopadhyay2015_tension_CompA.pdf` — Dataset C, tension (© Elsevier).
 - `Calvo_2023_CompositeStructures_323_117498_distributed_waviness.pdf`
   — candidate Dataset I (tension, distributed waviness; © Elsevier).
 - `Thor_2021_IntJMaterForm_14_19_out_of_plane_waviness_IM7-8552.pdf`

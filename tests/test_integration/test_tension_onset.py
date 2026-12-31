@@ -48,14 +48,14 @@ def material():
 def _embedded_wrinkle_config(material, **overrides) -> AnalysisConfig:
     """Embedded-wrinkle tension config for the Mukhopadhyay layup.
 
-    Default amplitude reproduces the **M-To1** specimen (A = 0.372 mm,
-    D/T = 0.062 in a 6 mm laminate).
+    The defaults are the ledger's ``C-TENS-2``, the milder of the two
+    severities that delaminated before they failed.
     """
     defaults = dict(
-        amplitude=0.372,
-        wavelength=16.0,
-        width=12.0,
-        morphology="stack",
+        amplitude=0.28827,
+        wavelength=11.7,
+        width=8.775,
+        morphology="graded",
         loading="tension",
         material=material,
         angles=_mukhopadhyay_angles(),
@@ -81,7 +81,7 @@ class TestOnsetMukhopadhyay:
     """The onset KD is populated and consistent with the ultimate KD."""
 
     def test_onset_in_valid_range(self, material):
-        """Onset KD is in (0.4, 1.0) for the M-To1 embedded wrinkle."""
+        """Onset KD is in (0.4, 1.0) for an embedded wrinkle."""
         cfg = _embedded_wrinkle_config(material)
         result = WrinkleAnalysis(cfg).run()
 
@@ -102,11 +102,11 @@ class TestOnsetMukhopadhyay:
     def test_onset_monotonic_in_amplitude(self, material):
         """Onset KD decreases monotonically as the wrinkle grows.
 
-        Covers the three Mukhopadhyay validation amplitudes
-        (M-To1, M-To2, M-To3 with A = 0.372, 0.492, 0.570 mm).
+        Covers the three Mukhopadhyay tension severities (``C-TENS-1`` to
+        ``C-TENS-3``: A = 0.160, 0.288 and 0.399 mm).
         """
         onsets = []
-        for amp in [0.372, 0.492, 0.570]:
+        for amp in [0.159639, 0.28827, 0.399202]:
             cfg = _embedded_wrinkle_config(material, amplitude=amp)
             result = WrinkleAnalysis(cfg).run()
             assert result.analytical_onset_knockdown is not None

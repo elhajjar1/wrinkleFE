@@ -76,8 +76,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
-from wrinklefe.core.layup import parse_layup
-from wrinklefe.core.material import MaterialLibrary
 from wrinklefe.core.penetration_gate import (
     GATE_LI2024_MOULDED,
     GATE_LI2025_VACBAG,
@@ -88,14 +86,13 @@ from wrinklefe.core.penetration_gate import (
 # Cases that are not in the ledger
 # ----------------------------------------------------------------------
 
-#: Mukhopadhyay (2015) tension, delamination onset: (A mm, onset
-#: knockdown). Not in the ledger, because the analytical onset estimate is
-#: unvalidated (issue #463). These sizes are the repository's earlier
-#: transcription, with a wavelength from an amplitude rule
-#: (:func:`onset_config`); no table or figure is recorded for them, and
-#: they have not been re-read the way the ultimate series was, so the
-#: three points show a trend at most.
-C_ONSET_ROWS = [(0.372, 0.70), (0.492, 0.67), (0.570, 0.51)]
+#: Mukhopadhyay (2015) tension, delamination onset: (ledger case, stress at
+#: the first load drop in MPa), from Table 4 of the paper. The coupons are
+#: those of the ledger's tension cases and so are their sizes and pristine
+#: strength; the mildest, C-TENS-1, showed no load drop before it failed.
+#: The onsets are not in the ledger, because the analytical onset estimate
+#: is unvalidated (issue #463).
+C_ONSET_ROWS = [("C-TENS-2", 529.6), ("C-TENS-3", 379.6)]
 
 # Li (2024), Dataset E. The paper gives strengths, not knockdowns, and tested
 # no pristine laminate. Its material data are those of Li et al. (2023),
@@ -123,23 +120,23 @@ F_GRID = [  # Li (2025), ledger case order: (theta_deg, D/T, z, KD_exp);
 ]
 
 
-def onset_config(A: float) -> AnalysisConfig:
-    """The recipe of one of Mukhopadhyay's onset points (C_ONSET_ROWS)."""
-    lam = max(22.0 * A, 10.0)
-    return AnalysisConfig(
-        amplitude=A, wavelength=lam, width=0.75 * lam,
-        morphology="graded", loading="tension",
-        material=MaterialLibrary().get("IM7_8552"),
-        angles=parse_layup("[45_2/90_2/-45_2/0_2]_3s"), ply_thickness=0.125,
-        analytical_only=True,
-    )
+def c_onset_points() -> list[tuple[dict, float, AnalysisConfig]]:
+    """Mukhopadhyay's onset points: (ledger case, onset knockdown, recipe)."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    from validate import case_config
+
+    ds = _ledger_dataset("mukhopadhyay_2015_md_im7_tension")
+    cases = {case["case"]: case for case in ds["cases"]}
+    return [(cases[name], stress / float(ds["pristine_strength_MPa"]),
+             case_config(ds, cases[name]))
+            for name, stress in C_ONSET_ROWS]
 
 
 def dataset_C_onset():
-    """Mukhopadhyay (2015) delamination onset -- KD_oop mechanism."""
-    return [(kd, float(WrinkleAnalysis(onset_config(A)).run()
+    """Mukhopadhyay (2015) delamination onset -- mode I energy criterion."""
+    return [(kd, float(WrinkleAnalysis(cfg).run()
                        .analytical_onset_knockdown))
-            for A, kd in C_ONSET_ROWS]
+            for _case, kd, cfg in c_onset_points()]
 
 
 def dataset_E():

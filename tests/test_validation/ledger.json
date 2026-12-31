@@ -1982,12 +1982,12 @@
     },
     {
       "name": "mukhopadhyay_2015_md_im7_tension",
-      "status": "active - Dataset C (tension, ultimate). The same laminate and wrinkle in tension, 3 severities, scored against the ultimate. The paper's delamination-onset points are NOT in the ledger: the analytical onset estimate is unvalidated (issue #463); validation/plot_all_validation.py plots them in the second figure. See VALIDATION.md 'Included datasets'.",
+      "status": "active - Dataset C (tension, ultimate). The laminate of the compression coupons with embedded wrinkles of its own, 3 severities, scored against the final failure. The paper's two delamination loads (first load drop, levels 2 and 3) are NOT in the ledger: the analytical onset estimate is unvalidated (issue #463); validation/plot_all_validation.py plots them in the second figure. See VALIDATION.md 'Included datasets'.",
       "reference": "Mukhopadhyay, Jones & Hallett (2015), Composites Part A 77:219-228, DOI 10.1016/j.compositesa.2015.07.007 (tension); compression companion Composites Part A 73:132-142, DOI 10.1016/j.compositesa.2015.03.012",
       "material": "IM7_8552",
       "process": {
         "route": null,
-        "source": "IM7/8552 prepreg; cure route not recorded in the repository"
+        "source": "IM7/8552 prepreg, laid up by hand; the paper does not state the cure route"
       },
       "quality": {
         "fibre_volume_fraction": null,
@@ -1995,50 +1995,53 @@
         "test_standard": null,
         "baseline_meets_standard": null,
         "pristine_failure_strain_pct": null,
-        "source": "not recorded in the repository"
+        "source": "the paper does not state them"
       },
       "layup": "[45_2/90_2/-45_2/0_2]_3s",
       "ply_thickness_mm": 0.125,
       "loading": "tension",
       "morphology": "graded",
       "analytical_only": true,
-      "width_mm": 11.25,
+      "width_mm": 8.775,
       "amplitude_convention": "config amplitude = A, half the trough-to-crest height; amplitude_p2p_mm = 2A.",
-      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for the embedded wrinkles of this study (the sources give none).",
-      "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at mid-thickness: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
-      "data_note": "Peak angles 5.6, 9.9 and 11.4 deg, measured by the authors on images of the coupons. The wavelength, 15 mm, and the amplitudes that follow from it and the angles, 0.234, 0.417 and 0.482 mm, are those of Table 8 of Pilato et al. (2022), Materials & Design 222:111055, who model the same tests. These are the wrinkles of the compression coupons; the tension coupons are given the same geometry. The knockdowns 0.94, 0.83 and 0.77 are the repository's earlier transcription of the tension paper; the figure or table they were read from is not recorded. Until this change the ledger held amplitudes of 0.168, 0.372 and 0.492 mm with wavelengths of 10 to 10.8 mm from an amplitude rule, of which no table or figure was recorded.",
-      "pristine_strength_MPa": null,
-      "baseline_note": "Knockdowns are wrinkled over pristine strength as the paper reports them; the absolute pristine strength is not recorded in the repository.",
+      "width_convention": "wavelength_mm = 11.7 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for the embedded wrinkles of Dataset C (the paper gives none: its model is one period of a cosine).",
+      "geometry_note": "An embedded wrinkle, made with strips of 90-degree plies laid next to the full-length 90-degree plies and modelled as morphology='graded' at mid-thickness: both outer surfaces flat. The paper's own model has the waviness largest at the centerline and falling linearly to zero at the surfaces (Section 3.1), which is the taper of 'graded' in tension. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
+      "data_note": "Strengths: the final failure of Table 4, 717.6, 648.6 and 580.2 MPa for levels 1, 2 and 3 (means; 750.0 MPa pristine). Peak angles: the means of Section 2.1, 4.9, 8.8 and 12.1 deg, from tangents drawn on images of the coupon edges. Eight coupons were made per level and generally six tested. The paper prints no wavelength and no height. The wavelength, 11.7 mm, is that of a cosine fitted to the mid-thickness wavy ply in its Fig. 3 (scale: the laminate thickness, 6 mm), which gives 0.80 mm from trough to crest and a peak angle of 12.1 deg, the mean of level 3. It is used for all three levels, so for levels 1 and 2 it is an assumption. The trough-to-crest heights follow from the angles, h = 11.7 tan(angle) / pi = 0.319, 0.577 and 0.798 mm. Until this change the ledger gave these coupons the wrinkles of the compression coupons (15 mm; 5.6, 9.9 and 11.4 deg) and knockdowns of 0.94, 0.83 and 0.77, of which no table or figure was recorded.",
+      "pristine_strength_MPa": 750.0,
+      "baseline_note": "Knockdowns are the strengths over the paper's pristine strength, 750.0 MPa.",
       "cases": [
         {
           "case": "C-TENS-1",
-          "amplitude_p2p_mm": 0.468,
-          "wavelength_mm": 15.0,
-          "peak_angle_deg": 5.6,
-          "measured_kd": 0.94,
-          "expected_analytical_kd": 0.925144,
-          "expected_analytical_modulus_kd": 0.968185,
-          "note": "wrinkle 1: A = 0.234 mm, peak angle 5.6 deg; tension ultimate 0.94 of the pristine."
+          "amplitude_p2p_mm": 0.319278,
+          "wavelength_mm": 11.7,
+          "peak_angle_deg": 4.9,
+          "measured_strength_MPa": 717.6,
+          "measured_kd": 0.9568,
+          "expected_analytical_kd": 0.924284,
+          "expected_analytical_modulus_kd": 0.975855,
+          "note": "level 1: peak angle 4.9 deg, h = 0.319 mm from trough to crest; 717.6 MPa over the pristine 750.0 MPa."
         },
         {
           "case": "C-TENS-2",
-          "amplitude_p2p_mm": 0.834,
-          "wavelength_mm": 15.0,
-          "peak_angle_deg": 9.9,
-          "measured_kd": 0.83,
-          "expected_analytical_kd": 0.798354,
-          "expected_analytical_modulus_kd": 0.910305,
-          "note": "wrinkle 2: A = 0.417 mm, peak angle 9.9 deg; tension ultimate 0.83 of the pristine."
+          "amplitude_p2p_mm": 0.57654,
+          "wavelength_mm": 11.7,
+          "peak_angle_deg": 8.8,
+          "measured_strength_MPa": 648.6,
+          "measured_kd": 0.8648,
+          "expected_analytical_kd": 0.819659,
+          "expected_analytical_modulus_kd": 0.928542,
+          "note": "level 2: peak angle 8.8 deg, h = 0.577 mm from trough to crest; 648.6 MPa over the pristine 750.0 MPa."
         },
         {
           "case": "C-TENS-3",
-          "amplitude_p2p_mm": 0.964,
-          "wavelength_mm": 15.0,
-          "peak_angle_deg": 11.4,
-          "measured_kd": 0.77,
-          "expected_analytical_kd": 0.765243,
-          "expected_analytical_modulus_kd": 0.886192,
-          "note": "wrinkle 3: A = 0.482 mm, peak angle 11.4 deg; tension ultimate 0.77 of the pristine."
+          "amplitude_p2p_mm": 0.798404,
+          "wavelength_mm": 11.7,
+          "peak_angle_deg": 12.1,
+          "measured_strength_MPa": 580.2,
+          "measured_kd": 0.7736,
+          "expected_analytical_kd": 0.742199,
+          "expected_analytical_modulus_kd": 0.877242,
+          "note": "level 3: peak angle 12.1 deg, h = 0.798 mm from trough to crest; 580.2 MPa over the pristine 750.0 MPa."
         }
       ]
     },

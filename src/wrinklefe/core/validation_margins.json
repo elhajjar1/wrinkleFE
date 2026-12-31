@@ -709,17 +709,17 @@
         {
           "case": "C-TENS-1",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.0161
+          "ratio": 1.0352
         },
         {
           "case": "C-TENS-2",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.0396
+          "ratio": 1.0551
         },
         {
           "case": "C-TENS-3",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.0062
+          "ratio": 1.0423
         }
       ],
       "datasets": [
@@ -730,27 +730,27 @@
       ],
       "laminate": "md",
       "loading": "tension",
-      "margin_factor": 0.9156,
+      "margin_factor": 0.915,
       "min_ratio": 0.8584,
       "mixture": {
         "means": [
-          -0.0103,
-          0.1606
+          -0.0176,
+          0.1486
         ],
         "sds": [
-          0.0701,
-          0.0754
+          0.0721,
+          0.0813
         ],
         "weights": [
-          0.3731,
-          0.6269
+          0.3021,
+          0.6979
         ]
       },
       "n": 43,
       "n_below_margin": 2,
-      "normal_ratio_quantile": 0.9165,
+      "normal_ratio_quantile": 0.9195,
       "path": "two_mechanism",
-      "ratio_quantile": 0.9156,
+      "ratio_quantile": 0.915,
       "status": "fitted"
     },
     "two_mechanism/tension/ud/non-bending": {

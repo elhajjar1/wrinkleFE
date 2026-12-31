@@ -495,8 +495,8 @@ class MdCase:
 def _md_cases() -> dict[str, list[MdCase]]:
     """Datasets A-D by series label, with Mukhopadhyay's onset points.
 
-    Recipes come from the ledger, the onset points' from
-    ``plot_all_validation.onset_config``. The FE recipe is the closed
+    Recipes come from the ledger; the onset points are two of its tension
+    cases (``plot_all_validation.c_onset_points``). The FE recipe is the closed
     form's own where the FE can mesh it (C, embedded wrinkles), the
     ledger's ``fe_recipe`` where there is one (D), and none for the
     wrinkles over a rod of A and B.
@@ -516,10 +516,9 @@ def _md_cases() -> dict[str, list[MdCase]]:
         ]
         if label == "C Mukhopadhyay tens":
             out["C Mukhopadhyay onset"] = [
-                MdCase(f"A={A}", _theta_deg(A, float(cfg.wavelength)), kd,
+                MdCase(case["case"], float(case["peak_angle_deg"]), kd,
                        cfg, cfg)
-                for A, kd in pav.C_ONSET_ROWS
-                for cfg in (pav.onset_config(A),)
+                for case, kd, cfg in pav.c_onset_points()
             ]
     return out
 

@@ -442,7 +442,7 @@ non-quarantined ledger cases only):
 |---|---|---|---|---|---|
 | kink-band · compression · UD-dominated · not bending | 14 | **1.00** | 1.158 | 0.875 | 0.987 |
 | kink-band · compression · multidirectional · bending | 35 | **0.718** | 0.718 | 0.714 | 0.652 |
-| two-mechanism · tension · multidirectional | 43 | **0.916** | 0.916 | 0.917 | 0.858 |
+| two-mechanism · tension · multidirectional | 43 | **0.915** | 0.915 | 0.919 | 0.858 |
 | kink-band · compression · multidirectional · not bending | 7 | insufficient evidence | — | — | 0.872 |
 | kink-band · compression · UD-dominated · bending | 3 | insufficient evidence | — | — | 1.080 |
 | penetration gate · compression · UD-dominated | 6 | insufficient evidence | — | — | 0.866 |
@@ -468,7 +468,7 @@ Reading it:
   conservative on the UD sets: measured / predicted is 1.2 to 1.3 on
   Thor and Pilato and 1.9 to 3.2 on Li (2025). The one case below 1 is
   Shi's 10% dent, at 0.99.
-- **The tension multidirectional margin is 0.916.** Nine of the 43 cases
+- **The tension multidirectional margin is 0.915.** Nine of the 43 cases
   are predicted above the measurement, by at most 16%, and two stay below
   the margin.
 - **The gate's six cases are in-sample:** the preset was fitted to them.
@@ -909,7 +909,7 @@ it; 94 of the 115 analytical strength cases fall within ±20%, the
 headline parity figure (`validation/fig_all_validation_parity.png`). Without
 the 15 glass cases the gate presets were fitted to, it is 79 of 100, or 89
 within ±25%.
-Mukhopadhyay's three analytical onset estimates are listed below but
+Mukhopadhyay's two analytical onset estimates are listed below but
 scored with the first-ply FE series in the second figure
 (`validation/fig_fe_onset_parity.png`), because onset is a different
 measured quantity. Dataset L is **quarantined** (issue #445): a low-quality wet
@@ -920,8 +920,8 @@ lay-up laminate, listed for reference and left out of every count here.
 | A Elhajjar (2025), compression, wrinkles over a rod | kink band, bending bound | 30 | 16.7% | −13.0% … +53.3% | 23 / 30 |
 | B Elhajjar (2025), tension, the same wrinkles | two-mechanism | 30 | 13.5% | −28.4% … +16.5% | 5 / 30 |
 | C Mukhopadhyay (2015), compression, embedded | kink band | 3 | 4.2% | −9.4% … +2.4% | 1 / 3 |
-| C Mukhopadhyay (2015), tension, embedded | two-mechanism | 3 | 2.0% | −3.8% … −0.6% | 0 / 3 |
-| C Mukhopadhyay (2015), delam. onset | two-mechanism onset | 3 | 14.4% | −19.0% … +6.4% | 1 / 3 |
+| C Mukhopadhyay (2015), tension, embedded | two-mechanism | 3 | 4.2% | −5.2% … −3.4% | 0 / 3 |
+| C Mukhopadhyay (2015), delam. onset | two-mechanism onset | 2 | 11.1% | −5.2% … +17.1% | 1 / 2 |
 | D Wang (2021), two surface humps and two dents | kink band, bending bound | 4 | 9.5% | +6.3% … +11.6% | 4 / 4 |
 | E Li (2024), UD | penetration gate | 9 | 2.8% | −3.9% … +7.7% | 4 / 9 |
 | F Li (2025), UD | penetration gate + position | 6 | 5.0% | −12.9% … +14.6% | 2 / 6 |
@@ -942,7 +942,7 @@ The other eleven outside ±20% are conservative: five of Dataset B, Thor's
 UD wave in tension, four of the kink band on UD carbon waves (Thor and
 Pilato, −22% to −23%) and Shi's deepest UD dent. The two directions do not
 cancel: the compression predictions of the 100 are 4.8% too high on average
-and the tension predictions 8.5% too low. The quarantined Dataset L adds
+and the tension predictions 8.6% too low. The quarantined Dataset L adds
 fifteen more conservative ones.
 
 **This is agreement in hindsight.** The shapes, the use of the bending
@@ -1142,8 +1142,8 @@ in `validation/head_to_head_cases.csv`.
 | A Elhajjar, MD compression (30) | +13.1% mean, 23 unsafe, worst +53.3% | — | not run |
 | B Elhajjar, MD tension (30) | −11.4%, 5 unsafe, worst +16.5% | — | not run |
 | C Mukhopadhyay, MD compression (3) | −2.6%, 1 unsafe, worst +2.4% | — | **+1.0%**, 2 unsafe, worst +5.3% |
-| C Mukhopadhyay, MD tension (3) | **−2.0%**, 0 unsafe | — | −16.0%, 0 unsafe |
-| C Mukhopadhyay, onset (3) | −10.1%, 1 unsafe, worst +6.4% | — | −12.3%, 1 unsafe, worst +1.0% |
+| C Mukhopadhyay, MD tension (3) | **−4.2%**, 0 unsafe | — | −15.7%, 0 unsafe |
+| C Mukhopadhyay, onset (2) | +5.9%, 1 unsafe, worst +17.1% | — | +13.2%, 2 unsafe, worst +22.5% |
 | D Wang, MD compression (4) | **+9.5%**, 4 unsafe, worst +11.6% | — | +20.9%, 3 unsafe, worst +54.4% (not the coupons' geometry) |
 | E Li 2024, UD glass (9) | −8.4%, 1 unsafe, worst +6.9% | +0.2% *(fitted)* | −1.6%, 5 unsafe, worst +11.7% |
 | F Li 2025, UD glass (6) | −58.2%, 0 unsafe | +0.4% *(fitted)* | −54.9%, 0 unsafe |
@@ -1203,9 +1203,9 @@ Every row rests on prepreg laminates. No row covers wet lay-up, infusion or RTM:
 | Multidirectional compression, wrinkle over a rod (`rod`) | Analytical with the bending bound, **with the regime's margin (0.718)**. 21 of 30 within 20%, 9 more than 20% unsafe, by up to +53%. The deepest four are within −8% to +18%; the misses are shallow wrinkles whose strengths split into two groups. | 30 cases, 1 lab, lengths estimated | Prepreg: hot press (A) | **Low–moderate** |
 | Multidirectional compression, surface dent or hump (`dent`, `hump`) | Analytical with the bending bound: −11% to +9% on five dents, +11% to +12% on two humps. Do not enter one as `graded` (up to +117% unsafe on the same dents). FE on `tool_flat` ran from −16% to +15% on Shi's three. | 7 cases, 2 studies sharing layup, coupon size and nominal depths (D, H) | Prepreg: autoclave (D); H not stated | **Low–moderate**: nominal depths, shapes assigned with the strengths known |
 | Multidirectional compression, severe whole-thickness wave (`uniform`, e/t ≥ 0.15) | The lower of the analytical knockdown and FE on the measured profile, with margin: +20% and +14% on Thor's long wave (+56% without the bending bound). See [the bending-mode investigation](bending_mode_investigation.md). | 1 case | Prepreg: autoclave (J) | **Low** |
-| Multidirectional tension, ultimate | Analytical two-mechanism: 38 of 43 within 20%, none more than 20% unsafe, mean −9%. Give a strip or a rod wrinkle its own shape. The fading through the thickness was not measured on the 39 rod-made coupons and the predictions are sensitive to it, so above 20° the agreement is in-sample: keep the margin (0.916). | 43 cases, 3 labs; 34 above 20°, all from one lab | Prepreg: hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
+| Multidirectional tension, ultimate | Analytical two-mechanism: 38 of 43 within 20%, none more than 20% unsafe, mean −9%. Give a strip or a rod wrinkle its own shape. The fading through the thickness was not measured on the 39 rod-made coupons and the predictions are sensitive to it, so above 20° the agreement is in-sample: keep the margin (0.915). | 43 cases, 3 labs; 34 above 20°, all from one lab | Prepreg: hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
 | UD tension, ultimate | Analytical two-mechanism, with margin: +2% to +3% (unsafe) on four rod-made wrinkles, −45% on one whole-thickness wave. | 5 cases, 2 labs, in-sample | Prepreg: hot press (M), autoclave (J) | **Low** |
-| Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and −23% to +1% on Mukhopadhyay's 3. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +260%) and 94–98% below it on the UD ones (issue #463). | 15 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
+| Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and +4% and +23% on Mukhopadhyay's 2. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +260%) and 94–98% below it on the UD ones (issue #463). | 14 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
 | UD glass compression | Penetration gate, on the material and cure it was fitted to. On the vacuum-bag laminate (F) the kink-band and FE are both far too conservative (means −58% and −55%). On the moulded one (E), scored against a supplier's pristine strength rather than a tested laminate, the kink-band is within 20% on all nine (mean −8%, one unsafe at +7%) and FE runs from −29% to +12%, unsafe on 5. FE ignores wrinkle depth on both. | 15 cases, 1 group, in-sample | Prepreg: hot press (E), vacuum bag (F) | **Fit only**  |
 | UD carbon compression (not wet lay-up) | The lower of the analytical knockdown and FE on the specimen's measured geometry. FE is conservative on all 10: −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink band with its UD strain budget read from the material card (S12/Xc, issue #451) is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's surface dents the averaged kink band and the bending bound give +1% to −23%. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to −0.4%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −24% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
 

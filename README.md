@@ -1342,7 +1342,7 @@ The second figure, `validation/fig_fe_onset_parity.png`, holds the
 estimates that are not the default prediction or not of the ultimate
 strength: first-ply FE retention on Datasets H to L, Dataset M's
 first-ply FE onset against its measured damage onset, and
-Mukhopadhyay's analytical onset estimate. 16 of its 31 points fall
+Mukhopadhyay's analytical onset estimate. 15 of its 30 points fall
 inside the band. The 8 more than 20% unsafe are all first-ply FE onset
 estimates on Dataset M, +37% to +224% against the measured damage
 onset, as the FE warning and the guidance state; the other 7 outside
@@ -1624,7 +1624,7 @@ not change the closed-form strength of a single wrinkle.
 - Luong, H.M., Trevarthen, J., Butler, R., Srisuriyachot, J. & Lunt, A.J.G. (2025). Composites Part B, 307:112818. https://doi.org/10.1016/j.compositesb.2025.112818 (review; knockdown context)
 - Calvo, J.V., Quiñonero-Moya, A.R., Feito, N., Miguélez, M.H. et al. (2023). Composite Structures, 323:117498. https://doi.org/10.1016/j.compstruct.2023.117498 (Dataset I)
 - Thor, M., Mandel, U., Nagler, M., Maier, F., Tauchner, J., Sause, M.G.R. & Hinterhölzl, R.M. (2021). International Journal of Material Forming, 14:19-37. https://doi.org/10.1007/s12289-020-01540-5 (Dataset J)
-- Pilato, N.R., Butler, R., Trevarthen, J. & Lunt, A.J.G. (2022). Materials & Design, 222:111055. https://doi.org/10.1016/j.matdes.2022.111055 (Dataset K; wrinkle sizes and compression strengths of Dataset C)
+- Pilato, N.R., Butler, R., Trevarthen, J. & Lunt, A.J.G. (2022). Materials & Design, 222:111055. https://doi.org/10.1016/j.matdes.2022.111055 (Dataset K; wrinkle sizes and strengths of Dataset C's compression coupons)
 - Krishnappa, S. & Gururaja, S. (2024). Composites Part B, 284:111688. https://doi.org/10.1016/j.compositesb.2024.111688 (Dataset L)
 - Elhajjar, R.F. & Shams, S.S. (2016). Composites Science and Technology, 122:140-148. https://doi.org/10.1016/j.compscitech.2015.11.026 (Dataset M)
 - El-Hajjar, R.F. & Petersen, D.R. (2011). Composite Structures, 93(9):2400-2408. https://doi.org/10.1016/j.compstruct.2011.03.029 (Dataset M control strengths; the rod method of Datasets A, B and M)
