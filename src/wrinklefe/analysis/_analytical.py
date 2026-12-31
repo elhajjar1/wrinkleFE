@@ -554,6 +554,19 @@ def _is_unidirectional(angles: Sequence[float], tol: float = 5.0) -> bool:
     return True
 
 
+#: :func:`strength_basis` of a layup without a 0-degree ply: its MPa
+#: value is the strength of a ply it does not have.
+NO_ZERO_PLY_BASIS = "no 0-degree ply"
+
+#: Attached to the closed-form knockdown of a wrinkle in such a layup.
+NO_ZERO_PLY_CAVEAT = (
+    "This layup has no 0-degree ply. The closed-form strength models only "
+    "weigh what a wrinkle costs the 0-degree plies, so they give no "
+    "strength loss for this layup however severe the wrinkle. That is not "
+    "a prediction: do not use the knockdown. Run the finite elements, or "
+    "test the laminate."
+)
+
 #: Printed under an MPa strength that is not the laminate's.
 PLY_STRENGTH_NOTE = (
     "MPa values are the knockdown times the 0-degree ply strength (Xc or "
@@ -567,10 +580,14 @@ def strength_basis(angles: Sequence[float] | None) -> str:
 
     The models multiply the knockdown by the material's ``Xc`` or ``Xt``,
     which are the strengths of a 0-degree ply: ``"laminate"`` when every
-    ply is one, else ``"0-degree ply"``.
+    ply is one, :data:`NO_ZERO_PLY_BASIS` when none is, else
+    ``"0-degree ply"``.
     """
-    unidirectional = angles is not None and _is_unidirectional(angles)
-    return "laminate" if unidirectional else "0-degree ply"
+    if not angles:
+        return "0-degree ply"
+    if _zero_ply_fraction(angles) == 0.0:
+        return NO_ZERO_PLY_BASIS
+    return "laminate" if _is_unidirectional(angles) else "0-degree ply"
 
 
 def _profile_modulus_knockdown(

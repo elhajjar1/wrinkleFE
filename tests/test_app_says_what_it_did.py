@@ -207,6 +207,21 @@ def test_the_strength_metric_says_whose_it_is(layup, label):
     assert label in {m.label for m in at.metric}
 
 
+def test_a_layup_without_a_0_degree_ply_shows_the_scope_warning():
+    """Issue #573: it read "costs you 0 % of strength" and 1200 MPa."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup("[90]_8"), amplitude=0.6, wavelength=10.0,
+        width=8.0, analytical_only=True))
+    next(b for b in at.button if "Run analysis" in b.label).click()
+    at.run()
+    assert not at.exception
+    assert any("Layup outside the scope" in w.value for w in at.warning)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Predicted strength"] == "none"
+    assert "0° ply strength" not in metrics
+    assert not any("costs you" in c.value for c in at.caption)
+
+
 def test_a_structured_export_of_any_configuration():
     """It crashed after the run for a gate, wrinkles or a load state."""
     from wrinklefe.core.penetration_gate import GATE_LI2024_MOULDED

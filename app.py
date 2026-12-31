@@ -44,7 +44,11 @@ if _SRC.is_dir() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 import usage_tracking  # noqa: E402
-from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis  # noqa: E402
+from wrinklefe.analysis import (  # noqa: E402
+    NO_ZERO_PLY_BASIS,
+    AnalysisConfig,
+    WrinkleAnalysis,
+)
 from wrinklefe.core.eccentricity import (  # noqa: E402
     ECCENTRICITY_REGIME_THRESHOLD,
     ONE_SIDED_TROUGH_ADVICE,
@@ -2990,6 +2994,7 @@ def _run_analysis(
         "analytical_strength_basis": result.analytical_strength_basis,
         "mesh_warning": result.mesh_warning() if fe is not None else None,
         "graded_warning": result.graded_warning(),
+        "layup_scope_caveat": result.layup_scope_caveat,
         # The same, for the NCR summary to print above its numbers.
         "validity_warnings": result.validity_warnings(),
         "damage_index": float(result.damage_index),
@@ -3541,6 +3546,7 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
                 "analytical_strength_basis", "laminate"),
             "bending_dominated": bool(res.get("bending_dominated")),
             "graded_warning": res.get("graded_warning"),
+            "layup_scope_caveat": res.get("layup_scope_caveat"),
         })
     return rows
 
@@ -3807,6 +3813,11 @@ def _render_morphology_comparison(
             + ": the wrinkle shifts the load path enough that the section "
             "bends as well as kinks, so these knockdowns are outside the "
             "validated range. Run the morphology on its own for details."
+        )
+    if rows[0].get("layup_scope_caveat"):
+        st.warning(
+            "**Layup outside the scope of the closed-form models:** "
+            f"{rows[0]['layup_scope_caveat']}"
         )
     for row in rows:
         if row.get("graded_warning"):
@@ -4831,6 +4842,8 @@ def _render_before_after(r: dict) -> None:
     strength_loss = card["strength_loss_pct"]
     stiffness_loss = card["stiffness_loss_pct"]
 
+    if card["strength_basis"] == NO_ZERO_PLY_BASIS:
+        return  # it would say that the wrinkle costs no strength
     st.subheader("Before / after this wrinkle")
     strength_label = (
         "Strength" if card["strength_basis"] == "laminate"
@@ -4899,6 +4912,11 @@ def _render_analytical_predictions(r: dict) -> None:
             else "Bending bound governs"
         )
         st.warning(f"**{_bend_label}:** {_bend_caveat}")
+    if r.get("layup_scope_caveat"):
+        st.warning(
+            "**Layup outside the scope of the closed-form models:** "
+            f"{r['layup_scope_caveat']}"
+        )
     if r.get("graded_warning"):
         st.warning(
             "**Graded wrinkle through the whole thickness:** "
@@ -4932,6 +4950,11 @@ def _render_analytical_predictions(r: dict) -> None:
                 "unidirectional laminate: the knockdown times the "
                 "material's strength along the fibres."
             ),
+        )
+    elif r["analytical_strength_basis"] == NO_ZERO_PLY_BASIS:
+        c3.metric(
+            "Predicted strength", "none",
+            help="The closed-form models need a 0° ply; this layup has none.",
         )
     else:
         c3.metric(

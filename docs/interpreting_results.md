@@ -37,6 +37,14 @@ other layup, multiply the laminate's own pristine strength (a test value
 or an allowable) by the knockdown. The strength of a pristine
 quasi-isotropic laminate is far below `Xc`.
 
+**A layup without a 0° ply is outside the closed-form models** (a ±45 shear
+web, for example). They weigh only what a wrinkle costs the 0° plies, so
+such a layup reads 1.000 for any wrinkle. That is not a prediction:
+`layup_out_of_scope` is set, `layup_scope_caveat` carries the warning, and
+`analytical_strength_basis` is `"no 0-degree ply"` because the MPa value
+then describes no ply of the laminate (issue #573). Run the finite elements,
+or test the laminate.
+
 It does **not** mean:
 
 - a margin of safety — it is a ratio against the pristine laminate, not
