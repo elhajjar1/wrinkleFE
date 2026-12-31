@@ -1141,7 +1141,7 @@ entries must agree with it (`tests/test_process.py`).
 | F Li (2025) | prepreg, vacuum-bag oven cure | same prepreg, ~1 bar vacuum bag |
 | D Wang et al. (2021) | prepreg, autoclave | "cured together in an autoclave" |
 | J Thor (2021) | prepreg, autoclave | "fabricated in an autoclave" |
-| G Hsiao & Daniel (1996) | prepreg, autoclave | the uniform specimen "cured in an autoclave" (Sec. 3.1); the equipment of the graded one's three-step cure is not named |
+| G Hsiao & Daniel (1996) | prepreg, autoclave | the uniform specimen, which has a modulus and no strength, "cured in an autoclave" (Sec. 3.1); the equipment of the graded one's three-step cure is not named |
 | L Krishnappa & Gururaja (2024) | wet lay-up (quarantined) | room-temperature cure under a vacuum bag |
 | C, H, I, K | not recorded | prepreg systems (C, I) or not stated; they add nothing to the scope |
 
