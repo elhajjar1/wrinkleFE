@@ -129,17 +129,18 @@ class AnalysisResults:
         unidirectional laminate only; see
         :attr:`analytical_strength_basis`. For any other layup, apply
         ``analytical_knockdown`` to the laminate's own pristine strength.
-    load_path_eccentricity_mm, load_path_eccentricity_ratio : float
+    load_path_eccentricity_mm, load_path_eccentricity_ratio : float or None
         How far the wrinkle moves the laminate's load path: the largest
         offset of the section's axial-stiffness-weighted centroid from
         that of the flat laminate (mm), and that offset over the laminate
         thickness (``e / t``). For a rod, a dent and a hump, the offset of
-        the middle of the section. See :mod:`wrinklefe.core.eccentricity`.
+        the middle of the section. ``None`` for a strip, whose offset is
+        not computed. See :mod:`wrinklefe.core.eccentricity`.
     bending_dominated : bool
         ``True`` for a compression analysis whose ``e / t`` is at or above
         :data:`~wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD`:
         the section bends as well as kinks (issue #439).
-    whole_thickness_wave : bool
+    whole_thickness_wave : bool or None
         Whether both outer surfaces follow the load path, i.e. the
         wrinkle is a whole-thickness wave rather than a one-sided trough
         or an embedded wrinkle
@@ -239,11 +240,12 @@ class AnalysisResults:
     # #451, #569), or the gate's ``gamma_Y``.
     gamma_Y_eff: float = 0.02
     # Load-path eccentricity (issue #439): geometry, loading-independent.
-    load_path_eccentricity_mm: float = 0.0
-    load_path_eccentricity_ratio: float = 0.0
+    # None for a strip, for which it is not computed.
+    load_path_eccentricity_mm: float | None = 0.0
+    load_path_eccentricity_ratio: float | None = 0.0
     bending_dominated: bool = False
     # Eccentric-column bending bound (issue #452).
-    whole_thickness_wave: bool = False
+    whole_thickness_wave: bool | None = False
     bending_bound_applied: bool = False
     bending_knockdown: float | None = None
     kink_band_knockdown: float | None = None
@@ -752,6 +754,8 @@ class AnalysisResults:
                  "      (not the laminate's: apply the knockdown to its own "
                  "pristine strength)"]
             ),
+            "    Load-path eccentricity: not computed for a strip"
+            if self.load_path_eccentricity_ratio is None else
             f"    Load-path eccentricity: e/t = "
             f"{self.load_path_eccentricity_ratio:.3f} "
             f"(e = {self.load_path_eccentricity_mm:.3f} mm)",

@@ -116,6 +116,24 @@ def test_the_bound_of_a_ten_and_a_twenty_percent_dent(depth, expected):
         _IM7.Xc * res.bending_knockdown)
 
 
+def test_the_bound_of_a_hump_never_rises_with_its_height():
+    """(1 + d)^2 / (1 + 4 d) is lowest, 0.75, at half the thickness and
+    rises beyond it, past 1 at d = 2. A higher hump is not a better one:
+    the bound stays at 0.75."""
+    layup = [0.0, *[45.0, -45.0] * 7, 0.0]  # little to lose in the kink band
+    heights = np.linspace(0.05, 2.5, 50) * _T
+    results = [_run("hump", amplitude=h, angles=layup) for h in heights]
+    bounds = np.array([r.bending_knockdown for r in results])
+    d = heights / _T
+    exact = (1 + d) ** 2 / (1 + 4 * d)
+    np.testing.assert_allclose(bounds[d <= 0.5], exact[d <= 0.5])
+    np.testing.assert_allclose(bounds[d > 0.5], 0.75)
+    knockdowns = np.array([r.analytical_knockdown for r in results])
+    assert np.all(np.diff(knockdowns) <= 1e-12)
+    # The section that is reported is still that of the hump described.
+    assert results[-1].load_path_eccentricity_ratio == pytest.approx(1.25)
+
+
 def test_the_bound_of_a_whole_thickness_wave():
     res = _run("uniform", amplitude=1.0, width=10.0)
     assert res.bending_knockdown == pytest.approx(1 / (1 + 6 * 1.0 / _T))
@@ -499,6 +517,45 @@ def test_replace_config_between_the_shapes():
         replace_config(_config("uniform"), morphology="dent", width=3.0)
 
 
+def test_a_change_of_what_the_sizes_mean_is_logged(caplog):
+    """Half the height of a wave is the full height of a bump, so a size
+    carried over describes a wrinkle twice, or half, as high."""
+    dent, wave = _config("dent"), _config("uniform")
+    with caplog.at_level("WARNING", logger="wrinklefe.analysis"):
+        replace_config(dent, morphology="hump")
+        replace_config(wave, morphology="graded")
+        replace_config(dent, morphology="uniform", amplitude=0.2,
+                       wavelength=5.0)
+        assert not caplog.records
+        replace_config(dent, morphology="uniform", amplitude=0.2)
+        replace_config(wave, morphology="dent")
+    first, second = (r.getMessage() for r in caplog.records)
+    assert "wavelength = 10" in first and "amplitude =" not in first
+    assert "amplitude = 0.4 and wavelength = 10" in second
+    assert "the full height of the bump and twice its length" in second
+
+
+@pytest.mark.parametrize("base, compared", [
+    ("rod", ["stack", "convex"]),
+    ("uniform", ["dent", "hump"]),
+    ("uniform", ["uniform", "dent"]),
+    ("dent", ["dent", "uniform"]),
+    ("strip", ["stack", "convex"]),
+])
+def test_a_comparison_keeps_one_meaning_of_the_sizes(base, compared):
+    with pytest.raises(ValueError, match="do not mean the same"):
+        WrinkleAnalysis.compare_morphologies(
+            _config(base), morphologies=compared, analytical_only=True)
+
+
+def test_the_bumps_are_compared_with_each_other():
+    results = WrinkleAnalysis.compare_morphologies(
+        _config("dent"), morphologies=SINGLE_BUMP_SHAPES,
+        analytical_only=True)
+    for shape, result in results.items():
+        assert result.analytical_knockdown == _run(shape).analytical_knockdown
+
+
 def test_an_archived_result_comes_back(tmp_path):
     result = _run("rod", decay_floor=0.2)
     back = load_results(save_results(result, tmp_path / "rod.wfe"))
@@ -518,6 +575,28 @@ def test_the_largest_acceptable_dent():
     a, b, c = 1.0, -3.6, 0.2
     d = (-b - math.sqrt(b * b - 4 * a * c)) / (2 * a)
     assert found.critical_value == pytest.approx(d * _T, rel=1e-3)
+
+
+def test_no_hump_is_declared_acceptable_where_the_bound_says_nothing(caplog):
+    """The search ends where the bending bound stops falling. It used to
+    call every hump up to the laminate thickness acceptable."""
+    layup = [0.0, *[45.0, -45.0] * 7, 0.0]
+    config = _config("hump", angles=layup)
+    found = find_critical_value(config, target_knockdown=0.74)
+    assert found.status != "converged"
+    assert found.bounds_source[1] == "hump_bound"
+    assert found.bounds[1] == pytest.approx(0.5 * _T)
+    assert "a higher hump" in found.message
+    with caplog.at_level("WARNING", logger="wrinklefe.goalseek"):
+        found = find_critical_value(
+            config, target_knockdown=0.74, bracket=(0.1, 4.0))
+    assert found.bounds == (0.1, pytest.approx(0.5 * _T))
+    assert "clamping" in caplog.text
+    # A target the bound does reach is found as before.
+    found = find_critical_value(config, target_knockdown=0.8)
+    assert found.status == "converged"
+    d = found.critical_value / _T
+    assert (1 + d) ** 2 / (1 + 4 * d) == pytest.approx(0.8, abs=1e-3)
 
 
 def test_monte_carlo_on_the_depth_of_a_dent():
@@ -546,6 +625,40 @@ def test_the_summary_says_what_the_sizes_are():
     assert "0.400 mm (half the height)" in strip
     assert "6 plies from the top face" in strip
     assert "Governing bound" not in strip
+
+
+def test_the_eccentricity_of_a_strip_is_reported_as_not_computed(tmp_path):
+    """0.000 would read as a measurement. The plies over the strip do move
+    the load path; how far is not worked out."""
+    result = _run("strip", strip_plies_above=15, decay_floor=1.0)
+    assert result.load_path_eccentricity_mm is None
+    assert result.load_path_eccentricity_ratio is None
+    assert result.whole_thickness_wave is None
+    assert not result.bending_dominated
+    assert "Load-path eccentricity: not computed for a strip" in (
+        result.summary())
+    analytical = results_to_dict(result)["analytical"]
+    for key in ("load_path_eccentricity_mm", "load_path_eccentricity_ratio",
+                "whole_thickness_wave"):
+        assert analytical[key] is None
+    back = load_results(save_results(result, tmp_path / "strip.wfe"))
+    assert back.load_path_eccentricity_ratio is None
+    # A flat laminate has none, and a bump has its own.
+    assert _run("dent", amplitude=0.0).load_path_eccentricity_ratio == 0.0
+    assert _run("dent", loading="tension").load_path_eccentricity_ratio == (
+        pytest.approx(0.05))
+
+
+def test_the_damage_index_reads_a_height_the_same_way_for_every_shape():
+    """A bump 0.4 mm high and 5 mm long against a wave of the same height
+    and length, whose amplitude is 0.2 mm. The index sets the severity
+    band, so the full height in the place of the half would condemn the
+    bump one band earlier."""
+    wave = _run("uniform", amplitude=0.2, wavelength=5.0)
+    for shape in SINGLE_BUMP_SHAPES:
+        bump = _run(shape)
+        assert bump.max_angle_rad == pytest.approx(wave.max_angle_rad)
+        assert bump.damage_index == pytest.approx(wave.damage_index)
 
 
 def test_the_warnings_of_a_dent():

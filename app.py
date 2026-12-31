@@ -64,6 +64,7 @@ from wrinklefe.core.morphology import (  # noqa: E402
     WrinkleConfiguration,
     closed_form_envelope,
     graded_floor_warning,
+    size_meaning,
     tool_flat_amplitude_bounds,
 )
 from wrinklefe.core.process import ManufacturingProcess  # noqa: E402
@@ -2813,8 +2814,9 @@ def _render_sidebar() -> SidebarInputs:
                     "the comparison — it stays the one a single *Run analysis* "
                     "uses. The settings that only *graded* and *tool_flat* "
                     "have are named below. *rod*, *dent*, *hump* and *strip* "
-                    "are not offered: their amplitude and wavelength measure "
-                    "something else."
+                    "are not offered, and with one of them in the sidebar "
+                    "there is no comparison: their amplitude and wavelength "
+                    "measure something else."
                 ),
             )
             # Filled at the end, from the jobs the comparison would run.
@@ -3329,8 +3331,10 @@ def _run_analysis(
         # The same, for the NCR summary to print above its numbers.
         "validity_warnings": result.validity_warnings(),
         "damage_index": float(result.damage_index),
-        "load_path_eccentricity_ratio": float(
-            result.load_path_eccentricity_ratio
+        # None for a strip, for which it is not computed.
+        "load_path_eccentricity_ratio": (
+            float(result.load_path_eccentricity_ratio)
+            if result.load_path_eccentricity_ratio is not None else None
         ),
         "bending_dominated": bool(result.bending_dominated),
         # Issue #452: the eccentric-column bending bound.
@@ -3773,8 +3777,29 @@ def _morphology_settings(cfg_payload: tuple) -> str:
     return ", ".join(named)
 
 
+def _comparison_refusal(morphology: str) -> str | None:
+    """Why the sidebar's sizes cannot be compared across morphologies.
+
+    ``None`` for a wave. The full height of a bump, read as the half
+    height of a wave, describes a wrinkle twice as high.
+    """
+    if morphology not in CLOSED_FORM_SHAPES:
+        return None
+    return (
+        f"Not available for a *{morphology}*: the amplitude and the "
+        "wavelength in the sidebar do not mean the same for the "
+        f"morphologies compared. Here they are {size_meaning(morphology)}; "
+        f"there they are {size_meaning(DEFAULT_MORPHOLOGY)}. Choose one of "
+        "them as **Morphology** and enter its sizes first."
+    )
+
+
 def _render_comparison_note(inputs: SidebarInputs) -> None:
     """What a comparison would run, under its settings."""
+    refusal = _comparison_refusal(inputs.morphology)
+    if refusal:
+        st.caption(refusal)
+        return
     jobs = _comparison_payloads(
         inputs, [], inputs.compare_morphologies_selected
     )
@@ -6372,6 +6397,10 @@ def _handle_goal_seek(inputs: SidebarInputs) -> None:
 def _handle_comparison(inputs: SidebarInputs) -> None:
     """Run the selected morphologies on the sidebar's case and store the
     results for the Analyze tab."""
+    _cmp_refusal = _comparison_refusal(inputs.morphology)
+    if _cmp_refusal:
+        st.error(_cmp_refusal)
+        st.stop()
     _cmp_selected = list(inputs.compare_morphologies_selected)
     if len(_cmp_selected) < COMPARE_MIN_MORPHOLOGIES:
         st.error(

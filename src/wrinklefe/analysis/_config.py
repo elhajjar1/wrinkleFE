@@ -23,7 +23,11 @@ from wrinklefe.analysis._validation import validate_config
 from wrinklefe.analysis._wrinkle_spec import WrinkleSpec
 from wrinklefe.core.laminate import LoadState
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial
-from wrinklefe.core.morphology import CLOSED_FORM_SHAPES, closed_form_envelope
+from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
+    closed_form_envelope,
+    size_meaning,
+)
 from wrinklefe.core.penetration_gate import (
     GATE_PRESETS,
     GateParameters,
@@ -1297,6 +1301,11 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
     A value the user pinned is kept: only a ``domain_length`` or an
     interface pair equal to the derived one is derived again.
 
+    A new *morphology* for which the amplitude or the wavelength means
+    something else (:func:`~wrinklefe.core.morphology.size_meaning`) is
+    logged as a warning when that size is not given with it: the number is
+    kept, and the wrinkle it describes is another one.
+
     Raises
     ------
     ValueError
@@ -1339,4 +1348,17 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
     ):
         # Needed by the strip morphology, and refused by the others.
         changes["strip_plies_above"] = None
+    morphology = str(changes.get("morphology", base.morphology)).lower().strip()
+    was, now = size_meaning(base.morphology), size_meaning(morphology)
+    kept = [
+        f"{name} = {getattr(base, name):g}"
+        for name in ("amplitude", "wavelength") if name not in changes
+    ]
+    if now != was and kept:
+        logger.warning(
+            "morphology changed from %r to %r with %s kept. The amplitude "
+            "and the wavelength were %s and are now read as %s: give the "
+            "new sizes with the morphology.",
+            base.morphology, morphology, " and ".join(kept), was, now,
+        )
     return replace(base, **changes)

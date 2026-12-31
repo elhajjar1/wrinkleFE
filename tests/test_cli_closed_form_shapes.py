@@ -140,3 +140,16 @@ def test_decay_floor_reaches_a_graded_wrinkle(tmp_path, capsys):
     half, config, _ = _knockdown(
         [*base, "--decay-floor", "0.5"], tmp_path, capsys)
     assert config["decay_floor"] == 0.5 and half < none
+
+
+@pytest.mark.parametrize("shape", CLOSED_FORM_SHAPES)
+def test_compare_does_not_reuse_the_sizes_of_a_bump(shape, tmp_path, capsys):
+    """Its full height would be read as the half height of a wave."""
+    settings = ({"loading": "tension", "strip_plies_above": 6}
+                if shape == "strip" else {})
+    path = tmp_path / "bump.json"
+    AnalysisConfig(morphology=shape, amplitude=0.6, wavelength=11.0,
+                   **settings).save(path)
+    assert _exit_code(["compare", "--config", str(path)]) == 2
+    said = capsys.readouterr()
+    assert "do not mean the same" in said.err and "Ranking" not in said.out

@@ -70,6 +70,12 @@ if TYPE_CHECKING:
 #: knockdown alone began to miss on the unsafe side by more than 15 %.
 ECCENTRICITY_REGIME_THRESHOLD = 0.10
 
+#: Height of a hump, as a fraction of the laminate thickness, at which its
+#: bending bound ``(1 + d)**2 / (1 + 4 d)`` is lowest (0.75). A higher hump
+#: keeps that value (:func:`single_bump_bending_knockdown`): beyond it the
+#: extra section would count for more than the extra eccentricity.
+HUMP_BOUND_HEIGHT = 0.5
+
 #: Fraction of the load-path offset ``e`` that EACH outer surface must
 #: itself move, in the same direction and at the same section, for the
 #: wave to count as whole-thickness (issue #452). A whole-thickness wave
@@ -348,6 +354,24 @@ def single_bump_section(
         top_surface_offset_mm=near if wrinkled_face == "top" else far,
         bottom_surface_offset_mm=far if wrinkled_face == "top" else near,
     )
+
+
+def single_bump_bending_knockdown(
+    shape: str, amplitude: float, thickness: float, kept: float = 0.0,
+) -> float:
+    """:func:`bending_knockdown` of a single bump, from its size alone.
+
+    That of :func:`single_bump_section`, except for a hump higher than
+    :data:`HUMP_BOUND_HEIGHT` of the laminate thickness. The formula
+    treats the plies of a hump as sound, load-bearing section, so above
+    that height it rises again and passes 1 at twice the thickness. A
+    higher hump is no better than a lower one, so the bound stays at its
+    lowest value. The highest hump measured is a fifth of the thickness.
+    """
+    if shape == "hump":
+        amplitude = min(float(amplitude), HUMP_BOUND_HEIGHT * float(thickness))
+    return bending_knockdown(
+        single_bump_section(shape, amplitude, thickness, kept=kept))
 
 
 def _axial_modulus(material, angle_deg: float) -> float:

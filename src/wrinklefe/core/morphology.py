@@ -80,6 +80,20 @@ SINGLE_BUMP_SHAPES = ("rod", "dent", "hump")
 CLOSED_FORM_SHAPES = (*SINGLE_BUMP_SHAPES, "strip")
 
 
+def size_meaning(morphology: str) -> str:
+    """What ``amplitude`` and ``wavelength`` measure for *morphology*.
+
+    In words, for messages. Two morphologies with the same text can take
+    the same pair of sizes; with another text the same numbers describe a
+    wrinkle of another size.
+    """
+    if morphology in SINGLE_BUMP_SHAPES:
+        return "the full height of the bump and twice its length"
+    if morphology in CLOSED_FORM_SHAPES:
+        return "half the height of the bump and its length"
+    return "half the height of the wave and its period"
+
+
 def closed_form_envelope(morphology: str, wavelength: float) -> float:
     """Envelope length *w* (mm) of a shape of :data:`CLOSED_FORM_SHAPES`.
 

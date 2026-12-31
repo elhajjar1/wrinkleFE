@@ -117,8 +117,10 @@ kink-band strain budget its morphology selects (issue #451):
 
 `AnalysisResults.damage_index` (the interlaminar damage index *D*, 0 =
 pristine, 1 = full loss of load-carrying capacity) is computed from the
-amplitude, the peak misalignment angle and the morphology factor; a
-multi-wrinkle run takes the worst of its wrinkles. It is
+half height, the peak misalignment angle and the morphology factor; a
+multi-wrinkle run takes the worst of its wrinkles. The half height is the
+amplitude of a wave and half the amplitude of a `rod`, a `dent` and a
+`hump`, so wrinkles of the same height and slope get the same index. It is
 **for reporting only and is not used in the knockdown computation** — no
 strength number is derived from it. It matters downstream because the
 severity banding below reads it as a second, independent metric.
@@ -136,6 +138,9 @@ moves the laminate's load path, as a fraction of the laminate thickness.
   analytical-only runs report it too. It does not depend on where the model
   is cut.
 - `load_path_eccentricity_mm` is the same offset in millimetres.
+- For a `strip` both are `None`, and so is `whole_thickness_wave`: the
+  offset is not computed. A strip has a tension knockdown only, which does
+  not use it.
 
 Typical values:
 
@@ -242,6 +247,14 @@ and that face, and `decay_floor`, the bulge of the face over the height of
 the strip; run once per strip and take the lowest result. A `strip` in
 compression is refused: there is no rule and no test.
 
+**Do not carry the sizes of a bump over to a wave.** The amplitude 0.6 mm
+of a rod wrinkle is its full height; for `uniform` or `stack` the same
+number describes a wrinkle 1.2 mm high. A comparison of morphologies
+(`compare_morphologies`, `wrinklefe compare`, the app) therefore refuses a
+configuration of one kind with morphologies of the other, and changing
+`morphology` through `replace_config` or a command-line flag without giving
+new sizes logs a warning.
+
 **Do not model a one-sided wrinkle as `graded`** (issue #461). `graded`
 with `decay_floor=0` keeps both outer surfaces flat, which is what an
 embedded wrinkle is, so the section does not bend and nothing warns you.
@@ -271,8 +284,11 @@ Shi's six dents (Dataset H) show what the choice costs:
 - Dents rest on two studies that share a layup, a coupon size and the
   nominal depths, and that differ from each other by 13% to 20% on nominally
   equal dents. The one 20% dent shown in a micrograph is about 28% deep.
-- Humps rest on two coupons. The one direct comparison of the two (Wang
-  2021) has the dents weaker than the humps, as the bound says.
+- Humps rest on two coupons, 10% and 20% of the thickness high. The one
+  direct comparison of the two (Wang 2021) has the dents weaker than the
+  humps, as the bound says. The formula of the bound is lowest, 0.75, for a
+  hump of half the thickness and would rise for a higher one, so it is held
+  at 0.75 from there on, and a search for an acceptable height stops there.
 - Wrinkles over a rod rest on 73 coupons of one laboratory. Whether a small
   bulge was left at the far face was not measured. In tension it matters: if
   that face kept a tenth of the height (`decay_floor=0.1`), 23 instead of 38

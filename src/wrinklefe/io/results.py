@@ -111,7 +111,9 @@ if TYPE_CHECKING:
 #: without a report) and ``analytical.analytical_knockdown``.
 #: 2.1 adds ``converged``, ``reached_peak``, ``warnings`` and ``runs`` to
 #: the ``progressive`` block. 2.2 adds ``layup_out_of_scope`` and
-#: ``layup_scope_caveat`` to the ``scope`` block (issue #573).
+#: ``layup_scope_caveat`` to the ``scope`` block (issue #573). For the
+#: morphology ``strip``, new with it, the two ``load_path_eccentricity``
+#: values and ``whole_thickness_wave`` are ``null``: not computed.
 SCHEMA_VERSION = "2.2"
 
 #: What ``first_ply_failure`` and the ``per_ply`` rows describe.
@@ -699,9 +701,14 @@ def results_to_dict(results: AnalysisResults) -> dict:
             # "no 0-degree ply" (the MPa value then describes nothing).
             "analytical_strength_basis": results.analytical_strength_basis,
             "gamma_Y_eff": _f(results.gamma_Y_eff),
-            "load_path_eccentricity_mm": _f(results.load_path_eccentricity_mm),
-            "load_path_eccentricity_ratio": _f(
-                results.load_path_eccentricity_ratio
+            # Null for a strip, for which they are not computed.
+            "load_path_eccentricity_mm": (
+                _f(results.load_path_eccentricity_mm)
+                if results.load_path_eccentricity_mm is not None else None
+            ),
+            "load_path_eccentricity_ratio": (
+                _f(results.load_path_eccentricity_ratio)
+                if results.load_path_eccentricity_ratio is not None else None
             ),
             "bending_dominated": bool(results.bending_dominated),
             # Issue #452. ``governing_bound`` is "kink_band" or "bending"
@@ -709,7 +716,10 @@ def results_to_dict(results: AnalysisResults) -> dict:
             # null where they do not apply. Since issue #565
             # ``bending_bound_applied`` is true on every whole-thickness
             # compression wave, not only a bending-dominated one.
-            "whole_thickness_wave": bool(results.whole_thickness_wave),
+            "whole_thickness_wave": (
+                bool(results.whole_thickness_wave)
+                if results.whole_thickness_wave is not None else None
+            ),
             "bending_bound_applied": bool(results.bending_bound_applied),
             "bending_knockdown": (
                 _f(results.bending_knockdown)

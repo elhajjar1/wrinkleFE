@@ -379,9 +379,9 @@ $h$ the full height and $f$ = `decay_floor`:
 | `uniform` wave ($h = 2A$) | $t_0$ | $A$ | $1/(1 + 3h/t_0)$ |
 | `rod` | $t_0 - (1-f)\,h$ | $(1+f)\,h/2$ | for $f=0$: $(1-h/t_0)^2/(1+2h/t_0)$ |
 | `dent` | $t_0 - h$ | $h/2$ | $(1-h/t_0)^2/(1+2h/t_0)$ |
-| `hump` | $t_0 + h$ | $h/2$ | $(1+h/t_0)^2/(1+4h/t_0)$ |
+| `hump` | $t_0 + h$ | $h/2$ | $(1+h/t_0)^2/(1+4h/t_0)$, for $h \ge t_0/2$: $0.75$ |
 | `graded` | — | about 0 | not applied |
-| `strip` | — | — | tension only |
+| `strip` | — | not computed | tension only |
 
 A dent costs more than a hump of the same height, because it thins the
 section where the hump thickens it, as Wang et al. (2021) measured (0.635
@@ -409,7 +409,10 @@ bound (issue #452). The growth of the offset under load and the restraint
 of the grips are neglected, which act in opposite directions; the wrinkles
 are often shorter than the laminate is thick, so plane sections are an
 approximation; and taking the lower of two values neglects any interaction
-between bending and kinking. For a hump it stops falling at $h/t_0 = 0.5$.
+between bending and kinking. For a hump the formula is lowest, 0.75, at
+$h/t_0 = 0.5$ and rises beyond it, because it counts the plies of the hump
+as sound section; a higher hump keeps the 0.75, and a goal-seek on the
+height ends there. The highest hump measured is 20% of the thickness.
 On the 52 compression cases of the closed-form validation set it governs
 36. Without it 22 of the 52 are more than 20% unsafe, with it 10.
 Tension is not bounded: it straightens the wrinkle.

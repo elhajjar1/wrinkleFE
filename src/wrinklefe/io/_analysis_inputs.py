@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import MISSING, asdict, fields, is_dataclass
 from typing import TYPE_CHECKING, Any
 
-from wrinklefe.core.morphology import CLOSED_FORM_SHAPES, SINGLE_BUMP_SHAPES
+from wrinklefe.core.morphology import CLOSED_FORM_SHAPES, size_meaning
 
 if TYPE_CHECKING:
     from wrinklefe.analysis import AnalysisConfig
@@ -188,12 +188,8 @@ def describe_inputs(config: AnalysisConfig, *, finite_elements: bool) -> dict:
         "closed form and finite elements" if finite_elements
         else "closed form only")
     shape = config.morphology.lower().strip()
-    if shape in SINGLE_BUMP_SHAPES:
-        add("geometry", "Amplitude and wavelength",
-            "the full height of the bump and twice its length")
-    elif shape in CLOSED_FORM_SHAPES:
-        add("geometry", "Amplitude and wavelength",
-            "half the height of the bump and its length")
+    if shape in CLOSED_FORM_SHAPES:
+        add("geometry", "Amplitude and wavelength", size_meaning(shape))
     if finite_elements:
         if config.load_state is not None:
             add("load_state", "Load (N/mm)", _shown(config.load_state))

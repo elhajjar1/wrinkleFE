@@ -72,9 +72,8 @@ def test_a_shape_is_loaded_shown_and_run(shape):
     is by default: there is no FE model to run."""
     config = _config(shape, analytical_only=False)
     at = _open(config)
-    # Nothing is reported as not taken over from the file (the one warning
-    # is the cost of the comparison, which does run FE solves).
-    assert not [w.value for w in at.warning if "3 FE solves" not in w.value]
+    # Nothing is reported as not taken over from the file.
+    assert not [w.value for w in at.warning]
     assert not [e.value for e in at.error]
     assert "No cross-section is drawn" in " ".join(i.value for i in at.info)
     assert f"{config.envelope_width:g} mm" in _captions(at)
@@ -103,6 +102,19 @@ def test_the_dent_shows_the_bound_that_governs():
         pytest.approx(0.675))
     assert "the bending bound governs" in _captions(at)
     assert any("26 measured cases" in w.value for w in at.warning)
+
+
+def test_no_eccentricity_is_shown_for_a_strip():
+    """It is not computed, and 0.000 would read as a result."""
+    at = _click(_open(_config("strip")), "Run analysis")
+    results = at.session_state["results"]
+    assert results["load_path_eccentricity_ratio"] is None
+    assert "Load-path eccentricity" not in _captions(at)
+    _, engineering = app_module._summary_inputs(
+        dict(at.session_state["cfg_payload"]), results)
+    assert engineering["load_path_eccentricity_ratio"] is None
+    at = _click(_open(_config("dent")), "Run analysis")
+    assert "Load-path eccentricity" in _captions(at)
 
 
 def test_a_strip_in_compression_is_named_and_refused():
@@ -169,6 +181,28 @@ def test_the_comparison_keeps_the_morphologies_of_one_geometry():
     at = _open(_config("dent"))
     assert at.multiselect(key="sb_compare_morphologies").options == (
         app_module.COMPARABLE_MORPHOLOGIES)
+
+
+@pytest.mark.parametrize("expert", [True, False])
+def test_a_comparison_does_not_reuse_the_sizes_of_a_bump(expert):
+    """The sidebar's amplitude is the full height of the rod. Read as the
+    half height of a wave it would describe a wrinkle twice as high."""
+    at = _open(_config("rod"))
+    at.toggle(key="expert_mode").set_value(expert)
+    _run(at)
+    assert "Not available for a *rod*" in _captions(at)
+    _click(at, "Compare morphologies")
+    assert any("do not mean the same" in e.value for e in at.error)
+    assert "morph_comparison" not in at.session_state
+    # With a wave in the sidebar it runs.
+    if expert:
+        at.selectbox(key="sb_morphology").set_value("uniform")
+        at.checkbox(key="sb_analytical_only").set_value(True)
+        _run(at)
+        assert "Not available" not in _captions(at)
+        _click(at, "Compare morphologies")
+        assert set(at.session_state["morph_comparison"]) == {
+            "stack", "convex", "concave"}
 
 
 @pytest.mark.parametrize("shape", CLOSED_FORM_SHAPES)

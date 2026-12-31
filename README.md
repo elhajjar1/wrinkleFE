@@ -776,7 +776,9 @@ wrinklefe sweep --parameter amplitude --min 0.1 --max 0.5 --steps 8 \
 wrinklefe sweep --config ud_gate.json --parameter amplitude \
     --min 0.2 --max 0.9 --steps 6
 
-# Compare morphologies side by side (default: stack, convex, concave)
+# Compare morphologies side by side (default: stack, convex, concave). They
+# run at one amplitude, the half height of a wave, so a --config of a rod, a
+# dent, a hump or a strip is refused.
 wrinklefe compare --morphologies uniform,graded,tool_flat --amplitude 0.25
 
 # Inverse: the largest amplitude that still meets a 0.85 knockdown

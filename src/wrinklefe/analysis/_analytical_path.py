@@ -590,6 +590,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         ``cfg.amplitude``, so the band followed a field that described no
         wrinkle, and the penetration-gate path left ``D`` at 0
         ("pristine").
+
+        The formula takes the half height of a wave. The amplitude of a
+        rod, a dent and a hump is their full height, so half of it is
+        used: the same height and slope give the same index.
         """
         cfg = self.config
         if cfg.wrinkles is not None:
@@ -601,6 +605,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 )
                 for spec in cfg.wrinkles
             ]
+        elif cfg.morphology in SINGLE_BUMP_SHAPES:
+            wrinkles = [(cfg.amplitude / 2.0, theta_max)]
         else:
             wrinkles = [(cfg.amplitude, theta_max)]
         worst = max(
@@ -943,10 +949,20 @@ class _AnalyticalPathMixin(_AnalysisPart):
             ECCENTRICITY_REGIME_THRESHOLD,
             bending_knockdown,
             load_path_eccentricity,
+            single_bump_bending_knockdown,
             single_bump_section,
         )
 
         cfg = self.config
+        if cfg.morphology == "strip":
+            # Not computed, which is not the same as zero: the plies over
+            # the strip rise and those below it stay, and the strip is
+            # section that no input describes. A strip is loaded in
+            # tension only, so no bound needs the offset.
+            results.load_path_eccentricity_mm = None
+            results.load_path_eccentricity_ratio = None
+            results.whole_thickness_wave = None
+            return
         # Issue #564: a single wrinkle is searched on a fixed window about
         # its centre, the one the graded strength average uses, whatever
         # the length of the model. A multi-wrinkle layout
@@ -1009,7 +1025,13 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # only at and above the threshold, so the knockdown is
         # continuous in the amplitude. The threshold only sets the
         # ``bending_dominated`` flag.
-        kd_bend = bending_knockdown(ecc)
+        kd_bend = (
+            single_bump_bending_knockdown(
+                cfg.morphology, cfg.amplitude, laminate.total_thickness,
+                kept=cfg.decay_floor,
+            )
+            if single_bump else bending_knockdown(ecc)
+        )
         results.bending_bound_applied = True
         results.bending_knockdown = kd_bend
         if kd_bend < kd_kink:

@@ -29,6 +29,17 @@ version produced a given file.
   one-sided wrinkle had no closed-form prediction worth the name: on six
   measured dents `tool_flat` was up to 71 % conservative and `graded` up to
   117 % unsafe, where `dent` is within −23 % to +1 %.
+  - The sizes of a bump are not those of a wave, so `compare_morphologies`,
+    `wrinklefe compare` and the app refuse to compare the two kinds at one
+    amplitude and wavelength, and `replace_config` logs a warning when a new
+    morphology reads the sizes it keeps in another way.
+  - The bending bound of a `hump` is lowest, 0.75, at half the laminate
+    thickness; a higher one keeps that value, and a goal-seek on the height
+    stops there.
+  - The damage index *D* takes half the height of a bump, so that it is the
+    same for a wave of the same height and slope.
+  - No load-path eccentricity is computed for a `strip`: it is `None`
+    (`null` in the results JSON) and not 0.
 - Material card `T800_WANG2021`, the T800/epoxy ply of Wang et al. (2021).
 - `tests/test_validation/closed_form_cases.json`: 100 measured coupons typed
   in as a user would enter them, with their pinned predictions.

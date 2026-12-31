@@ -60,6 +60,7 @@ from wrinklefe.core.morphology import (
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,
     WrinklePlacement,
+    size_meaning,
 )
 from wrinklefe.core.wrinkle import (
     GaussianSinusoidal,
@@ -567,7 +568,8 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         ----------
         base_config : AnalysisConfig
             Base configuration.  The ``morphology`` field is overridden
-            for each entry in *morphologies*.
+            for each entry in *morphologies*, which all run at its
+            amplitude and wavelength.
         morphologies : sequence of str
             Morphology names to compare.
         analytical_only : bool, optional
@@ -582,7 +584,11 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         Raises
         ------
         ValueError
-            If *base_config* carries a multi-wrinkle ``wrinkles`` list.
+            If *base_config* carries a multi-wrinkle ``wrinkles`` list, or
+            if the amplitude and the wavelength do not mean the same for
+            its morphology and all of *morphologies*: they are the full
+            height and twice the length of a rod, a dent and a hump, and
+            half the height and the period of a wave.
         """
         if base_config.wrinkles is not None:
             raise ValueError(
@@ -591,6 +597,20 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                 "list replaces, so every row would describe the same "
                 "wrinkles. Drop 'wrinkles' to compare morphologies."
             )
+        meant = size_meaning(base_config.morphology)
+        for morph in morphologies:
+            read_as = size_meaning(str(morph).lower().strip())
+            if read_as != meant:
+                raise ValueError(
+                    "the amplitude and the wavelength do not mean the same "
+                    "for the morphologies to compare, so one pair of values "
+                    "would describe wrinkles of different sizes. For "
+                    f"{base_config.morphology!r}, the morphology of the base "
+                    f"configuration, they are {meant}; for {morph!r} they "
+                    f"are {read_as}. Compare from a base configuration with "
+                    "the morphology and the sizes of the kind of wrinkle "
+                    "you compare."
+                )
         all_results: dict[str, AnalysisResults] = {}
 
         for morph in morphologies:

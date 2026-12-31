@@ -64,6 +64,7 @@ from wrinklefe.analysis import (
     check_field_in_use,
     strength_basis,
 )
+from wrinklefe.core.eccentricity import HUMP_BOUND_HEIGHT
 from wrinklefe.core.morphology import tool_flat_amplitude_bounds
 
 logger = logging.getLogger(__name__)
@@ -260,8 +261,9 @@ class CriticalValueResult:
     bounds_source: tuple[str, str]
     """Which rule set each bound: ``'user_bracket'`` | ``'zero'`` |
     ``'scaled_base'`` | ``'laminate_thickness'`` | ``'tool_flat_bound'``
-    | ``'remaining_section'`` | ``'mesh_amplitude_safe'`` | ``'user_max_value'`` — so a refusal
-    message can point at the knob that has to move."""
+    | ``'remaining_section'`` | ``'hump_bound'`` | ``'mesh_amplitude_safe'``
+    | ``'user_max_value'`` — so a refusal message can point at the knob
+    that has to move."""
     scan_values: list[float]
     scan_objectives: list[float]
     """The scan grid and its measured objectives — the curve context, and
@@ -725,6 +727,22 @@ def _resolve_bounds(
                         cap, cfg.morphology, bound,
                     )
                 cap, source_hi = float(bound), "remaining_section"
+        if cfg.morphology == "hump":
+            # Above this height the bending bound no longer falls, so
+            # that it is met there says nothing about the hump.
+            bound = (
+                HUMP_BOUND_HEIGHT * max(len(cfg.angles or ()), 1)
+                * cfg.ply_thickness
+            )
+            if bound < cap:
+                if bracket is not None:
+                    logger.warning(
+                        "requested upper bound %.6g is above the height of "
+                        "%.6g mm at which the bending bound of a hump is "
+                        "lowest; clamping",
+                        cap, bound,
+                    )
+                cap, source_hi = float(bound), "hump_bound"
         if not analytical_only:
             # The limit is the same whatever amplitude it is measured at,
             # but a flat laminate has none to measure.
@@ -775,6 +793,13 @@ def _bound_clause(
             f"The upper bound came from 'remaining_section' ({cap:.6g} "
             f"mm); above it the {cfg.morphology} takes the whole thickness "
             f"of the laminate."
+        )
+    if source == "hump_bound":
+        return (
+            f"The upper bound came from 'hump_bound' ({cap:.6g} mm), half "
+            f"the laminate thickness, where the bending bound of a hump is "
+            f"lowest; the model says nothing about a higher hump, so do not "
+            f"read this as accepting one."
         )
     if source == "user_bracket":
         return "The upper bound came from the explicit bracket."
