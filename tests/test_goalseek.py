@@ -600,6 +600,16 @@ def test_strength_target_matches_the_knockdown_target():
     assert by_mpa.pristine_reference_MPa == pytest.approx(1200.0, rel=1e-6)
 
 
+def test_strength_objective_refuses_a_knockdown_target():
+    """#584: 0.7 with the MPa objective was searched as 0.7 MPa, so every
+    amplitude up to the laminate thickness was reported acceptable."""
+    ud = _base(angles=[0.0] * 8)
+    with pytest.raises(ValueError, match="read as 0.7 MPa"):
+        find_critical_value(
+            ud, target_knockdown=0.7, objective="strength_MPa"
+        )
+
+
 def test_modulus_knockdown_objective():
     """T-36: a stiffness-driven acceptance limit."""
     result = find_critical_value(
