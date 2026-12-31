@@ -48,8 +48,10 @@ _N_PROFILE_PTS = 500
 _N_STRENGTH_PTS = 6001
 
 # Confinement model constants
-# Calibrated with CLT-weighted BF against Elhajjar (2025), T700/2510, and
-# Mukhopadhyay (2015) blocked-layup compression cases.
+# Rounded values, chosen by comparison with compression strengths of the
+# laminates of Elhajjar (2025), T700/2510, and Mukhopadhyay (2015), a
+# blocked layup. No fit is documented, and they have not been set again
+# since the data of both were corrected (docs/model_parameters.md).
 _GAMMA_Y_UD = 0.032   # UD matrix yield strain (no confinement)
 _ALPHA_CONF = 0.050   # confinement boost coefficient (per off-axis-neighbour score)
 
@@ -932,6 +934,12 @@ def estimate_wavelength_from_amplitude(
     ``theta_max = arctan(2*pi*A/lambda)``.  Two scaling rules are
     supported:
 
+    Neither rests on a recorded measurement, so treat the result as a
+    placeholder and measure the wavelength where you can. For the wrinkles
+    of Elhajjar (2025), whose length the paper does not report, the
+    validation ledger now uses a relation fitted to measured wrinkles
+    instead (length = 3.77 height**0.52 mm for a wrinkle over a rod).
+
     * ``"linear"`` (legacy):
         ``lambda = K_lambda * A``.  Reproduces the original convention
         of the early validation harnesses.  Because ``theta_max`` reduces to
@@ -943,13 +951,10 @@ def estimate_wavelength_from_amplitude(
     * ``"sqrt"`` (default, recommended):
         ``lambda = K_lambda * sqrt(A * lambda_ref)``.  At the reference
         amplitude ``A = lambda_ref`` the sqrt rule matches the legacy
-        linear rule exactly (``lambda = K_lambda * lambda_ref``), so
-        the calibration of mild wrinkles is preserved.  For
+        linear rule exactly (``lambda = K_lambda * lambda_ref``).  For
         ``A > lambda_ref`` the wavelength grows sub-linearly with
         amplitude, so ``theta_max = arctan(2*pi*A/lambda)`` increases
-        monotonically with ``A`` and the model captures the experimental
-        knockdown collapse seen at high D/T in the Elhajjar (2025)
-        compression dataset.
+        monotonically with ``A``.
 
     Both rules are clamped from below at ``lambda_min`` so that tiny
     amplitudes do not produce vanishingly small wavelengths.
@@ -959,11 +964,11 @@ def estimate_wavelength_from_amplitude(
     amplitude : float
         Wrinkle amplitude *A* [mm].  Must be non-negative.
     K_lambda : float, optional
-        Slope coefficient. Defaults to ``19.9`` (Elhajjar 2025
-        T700/2510 calibration).
+        Slope coefficient. Defaults to ``19.9``, the value of the early
+        validation harness; no source is recorded for it.
     lambda_min : float, optional
         Lower clamp on the returned wavelength [mm].  Defaults to
-        ``8.2`` mm (Elhajjar 2025).
+        ``8.2`` mm, from the same harness.
     lambda_ref : float, optional
         Reference amplitude [mm] at which the sqrt scaling is anchored
         to the legacy linear rule.  Defaults to ``0.366`` mm (two ply

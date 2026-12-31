@@ -323,7 +323,9 @@ _LOADING_PARAMS: dict[str, dict[str, float]] = {
     "compression": {"alpha_asym": 0.288, "alpha_offset": 0.0},
     "tension": {"alpha_asym": 0.033, "alpha_offset": 0.183},
 }
-"""Morphology factor parameters calibrated from wavy plate theory.
+"""Morphology factor parameters, attributed to wavy plate theory since
+version 1.0. Neither a derivation nor a fit is documented
+(docs/model_parameters.md).
 
 For compression loading, the asymmetry parameter alpha_asym = 0.288 captures the
 pinch/bulge asymmetry in kink-band formation. The offset parameter is zero because
