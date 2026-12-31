@@ -58,7 +58,6 @@ from wrinklefe.core.laminate import Laminate  # noqa: E402
 from wrinklefe.core.layup import check_ply_count, parse_layup  # noqa: E402
 from wrinklefe.core.margins import analytical_path  # noqa: E402
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: E402
-from wrinklefe.core.mesh import mesh_shear_diagnostics  # noqa: E402
 from wrinklefe.core.morphology import (  # noqa: E402
     WrinkleConfiguration,
     graded_floor_warning,
@@ -1264,6 +1263,37 @@ class SidebarInputs:
         )
 
 
+def _render_mesh_shear_warning(**fields: Any) -> bool:
+    """Warn when the wrinkle would invert elements of the FE mesh, or nearly.
+
+    Returns whether it would.
+    """
+    try:
+        diag = WrinkleAnalysis(
+            AnalysisConfig(**fields)).mesh_shear_diagnostics()
+    except ValueError:
+        return False  # reported when the run is asked for
+    if diag.is_safe:
+        return False
+    limit = diag.amplitude_factor * fields["amplitude"]
+    fix = f"amplitude ≤ {limit:.3g} mm"
+    if diag.nz_per_ply_safe is not None:
+        fix += f" or nz_per_ply ≤ {diag.nz_per_ply_safe}"
+    if diag.will_invert:
+        st.error(
+            "⚠ The FE mesh will invert: the wrinkle dies out over too few "
+            f"plies for this amplitude. Set **{fix}**, or use more plies."
+        )
+    else:
+        st.warning(
+            "The wrinkle takes up to "
+            f"{100.0 * diag.squeeze:.0f} % of the height of an element, "
+            f"which distorts the FE mesh. {fix[0].upper()}{fix[1:]} adds "
+            "margin."
+        )
+    return diag.will_invert
+
+
 def _render_sidebar() -> SidebarInputs:
     """Draw the sidebar and return the inputs it holds on this rerun."""
     with st.sidebar:
@@ -2018,51 +2048,35 @@ def _render_sidebar() -> SidebarInputs:
                         "ply. Increase to capture interlaminar stress gradients."
                     ),
                 )
-                # Pre-run feasibility check: the wrinkle's in-plane slope
-                # shears stacked hex8 elements in z; if the shear exceeds
-                # the z-layer height the FE mesh inverts and the solve
-                # aborts after 5–30 s of setup. Surface a warning here so
-                # the user can adjust before clicking Run analysis. See
-                # issue #244 and core/mesh.mesh_shear_diagnostics.
-                mesh_diag = (
-                    mesh_shear_diagnostics(
-                        amplitude=float(amplitude),
-                        wavelength=float(wavelength),
-                        ply_thickness=float(ply_thickness),
-                        nx=int(nx),
-                        nz_per_ply=int(nz_per_ply),
-                        Lx=3.0 * float(wavelength),
-                    )
-                    if not analytical_only
-                    else None
-                )
+                run_disabled = False
                 if not analytical_only:
                     try:
-                        _n_plies_mesh = len(parse_layup(layup_str))
+                        _angles_mesh = parse_layup(layup_str)
                     except ValueError:
-                        _n_plies_mesh = 0  # reported when the run is asked for
+                        _angles_mesh = []  # reported when the run is asked for
                     _too_large = _mesh_size_problem(
-                        _n_plies_mesh, int(nx), int(ny), int(nz_per_ply))
+                        len(_angles_mesh), int(nx), int(ny), int(nz_per_ply))
                     if _too_large is not None:
                         st.error(_too_large)
-                if mesh_diag is not None:
-                    if mesh_diag.will_invert:
-                        st.error(
-                            f"⚠ FE mesh will invert at this nz_per_ply for the "
-                            f"current amplitude (nz·A/ply_t ≈ "
-                            f"{mesh_diag.decay_ratio:.1f}, must be < 5). "
-                            f"Reduce to **nz_per_ply ≤ "
-                            f"{mesh_diag.nz_per_ply_safe}** or set **amplitude ≤ "
-                            f"{mesh_diag.amplitude_safe:.3g} mm** before running."
-                        )
-                    elif not mesh_diag.is_safe:
-                        st.warning(
-                            f"Through-thickness decay ratio is high "
-                            f"(nz·A/ply_t ≈ {mesh_diag.decay_ratio:.2f}; "
-                            f"target < 2.5). Solve usually still succeeds, but "
-                            f"nz_per_ply ≤ {mesh_diag.nz_per_ply_safe} or "
-                            f"amplitude ≤ {mesh_diag.amplitude_safe:.3g} mm "
-                            f"adds margin."
+                    # Pre-run feasibility check: a wrinkle that dies out over
+                    # too few plies turns elements inside out, and the run is
+                    # refused. Say so before it is started (issue #244).
+                    # ``tool_flat`` has its own limit beside the morphology.
+                    elif _angles_mesh and morphology != "tool_flat":
+                        run_disabled = _render_mesh_shear_warning(
+                            amplitude=float(amplitude),
+                            wavelength=float(wavelength),
+                            width=float(width),
+                            morphology=morphology,
+                            decay_floor=float(decay_floor),
+                            amplitude_profile=amplitude_profile,
+                            amplitude_profile_decay_length=(
+                                amplitude_profile_decay_length),
+                            amplitude_profile_axis=amplitude_profile_axis,
+                            angles=_angles_mesh,
+                            ply_thickness=float(ply_thickness),
+                            nx=int(nx), ny=int(ny),
+                            nz_per_ply=int(nz_per_ply),
                         )
                 if analytical_only:
                     st.caption(
@@ -2082,7 +2096,7 @@ def _render_sidebar() -> SidebarInputs:
             nx = DEFAULT_NX
             ny = DEFAULT_NY
             nz_per_ply = DEFAULT_NZ_PER_PLY
-            mesh_diag = None
+            run_disabled = False
             st.caption(
                 "Quick analytical estimate. Switch on **Expert mode** above "
                 "for the full FE solve, stress fields, and per-ply failure indices."
@@ -2277,7 +2291,6 @@ def _render_sidebar() -> SidebarInputs:
                 "transverse envelope is ignored for this run."
             )
 
-        run_disabled = bool(mesh_diag is not None and mesh_diag.will_invert)
         run_clicked = st.button(
             "Run analysis",
             type="primary",

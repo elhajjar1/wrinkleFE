@@ -795,12 +795,21 @@ def test_fe_path_tension_acceptance_limit():
 def test_fe_path_clamps_the_amplitude_bound(monkeypatch):
     """T-52: the mesh-inversion limit caps the search on the FE path.
 
-    The bound resolution is pure arithmetic, so this needs no solve.
+    Resolving the bound deforms a grid but needs no solve. The cap used to
+    be 2.5 * ply_thickness / nz_per_ply whatever the ply count (issue #598).
     """
     cfg = _readme_default(analytical_only=False)
     lo, cap, source = gs._resolve_bounds(
         cfg, "amplitude", None, None, analytical_only=False
     )
     assert source[1] == "mesh_amplitude_safe"
-    assert cap == pytest.approx(2.5 * cfg.ply_thickness / cfg.nz_per_ply)
     assert lo == 0.0
+    for factor, inverts in ((1.0, False), (1.24, False), (1.26, True)):
+        at = replace(cfg, amplitude=factor * cap)
+        diagnostics = WrinkleAnalysis(at).mesh_shear_diagnostics()
+        assert diagnostics.will_invert is inverts
+    # A flat base configuration has the same limit.
+    flat = replace(cfg, amplitude=0.0)
+    assert gs._resolve_bounds(
+        flat, "amplitude", None, None, analytical_only=False
+    )[1] == pytest.approx(cap)

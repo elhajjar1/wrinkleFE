@@ -207,6 +207,22 @@ def test_the_strength_metric_says_whose_it_is(layup, label):
     assert label in {m.label for m in at.metric}
 
 
+@pytest.mark.parametrize("layup, morphology, nz_per_ply, inverts", [
+    ("[0/45/-45/90]_3s", "stack", 4, False),
+    ("[0/90]s", "graded", 1, True),
+])
+def test_the_mesh_warning_is_about_this_laminate(
+    layup, morphology, nz_per_ply, inverts,
+):
+    """Issue #598: it was the other way round, for any number of plies."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup(layup), morphology=morphology, nx=12, ny=2,
+        nz_per_ply=nz_per_ply))
+    assert inverts is any("mesh will invert" in e.value for e in at.error)
+    run = next(b for b in at.button if "Run analysis" in b.label)
+    assert run.disabled is inverts
+
+
 def test_a_layup_without_a_0_degree_ply_shows_the_scope_warning():
     """Issue #573: it read "costs you 0 % of strength" and 1200 MPa."""
     at = _open(AnalysisConfig(

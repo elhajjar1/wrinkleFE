@@ -1,5 +1,7 @@
 """Tests for wrinklefe.core.mesh module."""
 
+import re
+
 import numpy as np
 import numpy.testing as npt
 import pytest
@@ -504,6 +506,71 @@ class TestValidateJacobianSign:
         )
         with pytest.raises(MeshValidationError, match=r"inverted hex8"):
             bad.validate()
+
+
+def _wrinkled(n_plies, amplitude, morphology="graded", **mesh):
+    laminate = Laminate.from_angles(
+        [0.0] * n_plies, OrthotropicMaterial(), 0.183)
+    profile = GaussianSinusoidal(
+        amplitude=amplitude, wavelength=16.0, width=12.0, center=24.0)
+    config = WrinkleConfiguration.from_morphology_name(
+        morphology, profile, interface1=0, interface2=n_plies - 2)
+    return WrinkleMesh(
+        laminate, config, Lx=48.0, Ly=20.0, ny=2, **{"nx": 24, **mesh})
+
+
+class TestWrinkleTooLargeForTheMesh:
+    """Issue #598: the limits were ``2.5 * ply_thickness / nz_per_ply``,
+    whatever the ply count, and only the element centroid was checked."""
+
+    @pytest.mark.parametrize("nx", [24, 48])
+    def test_the_advised_amplitude_is_one_the_input_does_not_meet(self, nx):
+        """nx = 24 passed the centroid check and failed in the element."""
+        with pytest.raises(MeshValidationError) as caught:
+            _wrinkled(3, 0.2, nx=nx, nz_per_ply=2).generate()
+        limit = float(re.search(
+            r"amplitude ≤ ([\d.]+) mm \(currently 0.2 mm\)",
+            str(caught.value)).group(1))
+        assert limit < 0.2
+        assert "nz_per_ply ≤" not in str(caught.value)  # would not help
+        _wrinkled(3, limit, nx=nx, nz_per_ply=2).generate()
+
+    def test_a_suggested_nz_per_ply_works(self):
+        with pytest.raises(MeshValidationError, match=r"nz_per_ply ≤ 1"):
+            _wrinkled(3, 0.14, nz_per_ply=2).generate()
+        _wrinkled(3, 0.14, nz_per_ply=1).generate()
+
+    @pytest.mark.parametrize("nz_per_ply", [1, 3])
+    @pytest.mark.parametrize("n_plies", [4, 12])
+    @pytest.mark.parametrize("morphology", ["graded", "stack", "convex"])
+    def test_the_diagnostic_agrees_with_the_mesh(
+        self, morphology, n_plies, nz_per_ply
+    ):
+        """The Jacobian vanishes where the diagnostic says it does."""
+        def mesh(amplitude):
+            return _wrinkled(
+                n_plies, amplitude, morphology, nz_per_ply=nz_per_ply)
+
+        diagnostics = mesh(0.1).shear_diagnostics()
+        limit = 0.1 / diagnostics.squeeze
+        mesh(0.99 * limit).generate()
+        with pytest.raises(MeshValidationError):
+            mesh(1.01 * limit).generate()
+        assert mesh(1.01 * limit).shear_diagnostics().will_invert
+
+    def test_a_thick_laminate_takes_several_elements_per_ply(self):
+        """Judged as certain to invert before: 4 * 0.366 / 0.183 = 8."""
+        mesh = _wrinkled(24, 0.366, nz_per_ply=4)
+        assert mesh.shear_diagnostics().is_safe
+        mesh.generate()
+
+    @pytest.mark.parametrize("amplitude, morphology", [
+        (0.0, "graded"), (2.0, "uniform")])
+    def test_nothing_to_limit(self, amplitude, morphology):
+        diagnostics = _wrinkled(4, amplitude, morphology).shear_diagnostics()
+        assert diagnostics.squeeze == 0.0
+        assert diagnostics.amplitude_factor == float("inf")
+        assert diagnostics.is_safe
 
 
 # --------------------------------------------------------------------------- #

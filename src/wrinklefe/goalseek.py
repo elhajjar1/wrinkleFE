@@ -63,7 +63,6 @@ from wrinklefe.analysis import (
     check_field_in_use,
     strength_basis,
 )
-from wrinklefe.core.mesh import mesh_shear_diagnostics
 from wrinklefe.core.morphology import tool_flat_amplitude_bounds
 
 logger = logging.getLogger(__name__)
@@ -712,23 +711,17 @@ def _resolve_bounds(
                     )
                 cap, source_hi = float(bound), "tool_flat_bound"
         if not analytical_only:
-            diagnostics = mesh_shear_diagnostics(
-                amplitude=(
-                    cfg.amplitude if cfg.amplitude > 0.0 else cfg.ply_thickness
-                ),
-                wavelength=cfg.wavelength,
-                ply_thickness=cfg.ply_thickness,
-                nx=cfg.nx,
-                nz_per_ply=cfg.nz_per_ply,
-                Lx=cfg.domain_length,
-            )
-            bound = diagnostics.amplitude_safe
+            # The limit is the same whatever amplitude it is measured at,
+            # but a flat laminate has none to measure.
+            wrinkled = cfg if cfg.amplitude > 0.0 else _replace_swept(
+                cfg, "amplitude", 1e-3 * cfg.ply_thickness)
+            bound = wrinkled.amplitude * WrinkleAnalysis(
+                wrinkled).mesh_shear_diagnostics().amplitude_factor
             if bound < cap:
                 if bracket is not None:
                     logger.warning(
                         "requested upper bound %.6g exceeds the "
-                        "mesh-inversion limit %.6g mm "
-                        "(2.5 * ply_thickness / nz_per_ply); clamping",
+                        "mesh-inversion limit %.6g mm; clamping",
                         cap, bound,
                     )
                 cap, source_hi = float(bound), "mesh_amplitude_safe"
@@ -751,9 +744,9 @@ def _bound_clause(
     if source == "mesh_amplitude_safe":
         return (
             f"The upper bound came from 'mesh_amplitude_safe' "
-            f"({cap:.6g} mm = 2.5 * ply_thickness / nz_per_ply); above "
-            f"it the hex mesh inverts. Reduce nz_per_ply, or run with "
-            f"the analytical path."
+            f"({cap:.6g} mm); above it the wrinkle comes close to "
+            f"inverting elements of the mesh of this laminate. Use more "
+            f"plies, or run with the analytical path."
         )
     if source == "tool_flat_bound":
         return (

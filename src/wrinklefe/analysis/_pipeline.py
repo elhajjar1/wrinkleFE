@@ -46,7 +46,12 @@ from wrinklefe.analysis._results import (
 )
 from wrinklefe.analysis._validation import _reject_fe_only_under_analytical
 from wrinklefe.core.laminate import Laminate
-from wrinklefe.core.mesh import MeshData, WrinkleMesh, bending_mesh_warning
+from wrinklefe.core.mesh import (
+    MeshData,
+    MeshShearDiagnostics,
+    WrinkleMesh,
+    bending_mesh_warning,
+)
 from wrinklefe.core.morphology import (
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,
@@ -159,53 +164,8 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
     # Main entry point
     # ------------------------------------------------------------------
 
-    def _warn_if_too_coarse_for_bending(self, mesh: MeshData) -> None:
-        """Log :func:`~wrinklefe.core.mesh.bending_mesh_warning`."""
-        if self.config.amplitude > 0.0:
-            text = bending_mesh_warning(
-                self.config.nx, mesh.domain_size[0],
-                mesh.loaded_face_area() / mesh.domain_size[1],
-            )
-            if text is not None:
-                logger.warning("%s", text)
-
-    def run(
-        self,
-        analytical_only: bool | None = None,
-        progress_callback: Callable[[str, float], None] | None = None,
-    ) -> AnalysisResults:
-        """Execute the complete analysis pipeline.
-
-        Parameters
-        ----------
-        analytical_only : bool, optional
-            If True, skip the FE assembly path (mesh generation, static
-            solve, failure evaluation, retention factors) and return only
-            the analytical predictions.  If None (default), the
-            ``AnalysisConfig.analytical_only`` field is used.
-        progress_callback : callable, optional
-            Optional progress reporter invoked at each phase boundary as
-            ``progress_callback(label, fraction)`` where ``label`` is a
-            short human-readable phase name and ``fraction`` is the
-            cumulative completion in ``[0, 1]``.  Defaults to ``None``
-            (no reporting), so non-Streamlit callers (CLI, tests) are
-            unaffected.  The callback always fires at least once with
-            ``fraction == 1.0`` on successful completion.
-
-        Steps
-        -----
-        1. Build laminate from material and ply angles.
-        2. Create wrinkle profile and morphology configuration.
-        3. Compute analytical predictions (knockdown, strength).
-        4. Generate mesh with wrinkle deformation.
-        5. Run static FE analysis.
-        6. Evaluate failure criteria on the FE stress field.
-
-        Returns
-        -------
-        AnalysisResults
-            Complete results from all analysis steps.
-        """
+    def _build_wrinkle_config(self) -> WrinkleConfiguration:
+        """The wrinkle geometry of the config, centred in the specimen."""
         cfg = self.config
         # interface_1 / interface_2 are filled in __post_init__.
         assert cfg.interface_1 is not None and cfg.interface_2 is not None
@@ -215,56 +175,6 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
             Literal["constant", "gaussian", "linear"], cfg.amplitude_profile
         )
         amp_axis = cast(Literal["x", "y"], cfg.amplitude_profile_axis)
-        if analytical_only is None:
-            analytical_only = cfg.analytical_only
-
-        # FE-only features must be rejected here too: ``_validate`` only
-        # ever saw ``cfg.analytical_only``, so a run-time override used to
-        # bypass every construction guard and silently drop the feature.
-        # ``parametric_sweep`` and ``probabilistic_analysis`` both default
-        # to the analytical path, so this is the common way in.
-        if analytical_only:
-            _reject_fe_only_under_analytical(
-                cfg, where="run(analytical_only=True)",
-            )
-
-        # Multi-wrinkle FE solve (issue #252): overlapping and
-        # non-overlapping layouts run through the linear FE path, and
-        # (issue #283) through the CZM path — cohesive layers are
-        # inserted along the full length of every interface a wrinkle
-        # nominates, so delaminations can link up between adjacent
-        # wrinkles sharing an interface.
-        results = AnalysisResults(config=cfg)
-
-        # Phase weights (sum to 1.0 on the full FE path).  The FE solve
-        # dominates wall-clock for typical mesh densities, so it gets the
-        # largest slice.  In analytical-only mode the analytical step is
-        # rescaled to 1.0 below.
-        #
-        #   build mesh / wrinkle geom : 0.05
-        #   analytical predictions    : 0.05
-        #   FE assembly (mesh build)  : 0.15
-        #   FE solve                  : 0.50
-        #   failure evaluation        : 0.15  (stress recovery + criteria)
-        #   retention factors         : 0.10
-        def _report(label: str, fraction: float) -> None:
-            if progress_callback is not None:
-                progress_callback(label, max(0.0, min(1.0, float(fraction))))
-
-        logger.info(
-            "Starting analysis: morphology=%s A=%.4g lambda=%.4g "
-            "analytical_only=%s czm=%s",
-            cfg.morphology, cfg.amplitude, cfg.wavelength,
-            analytical_only, cfg.enable_czm,
-        )
-
-        _report("Building laminate", 0.0)
-
-        # 1. Build laminate
-        laminate = self._build_laminate()
-        results.laminate = laminate
-
-        # 2. Create wrinkle configuration (centered in specimen)
         wrinkle_center = cfg.domain_length / 2.0
 
         # Multi-wrinkle override: build a WrinkleConfiguration directly
@@ -300,7 +210,6 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                 amplitude_profile_decay_length=cfg.amplitude_profile_decay_length,
                 amplitude_profile_axis=amp_axis,
             )
-            results.wrinkle_config = wrinkle_config
         else:
             base_profile = GaussianSinusoidal(
                 amplitude=cfg.amplitude,
@@ -353,7 +262,6 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                     surface_transition_plies=cfg.surface_transition_plies,
                     free_face_fraction=cfg.tool_flat_free_face_fraction,
                 )
-            results.wrinkle_config = wrinkle_config
 
         # Through-thickness wrinkle position (item D.5): the graded decay
         # is centred here (0.5 = mid-plane).  Off-mid values place the
@@ -362,6 +270,129 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         if cfg.wrinkles is None:
             wrinkle_config.wrinkle_z_position = float(cfg.wrinkle_z_position)
         wrinkle_config.amplitude_profile_y_center = cfg.domain_width / 2.0
+        return wrinkle_config
+
+    def _wrinkle_mesh(
+        self, laminate: Laminate, wrinkle_config: WrinkleConfiguration
+    ) -> WrinkleMesh:
+        """The generator of the wrinkled mesh."""
+        cfg = self.config
+        return WrinkleMesh(
+            laminate=laminate,
+            wrinkle_config=wrinkle_config,
+            Lx=cfg.domain_length,
+            Ly=cfg.domain_width,
+            nx=cfg.nx,
+            ny=cfg.ny,
+            nz_per_ply=cfg.nz_per_ply,
+        )
+
+    def mesh_shear_diagnostics(self) -> MeshShearDiagnostics:
+        """Whether the wrinkle would invert elements of the FE mesh, and the
+        largest amplitude that does not. Builds no mesh and solves nothing."""
+        return self._wrinkle_mesh(
+            self._build_laminate(), self._build_wrinkle_config()
+        ).shear_diagnostics()
+
+    def _warn_if_too_coarse_for_bending(self, mesh: MeshData) -> None:
+        """Log :func:`~wrinklefe.core.mesh.bending_mesh_warning`."""
+        if self.config.amplitude > 0.0:
+            text = bending_mesh_warning(
+                self.config.nx, mesh.domain_size[0],
+                mesh.loaded_face_area() / mesh.domain_size[1],
+            )
+            if text is not None:
+                logger.warning("%s", text)
+
+    def run(
+        self,
+        analytical_only: bool | None = None,
+        progress_callback: Callable[[str, float], None] | None = None,
+    ) -> AnalysisResults:
+        """Execute the complete analysis pipeline.
+
+        Parameters
+        ----------
+        analytical_only : bool, optional
+            If True, skip the FE assembly path (mesh generation, static
+            solve, failure evaluation, retention factors) and return only
+            the analytical predictions.  If None (default), the
+            ``AnalysisConfig.analytical_only`` field is used.
+        progress_callback : callable, optional
+            Optional progress reporter invoked at each phase boundary as
+            ``progress_callback(label, fraction)`` where ``label`` is a
+            short human-readable phase name and ``fraction`` is the
+            cumulative completion in ``[0, 1]``.  Defaults to ``None``
+            (no reporting), so non-Streamlit callers (CLI, tests) are
+            unaffected.  The callback always fires at least once with
+            ``fraction == 1.0`` on successful completion.
+
+        Steps
+        -----
+        1. Build laminate from material and ply angles.
+        2. Create wrinkle profile and morphology configuration.
+        3. Compute analytical predictions (knockdown, strength).
+        4. Generate mesh with wrinkle deformation.
+        5. Run static FE analysis.
+        6. Evaluate failure criteria on the FE stress field.
+
+        Returns
+        -------
+        AnalysisResults
+            Complete results from all analysis steps.
+        """
+        cfg = self.config
+        if analytical_only is None:
+            analytical_only = cfg.analytical_only
+
+        # FE-only features must be rejected here too: ``_validate`` only
+        # ever saw ``cfg.analytical_only``, so a run-time override used to
+        # bypass every construction guard and silently drop the feature.
+        # ``parametric_sweep`` and ``probabilistic_analysis`` both default
+        # to the analytical path, so this is the common way in.
+        if analytical_only:
+            _reject_fe_only_under_analytical(
+                cfg, where="run(analytical_only=True)",
+            )
+
+        # Multi-wrinkle FE solve (issue #252): overlapping and
+        # non-overlapping layouts run through the linear FE path, and
+        # (issue #283) through the CZM path — cohesive layers are
+        # inserted along the full length of every interface a wrinkle
+        # nominates, so delaminations can link up between adjacent
+        # wrinkles sharing an interface.
+        results = AnalysisResults(config=cfg)
+
+        # Phase weights (sum to 1.0 on the full FE path).  The FE solve
+        # dominates wall-clock for typical mesh densities, so it gets the
+        # largest slice.  In analytical-only mode the analytical step is
+        # rescaled to 1.0 below.
+        #
+        #   build mesh / wrinkle geom : 0.05
+        #   analytical predictions    : 0.05
+        #   FE assembly (mesh build)  : 0.15
+        #   FE solve                  : 0.50
+        #   failure evaluation        : 0.15  (stress recovery + criteria)
+        #   retention factors         : 0.10
+        def _report(label: str, fraction: float) -> None:
+            if progress_callback is not None:
+                progress_callback(label, max(0.0, min(1.0, float(fraction))))
+
+        logger.info(
+            "Starting analysis: morphology=%s A=%.4g lambda=%.4g "
+            "analytical_only=%s czm=%s",
+            cfg.morphology, cfg.amplitude, cfg.wavelength,
+            analytical_only, cfg.enable_czm,
+        )
+
+        _report("Building laminate", 0.0)
+
+        # 1. Build laminate
+        laminate = self._build_laminate()
+        results.laminate = laminate
+
+        # 2. Create wrinkle configuration (centered in specimen)
+        wrinkle_config = self._build_wrinkle_config()
         results.wrinkle_config = wrinkle_config
 
         _report("Computing analytical predictions", 0.05)
@@ -410,16 +441,7 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         _report("Assembling FE mesh", 0.10)
 
         # 4. Generate mesh
-        mesh_gen = WrinkleMesh(
-            laminate=laminate,
-            wrinkle_config=wrinkle_config,
-            Lx=cfg.domain_length,
-            Ly=cfg.domain_width,
-            nx=cfg.nx,
-            ny=cfg.ny,
-            nz_per_ply=cfg.nz_per_ply,
-        )
-        mesh = mesh_gen.generate()
+        mesh = self._wrinkle_mesh(laminate, wrinkle_config).generate()
         self._warn_if_too_coarse_for_bending(mesh)
 
         # 4a2. Resin-pocket material zone (Li et al. 2024/2025).
