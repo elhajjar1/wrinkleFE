@@ -22,7 +22,7 @@ import re
 import sys
 import tempfile
 from collections.abc import Callable, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -1602,6 +1602,10 @@ def _render_sidebar() -> SidebarInputs:
                 "edited freely in the textarea above."
             ),
         )
+        try:
+            parse_layup(layup_str)
+        except ValueError as _layup_exc:
+            st.error(f"Could not parse layup: {_layup_exc}")
 
         st.markdown("**Wrinkle geometry**")
         amplitude = st.number_input(
@@ -3802,10 +3806,8 @@ def _comparison_figure(rows: Sequence[dict]):
 
 
 def _live_cfg_payload(inputs: SidebarInputs) -> tuple | None:
-    """Best-effort rebuild of the live sidebar payload for the staleness
-    check. Returns ``None`` when the current inputs can't be assembled
-    (e.g. a half-typed layup) so a transient invalid state never
-    false-flags stale results."""
+    """The payload a run of the current inputs would use, or ``None`` when
+    there is none (a layup that does not parse)."""
     try:
         return _assemble_cfg_payload(
             inputs,
@@ -3814,6 +3816,15 @@ def _live_cfg_payload(inputs: SidebarInputs) -> tuple | None:
         )
     except Exception:
         return None
+
+
+def _is_stale(inputs: SidebarInputs, stored: tuple | None) -> bool:
+    """Whether the sidebar has moved away from what *stored* describes.
+
+    Inputs that make no payload count as moved: a result on display is not
+    for a layup that cannot be read.
+    """
+    return stored is not None and _live_cfg_payload(inputs) != stored
 
 
 def _current_config(inputs: SidebarInputs) -> AnalysisConfig | None:
@@ -3932,7 +3943,7 @@ def _comparison_is_stale(inputs: SidebarInputs) -> bool:
     try:
         layup = parse_layup(inputs.layup_str)
     except ValueError:
-        return False
+        return True  # as in _is_stale
     live = dict(_comparison_payloads(inputs, layup, list(stored)))
     return bool(live != stored)
 
@@ -5012,13 +5023,7 @@ def _render_staleness_banner(inputs: SidebarInputs) -> None:
     # Before/after card, which mixes stored + live values) describe the
     # PREVIOUS configuration — say so prominently rather than silently.
     # ------------------------------------------------------------------
-    _stored_payload = st.session_state.get("cfg_payload")
-    _current_payload = _live_cfg_payload(inputs)
-    if (
-        _stored_payload is not None
-        and _current_payload is not None
-        and _current_payload != _stored_payload
-    ):
+    if _is_stale(inputs, st.session_state.get("cfg_payload")):
         st.warning(
             "⚠️ **Inputs have changed since this run.** The results below "
             "are for the previous configuration. Click **▶ Run analysis** "
@@ -5741,6 +5746,37 @@ def _render_config_sharing(inputs: SidebarInputs) -> None:
                     st.rerun()
 
 
+def _demo_payload(inputs: SidebarInputs) -> tuple:
+    """The built-in demo: what the untouched sidebar would run.
+
+    Built like any other run, so that it is the same case to the staleness
+    check and to an acceptable limit found after it.
+    """
+    return _assemble_cfg_payload(
+        replace(
+            inputs,
+            material_dict=LIB.get(DEFAULT_MATERIAL).to_dict(),
+            manufacturing_process=DEFAULT_MANUFACTURING_PROCESS,
+            ply_thickness=DEFAULT_PLY_THICKNESS,
+            amplitude=DEFAULT_AMPLITUDE,
+            wavelength=DEFAULT_WAVELENGTH,
+            width=DEFAULT_WIDTH,
+            morphology=DEFAULT_MORPHOLOGY,
+            amplitude_profile=DEFAULT_AMPLITUDE_PROFILE,
+            amplitude_profile_decay_length=None,
+            amplitude_profile_axis=DEFAULT_AMPLITUDE_PROFILE_AXIS,
+            enable_surface_pockets=DEFAULT_ENABLE_SURFACE_POCKETS,
+            loading=DEFAULT_LOADING,
+            applied_strain_pct=-DEFAULT_STRAIN_MAG_PCT,
+            delta_T=DEFAULT_DELTA_T,
+            enable_czm=DEFAULT_ENABLE_CZM,
+            transverse_threaded=False,
+        ),
+        parse_layup(DEFAULT_LAYUP),
+        True,
+    )
+
+
 def _handle_run(inputs: SidebarInputs, *, demo: bool) -> None:
     """Solve the case the sidebar describes, or the built-in demo, and
     store the result for the tabs.
@@ -5750,29 +5786,9 @@ def _handle_run(inputs: SidebarInputs, *, demo: bool) -> None:
     doesn't render alongside the running indicator.
     """
     if demo:
-        # Hardcoded analytical-only demo so a first-time visitor sees results
-        # in the Analyze tab in ~2 s without touching the sidebar.
-        _demo_seed_name = (
-            "IM7_8552" if "IM7_8552" in MATERIAL_NAMES else MATERIAL_NAMES[0]
-        )
-        _demo_material_dict = LIB.get(_demo_seed_name).to_dict()
-        _demo_layup = (
-            0, 45, -45, 90, 0, 45, -45, 90, 0, 45, -45, 90,
-            90, -45, 45, 0, 90, -45, 45, 0, 90, -45, 45, 0,
-        )
-        cfg_payload = tuple(sorted({
-            "amplitude": 0.366,
-            "wavelength": 16.0,
-            "width": 12.0,
-            "morphology": "stack",
-            "decay_floor": 0.0,
-            "loading": "compression",
-            "ply_thickness": 0.183,
-            "angles_tuple": _demo_layup,
-            "applied_strain": -0.01,
-            "material_tuple": tuple(sorted(_demo_material_dict.items())),
-            "analytical_only": True,
-        }.items()))
+        # Analytical only, so a first-time visitor sees results in the
+        # Analyze tab in ~2 s without touching the sidebar.
+        cfg_payload = _demo_payload(inputs)
     else:
         try:
             layup = parse_layup(inputs.layup_str)
@@ -6180,15 +6196,9 @@ def _render_stored_goalseek(inputs: SidebarInputs) -> None:
     # ----------------------------------------------------------------------
     _gs_stored = st.session_state.get("goalseek_result")
     if _gs_stored is not None:
-        _gs_stored_payload = st.session_state.get("goalseek_payload")
-        _gs_live_payload = _live_cfg_payload(inputs)
         _render_goalseek_result(
             _gs_stored,
-            stale=bool(
-                _gs_stored_payload is not None
-                and _gs_live_payload is not None
-                and _gs_live_payload != _gs_stored_payload
-            ),
+            stale=_is_stale(inputs, st.session_state.get("goalseek_payload")),
         )
         st.divider()
 
