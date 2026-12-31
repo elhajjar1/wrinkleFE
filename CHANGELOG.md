@@ -35,7 +35,7 @@ version produced a given file.
     morphology reads the sizes it keeps in another way.
   - The bending bound of a `hump` is lowest, 0.75, at half the laminate
     thickness; a higher one keeps that value, and a goal-seek on the height
-    stops there.
+    in compression stops there.
   - The damage index *D* takes half the height of a bump, so that it is the
     same for a wave of the same height and slope.
   - Their modulus knockdown follows from the ply angles alone. It does not

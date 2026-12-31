@@ -605,6 +605,10 @@ def test_no_hump_is_declared_acceptable_where_the_bound_says_nothing(caplog):
     assert found.status == "converged"
     d = found.critical_value / _T
     assert (1 + d) ** 2 / (1 + 4 * d) == pytest.approx(0.8, abs=1e-3)
+    # Tension has no bending bound, so nothing stops the search there.
+    found = find_critical_value(
+        _config("hump", loading="tension"), target_knockdown=0.99)
+    assert found.bounds_source[1] == "laminate_thickness"
 
 
 def test_monte_carlo_on_the_depth_of_a_dent():

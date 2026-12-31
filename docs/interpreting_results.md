@@ -290,7 +290,8 @@ Shi's six dents (Dataset H) show what the choice costs:
   direct comparison of the two (Wang 2021) has the dents weaker than the
   humps, as the bound says. The formula of the bound is lowest, 0.75, for a
   hump of half the thickness and would rise for a higher one, so it is held
-  at 0.75 from there on, and a search for an acceptable height stops there.
+  at 0.75 from there on, and a search for an acceptable height in
+  compression stops there.
 - Wrinkles over a rod rest on 73 coupons of one laboratory. Whether a small
   bulge was left at the far face was not measured. In tension it matters: if
   that face kept a tenth of the height (`decay_floor=0.1`), 23 instead of 38

@@ -727,7 +727,7 @@ def _resolve_bounds(
                         cap, cfg.morphology, bound,
                     )
                 cap, source_hi = float(bound), "remaining_section"
-        if cfg.morphology == "hump":
+        if cfg.morphology == "hump" and cfg.loading == "compression":
             # Above this height the bending bound no longer falls, so
             # that it is met there says nothing about the hump.
             bound = (

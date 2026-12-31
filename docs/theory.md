@@ -415,7 +415,7 @@ approximation; and taking the lower of two values neglects any interaction
 between bending and kinking. For a hump the formula is lowest, 0.75, at
 $h/t_0 = 0.5$ and rises beyond it, because it counts the plies of the hump
 as sound section; a higher hump keeps the 0.75, and a goal-seek on the
-height ends there. The highest hump measured is 20% of the thickness.
+height in compression ends there. The highest hump measured is 20% of the thickness.
 On the 52 compression cases of the closed-form validation set it governs
 36. Without it 22 of the 52 are more than 20% unsafe, with it 10.
 Tension is not bounded: it straightens the wrinkle.
