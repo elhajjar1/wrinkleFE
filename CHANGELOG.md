@@ -499,22 +499,29 @@ version produced a given file.
   a short form of the value, not all of it.
 
 ### Numerical results
-- **Closed-form knockdowns of multidirectional laminates rise, in compression
-  by 0.002 to 0.02 and in tension by up to 0.05 on the validation laminates.**
-  Two corrections:
+- **Closed-form knockdowns change: those of multidirectional laminates rise,
+  in compression by 0.002 to 0.02 and in tension by up to 0.05 on the
+  validation laminates, and those of glass, Kevlar and one carbon card fall
+  in tension, by up to 0.16.** Two corrections:
   - *The share of the load the 0° plies carry.* A ±45° ply counts with its
     transformed stiffness, (Q11 + Q22)/4 + Q12/2 + G12. It counted with
-    (E1 + E2)/4 + G12/2, which is 8 to 9 % too low for a carbon ply and 25 %
-    for S-2 glass, so the 0° plies seemed to carry more and a wrinkle in them
-    cost more. Laminates without ±45° plies do not move.
+    (E1 + E2)/4 + G12/2, which is 8 to 12 % too low for a carbon ply, 19 %
+    for AC318 glass and 25 % for S-2 glass, so the 0° plies seemed to carry
+    more and a wrinkle in them cost more. It does not move laminates
+    without ±45° plies.
   - *The in-situ shear strength in tension* is
     √(8 G12 G_ref / (π t)), at least S12. The formula had the compliance of
     another crack problem in the place of G12. By card, where it is above
     S12: IM6G/3501-6 +20 %, M21E/IMA and YC300 +10 %, AS4 +9 %, IM7/8552 and
     IM10 +8 %, T700/2510 +5 %, T700 (Shi) +3 %, the other T700, T800 and T300
     cards within 1 %, AC318 glass −5 %, `UD_CFRP_PILATO2022` −8 %, Kevlar −9 %,
-    S-2 glass −17 %. **So tension knockdowns of glass and Kevlar laminates can
-    fall.**
+    S-2 glass −17 %. Tension knockdowns set by matrix cracking follow it, on
+    unidirectional laminates too, by at most the same percentage. **They fall
+    by up to 0.16 for S-2 glass, 0.08 for `UD_CFRP_PILATO2022`, 0.06 for Kevlar
+    and 0.05 for AC318 glass**, most on long waves (S-2 glass, 8 plies at 0°,
+    A = 0.8 mm, wavelength 60 mm: 0.913 → 0.758). A laminate without a 0° ply
+    keeps its knockdown of 1; only the reported `kd_matrix` and `kd_0` move,
+    because its in-situ strength is now S12 and was √2 S12.
 
   The default laminate and material (24 plies, IM7/8552, wavelength 16 mm,
   A = 0.366 mm):
@@ -531,18 +538,29 @@ version produced a given file.
   from the flat laminate, so a wave of amplitude A gives e = A. It was
   measured from the line through the ends of the three-wavelength window,
   which gave 1.1 A for an envelope as long as the wavelength. The default
-  laminate with A = 0.8 mm: 0.4733 → 0.4778. Reported e/t values change with it, and lists of whole-thickness
-  waves can move as well.
-- **`graded` in compression: down by 0.0005 to 0.0007**, on unidirectional
-  laminates too. The average over the profile uses 6001 points and the
-  trapezoid rule; the mean of 500 points was that far off.
-- The unvalidated delamination-onset estimate rises with the first of the two
-  corrections: on Dataset M's multidirectional coupons it is now 14 to 260 %
-  above the measured onset (8 to 244 %). On the unidirectional ones it does
-  not move.
-- An `amplitude_profile` no longer moves any analytical knockdown.
-- Moduli, the penetration gates and the finite-element, cohesive-zone and
-  progressive-damage models do not change.
+  laminate with A = 0.8 mm: 0.4733 → 0.4778. **A `uniform` wave with an
+  envelope longer than its wavelength rises by much more**, because the old
+  offset grew with the envelope, up to 2 A: for the default laminate with
+  A = 0.6 mm, 0.525 → 0.550 at `width` 16 mm, 0.418 → 0.550 at 40 mm and
+  0.386 → 0.550 at 100 mm. Some of these waves also lose the bending-dominated
+  flag (A = 0.366 mm, `width` 40 mm: e/t 0.141 → 0.083). Reported e/t values
+  change with it, and lists of whole-thickness waves can move as well.
+- **`graded` in compression: down by up to about 0.0012** (by 0.0005 to 0.0007
+  on the validation cases), on unidirectional laminates too. The average over
+  the profile uses 6001 points and the trapezoid rule; the mean of 500 points
+  was that far off.
+- The unvalidated delamination-onset estimate moves with both corrections, up
+  or down: on Dataset M's multidirectional coupons it is now 14 to 260 %
+  above the measured onset (8 to 244 %), on the unidirectional ones it does
+  not move, and on the cards whose in-situ strength fell it is lower wherever
+  the ultimate knockdown, which caps it, is lower.
+- An `amplitude_profile` no longer moves the analytical knockdown of a single
+  wrinkle. In a `wrinkles` list it still lowers the crests that sit off the
+  centre, which can raise the bending bound.
+- Moduli, the values of the penetration gates and the finite-element,
+  cohesive-zone and progressive-damage models do not change. A `uniform` wave
+  run with a gate is compared with the bending bound all the same, so where
+  the bound governs it rises as above.
 - **Validation.** 94 of 115 analytical strength cases are within ±20 % (59 of
   74), and **10 are more than 20 % unsafe, where none was**: nine of the 30
   compression coupons of Dataset A, by up to +53 %, and Thor's severe
@@ -556,7 +574,7 @@ version produced a given file.
   | Cases | Knockdown | Error |
   |---|---|---|
   | A, 30 rod-made coupons in compression | (13 withdrawn) → 0.348 to 0.865 | −13 % to +53 %, mean +13.1 % |
-  | B, 30 rod-made coupons in tension | (7 withdrawn) → 0.617 to 0.830 | −28 % to +17 %, mean −11.4 % |
+  | B, 30 rod-made coupons in tension | (7 withdrawn) → 0.617 to 0.830 | −28 % to +16 %, mean −11.4 % |
   | C compression 1, 2, 3 | 0.731, 0.644, 0.623 → 0.744, 0.681, 0.666 | −10.8, −5.2, −7.1 % → −9.4, +2.4, −0.8 % |
   | C tension 1, 2, 3 | 0.871, 0.695, 0.659 → 0.925, 0.798, 0.765 | −7.3, −16.3, −14.4 % → −1.6, −3.8, −0.6 % |
   | D humps 10, 20 % (were convex) | 0.610, 0.492 → 0.814, 0.750 | −16.4, −27.4 % → +11.6, +10.8 % |

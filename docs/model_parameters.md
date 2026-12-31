@@ -65,7 +65,7 @@ figure. The geometry of all three datasets, and the stiffness of a ±45° ply,
 have been corrected since. The constants were **not** set again. On the
 corrected data a change of any one of them by 25% leaves the number of
 compression cases within ±20% at 37 of 52 and moves the mean error by at
-most 0.6 points, because the bending bound, which has no constant, governs
+most 0.7 points, because the bending bound, which has no constant, governs
 36 of them.
 
 For unidirectional and near-unidirectional laminates (from 87.5% 0°
@@ -170,7 +170,7 @@ better summary of how far a prediction can be trusted.
 | Parameter | Symbol | Value | Code | Set on, or source | Material-specific |
 |---|---|---|---|---|---|
 | Window about a single wrinkle for the average over the wrinkle profile, in wavelengths | $L_s/\lambda$ | 3 | `wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS` | not fitted: the default model length, at which every validation case on this path was run; no other window has been compared with a measurement | no |
-| Points of that average (trapezoid rule) | | 6001 | `wrinklefe.analysis._N_STRENGTH_PTS` | numerical: within 2e-6 of the converged average | no |
+| Points of that average (trapezoid rule) | | 6001 | `wrinklefe.analysis._N_STRENGTH_PTS` | numerical: within about 2e-6 of the converged average on the validation cases | no |
 | Default model length, in wavelengths | $L/\lambda$ | 3 | `wrinklefe.analysis.AnalysisConfig(wavelength=1.0).domain_length` | modelling choice; the FE mesh length and the gauge length of the closed-form modulus knockdown, which depends on it | no |
 
 Since issue #564 the model length `domain_length` no longer sets the

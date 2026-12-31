@@ -179,7 +179,7 @@
           "expected_analytical_kd": 0.512054,
           "measured_kd_modulus": 0.941,
           "expected_analytical_modulus_kd": 0.935871,
-          "note": "Graded-waviness coupon (A = 0.29 mm, lambda = 14.5 mm, 24 plies, t_ply = 0.381 mm, theta ~ 7.2 deg). Measured strength knockdown 0.660, measured modulus knockdown 0.941. expected_analytical_kd is the CURRENT code's graded profile-proportional Budiansky-Fleck output for this recipe (0.5127); the issue's indicative 'BF ~ 0.716' uses a textbook gamma_Y rather than the package's confinement-weighted gamma_Y_eff = 0.032 for [0]_24, so it is not the pinned value."
+          "note": "Graded-waviness coupon (A = 0.29 mm, lambda = 14.5 mm, 24 plies, t_ply = 0.381 mm, theta ~ 7.2 deg). Measured strength knockdown 0.660, measured modulus knockdown 0.941. expected_analytical_kd is the CURRENT code's graded profile-proportional Budiansky-Fleck output for this recipe (0.5121); the issue's indicative 'BF ~ 0.716' uses a textbook gamma_Y rather than the package's confinement-weighted gamma_Y_eff = 0.032 for [0]_24, so it is not the pinned value. The source gives no envelope: width = wavelength is kept from the uniform coupon of the same study, and the result depends on it. With width = 0.75 x wavelength (10.875 mm), as for the embedded wrinkles of Mukhopadhyay (2015), the strength knockdown is 0.5972 (-9.5 % against the measurement instead of -22.4 %) and the modulus knockdown 0.9500 (+1.0 % instead of -0.5 %)."
         }
       ]
     },
@@ -1938,7 +1938,7 @@
       "analytical_only": true,
       "width_mm": 11.25,
       "amplitude_convention": "config amplitude = A, half the trough-to-crest height; amplitude_p2p_mm = 2A.",
-      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for an embedded wrinkle (the sources give none).",
+      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for the embedded wrinkles of this study (the sources give none).",
       "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at mid-thickness: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
       "data_note": "Peak angles 5.6, 9.9 and 11.4 deg, measured by the authors on images of the coupons. The wavelength, 15 mm, and the amplitudes that follow from it and the angles, 0.234, 0.417 and 0.482 mm, are those of Table 8 of Pilato et al. (2022), Materials & Design 222:111055, who model the same tests. Strengths: 527.9, 428.4 and 432.0 MPa, tabulated in Table 11 of Pilato et al. (2022) as the experimental results of this paper. Until this change the ledger held amplitudes of 0.168, 0.372 and 0.492 mm with wavelengths of 10 to 10.8 mm from an amplitude rule, of which no table or figure was recorded.",
       "pristine_strength_MPa": 643.5,
@@ -2004,7 +2004,7 @@
       "analytical_only": true,
       "width_mm": 11.25,
       "amplitude_convention": "config amplitude = A, half the trough-to-crest height; amplitude_p2p_mm = 2A.",
-      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for an embedded wrinkle (the sources give none).",
+      "width_convention": "wavelength_mm = 15 mm for every case (see data_note); width_mm = 0.75 x wavelength, the envelope this ledger uses for the embedded wrinkles of this study (the sources give none).",
       "geometry_note": "An embedded wrinkle (the papers' titles: 'laminates containing an embedded wrinkle'), modelled as morphology='graded' at mid-thickness: both outer surfaces flat. Blocked quasi-isotropic [+45_2/90_2/-45_2/0_2]_3s, 48 plies x 0.125 mm = 6.0 mm.",
       "data_note": "Peak angles 5.6, 9.9 and 11.4 deg, measured by the authors on images of the coupons. The wavelength, 15 mm, and the amplitudes that follow from it and the angles, 0.234, 0.417 and 0.482 mm, are those of Table 8 of Pilato et al. (2022), Materials & Design 222:111055, who model the same tests. These are the wrinkles of the compression coupons; the tension coupons are given the same geometry. The knockdowns 0.94, 0.83 and 0.77 are the repository's earlier transcription of the tension paper; the figure or table they were read from is not recorded. Until this change the ledger held amplitudes of 0.168, 0.372 and 0.492 mm with wavelengths of 10 to 10.8 mm from an amplitude rule, of which no table or figure was recorded.",
       "pristine_strength_MPa": null,

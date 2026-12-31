@@ -43,8 +43,9 @@ _N_PROFILE_PTS = 500
 # Number of x points of the profile-proportional strength knockdown,
 # integrated with the trapezoid rule over a window of three wavelengths.
 # The local angle has a kink at every crest and trough, so the average
-# converges slowly: a plain mean of 500 points was up to 7e-4 off, and
-# 6001 points (2000 steps per wavelength) are within 2e-6.
+# converges slowly: a plain mean of 500 points was up to 1.2e-3 off, and
+# 6001 points (2000 steps per wavelength) are within about 2e-6 on the
+# validation cases and 3e-5 on extreme ones.
 _N_STRENGTH_PTS = 6001
 
 # Confinement model constants

@@ -256,7 +256,10 @@ Current sources:
   The uniform coupon has no measured strength, so its analytical
   strength baseline is a pure regression pin: 0.109 → 0.142 when the UD
   strain budget moved to the card's S12/Xc = 0.043 (issue #451). The
-  graded coupon (0.513, −22.3%) is unchanged.
+  graded coupon (0.512, −22.4%) was not moved by that. Its source gives no
+  envelope, and the result depends on it: the ledger takes the wavelength,
+  as for the uniform coupon; with 0.75 of the wavelength, the envelope of
+  Mukhopadhyay's embedded wrinkles (Dataset C), it is 0.597 (−9.5%).
 - **Dataset H — Shi, Yang, Sun, Zheng, Qian, Wang & Song (2025)**,
   *Materials* 18:4503, DOI 10.3390/ma18194503 (CC BY). Two 20-ply CFRP
   laminates (T700-class vendor card `T700_SHI2025`), 140 × 12 × 3.8 mm,
@@ -1403,7 +1406,7 @@ shape (D, H, I, M).
 |---|---|---|
 | A ±45° ply counts with its transformed stiffness, so the 0° plies carry less | every multidirectional laminate | up by 0.002 to 0.019 |
 | In-situ shear strength from G12 and not 1/Λ22 | multidirectional tension, most on M21E/IMA | up by at most 0.05 |
-| 6001 points and the trapezoid rule in the average over the profile | `graded` in compression | down by 0.0005 to 0.0007 |
+| 6001 points and the trapezoid rule in the average over the profile | `graded` in compression | down by 0.0005 to 0.0007 (by up to about 0.0012 on other wrinkles) |
 | Eccentricity from the flat laminate, so e = A for a whole-thickness wave | waves the bending bound sets | up by 0.004 to 0.024 |
 
 **Every ledger case that moved**, rules and data together (cases that moved

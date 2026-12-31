@@ -33,7 +33,7 @@ Public link, no account needed.
 - **Tension model:** Two-mechanism (Hashin matrix, curved-beam sigma_33 delamination) with thick-ply in-situ correction
 - **3D finite element:** Structured hexahedral mesh with LaRC04/05 failure criteria
 - **Ten morphologies:** uniform (a wave through the whole thickness), graded (an embedded wrinkle), rod (a wrinkle made over a rod, with its resin pocket), dent, hump, strip (a wrinkle over an internal strip, tension only), tool_flat (one surface flat on the tool, for the finite elements), and the dual wrinkles stack, convex and concave. rod, dent, hump and strip have a closed-form knockdown only. Those that share one definition of amplitude and wavelength can be compared side by side in one click from the app (**Compare morphologies**) or with `wrinklefe compare --morphologies ...`
-- **Averaging over the wrinkle:** knockdown averaged over the profile and the plies for every wrinkle that does not run through the whole thickness
+- **Averaging over the wrinkle:** for an embedded wrinkle (`graded`) and for `rod`, `dent` and `hump` the knockdown is averaged over the profile and the plies (for `strip` over the plies); the other morphologies take the peak angle in every ply
 - **Movable wrinkle position:** Configurable through-thickness placement (`wrinkle_z_position`, 0.5 = mid-plane)
 - **Multi-wrinkle configurations:** Arbitrary N-wrinkle layouts via `AnalysisConfig.wrinkles` — a list of `WrinkleSpec(amplitude, wavelength, width, ply_interface, phase_offset)` — through the analytical, FE, penetration-gate (per-spec, weakest-link) and CZM paths
 - **Resin-pocket material zone:** Graded neat-epoxy lens at the wrinkle crest (modulus + fibre-angle blend, counted once) via `wrinklefe.core.resin_pocket`
@@ -1586,9 +1586,12 @@ the compression (kink-band) value (issue #454).
 
 ### Averaging over the wrinkle
 
-For every shape but the wave through the whole thickness the knockdown is averaged over the wrinkle
-profile in both the longitudinal (`x`) and through-thickness (`z`)
-directions. The **compression** path weights each ply by a Gaussian
+For `graded`, `rod`, `dent` and `hump` the compression knockdown is
+averaged over the wrinkle profile in both the longitudinal (`x`) and
+through-thickness (`z`) directions, and for these and `strip` the tension
+knockdown is averaged over the plies. `uniform`, the dual-wrinkle modes
+(`stack`, the default, `convex` and `concave`) and `tool_flat` take the peak
+angle in every ply. The **compression** path weights each ply by a Gaussian
 through-thickness envelope centred at `wrinkle_z_position`, or at the
 wrinkled face for a rod wrinkle, a dent and a hump (decay scale
 `max(λ/2, A)`); the **tension** path uses a linear taper instead,

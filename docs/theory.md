@@ -132,8 +132,9 @@ q = 1-\nu_{12}^2 E_{22}/E_{11}
 $$
 
 (`_zero_ply_stiffness_share`; until December 2026 the ±45° ply counted
-with $E_{11}/4 + E_{22}/4 + G_{12}/2$, 8% to 9% too low for a carbon ply
-and 25% for S-2 glass, which made the 0° plies' share too large.) The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
+with $E_{11}/4 + E_{22}/4 + G_{12}/2$, 8% to 12% too low for a carbon ply,
+19% for AC318 glass and 25% for S-2 glass, which made the 0° plies' share
+too large.) The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
 off-axis plies riding through at $\mathrm{KD}=1$.
 
 The models know these three kinds of ply only: 0° (within 5°), ±45° (40°
@@ -305,9 +306,11 @@ averaged over the wrinkle profile rather than evaluated at a single angle
 (`_profile_proportional_kd`). The longitudinal average uses the
 *analytical* slope of $z(x)$ at 6001 points, integrated with the trapezoid
 rule over a window of three wavelengths centred on the wrinkle (see "The
-averaging window" below); it is within 2e-6 of the converged value (until
-December 2026 it was a plain mean of 500 points, up to 7e-4 too high). The
-through-thickness average weights each ply $p$ by a Gaussian envelope:
+averaging window" below); on the validation cases it is within about 2e-6
+of the converged value. (Until December 2026 it was a plain mean of 500
+points, up to about 0.0012 too high and 0.0005 to 0.0007 on the validation
+cases.) The through-thickness average weights each ply $p$ by a Gaussian
+envelope:
 
 $$
 \Phi_p = \text{decay\_floor} + (1 - \text{decay\_floor})
@@ -467,7 +470,8 @@ thin/thick transition it would drop below the strength measured on thick
 UD coupons, which an in-situ strength cannot do (neighbouring plies only
 raise it). Only very thick 0° blocks reach the bound: a $[0]_{16}$ block
 of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454),
-where one ply of it in a multidirectional laminate reaches 188 MPa.
+where one 0.152 mm ply of it in a multidirectional laminate reaches 266 MPa
+and a block of two 188 MPa.
 
 **2. Curved-beam out-of-plane delamination** — the wrinkle curvature
 generates an interlaminar tension, a mode-I $\sigma_{33}$ at the crest
@@ -508,11 +512,12 @@ Dataset M's measured onset it is above the measurement on every
 multidirectional coupon, by up to about 260%, and 94–98% below it on the
 UD ones, whose notional interface flaw spans the full thickness. The output flags it (`analytical_onset_caveat`).
 
-For every shape but the whole-thickness wave the 0° plies are averaged at
-their local angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude, and so
-its curvature and interlaminar stress, decays with the same factor
-$B_p$ (issue #454). For `graded` the taper is linear in the ply index $p$
-(ply centres, $0$ to $n-1$):
+For `graded`, `rod`, `dent`, `hump` and `strip` the 0° plies are averaged at
+their local angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude,
+and so its curvature and interlaminar stress, decays with the same factor
+$B_p$ (issue #454). `uniform`, the dual-wrinkle modes and `tool_flat` take the
+peak angle and the full amplitude in every 0° ply. For `graded` the taper is
+linear in the ply index $p$ (ply centres, $0$ to $n-1$):
 
 $$
 B_p = \text{decay\_floor} + (1 - \text{decay\_floor})\,

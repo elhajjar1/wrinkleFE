@@ -103,7 +103,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 
 | Module | Description |
 |--------|-------------|
-| `core/material.py` | `OrthotropicMaterial` dataclass + `MaterialLibrary` (16 built-in fibre-reinforced systems + 1 isotropic neat-epoxy card) |
+| `core/material.py` | `OrthotropicMaterial` dataclass + `MaterialLibrary` (17 built-in fibre-reinforced systems + 1 isotropic neat-epoxy card) |
 | `core/laminate.py` | `Laminate`, `Ply`, `LoadState`; Classical Lamination Theory ABD matrices |
 | `core/wrinkle.py` | `GaussianSinusoidal` wrinkle profile: z(x) = A exp(-x^2/w^2) cos(2pi x/lam) |
 | `core/morphology.py` | `WrinkleConfiguration`, `WrinklePlacement`, `MORPHOLOGY_PHASES`; phase-to-Mf mapping; `CLOSED_FORM_SHAPES` (`rod`, `dent`, `hump`, `strip`) and `closed_form_ply_weights`, the shapes without a mesh |
