@@ -333,6 +333,34 @@ DEFAULTS: dict[str, object] = {
 }
 
 
+#: Sidebar widgets that are drawn with Expert mode off as well. The others
+#: keep their value while they are hidden (:func:`_keep_hidden_settings`).
+_DRAWN_WITHOUT_EXPERT = frozenset({
+    "expert_mode", "sb_material", "sb_manufacturing_process", "sb_layup",
+    "sb_amplitude", "sb_wavelength", "sb_loading", "sb_strain_mag_pct",
+    "sb_gs_parameter", "sb_gs_target_mode", "sb_gs_target",
+    "sb_gs_target_strength", "sb_compare_morphologies",
+})
+
+#: Expert settings that the quick estimate uses too: name, unit, and the
+#: morphology that has the setting (``None`` for all of them). The rest are
+#: settings of the FE solve, which only Expert mode runs.
+_USED_WITHOUT_EXPERT: dict[str, tuple[str, str, str | None]] = {
+    "sb_ply_thickness": ("ply thickness", " mm", None),
+    "sb_width": ("envelope width", " mm", None),
+    "sb_morphology": ("morphology", "", None),
+    "sb_decay_floor": ("decay floor", "", "graded"),
+    "sb_surface_pocket_side": ("pinned surface", "", "tool_flat"),
+    "sb_surface_transition_plies": (
+        "surface transition plies", "", "tool_flat"),
+    "sb_delta_T": ("ΔT from cure", " °C", None),
+    "sb_gs_bracket_lo": ("limit search from", "", None),
+    "sb_gs_bracket_hi": ("limit search to", "", None),
+    "sb_gs_scan_points": ("limit search points", "", None),
+    "sb_gs_rtol": ("limit search tolerance", "", None),
+}
+
+
 # Permalinks (issue #281). ``PERMALINK_FALLBACK_BASE_URL`` is only used when
 # the browser's own address is unavailable (outside a real script run); the
 # consumed flag makes an inbound ``?cfg=`` seed the sidebar once per session
@@ -444,6 +472,44 @@ def _follow_material(
     if previous is not None and previous != seeds:
         state.update(seeds)
     state["_czm_material_seed"] = dict(seeds)
+
+
+def _hidden_value(key: str) -> Any:
+    """The setting of a sidebar widget that this rerun does not draw."""
+    return st.session_state.get(key, DEFAULTS[key])
+
+
+def _keep_hidden_settings() -> None:
+    """Keep what was set in Expert mode while it is switched off.
+
+    Streamlit forgets a widget's value after the first rerun that does not
+    draw the widget. A value the script writes itself stays.
+    """
+    for key in [str(k) for k in st.session_state]:
+        if key.startswith("custom_") or (
+            key in DEFAULTS and key not in _DRAWN_WITHOUT_EXPERT
+        ):
+            st.session_state[key] = st.session_state[key]
+
+
+def _expert_settings_in_use() -> list[str]:
+    """The settings the quick estimate takes from Expert mode, in words.
+
+    Only those that are not at their default: the page has to name what it
+    uses and does not show.
+    """
+    out = []
+    if st.session_state.get("sb_material") == CUSTOM_MATERIAL_LABEL:
+        name = _plain_name(str(_hidden_value("sb_custom_name")))
+        out.append(f"the properties of material {name}")
+    morphology = _hidden_value("sb_morphology")
+    for key, (label, unit, needs) in _USED_WITHOUT_EXPERT.items():
+        value = _hidden_value(key)
+        if value == DEFAULTS[key] or needs not in (None, morphology):
+            continue
+        shown = f"{value:g}" if isinstance(value, (int, float)) else value
+        out.append(f"{label} {shown}{unit}")
+    return out
 
 
 def _seed_material_state(
@@ -1364,16 +1430,33 @@ def _render_sidebar() -> SidebarInputs:
             "Expert mode", value=DEFAULT_EXPERT_MODE, key="expert_mode",
             help=(
                 "**Off (default)** — simplified sidebar with the essentials: "
-                "material, layup, amplitude, wavelength, loading, strain.\n\n"
+                "material, layup, amplitude, wavelength, loading, strain. "
+                "Runs are analytical only. Anything else you set in Expert "
+                "mode stays in use and is listed below this switch; *Reset "
+                "to defaults* clears it.\n\n"
                 "**On** — full controls: ply thickness, envelope width, "
                 "morphology selector, custom-material editor, decay floor, "
                 "mesh density, and the full FE solve toggle."
             ),
         )
 
+        if not expert_mode:
+            _keep_hidden_settings()
+            _in_use = _expert_settings_in_use()
+            if _in_use:
+                st.info(
+                    "**Set in Expert mode and still in use:** "
+                    + ", ".join(_in_use)
+                    + ". Switch Expert mode on to change them, or use *Reset "
+                    "to defaults*."
+                )
+
         st.markdown("**Material & layup**")
         _material_options = (
-            MATERIAL_OPTIONS if expert_mode else MATERIAL_NAMES
+            MATERIAL_OPTIONS
+            if expert_mode
+            or st.session_state.get("sb_material") == CUSTOM_MATERIAL_LABEL
+            else MATERIAL_NAMES
         )
         default_idx = (
             _material_options.index(DEFAULT_MATERIAL)
@@ -1441,6 +1524,18 @@ def _render_sidebar() -> SidebarInputs:
             material_dict.update(elastic_vals)
             material_dict.update(strength_vals)
             material_dict["name"] = custom_name.strip() or "custom"
+        elif material_choice == CUSTOM_MATERIAL_LABEL:
+            # Entered in Expert mode; the editor is hidden, not cleared.
+            material_dict = LIB.get(DEFAULT_MATERIAL).to_dict()
+            for key, _label, _fmt in (
+                CUSTOM_MAT_ELASTIC_FIELDS + CUSTOM_MAT_STRENGTH_FIELDS
+            ):
+                material_dict[key] = float(
+                    st.session_state.get(f"custom_{key}", material_dict[key])
+                )
+            material_dict["name"] = (
+                str(_hidden_value("sb_custom_name")).strip() or "custom"
+            )
         else:
             material_dict = LIB.get(material_choice).to_dict()
 
@@ -1472,7 +1567,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            ply_thickness = DEFAULT_PLY_THICKNESS
+            ply_thickness = float(_hidden_value("sb_ply_thickness"))
         layup_str = st.text_area(
             "Layup",
             value=DEFAULT_LAYUP, height=80,
@@ -1542,7 +1637,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            width = DEFAULT_WIDTH
+            width = float(_hidden_value("sb_width"))
 
         st.markdown(
             "**Morphology & loading**" if expert_mode else "**Loading**"
@@ -1906,10 +2001,14 @@ def _render_sidebar() -> SidebarInputs:
                     "x–z slice, so this y-effect is not drawn there."
                 )
         else:
-            # Sensible defaults; the cartoon and morphology selector are exposed
-            # in Expert mode for users who want to compare phase offsets.
-            morphology = DEFAULT_MORPHOLOGY
-            decay_floor = DEFAULT_DECAY_FLOOR
+            # The morphology selector and its cartoon are drawn in Expert mode
+            # only. What was set there stays in use; the FE-only settings do
+            # not, because this path runs no FE solve.
+            morphology = str(_hidden_value("sb_morphology"))
+            decay_floor = (
+                float(_hidden_value("sb_decay_floor"))
+                if morphology == "graded" else DEFAULT_DECAY_FLOOR
+            )
             amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
             amplitude_profile_decay_length = None
             amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
@@ -1917,10 +2016,12 @@ def _render_sidebar() -> SidebarInputs:
             transverse_span = None
             transverse_width = None
             # Surface resin pockets depend on the expert-only FE solve, so the
-            # novice path leaves them off with the contract defaults.
-            enable_surface_pockets = DEFAULT_ENABLE_SURFACE_POCKETS
-            surface_pocket_side = DEFAULT_SURFACE_POCKET_SIDE
-            surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
+            # opt-in is off here; tool_flat has them by definition.
+            enable_surface_pockets = morphology == "tool_flat"
+            surface_pocket_side = str(_hidden_value("sb_surface_pocket_side"))
+            surface_transition_plies = int(
+                _hidden_value("sb_surface_transition_plies")
+            )
 
         _loading_options = ["compression", "tension"]
         _loading_default_idx = (
@@ -1971,7 +2072,7 @@ def _render_sidebar() -> SidebarInputs:
                 ),
             )
         else:
-            delta_T = DEFAULT_DELTA_T
+            delta_T = float(_hidden_value("sb_delta_T"))
 
         if expert_mode:
             with st.expander("Advanced — mesh & solver", expanded=False):
@@ -2415,10 +2516,10 @@ def _render_sidebar() -> SidebarInputs:
                     ),
                 )
             else:
-                gs_bracket_lo = DEFAULT_GS_BRACKET_LO
-                gs_bracket_hi = DEFAULT_GS_BRACKET_HI
-                gs_scan_points = DEFAULT_GS_SCAN_POINTS
-                gs_rtol = DEFAULT_GS_RTOL
+                gs_bracket_lo = float(_hidden_value("sb_gs_bracket_lo"))
+                gs_bracket_hi = float(_hidden_value("sb_gs_bracket_hi"))
+                gs_scan_points = int(_hidden_value("sb_gs_scan_points"))
+                gs_rtol = float(_hidden_value("sb_gs_rtol"))
 
             # Cost note, before the click. The search runs analytical unless
             # the config enables an FE-only feature — the same flags the run
