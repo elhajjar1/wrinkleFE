@@ -677,13 +677,16 @@ def _parse_uploaded_config(name: str, data: bytes | str) -> AnalysisConfig:
     return AnalysisConfig.from_dict(raw)
 
 
-#: Settings that do nothing unless another one switches them on.
-_INERT_UNLESS: tuple[tuple[str, Any, tuple[str, ...]], ...] = (
-    ("enable_czm", True, ("czm_",)),
-    ("enable_resin_pocket", True, ("resin_pocket_",)),
-    ("enable_surface_resin_pockets", True, ("surface_",)),
-    ("enable_progressive_damage", True, ("progressive_",)),
-    ("solver", "iterative", ("iterative_", "ilu_", "preconditioner")),
+#: Settings that do nothing unless another one holds one of these values.
+_INERT_UNLESS: tuple[tuple[str, tuple[Any, ...], tuple[str, ...]], ...] = (
+    ("enable_czm", (True,), ("czm_",)),
+    ("enable_resin_pocket", (True,), ("resin_pocket_",)),
+    ("enable_surface_resin_pockets", (True,), ("surface_",)),
+    ("enable_progressive_damage", (True,), ("progressive_",)),
+    ("solver", ("iterative",), ("iterative_", "ilu_", "preconditioner")),
+    ("analytical_only", (False,), ("nx", "ny", "nz_per_ply")),
+    ("amplitude_profile", ("gaussian", "linear"), ("amplitude_profile_",)),
+    ("morphology", ("graded",), ("decay_floor",)),
 )
 #: Fields that change nothing the app shows.
 _NOT_COMPARED = frozenset({"config_version", "verbose"})
@@ -723,11 +726,15 @@ def _settings_not_loaded(
     for name, attribute in _CZM_FROM_MATERIAL.items():
         if theirs[name] is None:
             theirs[name] = getattr(loaded.material, attribute)
+    # The sidebar takes a custom material's name without its Markdown.
+    custom = (theirs["material"] or {}).get("custom")
+    if custom:
+        custom["name"] = _plain_name(str(custom["name"]))
 
     def inert(name: str) -> bool:
         return any(
             name.startswith(prefixes)
-            and theirs.get(switch) != on and ours.get(switch) != on
+            and theirs.get(switch) not in on and ours.get(switch) not in on
             for switch, on, prefixes in _INERT_UNLESS
         )
 

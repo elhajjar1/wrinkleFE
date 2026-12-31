@@ -30,7 +30,10 @@ from wrinklefe.analysis import (  # noqa: E402
 )
 from wrinklefe.core.laminate import LoadState  # noqa: E402
 from wrinklefe.core.layup import MAX_PLIES, parse_layup  # noqa: E402
-from wrinklefe.core.material import MaterialLibrary  # noqa: E402
+from wrinklefe.core.material import (  # noqa: E402
+    MaterialLibrary,
+    OrthotropicMaterial,
+)
 from wrinklefe.io.permalink import (  # noqa: E402
     PERMALINK_VERSION,
     PermalinkError,
@@ -100,6 +103,50 @@ def test_a_case_the_app_can_take_raises_no_alarm(config):
     at = _open(config)
     assert "_config_not_loaded" not in at.session_state, (
         at.session_state["_config_not_loaded"])
+
+
+def _renamed_material(name):
+    fields = MaterialLibrary().get("IM7_8552").to_dict()
+    return OrthotropicMaterial.from_dict({**fields, "name": name, "Xc": 900.0})
+
+
+@pytest.mark.parametrize("config", [
+    AnalysisConfig(material=_renamed_material("My (tape) #1 [v2]"),
+                   analytical_only=True),
+    AnalysisConfig(nx=12, ny=6, nz_per_ply=2, analytical_only=True),
+    AnalysisConfig(amplitude_profile_decay_length=5.0,
+                   amplitude_profile_axis="y", analytical_only=True),
+    AnalysisConfig(decay_floor=0.3, analytical_only=True),
+], ids=["material name", "mesh of an analytical run",
+        "length of a constant profile", "decay floor of a stack"])
+def test_a_difference_that_changes_no_result_raises_no_alarm(config):
+    """Issue #607: "its results will differ", where they would not."""
+    at = _open(config)
+    assert not at.error, [t.value for t in at.text]
+    ours = AnalysisConfig.from_dict(
+        json.loads(at.session_state["_effective_config_json"]))
+    assert ours.to_dict() != config.to_dict()
+    assert (
+        WrinkleAnalysis(ours).run().analytical_knockdown
+        == WrinkleAnalysis(config).run().analytical_knockdown)
+
+
+@pytest.mark.parametrize("loaded, effective, named", [
+    # The same fields, where the run reads them.
+    (AnalysisConfig(nx=12), AnalysisConfig(), "nx: 12"),
+    (AnalysisConfig(nx=12, analytical_only=True), AnalysisConfig(), "nx: 12"),
+    (AnalysisConfig(amplitude_profile="linear",
+                    amplitude_profile_decay_length=5.0),
+     AnalysisConfig(amplitude_profile="linear"),
+     "amplitude_profile_decay_length: 5.0"),
+    (AnalysisConfig(morphology="graded", decay_floor=0.3),
+     AnalysisConfig(morphology="graded"), "decay_floor: 0.3"),
+    (AnalysisConfig(material=_renamed_material("tape")),
+     AnalysisConfig(), "material: some properties differ"),
+])
+def test_the_same_setting_is_named_where_it_counts(loaded, effective, named):
+    assert named in " ".join(
+        app_module._settings_not_loaded(loaded, effective))
 
 
 def test_the_interface_properties_follow_the_material():
