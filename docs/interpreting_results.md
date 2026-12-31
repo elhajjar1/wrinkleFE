@@ -391,10 +391,11 @@ each cell of their product is a regime:
 **Fitting method, and why not a normal.** The residuals are fat-tailed
 and often multi-modal. On the kink-band UD cases measured / predicted
 runs from 0.99 to 3.2. The rod-made coupons in compression split into a
-strong and a weak group at the same wrinkle depth. A normal fitted to such a sample puts the 5%
-quantile in the wrong place. It is too high when a minority of cases
-sits far on the unsafe side, because it averages them into a symmetric
-bell. It is too low when two tight clusters are read as one wide one.
+strong and a weak group at the same wrinkle depth. A normal fitted to
+such a sample puts the 5% quantile in the wrong place. It is too high
+when a minority of cases sits far on the unsafe side, because it
+averages them into a symmetric bell. It is too low when two tight
+clusters are read as one wide one.
 
 The margin therefore comes from a **two-component Gaussian mixture**,
 the model Elhajjar (2025) fitted to the fat-tailed, multi-modal strength

@@ -506,11 +506,11 @@ version produced a given file.
   | `graded` | 0.8304 → 0.8353 | 0.9905 → 0.9908 |
 
 - **Whole-thickness waves the bending bound sets: knockdowns rise, by 0.004
-  to 0.024 on the validation cases.** The load-path eccentricity is measured from the flat laminate, so a
-  wave of amplitude A gives e = A. It was measured from the line through the
-  ends of the three-wavelength window, which gave 1.1 A for an envelope as
-  long as the wavelength. The default laminate with A = 0.8 mm: 0.4733 →
-  0.4778. Reported e/t values change with it, and lists of whole-thickness
+  to 0.024 on the validation cases.** The load-path eccentricity is measured
+  from the flat laminate, so a wave of amplitude A gives e = A. It was
+  measured from the line through the ends of the three-wavelength window,
+  which gave 1.1 A for an envelope as long as the wavelength. The default
+  laminate with A = 0.8 mm: 0.4733 → 0.4778. Reported e/t values change with it, and lists of whole-thickness
   waves can move as well.
 - **`graded` in compression: down by 0.0005 to 0.0007**, on unidirectional
   laminates too. The average over the profile uses 6001 points and the
