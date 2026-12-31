@@ -123,8 +123,9 @@ the fast lane. `scripts/min_constraints.py` derives the pins from
    `ruff check .` and `python -m mypy src/wrinklefe app.py streamlit_viz.py`
    (plus `sphinx-build -W docs docs/_build` for documentation changes)
 5. For user-visible changes, add an entry to the `[Unreleased]` section
-   of [`CHANGELOG.md`](CHANGELOG.md) — and call out anything that shifts
-   predictions under its **Numerical results** category
+   of [`CHANGELOG.md`](https://github.com/elhajjar1/wrinkleFE/blob/main/CHANGELOG.md)
+   — and call out anything that shifts predictions under its
+   **Numerical results** category
 6. Submit a pull request with a clear description
 
 ## Pre-commit hooks
