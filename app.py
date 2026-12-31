@@ -409,7 +409,7 @@ def reset_inputs() -> None:
         # The morphology comparison (issue #263) belongs to the
         # configuration it was run against, exactly like the goal-seek
         # result above.
-        "morph_comparison", "morph_comparison_payload",
+        "morph_comparison", "morph_comparison_payloads",
         "morph_comparison_failures",
         "_config_not_loaded", "_config_to_check", "_czm_material_seed",
         _RUN_CACHE_KEY,
@@ -475,16 +475,18 @@ def _follow_material(
 
 
 def _hidden_value(key: str) -> Any:
-    """The setting of a sidebar widget that this rerun does not draw."""
-    return st.session_state.get(key, DEFAULTS[key])
-
-
-def _keep_hidden_settings() -> None:
-    """Keep what was set in Expert mode while it is switched off.
+    """The setting of a sidebar widget that this rerun does not draw.
 
     Streamlit forgets a widget's value after the first rerun that does not
     draw the widget. A value the script writes itself stays.
     """
+    if key in st.session_state:
+        st.session_state[key] = st.session_state[key]
+    return st.session_state.get(key, DEFAULTS[key])
+
+
+def _keep_hidden_settings() -> None:
+    """Keep what was set in Expert mode while it is switched off."""
     for key in [str(k) for k in st.session_state]:
         if key.startswith("custom_") or (
             key in DEFAULTS and key not in _DRAWN_WITHOUT_EXPERT
@@ -624,7 +626,12 @@ def _seed_state_from_config(
     )
     state["sb_czm_newton_tol"] = _clamp(cfg.czm_newton_tol, 1.0e-8, 1.0e-2)
     # Surface resin pockets.
-    state["sb_enable_surface_pockets"] = bool(cfg.enable_surface_resin_pockets)
+    # tool_flat has its pockets by definition: that is not the opt-in, which
+    # would put pockets under the other morphologies of a comparison.
+    state["sb_enable_surface_pockets"] = (
+        bool(cfg.enable_surface_resin_pockets)
+        and cfg.morphology != "tool_flat"
+    )
     state["sb_surface_pocket_side"] = cfg.surface_pocket_side
     state["sb_surface_transition_plies"] = int(
         _clamp(cfg.surface_transition_plies, 1, 12)
@@ -1693,8 +1700,10 @@ def _render_sidebar() -> SidebarInputs:
                     "warning."
                 ),
             )
-            decay_floor = DEFAULT_DECAY_FLOOR
-            if morphology == "graded":
+            if morphology != "graded":
+                # Still the floor of the *graded* row of a comparison.
+                decay_floor = float(_hidden_value("sb_decay_floor"))
+            else:
                 decay_floor = st.slider(
                     "Decay floor", 0.0, 1.0, DEFAULT_DECAY_FLOOR, 0.05,
                     key="sb_decay_floor",
@@ -1781,7 +1790,11 @@ def _render_sidebar() -> SidebarInputs:
                         ),
                     )
                 )
-                enable_surface_pockets = True  # implicit for tool_flat
+                # The opt-in is for the other morphologies; tool_flat has
+                # its pockets without it.
+                enable_surface_pockets = bool(
+                    _hidden_value("sb_enable_surface_pockets")
+                )
                 _nz_hint = int(
                     st.session_state.get("sb_nz_per_ply", DEFAULT_NZ_PER_PLY)
                 )
@@ -1873,7 +1886,10 @@ def _render_sidebar() -> SidebarInputs:
                             "disabled for this run and not drawn in the "
                             "cross-section."
                         )
-                surface_transition_plies = int(DEFAULT_SURFACE_TRANSITION_PLIES)
+                # Still used by the *tool_flat* row of a comparison.
+                surface_transition_plies = int(
+                    _hidden_value("sb_surface_transition_plies")
+                )
 
             st.markdown("**Amplitude profile (FE mesh only)**")
             amplitude_profile = st.selectbox(
@@ -2005,10 +2021,7 @@ def _render_sidebar() -> SidebarInputs:
             # only. What was set there stays in use; the FE-only settings do
             # not, because this path runs no FE solve.
             morphology = str(_hidden_value("sb_morphology"))
-            decay_floor = (
-                float(_hidden_value("sb_decay_floor"))
-                if morphology == "graded" else DEFAULT_DECAY_FLOOR
-            )
+            decay_floor = float(_hidden_value("sb_decay_floor"))
             amplitude_profile = DEFAULT_AMPLITUDE_PROFILE
             amplitude_profile_decay_length = None
             amplitude_profile_axis = DEFAULT_AMPLITUDE_PROFILE_AXIS
@@ -2016,8 +2029,8 @@ def _render_sidebar() -> SidebarInputs:
             transverse_span = None
             transverse_width = None
             # Surface resin pockets depend on the expert-only FE solve, so the
-            # opt-in is off here; tool_flat has them by definition.
-            enable_surface_pockets = morphology == "tool_flat"
+            # opt-in is off here.
+            enable_surface_pockets = DEFAULT_ENABLE_SURFACE_POCKETS
             surface_pocket_side = str(_hidden_value("sb_surface_pocket_side"))
             surface_transition_plies = int(
                 _hidden_value("sb_surface_transition_plies")
@@ -2582,25 +2595,12 @@ def _render_sidebar() -> SidebarInputs:
                 help=(
                     "At least two. The sidebar **Morphology** is ignored for "
                     "the comparison — it stays the one a single *Run analysis* "
-                    "uses."
+                    "uses. The settings that only *graded* and *tool_flat* "
+                    "have are named below."
                 ),
             )
-            _n_compare = len(compare_morphologies_selected)
-            if _n_compare < COMPARE_MIN_MORPHOLOGIES:
-                st.caption(
-                    f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
-                    "to enable the comparison."
-                )
-            elif analytical_only and not enable_czm:
-                st.caption(
-                    f"{_n_compare} analytical runs — well under a second."
-                )
-            else:
-                st.warning(
-                    f"This is **{_n_compare} FE solves**, one per morphology, "
-                    "run one after another. Tick *Analytical only* for a "
-                    "quick sensitivity check first."
-                )
+            # Filled at the end, from the jobs the comparison would run.
+            _compare_note = st.container()
 
         st.divider()
         # Reset via an on_click callback (not an inline handler): the callback
@@ -2640,7 +2640,7 @@ def _render_sidebar() -> SidebarInputs:
                 "**Damage index D** — a 0-to-1 score; `0` means no damage from "
                 "the wrinkle, `1` means complete loss of load-carrying capacity."
             )
-    return SidebarInputs(
+    inputs = SidebarInputs(
         expert_mode=expert_mode,
         material_dict=material_dict,
         manufacturing_process=manufacturing_process,
@@ -2690,6 +2690,9 @@ def _render_sidebar() -> SidebarInputs:
         compare_clicked=compare_clicked,
         compare_morphologies_selected=compare_morphologies_selected,
     )
+    with _compare_note:
+        _render_comparison_note(inputs)
+    return inputs
 
 
 
@@ -3387,7 +3390,11 @@ def _assemble_cfg_payload(
         "wavelength": inputs.wavelength,
         "width": inputs.width,
         "morphology": _morph,
-        "decay_floor": inputs.decay_floor,
+        # The sidebar's floor is that of a graded wrinkle; no other
+        # morphology has one.
+        "decay_floor": (
+            inputs.decay_floor if _morph == "graded" else DEFAULT_DECAY_FLOOR
+        ),
         "amplitude_profile": inputs.amplitude_profile,
         "amplitude_profile_decay_length": inputs.amplitude_profile_decay_length,
         "amplitude_profile_axis": inputs.amplitude_profile_axis,
@@ -3507,6 +3514,65 @@ def _comparison_payloads(
     ]
 
 
+def _morphology_settings(cfg_payload: tuple) -> str:
+    """The settings that only this payload's morphology has, in words.
+
+    A compared row that has one must name it: the sidebar shows it only
+    while that morphology is selected.
+    """
+    cfg = dict(cfg_payload)
+    if cfg["morphology"] == "graded":
+        return f"decay floor {cfg['decay_floor']:g}"
+    if cfg["morphology"] == "tool_flat":
+        return (
+            f"pinned surface {cfg['surface_pocket_side']}, "
+            f"transition plies {cfg['surface_transition_plies']}"
+        )
+    return ""
+
+
+def _render_comparison_note(inputs: SidebarInputs) -> None:
+    """What a comparison would run, under its settings."""
+    jobs = _comparison_payloads(
+        inputs, [], inputs.compare_morphologies_selected
+    )
+    if len(jobs) < COMPARE_MIN_MORPHOLOGIES:
+        st.caption(
+            f"Select at least {COMPARE_MIN_MORPHOLOGIES} morphologies "
+            "to enable the comparison."
+        )
+        return
+    settings = [
+        f"*{morph}*: {text}" for morph, payload in jobs
+        if (text := _morphology_settings(payload))
+    ]
+    if settings:
+        st.caption(
+            "Settings used — " + "; ".join(settings) + ". They are the ones "
+            "the Expert-mode sidebar shows while that morphology is selected."
+        )
+    n_fe = sum(not dict(payload)["analytical_only"] for _, payload in jobs)
+    if n_fe == 0:
+        st.caption(f"{len(jobs)} analytical runs — well under a second.")
+        return
+    st.warning(
+        f"This is **{n_fe} FE solve{'' if n_fe == 1 else 's'}**"
+        + (
+            ", one per morphology"
+            if n_fe == len(jobs)
+            else f" and {len(jobs) - n_fe} analytical"
+        )
+        + ", run one after another. "
+        + (
+            "Cohesive zones, surface resin pockets and a transverse mode "
+            "need the FE model; switch them off for a quick sensitivity "
+            "check first."
+            if inputs.analytical_only
+            else "Tick *Analytical only* for a quick sensitivity check first."
+        )
+    )
+
+
 def _per_ply_csv(angles: Sequence[float], fe: dict | None) -> str:
     """Per-ply results as CSV text, one row per ply.
 
@@ -3618,11 +3684,15 @@ def _comparison_max_fi(fe: dict | None) -> float | None:
     return max(values) if values else None
 
 
-def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
+def _comparison_rows(
+    comparison: dict[str, dict],
+    payloads: dict[str, tuple] | None = None,
+) -> list[dict]:
     """Flatten the stored comparison into one row per morphology.
 
     Pure: takes the result dicts the run path already builds, so it is
-    testable without Streamlit and without a solve.
+    testable without Streamlit and without a solve. ``payloads`` holds what
+    each was computed from, for the settings only that morphology has.
     """
     rows = []
     for morph, res in comparison.items():
@@ -3644,6 +3714,10 @@ def _comparison_rows(comparison: dict[str, dict]) -> list[dict]:
                 "analytical_strength_basis", "laminate"),
             "bending_dominated": bool(res.get("bending_dominated")),
             "graded_warning": res.get("graded_warning"),
+            "morphology_settings": (
+                _morphology_settings(payloads[morph])
+                if payloads and morph in payloads else ""
+            ),
         })
     return rows
 
@@ -3673,7 +3747,7 @@ def _comparison_csv(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
         "morphology", "knockdown", "strength_MPa", "max_angle_deg",
         "morphology_factor", "damage_index", "max_FI",
         "critical_criterion", "critical_mode", "analytical_only",
-        "strength_basis", "bending_dominated",
+        "strength_basis", "bending_dominated", "morphology_settings",
         *provenance,
     ]
     buf = io.StringIO()
@@ -3848,28 +3922,24 @@ def _constant_amplitude_note(amplitude_profile: str) -> str | None:
 def _comparison_is_stale(inputs: SidebarInputs) -> bool:
     """Have the sidebar inputs moved since the stored comparison ran?
 
-    Compares the live payload against the stored one with the morphology
-    field removed from both: the comparison deliberately spans several
-    morphologies, so the sidebar's own **Morphology** selector is not part
-    of what makes it stale. Everything else — geometry, laminate,
-    material, loading, mesh — is.
+    Rebuilds what the same comparison would run now and compares it with
+    what it did run. The sidebar's own **Morphology** selector is in
+    neither, nor is a setting that none of the compared morphologies has.
     """
-    stored = st.session_state.get("morph_comparison_payload")
-    live = _live_cfg_payload(inputs)
-    if stored is None or live is None:
+    stored = st.session_state.get("morph_comparison_payloads")
+    if not stored:
         return False
-
-    def _without_morphology(payload: tuple) -> tuple:
-        return tuple(
-            (k, v) for k, v in payload if k != "morphology"
-        )
-
-    return _without_morphology(live) != _without_morphology(stored)
+    try:
+        layup = parse_layup(inputs.layup_str)
+    except ValueError:
+        return False
+    live = dict(_comparison_payloads(inputs, layup, list(stored)))
+    return bool(live != stored)
 
 
 def _render_morphology_comparison(
     comparison: dict[str, dict],
-    cfg_payload: tuple | None,
+    payloads: dict[str, tuple],
     stale: bool,
     failures: dict[str, str] | None = None,
 ) -> None:
@@ -3889,10 +3959,11 @@ def _render_morphology_comparison(
             icon="⚠️",
         )
 
-    rows = _comparison_rows(comparison)
+    rows = _comparison_rows(comparison, payloads)
     if not rows:
         st.info("No comparison results to show.")
         return
+    cfg_payload = next(iter(payloads.values()), None)
 
     if failures:
         st.warning(
@@ -3973,6 +4044,7 @@ def _render_morphology_comparison(
                     round(r["max_FI"], 4) if r["max_FI"] is not None else None
                 ),
                 "governing criterion": r["critical_criterion"],
+                "own settings": r["morphology_settings"],
             }
             for r in rows
         ],
@@ -4182,15 +4254,20 @@ def _comparison_json(rows: Sequence[dict], cfg_payload: tuple) -> bytes:
     """The morphology comparison as JSON, with the configuration it shares.
 
     ``morphology`` is left out of the configuration: it is the one input
-    that differs from row to row.
+    that differs from row to row. So are the settings that only one
+    morphology has, which each row names in ``morphology_settings``.
     """
+    per_row = {
+        "morphology", "decay_floor", "surface_pocket_side",
+        "surface_transition_plies",
+    }
     return json.dumps(
         {
             "wrinklefe_version": _app_wrinklefe_version(),
             "configuration": {
                 k: (list(v) if isinstance(v, tuple) else v)
                 for k, v in dict(cfg_payload).items()
-                if k != "morphology"
+                if k not in per_row
             },
             "morphologies": rows,
         },
@@ -4375,11 +4452,12 @@ def _render_comparison_export() -> None:
     compared that there is nothing to export when there plainly is.
     """
     comparison = st.session_state.get("morph_comparison")
-    cfg_payload = st.session_state.get("morph_comparison_payload")
-    if not comparison or cfg_payload is None:
+    payloads = st.session_state.get("morph_comparison_payloads")
+    if not comparison or not payloads:
         return
     st.subheader("Morphology comparison")
-    rows = _comparison_rows(comparison)
+    rows = _comparison_rows(comparison, payloads)
+    cfg_payload = next(iter(payloads.values()))
     st.download_button(
         "Download morphology comparison as CSV",
         data=_comparison_csv(rows, cfg_payload),
@@ -6074,10 +6152,9 @@ def _handle_comparison(inputs: SidebarInputs) -> None:
 
     st.session_state["morph_comparison"] = _cmp_results
     st.session_state["morph_comparison_failures"] = _cmp_failures
-    # The payload of the FIRST compared morphology, kept only for the
-    # provenance columns in the CSV (laminate, geometry, loading) — every
-    # compared payload shares those; only the morphology differs.
-    st.session_state["morph_comparison_payload"] = _cmp_jobs[0][1]
+    # What each row was computed from: the staleness check, the settings a
+    # row names, and the provenance columns of the exports read it.
+    st.session_state["morph_comparison_payloads"] = dict(_cmp_jobs)
 
     usage_tracking.log_event(
         "compare_morphologies",
@@ -6129,7 +6206,7 @@ def _render_stored_comparison(inputs: SidebarInputs) -> None:
     if _cmp_stored:
         _render_morphology_comparison(
             _cmp_stored,
-            st.session_state.get("morph_comparison_payload"),
+            st.session_state.get("morph_comparison_payloads") or {},
             stale=_comparison_is_stale(inputs),
             failures=st.session_state.get("morph_comparison_failures"),
         )
@@ -6217,7 +6294,10 @@ with tab_analyze:
         amplitude_profile=_sidebar.amplitude_profile,
         amplitude_profile_decay_length=_sidebar.amplitude_profile_decay_length,
         amplitude_profile_axis=_sidebar.amplitude_profile_axis,
-        enable_surface_pockets=_sidebar.enable_surface_pockets,
+        enable_surface_pockets=(
+            _sidebar.enable_surface_pockets
+            or _sidebar.morphology == "tool_flat"
+        ),
         surface_pocket_side=_sidebar.surface_pocket_side,
         surface_transition_plies=_sidebar.surface_transition_plies,
     )

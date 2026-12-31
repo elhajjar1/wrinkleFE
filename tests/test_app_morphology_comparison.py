@@ -16,7 +16,9 @@ covers the *app surface*:
 from __future__ import annotations
 
 import csv
+import dataclasses
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -66,6 +68,18 @@ def _fresh_app(timeout: float = 600.0):
         if checkbox.key == "sb_analytical_only":
             checkbox.set_value(True)
     at.run()
+    return at
+
+
+def _expert_app():
+    """Expert mode on the analytical path. ``_fresh_app`` stays in the
+    simple sidebar, which draws neither the checkbox nor the selector."""
+    at = _fresh_app()
+    at.toggle(key="expert_mode").set_value(True)
+    at.run()
+    at.checkbox(key="sb_analytical_only").set_value(True)
+    at.run()
+    assert not at.exception, [str(e.value) for e in at.exception]
     return at
 
 
@@ -409,6 +423,112 @@ class TestStaleness:
         assert not at.exception, [str(e.value) for e in at.exception]
         stale_text = " ".join(str(w.value) for w in at.warning)
         assert "Inputs have changed since this comparison" in stale_text
+
+
+class TestSettingsOfOneMorphology:
+    """Issue #605. Only *graded* has a decay floor and only *tool_flat* a
+    pinned surface. The comparison used them while the sidebar's Morphology
+    happened to be on that morphology, and the defaults otherwise."""
+
+    @pytest.fixture
+    def compared(self):
+        """An Expert-mode comparison made with the sidebar on *graded*."""
+        at = _expert_app()
+        at.selectbox(key="sb_morphology").set_value("graded")
+        at.run()
+        at.slider(key="sb_decay_floor").set_value(0.5)
+        at.multiselect(key="sb_compare_morphologies").set_value(
+            ["stack", "graded"])
+        at.run()
+        _click(at, _COMPARE_BUTTON)
+        at.run()
+        assert not at.exception, [str(e.value) for e in at.exception]
+        return at
+
+    @staticmethod
+    def _knockdowns(at):
+        return {
+            morph: result["analytical_knockdown"]
+            for morph, result in at.session_state["morph_comparison"].items()
+        }
+
+    def test_the_sidebar_morphology_changes_no_row(self, compared):
+        at = compared
+        before = self._knockdowns(at)
+        for morphology in ("tool_flat", "stack"):
+            at.selectbox(key="sb_morphology").set_value(morphology)
+            at.run()
+            assert not any(
+                "Inputs have changed since this comparison" in w.value
+                for w in at.warning)
+        payloads = at.session_state["morph_comparison_payloads"]
+        at.selectbox(key="sb_morphology").set_value("tool_flat")
+        at.run()
+        _click(at, _COMPARE_BUTTON)
+        at.run()
+        assert self._knockdowns(at) == before
+        # Not only the same knockdowns: the pockets tool_flat has by
+        # definition put the other rows on the FE path.
+        assert at.session_state["morph_comparison_payloads"] == payloads
+        # The floor is where it was when graded comes back.
+        at.selectbox(key="sb_morphology").set_value("graded")
+        at.run()
+        assert at.slider(key="sb_decay_floor").value == 0.5
+
+    def test_the_page_and_the_exports_name_them(self, compared, app_module):
+        at = compared
+        assert any("*graded*: decay floor 0.5" in c.value for c in at.caption)
+        table = next(
+            d.value for d in at.dataframe if "own settings" in d.value)
+        assert list(table["own settings"]) == ["", "decay floor 0.5"]
+        payloads = at.session_state["morph_comparison_payloads"]
+        assert dict(payloads["stack"])["decay_floor"] == 0.0
+        rows = app_module._comparison_rows(
+            at.session_state["morph_comparison"], payloads)
+        text = app_module._comparison_csv(rows, payloads["stack"]).decode()
+        assert [r["morphology_settings"]
+                for r in csv.DictReader(io.StringIO(text))] == [
+            "", "decay floor 0.5"]
+        doc = json.loads(app_module._comparison_json(rows, payloads["stack"]))
+        assert "decay_floor" not in doc["configuration"]
+        assert doc["morphologies"][1]["morphology_settings"] == (
+            "decay floor 0.5")
+
+    def test_a_loaded_tool_flat_case_puts_no_pockets_under_the_others(
+        self, app_module
+    ):
+        from wrinklefe.analysis import AnalysisConfig
+
+        state: dict = {}
+        app_module._seed_state_from_config(
+            AnalysisConfig(morphology="tool_flat", amplitude=0.2), state)
+        assert state["sb_enable_surface_pockets"] is False
+
+    def test_tool_flat_names_its_surface(self, app_module):
+        inputs = dataclasses.replace(
+            app_module._sidebar, surface_pocket_side="bottom",
+            surface_transition_plies=4)
+        ((_, payload),) = app_module._comparison_payloads(
+            inputs, [0.0, 90.0], ["tool_flat"])
+        assert app_module._morphology_settings(payload) == (
+            "pinned surface bottom, transition plies 4")
+
+
+class TestCost:
+    def test_the_pocket_option_is_counted_as_fe_solves(self):
+        """The caption said "3 analytical runs" for three FE solves."""
+        at = _expert_app()
+        assert any("3 analytical runs" in c.value for c in at.caption)
+        at.checkbox(key="sb_enable_surface_pockets").set_value(True)
+        at.run()
+        assert not any("analytical runs" in c.value for c in at.caption)
+        assert any("3 FE solves" in w.value for w in at.warning)
+        # uniform has no flat surface to put a pocket under.
+        at.multiselect(key="sb_compare_morphologies").set_value(
+            ["stack", "uniform"])
+        at.run()
+        assert any(
+            "1 FE solve** and 1 analytical" in w.value for w in at.warning)
 
 
 class TestResetAndState:
