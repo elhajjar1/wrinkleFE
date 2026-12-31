@@ -25,7 +25,7 @@ ONSET_ESTIMATE_CAVEAT = (
     "The analytical delamination-onset estimate is unvalidated. Against "
     "the measured damage onset of one study's tension coupons it was "
     "above the measurement on all nine multidirectional coupons, by up "
-    "to about 240%, and 94% to 98% below it on the unidirectional ones: "
+    "to about 260%, and 94% to 98% below it on the unidirectional ones: "
     "its notional interface flaw spans the whole block of adjacent 0-deg "
     "plies, which on a unidirectional laminate is the full thickness. Do "
     "not use it to set an acceptance limit (issue #463)."
@@ -62,7 +62,8 @@ _ALPHA_CONF = 0.050   # confinement boost coefficient (per off-axis-neighbour sc
 # counting confinement score alone predicts: inner 0-deg faces of a block
 # are bracketed by another 0-deg ply that does not constrain lateral
 # expansion of the kink band. Only applied when at least one off-axis ply
-# exists so pure UD ([0]_n) remains at the UD calibration point.
+# exists so pure UD ([0]_n) remains at 0.032. Chosen to lower the error on
+# the three compression strengths of that laminate.
 _BETA_BLOCK = 0.010   # per-extra-ply block penalty on gamma_Y_eff
 
 # Lower bound on gamma_Y_eff so a long 0-deg block cannot drive it negative
@@ -135,7 +136,7 @@ def _confined_fraction(angles: list[float], tol: float = 5.0) -> float:
     Used to compute the effective matrix yield strain:
         gamma_Y_eff = gamma_Y_UD + alpha * f_confined
 
-    Calibrated (with CLT-weighted compression) against:
+    Values, before the block penalty of :func:`_layup_gamma_Y`:
         - UD [0]_n:       f=0.000, gamma_Y=0.032
         - Mukhopadhyay (2015): f=0.417, gamma_Y=0.053  (blocked [0_2])
         - Elhajjar (2025): f=0.833, gamma_Y=0.074  (dispersed)
@@ -238,7 +239,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
 
     The block penalty is only applied when at least one off-axis ply
     exists in the layup.  Pure UD ``[0]_n`` would otherwise be driven
-    below the calibration point by the penalty term; with the guard, UD
+    below that value by the penalty term; with the guard, UD
     retains ``gamma_Y_eff = gamma_Y_UD = 0.032`` regardless of ``n``.
 
     The result is floored at ``_GAMMA_Y_FLOOR`` (= gamma_Y_UD / 2) so
@@ -249,7 +250,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
     With CLT-weighted compression (``KD_lam = f0 * KD_BF + (1 - f0)``),
     the confinement effect is separated from load redistribution.
 
-    Calibration anchors (three-parameter model, beta_block = 0.010):
+    Values on the layups it was set on (beta_block = 0.010):
 
     ======================================  =======  ===============  ==========
     Layup                                   ``f``    ``n_block_max``  ``gamma_Y``
@@ -272,7 +273,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
     """
     fc = _confined_fraction(angles)
     # Guard: pure UD has no off-axis plies; the block penalty would
-    # otherwise drive its gamma_Y below the calibration point.
+    # otherwise drive its gamma_Y below the UD value.
     n_off_axis = sum(1 for a in angles if abs(a) >= 5.0)
     if n_off_axis == 0:
         return _GAMMA_Y_UD
@@ -390,8 +391,8 @@ def _ud_kink_strain_budget(material: OrthotropicMaterial) -> float:
     3501-6) to 0.107 (T700GC/2510), against the layup model's 0.032 for
     UD and its 0.016 floor. Independent check: re-fitting the
     penetration gate's ``gamma_Y`` to one wrinkled test at a time
-    (``validation/gate_transfer_study.py``) gives 0.057-0.088 on Thor
-    (IM7/8552, S12/Xc = 0.077) and 0.064-0.087 on Pilato (S12/Xc =
+    (``validation/gate_transfer_study.py``) gives 0.041-0.066 on Thor
+    (IM7/8552, S12/Xc = 0.077) and 0.060-0.089 on Pilato (S12/Xc =
     0.102), the same order as the card values.
     """
     return float(material.S12) / float(material.Xc)
@@ -602,7 +603,7 @@ NO_ZERO_PLY_BASIS = "no 0-degree ply"
 NO_ZERO_PLY_CAVEAT = (
     "This layup has no 0-degree ply. The closed-form strength models only "
     "weigh what a wrinkle costs the 0-degree plies, so for this layup only "
-    "the bending of a whole-thickness wave in compression can lower the "
+    "the bending of the section in compression can lower the "
     "knockdown, however severe the wrinkle. That is not a prediction: do "
     "not use the knockdown. Run the finite elements, or test the laminate."
 )

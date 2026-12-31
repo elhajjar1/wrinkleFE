@@ -269,7 +269,7 @@ def _ses():
 def _errors(label: str) -> dict[str, float]:
     """Signed FE errors of one dataset, on the head-to-head recipes."""
     ses = _ses()
-    if label in ("thor_2021_qi", "thor_2021_ud", "pilato_2022"):
+    if label.startswith(("thor_2021", "pilato_2022")):
         return {k: e for k, (_kd, _m, e)
                 in ses.fe_larc05_errors_ledger(label).items()}
     if label == "shi":
@@ -278,47 +278,52 @@ def _errors(label: str) -> dict[str, float]:
     if label == "li_2025":
         return {k: e for k, (_kd, _m, e) in ses.fe_larc05_errors().items()}
     cases = next(v for k, v in ses._md_cases().items() if k.startswith(label))
-    return {str(case): ses._err(ses._fe_retention_kd(cfg, **ses._MD_FE_MESH), kd)
-            for case, _theta, kd, cfg in cases}
+    return {c.case: ses._err(
+                ses._fe_retention_kd(c.fe_cfg, **ses._MD_FE_MESH), c.measured)
+            for c in cases}
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize(("label", "n", "low", "high"), [
-    ("A Elhajjar comp", 13, -3.2, 8.6),
-    ("C Mukhopadhyay comp", 3, -4.5, -2.8),
-    ("shi", 3, -15.7, 15.2),
-    ("thor_2021_qi", 2, 2.1, 15.7),
+    ("C Mukhopadhyay comp", 3, -3.6, 5.3),
+    ("shi", 3, -15.7, 15.0),
+    ("thor_2021_qi", 2, 1.6, 14.5),
 ])
-def test_four_multidirectional_studies_are_within_16_percent(
+def test_three_multidirectional_studies_are_within_16_percent(
         label, n, low, high):
-    """"came within about 16% of measured strength on four studies (21
-    coupons, over-predicting by at most about 16%)"."""
+    """"came within about 16% of measured strength on three studies (8
+    coupons, over-predicting by at most about 15%)". Elhajjar's coupons
+    were a fourth while their recipe was a whole-thickness wave and their
+    strengths were not those of the source's figure; no mesh of a wrinkle
+    over a rod has been set up for them."""
     errs = [e for k, e in _errors(label).items() if not k.startswith("H-UD")]
     assert len(errs) == n
     assert min(errs) == pytest.approx(low, abs=1.0)
     assert max(errs) == pytest.approx(high, abs=1.0)
-    assert -16.5 < min(errs) and max(errs) < 16.5
-    assert "within about 16% of measured strength on four studies (21 " in (
+    assert -16.5 < min(errs) and max(errs) < 15.5
+    assert "within about 16% of measured strength on three studies (8 " in (
         FE_STRENGTH_CAVEAT)
-    assert "over-predicting by at most about 16%" in FE_STRENGTH_CAVEAT
+    assert "over-predicting by at most about 15%" in FE_STRENGTH_CAVEAT
 
 
 @pytest.mark.slow
-def test_the_concave_pair_is_over_predicted():
-    """"on a fifth it over-predicted retained strength by up to about 54%:
-    it does not tell a concave pair of wrinkles from a convex one"."""
+def test_the_dents_run_as_a_pair_of_embedded_wrinkles_are_over_predicted():
+    """"on a fourth it over-predicted retained strength by up to about 54%:
+    that study's surface dents and humps have no mesh of their own and were
+    run as pairs of embedded wrinkles"."""
     errs = _errors("D Wang")
     assert max(errs.values()) == pytest.approx(54.4, abs=1.5)
-    assert max(errs, key=errs.get) == "concave A=0.76"
-    assert "on a fifth it over-predicted retained strength by up to about 54%" in (
+    assert max(errs, key=errs.get) == "D-DENT-2"
+    assert "on a fourth it over-predicted retained strength by up to about 54%" in (
         FE_STRENGTH_CAVEAT)
+    assert "run as pairs of embedded wrinkles" in FE_STRENGTH_CAVEAT
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize(("label", "n", "low", "high"), [
     ("li_2025", 6, -66.1, -35.9),
     ("shi", 3, -41.2, -39.2),
-    ("thor_2021_ud", 2, -20.9, -15.5),
+    ("thor_2021_ud_im7_compression", 2, -21.2, -16.0),
     ("pilato_2022", 5, -18.0, -11.1),
 ])
 def test_four_unidirectional_compression_studies_are_conservative(

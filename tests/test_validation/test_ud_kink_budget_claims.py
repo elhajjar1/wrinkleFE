@@ -83,7 +83,8 @@ def test_analytical_parity_count():
     are within +/-20 % and 10 are more than 20 % unsafe: the headline
     parity figure, which leaves out the first-ply FE and onset series.
     Without the 15 cases the gate presets were fitted to, it is 79 of 100,
-    or 89 within +/-25 %. It was 59 of 74 with none more than 20 % unsafe
+    or 89 within +/-25 %. README.md and docs/interpreting_results.md
+    quote it. It was 59 of 74 with none more than 20 % unsafe
     while Datasets A and B held 20 values that did not match their
     source's figure."""
     sys.path.insert(0, str(_ROOT / "validation"))
@@ -106,6 +107,10 @@ def test_analytical_parity_count():
     assert sum(abs(e) <= 25.0 for e in rest) == 89
     assert statistics.mean(rest) == pytest.approx(-1.5, abs=0.05)
     assert max(rest) == pytest.approx(53.3, abs=0.05)
+    for name in ("docs/interpreting_results.md", "README.md"):
+        text = " ".join((_ROOT / name).read_text().split())
+        assert ("94 of the 115 analytical strength cases fall within "
+                "±20%") in text, name
 
 
 def test_headline_figure_holds_only_analytical_strength_series():

@@ -2260,48 +2260,48 @@
           "nz_per_ply": 1
         },
         "czm_initiation_mesh_override": {},
-        "pristine_progressive_MPa": 323.04,
+        "pristine_progressive_MPa": 347.8601,
         "pristine_progressive_converged": false,
-        "near_flat_czm_initiation_MPa": 2572.5527,
+        "near_flat_czm_initiation_MPa": 2562.8138,
         "cases": [
           {
-            "case": "A=0.168",
-            "size": 0.168,
-            "theta_deg": 6.03,
-            "measured": 0.82,
-            "first_ply": 0.7834,
-            "progressive_peak": 0.9979,
-            "progressive_peak_MPa": 322.3539,
+            "case": "C-COMP-1",
+            "size": 0.234,
+            "theta_deg": 5.6,
+            "measured": 0.820357,
+            "first_ply": 0.7905,
+            "progressive_peak": 0.9983,
+            "progressive_peak_MPa": 347.2857,
             "progressive_converged": false,
             "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 941.656
+            "czm_initiation_MPa": 954.0719
           },
           {
-            "case": "A=0.372",
-            "size": 0.372,
-            "theta_deg": 13.16,
-            "measured": 0.68,
-            "first_ply": 0.6608,
-            "progressive_peak": 0.9016,
-            "progressive_peak_MPa": 291.2602,
+            "case": "C-COMP-2",
+            "size": 0.417,
+            "theta_deg": 9.91,
+            "measured": 0.665734,
+            "first_ply": 0.701,
+            "progressive_peak": 0.8907,
+            "progressive_peak_MPa": 309.8321,
             "progressive_converged": false,
             "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 462.7245
+            "czm_initiation_MPa": 580.0991
           },
           {
-            "case": "A=0.492",
-            "size": 0.492,
-            "theta_deg": 15.94,
-            "measured": 0.67,
-            "first_ply": 0.6396,
-            "progressive_peak": 0.8707,
-            "progressive_peak_MPa": 281.269,
+            "case": "C-COMP-3",
+            "size": 0.482,
+            "theta_deg": 11.41,
+            "measured": 0.671329,
+            "first_ply": 0.68,
+            "progressive_peak": 0.8633,
+            "progressive_peak_MPa": 300.3133,
             "progressive_converged": false,
             "progressive_reached_peak": true,
             "czm_initiation": 1.0,
-            "czm_initiation_MPa": 393.1214
+            "czm_initiation_MPa": 510.1563
           }
         ]
       },
@@ -2318,7 +2318,7 @@
         "near_flat_czm_initiation_MPa": 3500.6061,
         "cases": [
           {
-            "case": "convex A=0.38",
+            "case": "D-HUMP-1",
             "size": 0.38,
             "theta_deg": 5.68,
             "measured": 0.729,
@@ -2331,7 +2331,7 @@
             "czm_initiation_MPa": 1390.5667
           },
           {
-            "case": "convex A=0.76",
+            "case": "D-HUMP-2",
             "size": 0.76,
             "theta_deg": 11.25,
             "measured": 0.677,
@@ -2344,7 +2344,7 @@
             "czm_initiation_MPa": 768.0385
           },
           {
-            "case": "concave A=0.38",
+            "case": "D-DENT-1",
             "size": 0.38,
             "theta_deg": 5.68,
             "measured": 0.635,
@@ -2357,7 +2357,7 @@
             "czm_initiation_MPa": 1384.2561
           },
           {
-            "case": "concave A=0.76",
+            "case": "D-DENT-2",
             "size": 0.76,
             "theta_deg": 11.25,
             "measured": 0.419,

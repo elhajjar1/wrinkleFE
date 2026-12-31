@@ -113,6 +113,27 @@ def test_analytical_tension_is_not_held_up_by_the_compression_floor():
     assert below == 11
 
 
+def test_the_onset_caveat_quotes_these_coupons():
+    """The delamination-onset estimate is unvalidated (issue #463): above
+    the measured onset on all nine multidirectional coupons and far below
+    it on the four unidirectional ones."""
+    sys.path.insert(0, str(_ROOT / "scripts"))
+    from validate import governing_result
+
+    from wrinklefe.analysis import ONSET_ESTIMATE_CAVEAT
+
+    errs = {"md": [], "ud": []}
+    for name, ds in _HALVES.items():
+        for case in ds["cases"]:
+            onset = governing_result(ds, case).analytical_onset_knockdown
+            errs["md" if "_md_" in name else "ud"].append(
+                _err(onset, case["measured_onset_kd"]))
+    assert min(errs["md"]) == pytest.approx(14.1, abs=0.1)
+    assert max(errs["md"]) == pytest.approx(260.2, abs=0.2)
+    assert (round(-max(errs["ud"])), round(-min(errs["ud"]))) == (94, 98)
+    assert "to about 260%, and 94% to 98% below it" in ONSET_ESTIMATE_CAVEAT
+
+
 @pytest.fixture(scope="module")
 def fe_onset():
     sys.path.insert(0, str(_ROOT / "validation"))

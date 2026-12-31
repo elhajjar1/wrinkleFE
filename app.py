@@ -1856,8 +1856,8 @@ def _render_sidebar() -> SidebarInputs:
                     "(a one-sided wrinkle): *dent*, *hump* or *rod* for the "
                     "analytical knockdown, *tool_flat* for the FE solve.\n\n"
                     + ONE_SIDED_TROUGH_ADVICE
-                    + " On Shi et al.'s measured troughs modelled as *graded*, "
-                    "the analytical knockdown was up to 115% unsafe with no "
+                    + " On Shi et al.'s measured dents modelled as *graded*, "
+                    "the analytical knockdown was up to 117% unsafe with no "
                     "warning."
                 ),
             )

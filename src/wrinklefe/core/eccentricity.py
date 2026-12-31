@@ -40,11 +40,11 @@ The measurement reads the geometry the user modelled, not the specimen
 flat, which is what an embedded wrinkle is. On a UD laminate the centroid
 of such a section is exactly midway between its flat surfaces, so ``e``
 is zero at any amplitude. On a multidirectional one only the stiffness
-redistribution moves it (``e / t`` at most 0.03 on Shi's troughs). A
-one-sided surface trough modelled as ``graded`` therefore gets no
+redistribution moves it (``e / t`` at most 0.04 on Shi's dents). A
+one-sided surface wrinkle modelled as ``graded`` therefore gets no
 warning. Its inputs are those of an embedded wrinkle: measured embedded
 wrinkles reach the same amplitude-to-thickness ratio, peak angle and
-amplitude-to-wavelength ratio as Shi's troughs. So nothing detects it,
+amplitude-to-wavelength ratio as Shi's dents. So nothing detects it,
 and :data:`ONE_SIDED_TROUGH_ADVICE` steers users to the one-sided shapes
 instead.
 """

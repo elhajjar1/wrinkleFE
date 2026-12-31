@@ -97,10 +97,12 @@ def test_the_study_scores_the_same_cases_as_the_head_to_head():
         pytest.skip("a rendered table, not shipped in the sdist")
     rows = list(csv.DictReader(table.read_text().splitlines()))
     h2h = {(r["dataset"], r["case"]): float(r["measured"]) for r in rows}
-    for ds, label in (("C", "C Mukhopadhyay comp"), ("D", "D Wang conc/conv"),
+    for ds, label in (("C", "C Mukhopadhyay comp"), ("D", "D Wang dent/hump"),
                       ("E", "E Li2024 UD comp")):
         for row in _DATASETS[ds]["cases"]:
-            assert h2h[(label, row["case"])] == pytest.approx(row["measured"])
+            # The table is written to four decimals.
+            assert h2h[(label, row["case"])] == pytest.approx(
+                row["measured"], abs=5.1e-5)
 
 
 # ----------------------------------------------------------------------
@@ -118,7 +120,7 @@ def test_the_worst_cases_sit_where_the_exclusion_says():
     # case, and worse than the first-ply FE they would replace.
     assert _worst("D", "progressive_peak") == pytest.approx(73.9, abs=2.0)
     assert _worst("D", "czm_initiation") == pytest.approx(138.7, abs=2.0)
-    assert _worst("C", "first_ply") < 0.0
+    assert _worst("C", "first_ply") == pytest.approx(5.3, abs=1.0)
     assert _worst("D", "first_ply") == pytest.approx(54.4, abs=2.0)
     for ds in "CD":
         for m in ("progressive_peak", "czm_initiation"):
@@ -243,7 +245,7 @@ def _row(ds: str, case: str) -> dict:
 
 @pytest.mark.slow
 @pytest.mark.parametrize(("ds", "case"), [
-    ("C", "A=0.492"), ("D", "concave A=0.76"), ("E", "E-7"),
+    ("C", "C-COMP-3"), ("D", "D-DENT-2"), ("E", "E-7"),
     ("L-WM", "L-WM-2-3"), ("M", "M-MD-1"),
 ])
 def test_czm_initiation_load_matches_the_pinned_value(driver, ds, case,

@@ -453,9 +453,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 # a laminate whose only 0-deg plies are the outer ones
                 # reported no strength loss at any amplitude. The 1/n is
                 # geometric, not fitted, and no test isolates a surface
-                # ply: on the one dataset with outer 0-deg plies
-                # (Dataset M) it lowers every prediction
-                # (multidirectional mean error -4.9 % to -10.4 %).
+                # ply.
                 p_support_legacy = n_plies / 2.0
                 p_norm = max(min(p_support_decay, p_support_legacy), 1e-12)
                 shape_weights = (
@@ -531,20 +529,16 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # Issue #451: a UD-dominated laminate takes the strain budget
             # from its material card, g = S12 / Xc (Budiansky-Fleck with
             # an intrinsic misalignment, normalised by the pristine Xc),
-            # not from the layup confinement model, which was calibrated
+            # not from the layup confinement model, which was set
             # on multidirectional laminates and left UD carbon 58-78 %
             # conservative on this path (Thor 2021, Pilato 2022). With
             # the default c_AF = 0 this is KD_BF = g / (g + theta_eff);
-            # a user-set c_AF still applies on top. The graded
-            # profile-proportional branch above keeps gamma_Y_eff: its
-            # budget is calibrated jointly with the profile average. When
-            # this was decided it was not biased conservative on UD carbon
-            # (Hsiao-Daniel -22 %, Krishnappa WM -7 % to -34 %, and Shi
-            # +0.2 % to +26 % while its one-sided troughs were scored as
-            # graded), so g there would have pushed Shi further unsafe
-            # (and, until issue #454 removed the compression floor from
-            # tension, Dataset M's UD tension floor too). Since issue
-            # #461 Shi is scored as tool_flat, on this branch.
+            # a user-set c_AF still applies on top. The averaged branch
+            # above keeps gamma_Y_eff: the average already raises the
+            # knockdown, and it is not biased conservative on UD carbon
+            # by much (Hsiao-Daniel -22 %, Krishnappa WM -7 % to -34 %,
+            # Shi's shallowest dent +1 %; with g there that dent's
+            # kink-band value would be 19 % unsafe).
             #
             # Issue #569: g used to switch on at 75 % 0-deg plies, which
             # tripled the retention from 14 to 15 of 20 plies. It is now
@@ -824,7 +818,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # fracture, at 40-78 %. Bounded, KD_oop >= 1/sqrt(2): once the
             # interface has failed the misaligned ply's own fibre / matrix
             # mechanisms set its ultimate. Below the interface strength
-            # (FI <= 1, e.g. every OOP-governed Dataset B case) nothing
+            # (FI <= 1) nothing
             # changes. The unbounded σ₃₃ still drives the onset
             # criterion below.
             FI_s33 = min(sigma33 / Yt, 1.0) ** 2
