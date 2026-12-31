@@ -390,7 +390,7 @@ def test_the_bound_below_the_flag_on_the_ledger():
                 assert res.governing_bound == "kink_band", case["case"]
             elif res.governing_bound == "bending":
                 bumps[res.config.morphology] += 1
-    assert waves == 10
+    assert waves == 9
     assert bumps == {"rod": 24, "dent": 2, "hump": 0}
 
 
@@ -439,7 +439,7 @@ def test_the_bound_halves_the_unsafe_misses_on_the_ledger():
     kink, final, deep = [], [], []
     for ds in _ledger()["datasets"]:
         if ds["loading"] != "compression" or ds["name"].startswith(
-                ("li_", "hsiao", "krishnappa")):
+                ("li_", "krishnappa")):
             continue
         for case in ds["cases"]:
             res = governing_result(ds, case)

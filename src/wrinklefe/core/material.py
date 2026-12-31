@@ -602,7 +602,7 @@ class MaterialLibrary:
       2023, Composite Structures 323:117498; Dataset I)
     - ``IM10_8552`` : Hexcel IM10 / 8552 (high-strain toughened epoxy)
     - ``IM6G_3501_6`` : Hercules IM6G / 3501-6 carbon / epoxy (Hsiao &
-      Daniel 1996 wavy-UD compression study; Dataset G)
+      Daniel 1996, Table 1)
     - ``S2_GLASS_EPOXY`` : Generic S-2 glass / epoxy (MIL-HDBK-17 / CMH-17)
     - ``KEVLAR49_EPOXY`` : Generic Kevlar 49 / epoxy aramid system
     - ``EPOXY_S6C10`` : Isotropic neat-epoxy card (the fibre-free resin
@@ -1133,8 +1133,8 @@ class MaterialLibrary:
         #     56(5):581-593, Table 1 (Vf 0.66).  E3/G13/nu13 set by
         #     transverse isotropy; G23 ~= E2 / (2(1+nu23)); Z = transverse
         #     allowables; S23 estimated.  Cohesive defaults: brittle 3501-6
-        #     epoxy interface (sigma_max=60, tau_max=90; spec).  This is the
-        #     material card for Dataset G of the validation database.
+        #     epoxy interface (sigma_max=60, tau_max=90; spec).  No
+        #     validation dataset uses this card.
         self.add(OrthotropicMaterial(
             name="IM6G_3501_6",
             E1=169_000.0, E2=9_000.0, E3=9_000.0,

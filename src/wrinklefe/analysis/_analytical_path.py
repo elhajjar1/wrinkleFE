@@ -542,10 +542,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # above keeps gamma_Y_eff: the average already raises the
             # knockdown, and with g there the kink-band value of Shi's
             # shallowest dent (+1 % now) would be 19 % unsafe. The other
-            # UD carbon cases on it are conservative: Krishnappa WM -7 %
-            # to -34 %, and Hsiao-Daniel -46 % (-37 % with g), a wave
-            # that repeats along the specimen, so that no part of the
-            # average is straight.
+            # UD carbon cases on it, Krishnappa WM, are conservative
+            # (-7 % to -34 %).
             #
             # Issue #569: g used to switch on at 75 % 0-deg plies, which
             # tripled the retention from 14 to 15 of 20 plies. It is now

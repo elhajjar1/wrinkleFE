@@ -128,11 +128,8 @@ def test_the_cases_outside_that_set_are_the_documented_ones():
         if case["case"] not in typed:
             key = dataset["name"].split("_")[0]
             outside[key] = outside.get(key, 0) + 1
-    # Li (2025) is scored by the gate; Hsiao & Daniel's wave repeats along
-    # the specimen, where the others have one wrinkle or a few apart, and
-    # one of its two specimens has no strength; Krishnappa & Gururaja is
-    # quarantined.
-    assert outside == {"li": 6, "hsiao": 2, "krishnappa": 18}
+    # Li (2025) is scored by the gate; Krishnappa & Gururaja is quarantined.
+    assert outside == {"li": 6, "krishnappa": 18}
 
 
 def test_the_parity_chart_reads_the_ledger():
@@ -254,66 +251,42 @@ def test_dataset_c_tension_follows_the_paper():
         assert f_0 * factor + 1.0 - f_0 == pytest.approx(energy, abs=5e-4)
 
 
-def test_dataset_g_follows_the_paper():
-    """Hsiao & Daniel (1996): two specimens whose wave repeats along their
-    length, so no envelope. The closed form is 46 % too low on the graded
-    one. With the envelope of a single wrinkle, which the specimen does not
-    have, it would read closer, and so it would with the paper's linear
-    fall to zero at the faces in place of the Gaussian fade."""
-    import math
+def test_the_counts_the_docs_quote_are_the_ledger_ones():
+    """Datasets and cases of the ledger, in the validation record and the
+    README. The letter G is retired and no dataset may take it."""
+    root = _HERE.parents[1]
+    datasets = _LEDGER["datasets"]
+    n, cases = len(datasets), sum(len(d["cases"]) for d in datasets)
+    assert (n, cases) == (16, 124)
+    record = (root / "docs" / "internal" / "VALIDATION.md").read_text()
+    assert " ".join(record.split()).count(
+        f"{n} ledger datasets, {cases} cases") == 2
+    readme = " ".join((root / "README.md").read_text().split())
+    assert f"{cases} cases in {n} entries" in readme
+    assert not any("Dataset G" in d["status"] for d in datasets)
 
-    import numpy as np
 
-    dataset, uniform = _by_case()["HD-uniform"]
-    _, graded = _by_case()["HD-graded"]
-    assert dataset["process"]["route"] == "prepreg_autoclave"
-    assert dataset["quality"]["fibre_volume_fraction"] == 0.66
-    for case, modulus, plies, thickness, angle in (
-            (uniform, 96.5, 150, 19.0, 15.0), (graded, 159.0, 72, 9.12, 7.2)):
-        cfg = validate.case_config(dataset, case)
-        assert len(cfg.angles) == plies and set(cfg.angles) == {0.0}
-        assert plies * cfg.ply_thickness == pytest.approx(thickness, abs=1e-4)
-        assert case["measured_kd_modulus"] == pytest.approx(
-            modulus / cfg.material.E1 * 1e3, abs=5e-4)
-        assert math.degrees(math.atan(
-            2.0 * math.pi * cfg.amplitude / cfg.wavelength)) == pytest.approx(
-                angle, abs=0.1) == case["peak_angle_deg"]
-    assert "measured_kd" not in uniform  # not loaded to failure
-    assert graded["measured_kd"] == pytest.approx(
-        graded["measured_strength_MPa"] / dataset["pristine_strength_MPa"],
-        abs=5e-4)
+def test_the_carbon_moduli_are_missed_as_documented():
+    """The figure of the measured moduli holds glass laminates only. On the
+    carbon ones the ledger has, the shipped closed form is 42 and 45 % too
+    high on Thor's long wave (docs/internal/VALIDATION.md, "Stiffness /
+    modulus validation")."""
+    errors = {
+        case["case"]: round(100.0 * (case["expected_analytical_modulus_kd"]
+                                     / case["measured_kd_modulus"] - 1.0), 1)
+        for dataset, case in _by_case().values()
+        if "measured_kd_modulus" in case
+        and not dataset["material"].startswith("AC318")}
+    assert errors == {"I-B5": -5.6, "J-QI-1": 44.9, "J-QI-2": -12.6,
+                      "J-UD-1": 42.5, "J-UD-2": 7.5, "J-UD-T1": 15.6}
 
-    def run(case, width):
-        res = validate.governing_result(dataset, {**case, "width_mm": width})
-        return res.analytical_knockdown, res.analytical_modulus_knockdown
-
-    # The stand-in for "no envelope" is wide enough not to matter.
-    for case in (uniform, graded):
-        assert run(case, 1e6) == pytest.approx(
-            run(case, dataset["width_mm"]), abs=3e-4)
-    assert run(uniform, dataset["width_mm"]) == pytest.approx(
-        (0.1419, 0.5603), abs=5e-5)
-    assert run(uniform, 27.9) == pytest.approx((0.1419, 0.7455), abs=5e-5)
-    assert run(graded, dataset["width_mm"]) == pytest.approx(
-        (0.3562, 0.8621), abs=5e-5)
-    # A single wrinkle: one wavelength, and 0.75.
-    assert run(graded, 14.5) == pytest.approx((0.5120, 0.9358), abs=5e-5)
-    assert run(graded, 0.75 * 14.5) == pytest.approx(
-        (0.5972, 0.9500), abs=5e-5)
-
-    # One period, the paper's linear fall over the half thickness.
-    cfg = validate.case_config(dataset, graded)
-    n = len(cfg.angles)
-    fall = 1.0 - np.abs(np.arange(n) + 0.5 - n / 2.0) / (n / 2.0)
-    x = (np.arange(4000) + 0.5) / 4000.0
-    slope = (2.0 * math.pi * cfg.amplitude / cfg.wavelength
-             * np.sin(2.0 * math.pi * x))
-    angle = np.arctan(np.abs(slope)) * fall[:, None]
-    assert float(np.mean(1.0 / (1.0 + angle / 0.032))) == pytest.approx(
-        0.539, abs=5e-4)
-    half = n * cfg.ply_thickness / 2.0
-    assert math.exp(-half**2 / (2.0 * (cfg.wavelength / 2.0) ** 2)) == (
-        pytest.approx(0.82, abs=5e-3))
+    # It follows the envelope, one wavelength by assumption.
+    dataset, case = _by_case()["J-UD-1"]
+    repeating = validate.governing_result(dataset, {**case, "width_mm": 1e6})
+    assert repeating.analytical_modulus_knockdown == pytest.approx(
+        0.502, abs=5e-4)
+    assert repeating.analytical_knockdown == pytest.approx(
+        case["expected_analytical_kd"], abs=1e-6)
 
 
 def _rod_and_strip_wrinkles() -> list[tuple[str, float, float]]:

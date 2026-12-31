@@ -132,10 +132,13 @@ def test_budget_values_quoted_in_the_docs():
         0.0769, abs=5e-5)
     assert _ud_kink_strain_budget(
         _ML.get("UD_CFRP_PILATO2022")) == pytest.approx(0.1021, abs=5e-5)
-    assert _ud_kink_strain_budget(_ML.get("IM6G_3501_6")) == pytest.approx(
-        0.0433, abs=5e-5)
-    assert _ud_kink_strain_budget(
-        _ML.get("T700GC_2510_AGATE")) == pytest.approx(0.1071, abs=5e-5)
+    # The range over the cards of the validation set.
+    budgets = {ds["material"]: _ud_kink_strain_budget(_ML.get(ds["material"]))
+               for ds in _LEDGER["datasets"]}
+    low, high = (pick(budgets, key=budgets.get) for pick in (min, max))
+    assert (low, high) == ("T800_WANG2021", "T700GC_2510_AGATE")
+    assert budgets[low] == pytest.approx(0.0694, abs=5e-5)
+    assert budgets[high] == pytest.approx(0.1071, abs=5e-5)
 
 
 # ----------------------------------------------------------------------

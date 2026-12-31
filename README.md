@@ -42,12 +42,12 @@ Public link, no account needed.
 - **Penetration gate (θ, D/T, z):** Closed-form two-parameter UD predictor `KD = 1 − (1 − KD_angle(θ))·S(D/T)·P(z)` with calibrated presets; zero FE cost (`wrinklefe.core.penetration_gate`)
 - **Linear buckling:** Geometric-stiffness eigenvalue solve (`LinearBucklingSolver`) with a microbuckling knockdown. It is verified structural-buckling infrastructure, **not** the UD wrinkle predictor (the penetration gate is): a homogenised-continuum eigenvalue misses the *fibre-scale* knockdown, and its bifurcation load even *rises* with the wrinkle; see the [modelling findings](docs/wrinkle_modeling_findings.md)
 - **17 built-in laminate materials:**
-  - carbon/epoxy: AS4/3501-6, IM7/8552, T300/914, T700/2510, T700GC/2510 (AGATE allowables), T800S/M21, M21E/IMA, IM10/8552 and IM6G/3501-6 (the Hsiao & Daniel 1996 wavy-UD study);
+  - carbon/epoxy: AS4/3501-6, IM7/8552, T300/914, T700/2510, T700GC/2510 (AGATE allowables), T800S/M21, M21E/IMA, IM10/8552 and IM6G/3501-6 (Hsiao & Daniel 1996);
   - four dataset-specific carbon cards: `T700_SHI2025`, `T800_WANG2021`, `UD_CFRP_PILATO2022` and `YC300_LY5052`;
   - glass and aramid: AC318/S6C10 S-glass/epoxy (moulded, plus `AC318_S6C10_vacbag`, the Li 2025 vacuum-bag realization with measured Xc = 335.5 MPa and E1 = 50.8 GPa), S-2 glass/epoxy and Kevlar-49/epoxy;
   - plus an isotropic neat-epoxy card (`EPOXY_S6C10`) for the resin-pocket zone.
 - **Applicability warnings:** every analysis reports how far the wrinkle moves the laminate's load path (e/t) and flags a bending-dominated wrinkle. On a whole-thickness wave, a wrinkle over a rod, a dent and a hump in compression the analytical knockdown is also capped by an eccentric-column bending bound, at any eccentricity, and the result says which bound governed (issues #452, #565). `manufacturing_process` flags a laminate made outside the validated processes (wet lay-up, infusion, RTM), and a penetration-gate preset used outside its fitted material or process is flagged too. The warnings reach the summary, the exports and the app; apart from the bending bound, they change no number.
-- **Validation ledger:** 13 published datasets (A–M) from 10 research groups; every one but Dataset E is in the ledger with each prediction pinned, so a model change shows up as test drift; see [Validation](docs/validation.md)
+- **Validation ledger:** 12 published datasets (A–F and H–M) from 9 research groups; every one but Dataset E is in the ledger with each prediction pinned, so a model change shows up as test drift; see [Validation](docs/validation.md)
 - **Inverse goal-seek (acceptance limits):** `wrinklefe.goalseek.find_critical_value` / `wrinklefe critical` answer the disposition question directly — the largest wrinkle amplitude (or any float config field) that still meets a target knockdown or allowable strength. The answer is backed off to the safe side and verified by a real forward run, and the search refuses with an actionable message when the curve admits no unique root
 - **Process-parallel sweeps:** `n_workers=N` on both sweep APIs and `wrinklefe sweep --parallel N` fan the independent per-point solves across CPU cores (results identical to and ordered like the sequential run)
 - **Comprehensive test suite** covering all modules (run `pytest` to see the current count)
@@ -1276,7 +1276,7 @@ strengths:
 These act as regression guards on the analytical model. The measured
 knockdowns live in the committed validation ledger
 ([`tests/test_validation/ledger.json`](tests/test_validation/ledger.json)):
-126 cases in 17 entries covering Datasets A–D and F–M, each with its
+124 cases in 16 entries covering Datasets A–D, F and H–M, each with its
 analysis recipe, a note on where its values were read, and a pinned
 prediction (Dataset E, Li et al. 2024, is
 scored by the validation scripts only). One command regenerates the
@@ -1326,10 +1326,11 @@ each dataset predicted by the model that physically applies to it
 (kink band with the bending bound in compression, two mechanisms in
 tension, the penetration gate for the UD glass cases E/F). 94 of the 115
 analytical strength cases fall within ±20%. Without the 15 glass cases,
-which the gate presets were fitted to, it is 79 of 100. Dataset G's one
-strength is not counted. Its wave repeats along the whole specimen, and the
-closed form is 46% too low on it (22% with the envelope of a single wrinkle,
-which it does not have).
+which the gate presets were fitted to, it is 79 of 100. One dataset was left
+out of the validation data in December 2026, after its results were known:
+Hsiao & Daniel (1996), laminates 9 and 19 mm thick. The closed form was 46%
+too low on its one strength, which was in no count here, and close on its two
+moduli ([VALIDATION.md](docs/internal/VALIDATION.md)).
 
 **Ten are more than 20% unsafe:** nine of the 30 compression coupons of
 Dataset A, by up to 53%, and a severe wave through the whole thickness in a
@@ -1398,21 +1399,22 @@ from the linear static solve, any layup) and the closed-form
 `analytical_modulus_knockdown` (a CLT series-average of the off-axis
 lamina modulus over the wrinkle profile, any layup, no FE solve). The
 script [`validation/validate_modulus.py`](validation/validate_modulus.py)
-scores the FE value and the script's own CLT estimate against the UD
-datasets that report a *measured modulus* — **F** (Li 2025, S-glass),
-**G** (Hsiao & Daniel 1996, carbon — the `IM6G_3501_6` card), and the
+scores the FE value and the script's own CLT estimate against two UD S-glass
+datasets — **F** (Li 2025, a *measured modulus*) and the
 indicative **E** (Li 2024): the script's estimate lands at 3.9 % MAE (F)
-/ 1.2 % (G) and the FE at 7.1 % (F) / 5.7 % (G). The shipped
+/ 7.7 % (E) and the FE at 7.1 % (F) / 10.4 % (E), with the largest misses,
++24 % and +29 %, on the lowest value of E. The shipped
 `analytical_modulus_knockdown`, pinned for every ledger case, is at
-7.5 % MAE on F and 5.1 % on G (see `docs/internal/VALIDATION.md`). The data
-and both models agree that stiffness is far more wrinkle-tolerant than
-strength: the modulus knockdown stays ≈0.81–0.98 for the S-glass cases
-and only reaches ≈0.51–0.57 for a carbon uniform wrinkle at θ = 15°. The
-script
+7.5 % MAE on F. **No carbon laminate is among these moduli.** On the carbon
+waves of Dataset J, which the script does not score, the shipped value is
+42 % and 45 % too high on the severe one and +8 % and −13 % off on the mild
+one (see `docs/internal/VALIDATION.md`). Stiffness is more wrinkle-tolerant
+than strength: the steepest wrinkle of F left 0.81 of the modulus and 0.47 of
+the strength. The script
 [`validation/plot_modulus_validation.py`](validation/plot_modulus_validation.py)
 renders the comparison as `validation/fig_modulus_validation.png` —
-knockdown-vs-angle and a predicted-vs-experimental parity plot across all
-three datasets.
+knockdown-vs-angle and a predicted-vs-experimental parity plot for both
+datasets.
 
 ## Supported morphologies
 
@@ -1623,7 +1625,7 @@ not change the closed-form strength of a single wrinkle.
 - Wang, Y., Zhu, S., Li, H., Zhou, L. & Yi, W. (2021). Polymers, 13(19):3204. https://doi.org/10.3390/polym13193204 (Dataset D)
 - Li, X., Ge, J., Chen, G., Zhang, B. & Liang, J. (2024). Composites Science and Technology, 256:110762. https://doi.org/10.1016/j.compscitech.2024.110762 (Dataset E)
 - Li, Y., Li, X., Ge, J. & Liang, J. (2025). Polymer Composites, 46(16):15176-15187. https://doi.org/10.1002/pc.30121 (Dataset F)
-- Hsiao, H.M. & Daniel, I.M. (1996). Composites Science and Technology, 56(5), 581-593. https://doi.org/10.1016/0266-3538(96)00045-0 (Dataset G)
+- Hsiao, H.M. & Daniel, I.M. (1996). Composites Science and Technology, 56(5), 581-593. https://doi.org/10.1016/0266-3538(96)00045-0 (the `IM6G_3501_6` card; the off-axis stiffness integration)
 - Shi, J., Yang, G., Sun, N., Zheng, J., Qian, J., Wang, W. & Song, K. (2025). Materials, 18:4503. https://doi.org/10.3390/ma18194503 (Dataset H)
 - Luong, H.M., Trevarthen, J., Butler, R., Srisuriyachot, J. & Lunt, A.J.G. (2025). Composites Part B, 307:112818. https://doi.org/10.1016/j.compositesb.2025.112818 (review; knockdown context)
 - Calvo, J.V., Quiñonero-Moya, A.R., Feito, N., Miguélez, M.H. et al. (2023). Composite Structures, 323:117498. https://doi.org/10.1016/j.compstruct.2023.117498 (Dataset I)

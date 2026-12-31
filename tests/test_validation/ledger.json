@@ -133,63 +133,6 @@
       "penetration_gate": "GATE_LI2025_VACBAG"
     },
     {
-      "name": "hsiao_daniel_1996_ud_carbon",
-      "reference": "Hsiao & Daniel (1996), Composites Science and Technology 56(5):581-593, DOI 10.1016/0266-3538(96)00045-0",
-      "status": "active - Dataset G. Two unidirectional carbon (IM6G/3501-6) specimens whose wave repeats along the specimen, one of uniform height through the thickness and one graded; the first dataset with a measured stiffness knockdown (issue #326). In the UD validation margin, not in the parity counts. See VALIDATION.md 'Dataset G'.",
-      "material": "IM6G_3501_6",
-      "process": {
-        "route": "prepreg_autoclave",
-        "source": "IM6G/3501-6 prepreg (Sec. 3.1). HD-uniform: tape wound around a mandrel with rounded ends and 'cured in an autoclave'. HD-graded: a three-step cure, the wavy middle and the flat outer layers partly cured first and then co-cured with uncured prepreg between them; the paper does not name the equipment for it"
-      },
-      "quality": {
-        "fibre_volume_fraction": 0.66,
-        "porosity_pct": null,
-        "test_standard": null,
-        "baseline_meets_standard": null,
-        "pristine_failure_strain_pct": 1.0,
-        "source": "Table 1: Vf 0.66; failure strain = 1682 MPa / 169 GPa (the curve of the aligned specimen in Fig. 9 bends over and ends near 1.15%). Sec. 3.2: compression in the authors' own fixture, a modified IITRI fixture that loads by shear and then on the ends, no test standard named; specimens 146 x 12.7 mm, gauge length 38.1 mm. Porosity and test validity not reported"
-      },
-      "layup": "[0]_150",
-      "ply_thickness_mm": 0.126667,
-      "loading": "compression",
-      "morphology": "uniform",
-      "width_mm": 1000.0,
-      "pristine_strength_MPa": 1682.0,
-      "pristine_modulus_GPa": 169.0,
-      "amplitude_convention": "config amplitude = the paper's amplitude A in v = A sin(2 pi x / L), half of the height from trough to crest; amplitude_p2p_mm = 2A. theta_peak = arctan(2 pi A / lambda).",
-      "width_convention": "No envelope. The paper models both specimens as one period of a periodic wave (Sec. 2.1), and Fig. 5 shows the wave of the graded one going on along the specimen at constant height, about two periods in the photograph. width_mm = 1000 is a stand-in for that, because AnalysisConfig needs a finite width: it is 36 and 69 wavelengths, the average runs over three, and a wider one changes no prediction by more than 0.0003. Until December 2026 the envelope was one wavelength, as for a coupon with a single wrinkle; 0.75 wavelengths is what this ledger uses for the embedded single wrinkles of Dataset C.",
-      "geometry_note": "HD-uniform: 150 plies, 19 mm thick, so 0.1267 mm a ply; A = 1.19 mm, L = 27.9 mm, 15 deg in every ply (Sec. 4.1). HD-graded: 72 plies of the same prepreg, 72 x 19/150 = 9.12 mm (the paper gives the number of plies and not the thickness); A = 0.29 mm, L = 14.5 mm, 7.2 deg at mid-thickness, falling linearly to zero at the faces (Sec. 4.2 and Fig. 2). The plies are modelled one for one here. validation/validate_modulus.py, which also meshes them, uses fewer and thicker layers of the same total thickness, 20 and 24; that changes no closed-form value by more than 0.0001. The 'graded' shape does not fall as the specimen does: its Gaussian fade has a standard deviation of L/2 = 7.25 mm and leaves 82% of the amplitude at the faces, 4.56 mm from the middle.",
-      "data_note": "One specimen of each kind, no scatter given. Pristine: Table 1, 1682 MPa and 169 GPa. HD-uniform, Sec. 4.1: 96.5 GPa; loaded to about 210 MPa only, so it has no strength. HD-graded, Sec. 4.2 and Fig. 9: 1110 MPa and 159 GPa (158.6 in the figure). The text rounds its strength loss to 30%; 1110 / 1682 = 0.660 is a loss of 34%.",
-      "modulus_source": "Measured axial moduli over the 169 GPa of Table 1: 96.5 GPa (0.571) and 159 GPa (0.941).",
-      "failure_note": "HD-graded: interlaminar shear first, then delaminations that multiply and grow, buckling of the separated layers and a global kink band (Sec. 4.2, Figs. 14 to 16).",
-      "cases": [
-        {
-          "case": "HD-uniform",
-          "amplitude_p2p_mm": 2.38,
-          "wavelength_mm": 27.9,
-          "peak_angle_deg": 15,
-          "expected_analytical_kd": 0.141851,
-          "measured_kd_modulus": 0.571,
-          "expected_analytical_modulus_kd": 0.560288,
-          "note": "Measured modulus only (Sec. 4.1: 96.5 GPa), so measured_kd is omitted and expected_analytical_kd is a pure regression baseline. It is the kink band at the peak angle, which every ply has, and does not read the envelope. The modulus does: 0.745 with the envelope of one wavelength used before, against the measured 0.571."
-        },
-        {
-          "case": "HD-graded",
-          "amplitude_p2p_mm": 0.58,
-          "wavelength_mm": 14.5,
-          "peak_angle_deg": 7.2,
-          "morphology": "graded",
-          "layup": "[0]_72",
-          "measured_strength_MPa": 1110.0,
-          "measured_kd": 0.66,
-          "expected_analytical_kd": 0.356206,
-          "measured_kd_modulus": 0.941,
-          "expected_analytical_modulus_kd": 0.862148,
-          "note": "Sec. 4.2: 1110 MPa and 159 GPa. The closed form is 46% too low, because the wave repeats along the specimen: no part of the length the kink band is averaged over is straight. The envelope of a single wrinkle puts straight fibres there and reads closer, but for a specimen that was not tested: 0.512 (-22%) with one wavelength, as this case had until December 2026, and 0.597 (-10%) with 0.75. The slow fade through the thickness (geometry_note) adds to the miss: with the paper's linear fall to zero at the faces the same average gives 0.539 (-18%), and the modulus 0.946 instead of 0.862, against the measured 0.941."
-        }
-      ]
-    },
-    {
       "name": "shi_2025_ud_cfrp_compression",
       "status": "active - Dataset H (UD half). One surface dent at three depths and one length (t/T = 0.1-0.3, peak angles 12-33 deg). No penetration-gate preset is calibrated for this material. See VALIDATION.md 'Dataset H'.",
       "layup": "[0]_20",

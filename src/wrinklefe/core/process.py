@@ -132,12 +132,6 @@ VALIDATION_EVIDENCE: tuple[ProcessEvidence, ...] = (
         "the same AC318/S6C10 prepreg cured under a ~1 bar vacuum bag",
     ),
     ProcessEvidence(
-        "G Hsiao & Daniel (1996)", (ManufacturingProcess.PREPREG_AUTOCLAVE,),
-        "IM6G/3501-6 prepreg; the uniform specimen was tape wound and 'cured "
-        "in an autoclave', the graded one made in a three-step cure whose "
-        "equipment is not named (Hsiao & Daniel 1996, Sec. 3.1)",
-    ),
-    ProcessEvidence(
         "H Shi et al. (2025)", (), "not stated in the paper",
     ),
     ProcessEvidence(
