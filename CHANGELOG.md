@@ -293,10 +293,16 @@ version produced a given file.
   while there is no paper.
 
 ### Privacy
-- An email left at the app's entry screen is stored without a date, and the
-  `signup` row of the usage log no longer carries the session id. On a day
-  with few sign-ups the two could be matched. The deployment guide says how
-  to clear the dates from an existing sheet.
+- **The app no longer asks for an email and no longer stores one.** The
+  "Email (optional)" box is gone from the entry screen, with the code that
+  wrote an address to the usage spreadsheet, and the notice on that screen
+  says so. The anonymous usage log and the acknowledgment checkbox are
+  unchanged. A spreadsheet used with version 1.7 or earlier may still hold
+  addresses; the deployment guide says where they are and how to remove them.
+- The entry screen says that an anonymous usage log is kept only when a
+  Google Sheet is connected for logging. With none connected the app records
+  nothing, and the notice used to say that it did.
+- The `signup` row of the usage log no longer carries the session id.
 
 ## [1.7.0] - 2026-12-23
 
