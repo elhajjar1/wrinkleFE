@@ -180,19 +180,18 @@ class TestDefaultBehaviourUnchanged:
     """``wrinkles=None`` must reproduce the pre-change numerical output."""
 
     def test_default_single_wrinkle_kd_unchanged(self):
-        """Stock AnalysisConfig (wrinkles=None) returns the legacy KD.
+        """Stock AnalysisConfig (wrinkles=None) returns its pinned KD.
 
         This is a regression guard: when the multi-wrinkle override is
-        not active, the analytical KD must exactly match the value
-        produced by the pre-change code path. The expected value below
-        was captured from the same default AnalysisConfig() prior to
-        the multi-wrinkle change.
+        not active, the analytical KD is the single-wrinkle one. It was
+        0.605573 until the 45-degree plies were given their transformed
+        stiffness.
         """
         cfg = AnalysisConfig(analytical_only=True)
         result = WrinkleAnalysis(cfg).run(analytical_only=True)
         # Default config: amplitude=0.366, wavelength=16.0, width=12.0,
         # morphology="stack", loading="compression", IM7/8552,
-        # angles=[0/45/-45/90]_3s (24 plies). Pre-change KD = 0.605573...
+        # angles=[0/45/-45/90]_3s (24 plies).
         assert result.analytical_knockdown == pytest.approx(
-            0.605573420074152, rel=1e-9
+            0.6176296886746936, rel=1e-9
         )

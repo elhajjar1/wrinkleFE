@@ -39,13 +39,24 @@ if TYPE_CHECKING:
 
 from wrinklefe.core.eccentricity import ONE_SIDED_TROUGH_ADVICE
 from wrinklefe.core.layup import parse_layup
-from wrinklefe.core.morphology import MORPHOLOGY_PHASES, SINGLE_WRINKLE_MODES
+from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
+    DECAY_FLOOR_MORPHOLOGIES,
+    MORPHOLOGY_PHASES,
+    SINGLE_WRINKLE_MODES,
+)
 from wrinklefe.core.process import ManufacturingProcess
 
 # Single source of truth for the morphology names the CLI accepts. Pulled
 # straight from ``core.morphology`` so the CLI can never drift from the
 # engine / Streamlit app (see issue #83).
 MORPHOLOGY_CHOICES = sorted(set(MORPHOLOGY_PHASES.keys()) | SINGLE_WRINKLE_MODES)
+
+# The same with the shapes that have a closed form only, for the commands
+# that can run on the closed form alone. ``converge`` needs a mesh, and
+# ``compare`` runs every morphology at one --amplitude, which is the half
+# height of a wave and the full height of a rod, a dent or a hump.
+ALL_MORPHOLOGY_CHOICES = sorted([*MORPHOLOGY_CHOICES, *CLOSED_FORM_SHAPES])
 
 # Transverse (through-width) envelope modes exposed on ``analyze`` (#300 /
 # #375). Kept in sync with ``AnalysisConfig.transverse_mode`` validation.
@@ -329,7 +340,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "Wrinkle half-amplitude A in mm: peak displacement of the "
             "wrinkled mid-surface from the flat reference, so "
             "z(x) = A*cos(2*pi*x/lambda) and the peak-to-trough height "
-            "is 2A (default: 0.366)"
+            "is 2A. For rod, dent and hump: the full height of the bump "
+            "(default: 0.366)"
         ),
     )
     p_analyze.add_argument(
@@ -337,7 +349,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Wrinkle wavelength lambda in mm: spatial period of the "
             "cos(2*pi*(x - x0)/lambda) carrier (crest-to-crest "
-            "distance). Must be > 0 (default: 16.0)"
+            "distance). For rod, dent and hump: twice the length of the "
+            "bump; for strip: its length. Must be > 0 (default: 16.0)"
         ),
     )
     p_analyze.add_argument(
@@ -346,22 +359,56 @@ def _build_parser() -> argparse.ArgumentParser:
             "Wrinkle envelope decay length w in mm about the centre x0 "
             "(Gaussian 1/e length in exp(-(x-x0)^2/w^2); also the "
             "transverse y-extent in 3-D dual-wrinkle / graded modes). "
-            "Must be > 0 (default: 12.0)"
+            "Refused for rod, dent, hump and strip, whose envelope follows "
+            "from --wavelength. Must be > 0 (default: 12.0)"
         ),
     )
     p_analyze.add_argument(
         "--morphology", type=_normalize_morphology, default="stack",
-        choices=MORPHOLOGY_CHOICES,
+        choices=ALL_MORPHOLOGY_CHOICES,
         help=(
             "Wrinkle morphology type (default: stack). "
-            f"One of: {', '.join(MORPHOLOGY_CHOICES)} "
+            f"One of: {', '.join(ALL_MORPHOLOGY_CHOICES)} "
             "(``tool-flat`` is accepted as an alias for ``tool_flat``). "
             "For ``tool_flat`` the surface resin pockets auto-enable on the "
             "FE path and the amplitude is bounded by "
             "0.8 * surface_transition_plies * ply_thickness / nz_per_ply "
             "(divided by the profile's trough depth fraction when only the "
             "bottom face is pinned). "
+            "rod (a wrinkle over a rod, with a resin pocket at the tool "
+            "face), dent, hump and strip (plies over a strip inside the "
+            "laminate; tension only) have a closed-form knockdown only, so "
+            "no finite-element analysis is run for them. "
             + ONE_SIDED_TROUGH_ADVICE
+        ),
+    )
+    p_analyze.add_argument(
+        "--wrinkled-face", type=str, default="top", dest="wrinkled_face",
+        choices=["top", "bottom"],
+        help=(
+            "rod, dent, hump and strip only: the face with the bump, or the "
+            "face the plies above a strip are counted from (default: top, "
+            "the last ply of the layup). It matters for an unsymmetric "
+            "layup only. The other morphologies refuse 'bottom'; "
+            "--surface-pocket-side names the flat face of tool_flat."
+        ),
+    )
+    p_analyze.add_argument(
+        "--strip-plies-above", type=int, default=None,
+        dest="strip_plies_above", metavar="N",
+        help=(
+            "strip only, and required for it: number of plies between the "
+            "strip and --wrinkled-face. For strips at several depths run "
+            "each and take the lowest knockdown."
+        ),
+    )
+    p_analyze.add_argument(
+        "--decay-floor", type=float, default=0.0, dest="decay_floor",
+        help=(
+            "Fraction of the amplitude, in [0, 1], left at the outer "
+            "surfaces (graded), at the far face (rod) or at --wrinkled-face "
+            "(strip) (default: 0). The other morphologies do not use it and "
+            "refuse a value."
         ),
     )
     p_analyze.add_argument(
@@ -376,8 +423,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "max(0, 1-|s|/d); 's' is the coordinate from the wrinkle "
             "centre along --amplitude-profile-axis and 'd' is "
             "--amplitude-profile-decay-length. It shapes the FE "
-            "mesh; the analytical knockdown uses the full A, except for "
-            "its bending bound in compression."
+            "mesh; the analytical knockdown uses the full A."
         ),
     )
     p_analyze.add_argument(
@@ -1027,11 +1073,13 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_sweep.add_argument(
-        "--morphology", type=str, default="stack",
-        choices=MORPHOLOGY_CHOICES,
+        "--morphology", type=_normalize_morphology, default="stack",
+        choices=ALL_MORPHOLOGY_CHOICES,
         help=(
             "Morphology for the sweep (default: stack). "
-            f"One of: {', '.join(MORPHOLOGY_CHOICES)}."
+            f"One of: {', '.join(ALL_MORPHOLOGY_CHOICES)}. rod, dent, hump "
+            "and strip have a closed form only; a strip needs a --config "
+            "file with its loading and its depth."
         ),
     )
     p_sweep.add_argument(
@@ -1328,9 +1376,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Wrinkle envelope width w in mm (default: 12.0)",
     )
     p_critical.add_argument(
-        "--morphology", type=str, default="stack",
-        choices=MORPHOLOGY_CHOICES,
-        help="Wrinkle morphology (default: stack)",
+        "--morphology", type=_normalize_morphology, default="stack",
+        choices=ALL_MORPHOLOGY_CHOICES,
+        help=(
+            "Wrinkle morphology (default: stack). For rod, dent and hump "
+            "the amplitude is the full height of the bump; a strip needs a "
+            "--config file with its depth."
+        ),
     )
     p_critical.add_argument(
         "--loading", type=str, default="compression",
@@ -1588,6 +1640,8 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     from wrinklefe.analysis import (
         AnalysisConfig,
         WrinkleAnalysis,
+        _reject_closed_form_shape_on_fe,
+        check_field_in_use,
         replace_config,
     )
 
@@ -1614,6 +1668,7 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         "amplitude_profile", "amplitude_profile_decay_length",
         "amplitude_profile_axis", "loading", "interface_1", "interface_2",
         "nx", "ny", "solver", "verbose", "delta_T",
+        "wrinkled_face", "strip_plies_above", "decay_floor",
     )
     for name in _direct:
         if given(name):
@@ -1701,8 +1756,9 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     #      / --no-fe just as CZM does (issue #346).
     #   2. --analytical-only                       -> skip FE
     #   3. --fe / --no-fe                          -> FE / analytical-only
-    #   4. --config file's analytical_only value   -> inherit
-    #   5. default                                 -> full FE solve
+    #   4. a morphology with a closed form only    -> skip FE, and say so
+    #   5. --config file's analytical_only value   -> inherit
+    #   6. default                                 -> full FE solve
     enable_czm_eff = overrides.get("enable_czm", False) or (
         base is not None and base.enable_czm
     )
@@ -1729,6 +1785,9 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
             )
         )
     )
+    morphology = overrides.get(
+        "morphology", "stack" if base is None else base.morphology
+    )
     if fe_feature_eff:
         analytical_only = False
         if given("analytical_only") or (given("fe") and args.fe is False):
@@ -1748,6 +1807,14 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
         analytical_only = False
     elif given("fe") and args.fe is False:
         analytical_only = True
+    elif morphology in CLOSED_FORM_SHAPES:
+        analytical_only = True
+        if base is None or not base.analytical_only:
+            print(
+                f"note: morphology {morphology!r} has a closed-form "
+                "knockdown only; no finite-element analysis is run.",
+                file=sys.stderr,
+            )
     elif base is not None:
         analytical_only = base.analytical_only
     else:
@@ -1757,10 +1824,25 @@ def _cmd_analyze(args: argparse.Namespace) -> None:
     try:
         if base is None:
             config = AnalysisConfig(**overrides)
+            if given("width"):
+                check_field_in_use(config, "width")
         else:
             config = replace_config(
                 base, **_strain_follows_loading(base, overrides)
             )
+        if (
+            given("decay_floor") and config.decay_floor != 0.0
+            and config.wrinkles is None
+            and config.morphology not in DECAY_FLOOR_MORPHOLOGIES
+        ):
+            raise ValueError(
+                f"decay_floor is ignored for morphology="
+                f"{config.morphology!r}: only "
+                f"{', '.join(DECAY_FLOOR_MORPHOLOGIES)} have one, so "
+                "--decay-floor would change nothing."
+            )
+        if not analytical_only:
+            _reject_closed_form_shape_on_fe(config)
     except (ValueError, KeyError, NotImplementedError) as exc:
         print(f"error: invalid configuration: {exc}", file=sys.stderr)
         sys.exit(2)
@@ -2536,7 +2618,11 @@ def _cmd_critical(args: argparse.Namespace) -> None:
     file could not be written, ``0`` only on a converged,
     forward-verified result.
     """
-    from wrinklefe.analysis import AnalysisConfig, replace_config
+    from wrinklefe.analysis import (
+        AnalysisConfig,
+        check_field_in_use,
+        replace_config,
+    )
     from wrinklefe.goalseek import find_critical_value
 
     # Pre-flight the search flags before burning any compute (#298).
@@ -2582,6 +2668,8 @@ def _cmd_critical(args: argparse.Namespace) -> None:
             )
         else:
             config = AnalysisConfig(**geometry)
+            if "width" in geometry:
+                check_field_in_use(config, "width")
     except (OSError, ValueError, KeyError, ImportError,
             NotImplementedError) as exc:
         print(f"error: invalid configuration: {exc}", file=sys.stderr)

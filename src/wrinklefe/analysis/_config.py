@@ -23,6 +23,11 @@ from wrinklefe.analysis._validation import validate_config
 from wrinklefe.analysis._wrinkle_spec import WrinkleSpec
 from wrinklefe.core.laminate import LoadState
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial
+from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
+    closed_form_envelope,
+    size_meaning,
+)
 from wrinklefe.core.penetration_gate import (
     GATE_PRESETS,
     GateParameters,
@@ -205,6 +210,10 @@ class AnalysisConfig:
         measured wrinkle, ``A = (z_max - z_min) / 2``. Units: mm.
         Default 0.366 (two ply thicknesses).
 
+        For a single bump at one face (morphology ``'rod'``, ``'dent'`` or
+        ``'hump'``) there is no trough: *A* is the full height of the
+        bump.
+
         Effect on knockdown: A enters the maximum fibre misalignment
         angle through the closed-form ``theta_max = arctan(2*pi*A /
         lambda)`` used in ``_compute_analytical``, so for small A/lambda
@@ -215,7 +224,9 @@ class AnalysisConfig:
         crest-to-crest distance of the underlying
         ``cos(2*pi*(x - x0) / lambda)`` carrier along the longitudinal
         x-direction.  The wavenumber is ``k = 2*pi/lambda`` (1/mm).
-        Default 16.0.  Must be > 0.
+        Default 16.0.  Must be > 0.  For ``'rod'``, ``'dent'`` and
+        ``'hump'`` it is twice the length of the bump; for ``'strip'`` it
+        is the length of the bump.
     width : float
         Longitudinal envelope decay length *w* [mm] about the wrinkle
         centre ``x0``.  Exact meaning is profile-dependent: Gaussian
@@ -223,12 +234,16 @@ class AnalysisConfig:
         flat-top extent (``|x - x0| < w/2``), or triangular half-base
         (``|x - x0| < w``).  Also used as the transverse (y-direction)
         extent of the wrinkle in the 3-D dual-wrinkle / graded mesh
-        deformation.  Default 12.0.  Must be > 0.
+        deformation.  Default 12.0.  Must be > 0.  Not used for
+        ``'rod'``, ``'dent'``, ``'hump'`` and ``'strip'``, whose envelope
+        follows from *wavelength* (:attr:`envelope_width`).
     morphology : str
-        Morphology name. Six values are accepted; the first three are
-        *dual-wrinkle* modes distinguished by phase, the last three are
-        *single-wrinkle* modes distinguished by their through-thickness
-        amplitude profile:
+        Morphology name. The first three below are *dual-wrinkle* modes
+        distinguished by phase, the next three are *single-wrinkle* modes
+        distinguished by their through-thickness amplitude profile, and
+        the last four have a closed-form knockdown only
+        (``analytical_only=True``), because no mesh geometry has their
+        shape:
 
         - ``'stack'`` (default) — two aligned wrinkles, φ = 0. Linear
           through-thickness decay from the interface plies to zero at
@@ -252,16 +267,33 @@ class AnalysisConfig:
           a linear ramp over ``surface_transition_plies`` plies to an
           exactly flat face on ``surface_pocket_side`` (cured against
           the tool).
+        - ``'rod'`` — a wrinkle over a rod on the tool, with a resin
+          pocket at that face (``wrinkled_face``). Largest at that face,
+          fading to ``decay_floor`` times the height at the other.
+        - ``'dent'`` — a dent in ``wrinkled_face``; the section is
+          thinner by its depth.
+        - ``'hump'`` — a hump on ``wrinkled_face``; the section is
+          thicker by its height.
+        - ``'strip'`` — plies lifted by a strip inside the laminate,
+          with ``strip_plies_above`` plies between it and
+          ``wrinkled_face``. Largest at the strip, ``decay_floor`` of it
+          at the face, none below the strip. Tension only.
+
+        In compression, ``'rod'``, ``'dent'``, ``'hump'`` and
+        ``'uniform'`` move the laminate's load path, so their knockdown is
+        the lower of the kink-band value and the eccentric-column bending
+        bound (:mod:`wrinklefe.core.eccentricity`).
 
         Pick by what the outer surfaces do. Use ``'graded'`` (or a
         dual-wrinkle mode) when both stay flat, as over an embedded
-        wrinkle, and ``'uniform'`` when both are wavy. Use
-        ``'tool_flat'``, with ``surface_pocket_side`` set to the tool
-        face, when one is flat on the tool and the other follows the
-        wrinkle (a one-sided surface trough). A trough modelled as
-        ``'graded'`` gets no bending-dominated warning: ``'graded'``
-        keeps both surfaces flat, and the load-path eccentricity
-        measures the modelled geometry (issue #461).
+        wrinkle, and ``'uniform'`` when both are wavy. When one is flat
+        and the other follows the wrinkle, use ``'dent'``, ``'hump'`` or
+        ``'rod'`` for the closed form, and ``'tool_flat'``, with
+        ``surface_pocket_side`` set to the tool face, for the
+        finite-element model. A trough modelled as ``'graded'`` gets no
+        bending-dominated warning: ``'graded'`` keeps both surfaces flat,
+        and the load-path eccentricity measures the modelled geometry
+        (issue #461).
     phase : float or None
         Explicit dual-wrinkle phase offset phi [radians] between the two
         wrinkle centrelines.  When ``None`` (default), the phase is
@@ -272,7 +304,8 @@ class AnalysisConfig:
         between 0 and pi).  Ignored for single-wrinkle morphologies
         (``'uniform'``, ``'graded'``).  Must be finite when set.
     decay_floor : float
-        Graded morphology only (dimensionless, in ``[0, 1]``): minimum
+        Graded morphology, with other meanings for ``rod`` and ``strip``
+        below (dimensionless, in ``[0, 1]``): minimum
         fraction of the wrinkle amplitude retained at the laminate outer
         surfaces.  ``0.0`` (default) means full decay to zero amplitude
         at the surfaces (pure graded); ``1.0`` means no decay
@@ -282,7 +315,10 @@ class AnalysisConfig:
         rejected by ``__post_init__``.  In the closed-form tension model
         the zero is at the laminate surface, so with a floor of 0 an
         outer ply, evaluated at its centre, keeps ``1 / n`` of a
-        mid-plane wrinkle (issue #567).
+        mid-plane wrinkle (issue #567).  ``rod`` reads it as the fraction
+        of the height left at the far face and ``strip`` as the fraction
+        at ``wrinkled_face``; it must be 0 for ``dent`` and ``hump``,
+        whose far face is flat.
     wrinkle_z_position : float
         Through-thickness position of the (single-wrinkle) decay centre,
         expressed as a fraction of the laminate thickness *T*.  ``0.0``
@@ -303,7 +339,21 @@ class AnalysisConfig:
         **when no gate is set**, their through-thickness behaviour being
         fixed by the morphology itself or by the ``interface_1`` /
         ``interface_2`` indices.
-        Must be a finite float in ``[0.0, 1.0]``.
+        Must be a finite float in ``[0.0, 1.0]``.  ``rod``, ``dent``,
+        ``hump`` and ``strip`` refuse a value other than the default:
+        ``wrinkled_face`` places them.
+    wrinkled_face : {"top", "bottom"}
+        ``rod``, ``dent``, ``hump`` and ``strip`` only: the face with the
+        bump, or the face the plies above a strip are counted from.
+        Default ``"top"``, the last ply of ``angles``.  It matters for an
+        unsymmetric layup only.  The other morphologies refuse
+        ``"bottom"``: ``surface_pocket_side`` names the flat face of
+        ``tool_flat``, and ``wrinkle_z_position`` places ``graded``.
+    strip_plies_above : int or None
+        ``strip`` only, and required for it: the number of plies between
+        the strip and ``wrinkled_face``, from 1 to one less than the
+        number of plies.  For strips at several depths, run each and take
+        the lowest knockdown.
     amplitude_profile : {"constant", "gaussian", "linear"}
         Spatially varying in-plane amplitude modulation applied on top
         of the wrinkle's own longitudinal envelope (see
@@ -315,9 +365,10 @@ class AnalysisConfig:
         the in-plane coordinate (relative to the wrinkle centre) along
         ``amplitude_profile_axis`` and *d* is
         ``amplitude_profile_decay_length``.  It shapes the finite-element
-        mesh.  The closed-form models use the full *A*, except for the
-        load-path eccentricity and the compression bending bound formed
-        from it, which are measured on the tapered wrinkle.
+        mesh.  The closed-form knockdowns use the full *A*: the taper
+        leaves the crest of the wrinkle, where the load-path eccentricity
+        is largest, at *A*.  Only the crests of a ``wrinkles`` list that
+        a ``phase_offset`` moves off the centre are lowered.
     amplitude_profile_decay_length : float or None
         Length scale *d* (mm) controlling the Gaussian sigma or the
         linear-decay extent.  ``None`` (default) falls back to the
@@ -516,12 +567,19 @@ class AnalysisConfig:
     # overrides the named-morphology phase so arbitrary phases can be
     # analysed/swept. Ignored for single-wrinkle modes (uniform/graded).
     phase: float | None = None
-    decay_floor: float = 0.0  # graded mode: min amplitude fraction at surfaces (0–1)
+    # graded: min amplitude fraction at the surfaces; rod: fraction at the
+    # far face; strip: fraction at the wrinkled face (0–1)
+    decay_floor: float = 0.0
     # Single-wrinkle through-thickness position as a fraction of the laminate
     # thickness (0 = bottom surface, 0.5 = midplane, 1 = top surface). Only
     # consulted by the graded morphology path; ignored for stack/convex/
     # concave/uniform.
     wrinkle_z_position: float = 0.5
+    # Closed-form shapes only (rod, strip, dent, hump): the face the bump
+    # is on, or the face the plies above a strip are counted from.
+    wrinkled_face: str = "top"
+    # ``strip`` only: number of plies between the strip and that face.
+    strip_plies_above: int | None = None
 
     # Spatially varying in-plane amplitude profile (#178 follow-up). Defaults
     # mirror WrinkleConfiguration so the legacy "constant" behaviour is
@@ -879,7 +937,7 @@ class AnalysisConfig:
         # ``loading="Tension"`` used to pass and then run compression.
         for name in (
             "loading", "solver", "preconditioner", "morphology",
-            "amplitude_profile", "amplitude_profile_axis",
+            "amplitude_profile", "amplitude_profile_axis", "wrinkled_face",
         ):
             value = getattr(self, name)
             if isinstance(value, str):
@@ -966,6 +1024,20 @@ class AnalysisConfig:
         path.
         """
         validate_config(self)
+
+    @property
+    def envelope_width(self) -> float:
+        """Envelope length *w* (mm) the closed-form knockdowns use.
+
+        :attr:`width`, except for the shapes that have a closed form only.
+        Those are one bump of a known length, so their envelope follows
+        from :attr:`wavelength`: the length of the bump,
+        ``wavelength / 2``, for ``rod``, ``dent`` and ``hump``, and
+        ``wavelength`` for ``strip``. :attr:`width` is not used for them.
+        """
+        if self.morphology in CLOSED_FORM_SHAPES:
+            return closed_form_envelope(self.morphology, self.wavelength)
+        return self.width
 
     # ------------------------------------------------------------------
     # Serialisation (round-trippable save / load) — issue #259
@@ -1187,16 +1259,29 @@ def _mid_interfaces(n_plies: int) -> tuple[int, int]:
     return max(0, mid - 1), min(n_plies - 1, mid)
 
 
-def check_field_in_use(config: AnalysisConfig, name: str) -> None:
-    """Refuse to vary a field that a multi-wrinkle configuration ignores.
+def check_field_in_use(
+    config: AnalysisConfig, name: str, *, morphology: str | None = None
+) -> None:
+    """Refuse to vary a geometry field that the configuration ignores.
+
+    *morphology* is the shape the varied configuration will have, when it
+    is not the one of *config*.
 
     Raises
     ------
     ValueError
         If ``config.wrinkles`` is set and *name* is one of the scalar
-        geometry fields. A sweep of one returned the same result on every
-        row, and a Monte Carlo run reported no scatter.
+        geometry fields, or *name* is ``width`` and the shape has its
+        envelope from the wavelength. A sweep of one returned the same
+        result on every row, and a Monte Carlo run reported no scatter.
     """
+    shape = str(morphology or config.morphology).lower().strip()
+    if name == "width" and shape in CLOSED_FORM_SHAPES:
+        raise ValueError(
+            f"AnalysisConfig.width is ignored for morphology={shape!r}: its "
+            "envelope follows from the length of the bump, so changing width "
+            "would change nothing. Change wavelength instead."
+        )
     if config.wrinkles is not None and name in _UNUSED_WITH_WRINKLES:
         raise ValueError(
             f"AnalysisConfig.{name} is ignored when 'wrinkles' is set: each "
@@ -1218,6 +1303,11 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
     A value the user pinned is kept: only a ``domain_length`` or an
     interface pair equal to the derived one is derived again.
 
+    A new *morphology* for which the amplitude or the wavelength means
+    something else (:func:`~wrinklefe.core.morphology.size_meaning`) is
+    logged as a warning when that size is not given with it: the number is
+    kept, and the wrinkle it describes is another one.
+
     Raises
     ------
     ValueError
@@ -1226,7 +1316,8 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
     """
     if "wrinkles" not in overrides:
         for name in overrides:
-            check_field_in_use(base, name)
+            check_field_in_use(
+                base, name, morphology=overrides.get("morphology"))
     changes = dict(overrides)
     if (
         "wavelength" in changes
@@ -1251,4 +1342,32 @@ def replace_config(base: AnalysisConfig, **overrides: Any) -> AnalysisConfig:
     ):
         # Switched on by the tool_flat morphology, and refused by the others.
         changes["enable_surface_resin_pockets"] = False
+    if (
+        str(changes.get("morphology", base.morphology)).lower().strip()
+        != "strip"
+        and base.morphology == "strip"
+        and "strip_plies_above" not in changes
+    ):
+        # Needed by the strip morphology, and refused by the others.
+        changes["strip_plies_above"] = None
+    morphology = str(changes.get("morphology", base.morphology)).lower().strip()
+    if (
+        morphology not in CLOSED_FORM_SHAPES
+        and base.morphology in CLOSED_FORM_SHAPES
+        and "wrinkled_face" not in changes
+    ):
+        # Refused by the others too.
+        changes["wrinkled_face"] = "top"
+    was, now = size_meaning(base.morphology), size_meaning(morphology)
+    kept = [
+        f"{name} = {getattr(base, name):g}"
+        for name in ("amplitude", "wavelength") if name not in changes
+    ]
+    if now != was and kept:
+        logger.warning(
+            "morphology changed from %r to %r with %s kept. The amplitude "
+            "and the wavelength were %s and are now read as %s: give the "
+            "new sizes with the morphology.",
+            base.morphology, morphology, " and ".join(kept), was, now,
+        )
     return replace(base, **changes)

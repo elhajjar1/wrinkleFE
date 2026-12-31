@@ -38,7 +38,9 @@ head-to-head matrix of ``strength_error_summary.py``:
   mesh-dependent at these meshes; reported to show whether a later
   threshold changes the conclusion.
 
-Datasets: C (Mukhopadhyay, compression), D (Wang), E (Li 2024), L-WM
+Datasets: C (Mukhopadhyay, compression), D (Wang; on the dual-wrinkle
+meshes of the ledger's ``fe_recipe``, which are not the geometry of its
+surface humps and dents), E (Li 2024), L-WM
 (Krishnappa & Gururaja 2024, embedded wrinkle-middle; quarantined, issue
 #445) as knockdowns; M (Elhajjar & Shams 2016) damage onset in absolute
 stress against the measured DIC limit point, exactly as
@@ -118,8 +120,8 @@ class Case:
 
     dataset: str
     case: str
-    cfg: object           # AnalysisConfig (analytical recipe)
-    fe: dict              # FE overrides: mesh + FE-only recipe
+    cfg: object           # AnalysisConfig (the case's FE recipe)
+    fe: dict              # FE overrides: the mesh
     measured: float       # knockdown, or MPa when ``absolute``
     absolute: bool        # Dataset M onset: scored in MPa
     size: float           # D/T (E) or amplitude A (mm)
@@ -157,11 +159,16 @@ def cases(dataset: str) -> list[Case]:
 
     out: list[Case] = []
     if dataset in ("C", "D"):
-        label = "C Mukhopadhyay comp" if dataset == "C" else "D Wang conc/conv"
+        label = "C Mukhopadhyay comp" if dataset == "C" else "D Wang dent/hump"
         fe = dict(ses._MD_FE_MESH)
-        for name, theta, kd, cfg in ses._md_cases()[label]:
-            out.append(Case(dataset, name, cfg, fe, kd, False,
-                            float(cfg.amplitude), theta, name, _key(cfg, fe)))
+        for c in ses._md_cases()[label]:
+            cfg = c.fe_cfg
+            # The mesh's own peak angle: D's dual-wrinkle mesh is longer
+            # than the coupons' humps and dents.
+            theta = ses._theta_deg(float(cfg.amplitude), float(cfg.wavelength))
+            out.append(Case(dataset, c.case, cfg, fe, c.measured, False,
+                            float(cfg.amplitude), theta, c.case,
+                            _key(cfg, fe)))
     elif dataset == "E":
         fe = dict(ses._LI_FE_MESH)
         for name, theta, dt, kd, cfg in ses._li2024_configs():
@@ -172,8 +179,8 @@ def cases(dataset: str) -> list[Case]:
         for c in ds["cases"]:
             if "-WM-" not in c["case"]:
                 continue
-            cfg = case_config(ds, c)
-            fe = {**ses._JK_FE_MESH, **c.get("fe_recipe", {})}
+            cfg = case_config(ds, c, fe=True)
+            fe = dict(ses._JK_FE_MESH)
             out.append(Case(dataset, c["case"], cfg, fe,
                             float(c["measured_kd"]), False,
                             float(cfg.amplitude), float(c["peak_angle_deg"]),
@@ -184,8 +191,8 @@ def cases(dataset: str) -> list[Case]:
             for c in ds["cases"]:
                 if c["case"] not in scored:
                     continue
-                cfg = case_config(ds, c)
-                fe = ses.m_fe_recipe(c)
+                cfg = case_config(ds, c, fe=True)
+                fe = dict(ses._M_FE_MESH)
                 geom = (f"{ds['layup']}|{c['amplitude_p2p_mm']}|"
                         f"{c['wavelength_mm']}|{c.get('width_mm')}")
                 out.append(Case(dataset, c["case"], cfg, fe,

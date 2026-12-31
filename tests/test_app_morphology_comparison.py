@@ -114,12 +114,15 @@ class TestPalette:
         """Otherwise a six-morphology chart collapses three series onto
         the single ``"gray"`` fallback and reads as one."""
         from wrinklefe.core.morphology import (
+            CLOSED_FORM_SHAPES,
             MORPHOLOGY_PHASES,
             SINGLE_WRINKLE_MODES,
         )
         from wrinklefe.viz.style import MORPHOLOGY_COLORS
 
-        valid = set(MORPHOLOGY_PHASES) | set(SINGLE_WRINKLE_MODES)
+        valid = (
+            set(MORPHOLOGY_PHASES) | set(SINGLE_WRINKLE_MODES)
+            | set(CLOSED_FORM_SHAPES))
         missing = sorted(valid - set(MORPHOLOGY_COLORS))
         assert not missing, f"no colour for {missing}"
 
@@ -133,11 +136,14 @@ class TestPalette:
         self, app_module
     ):
         from wrinklefe.core.morphology import (
+            CLOSED_FORM_SHAPES,
             MORPHOLOGY_PHASES,
             SINGLE_WRINKLE_MODES,
         )
 
-        valid = set(MORPHOLOGY_PHASES) | set(SINGLE_WRINKLE_MODES)
+        valid = (
+            set(MORPHOLOGY_PHASES) | set(SINGLE_WRINKLE_MODES)
+            | set(CLOSED_FORM_SHAPES))
         assert set(app_module.MORPHOLOGIES) <= valid
 
 

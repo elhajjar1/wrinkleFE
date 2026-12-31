@@ -34,6 +34,7 @@ from wrinklefe.analysis._analytical import (
     _peak_angle_gamma_Y,
     _profile_modulus_knockdown,
     _profile_proportional_kd,
+    _zero_ply_stiffness_share,
     strength_basis,
 )
 from wrinklefe.analysis._common import (
@@ -47,7 +48,10 @@ from wrinklefe.analysis._results import (
 )
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
+    SINGLE_BUMP_SHAPES,
     WrinkleConfiguration,
+    closed_form_ply_weights,
     graded_floor_warning,
 )
 from wrinklefe.core.penetration_gate import (
@@ -60,16 +64,35 @@ from wrinklefe.core.wrinkle import CLOSED_FORM_WINDOW_WAVELENGTHS
 logger = logging.getLogger("wrinklefe.analysis")
 
 #: Reference mode II fracture toughness (N/mm) in the in-situ shear
-#: strength of the tension model, ``S12_is = sqrt(8 G / (pi t Lambda22))``
-#: (Camanho et al. 2006). One value for every material, of the order of
-#: the mode II toughness of carbon/epoxy prepregs; it is not read from the
-#: material card. Listed with the other model parameters in
+#: strength of the tension model, ``S12_is = sqrt(8 G12 G / (pi t))``
+#: (Camanho et al. 2006). The value is assumed. It is one for every
+#: material, because measured values scatter widely, and is not read from
+#: the material card. Listed with the other model parameters in
 #: ``docs/model_parameters.md``.
 _GIIC_REF = 1.0
+
+#: Upper limit of the interlaminar tension over the transverse strength,
+#: ``sigma_33 / Yt``, in the out-of-plane mechanism of the tension model.
+#: Assumed: a delaminated ply can still carry load in its plane.
+_SIGMA33_RATIO_LIMIT = 1.0
 
 
 class _AnalyticalPathMixin(_AnalysisPart):
     """Computes the closed-form results of a run."""
+
+    def _shape_ply_weights(self, loading: str) -> np.ndarray:
+        """:func:`~wrinklefe.core.morphology.closed_form_ply_weights` of the
+        configuration, for a shape that has a closed form only."""
+        cfg = self.config
+        assert cfg.angles is not None  # set by AnalysisConfig.__post_init__
+        return closed_form_ply_weights(
+            cfg.morphology, loading, len(cfg.angles), cfg.ply_thickness,
+            wavelength=cfg.wavelength, amplitude=cfg.amplitude,
+            decay_floor=float(cfg.decay_floor),
+            wrinkled_face=cfg.wrinkled_face,
+            strip_plies_above=cfg.strip_plies_above,
+            decay_scale=cfg.through_thickness_decay_scale,
+        )
 
     def _analytical_modulus_knockdown(
         self, angles: list[float], morphology_factor: float
@@ -83,14 +106,27 @@ class _AnalyticalPathMixin(_AnalysisPart):
         series-average :func:`_laminate_modulus_knockdown`, which reduces
         exactly to the UD result for ``[0]_n``. Returns ``1.0`` only for a
         degenerate (zero-amplitude / zero-wavelength) wrinkle.
+
+        The shapes with a closed form only (rod, dent, hump, strip) take
+        that path for every layup, with their own through-thickness fading
+        and envelope. The change of the section's thickness is not
+        modelled, and no test has measured the modulus of one.
         """
         cfg = self.config
         mat = cfg.material
         assert mat is not None  # filled in __post_init__
         graded = cfg.morphology.lower().strip() == "graded"
+        # A modulus does not depend on the loading: one set of weights.
+        shape_weights = (
+            self._shape_ply_weights("compression")
+            if cfg.morphology in CLOSED_FORM_SHAPES else None
+        )
 
         # --- Single-wrinkle UD fast path (unchanged, pins F/G baselines) ---
-        if cfg.wrinkles is None and _is_unidirectional(angles):
+        if (
+            cfg.wrinkles is None and shape_weights is None
+            and _is_unidirectional(angles)
+        ):
             if cfg.wavelength <= 1e-12 or cfg.amplitude <= 0.0:
                 return 1.0
             if cfg.through_thickness_decay_scale is not None:
@@ -158,7 +194,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 else max(cfg.wavelength / 2.0, cfg.amplitude)
             )
             specs.append(
-                (cfg.amplitude, cfg.wavelength, cfg.width, z_center, ds, 0.0)
+                (cfg.amplitude, cfg.wavelength, cfg.envelope_width, z_center,
+                 ds, 0.0)
             )
 
         if not specs:
@@ -184,7 +221,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
             sigma_sq2 = 2.0 * ds * ds
             for p in range(n_plies):
                 z_p = (p + 0.5) * ply_thickness
-                if use_decay:
+                if shape_weights is not None:
+                    ply_decays[p, w, :] = shape_weights[p]
+                elif use_decay:
                     raw = math.exp(-((z_p - z_center) ** 2) / sigma_sq2)
                     ply_decays[p, w, :] = decay_floor + (1.0 - decay_floor) * raw
                 else:
@@ -203,17 +242,23 @@ class _AnalyticalPathMixin(_AnalysisPart):
     def _compute_analytical(
         self,
         results: AnalysisResults,
-        wrinkle_config: WrinkleConfiguration,
+        wrinkle_config: WrinkleConfiguration | None,
     ) -> None:
         """Fill analytical prediction fields in results.
 
         Uses the unattenuated sinusoidal angle theta = arctan(2*pi*A/lambda)
         rather than the Gaussian-envelope max angle, because D/T-based
         experimental data references the full wrinkle amplitude A.
+
+        *wrinkle_config* is ``None`` for a shape that has a closed form
+        only, which is a single wrinkle.
         """
         cfg = self.config
 
-        mf = wrinkle_config.aggregate_morphology_factor(cfg.loading)
+        mf = (
+            1.0 if wrinkle_config is None
+            else wrinkle_config.aggregate_morphology_factor(cfg.loading)
+        )
 
         # Unattenuated sinusoidal angle: theta = arctan(2*pi*A/lambda)
         # This is the correct angle for D/T-based knockdown comparison,
@@ -338,20 +383,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # bound) the tension model stands on its own.
         mat = cfg.material
         assert mat is not None  # filled in __post_init__
-        E11 = mat.E1
-        E22 = mat.E2
-        G12 = mat.G12
-
         n_0 = sum(1 for a in angles if abs(a) < 5)
-        n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
-        n_90 = sum(1 for a in angles if abs(a) > 85)
-
-        Q11_0 = E11
-        Q11_45 = E11 / 4.0 + E22 / 4.0 + G12 / 2.0
-        Q11_90 = E22
-
-        total_stiffness = n_0 * Q11_0 + n_45 * Q11_45 + n_90 * Q11_90
-        f_0 = n_0 * Q11_0 / total_stiffness if total_stiffness > 0 else 1.0
+        f_0 = _zero_ply_stiffness_share(angles, mat)
 
         # For graded morphology (embedded wrinkle), use profile-proportional
         # knockdown: the BF knockdown is averaged over the wrinkle profile
@@ -361,6 +394,11 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # is governed by the peak-angle cross-section.
         #
         # KD_lam = (1/N) sum_p [ (1/L_s) int 1/(1 + theta(x)*Phi(z_p)/gY) dx ]
+        #
+        # The shapes with a closed form only (rod, dent, hump, strip) are
+        # local wrinkles too and take the same averages, with their own
+        # fading (``closed_form_ply_weights``) and envelope.
+        #
         # Force the non-graded peak-angle path when a multi-wrinkle
         # override is active: the graded profile-proportional helper
         # below uses cfg.amplitude / cfg.wavelength / cfg.width directly
@@ -369,6 +407,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             cfg.morphology.lower().strip() == "graded"
             and cfg.wrinkles is None
         )
+        is_shape = cfg.morphology in CLOSED_FORM_SHAPES
         n_plies = len(angles)
 
         # Resolve through-thickness Gaussian decay scale (mm).  The user
@@ -383,11 +422,14 @@ class _AnalyticalPathMixin(_AnalysisPart):
             decay_scale_eff = max(cfg.wavelength / 2.0, cfg.amplitude)
         c_AF = float(cfg.kink_band_quadratic_coeff)
 
-        if is_graded and n_0 > 0 and n_plies > 1:
+        if n_0 > 0 and (is_shape or (is_graded and n_plies > 1)):
             # ``wrinkle_z_position`` shifts the through-thickness decay
             # centre off the midplane to model wrinkles closer to the
             # surface (Li et al. 2025 Dataset F: Above/Below positions).
+            # A rod, a dent and a hump are centred on their face.
             z_pos = float(cfg.wrinkle_z_position)
+            if is_shape:
+                z_pos = 1.0 if cfg.wrinkled_face == "top" else 0.0
 
             if cfg.loading == "tension":
                 # Average tension knockdown over 0-deg plies at local angles
@@ -416,15 +458,19 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 # a laminate whose only 0-deg plies are the outer ones
                 # reported no strength loss at any amplitude. The 1/n is
                 # geometric, not fitted, and no test isolates a surface
-                # ply: on the one dataset with outer 0-deg plies
-                # (Dataset M) it lowers every prediction
-                # (multidirectional mean error -4.9 % to -10.4 %).
+                # ply.
                 p_support_legacy = n_plies / 2.0
                 p_norm = max(min(p_support_decay, p_support_legacy), 1e-12)
+                shape_weights = (
+                    self._shape_ply_weights("tension") if is_shape else None
+                )
                 kd_0_sum = 0.0
                 for p in zero_positions:
-                    raw = max(0.0, 1.0 - abs(p - p_mid) / p_norm)
-                    B_p = decay_floor + (1.0 - decay_floor) * raw
+                    if shape_weights is not None:
+                        B_p = float(shape_weights[p])
+                    else:
+                        raw = max(0.0, 1.0 - abs(p - p_mid) / p_norm)
+                        B_p = decay_floor + (1.0 - decay_floor) * raw
                     theta_p = theta_max * B_p
                     # The ply's amplitude decays with the same B_p as its
                     # angle, so its curvature-driven interlaminar stress
@@ -438,7 +484,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 kd = f_0 * kd_0_avg + (1.0 - f_0)
                 # Get mechanisms at peak angle for reporting
                 _, mechanisms = self._tension_knockdown_analytical(theta_max, cfg)
-                mechanisms["mode"] = mechanisms["mode"] + " (graded avg)"
+                mechanisms["mode"] = mechanisms["mode"] + (
+                    " (ply avg)" if is_shape else " (graded avg)"
+                )
                 ref_strength = mat.Xt
                 results.tension_mechanisms = mechanisms
             else:
@@ -451,7 +499,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 kd_profile = _profile_proportional_kd(
                     amplitude=cfg.amplitude,
                     wavelength=cfg.wavelength,
-                    width=cfg.width,
+                    width=cfg.envelope_width,
                     # A fixed window about the wrinkle, not
                     # cfg.domain_length: the strength of one local wrinkle
                     # does not depend on the length of the model around it
@@ -486,20 +534,18 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # Issue #451: a UD-dominated laminate takes the strain budget
             # from its material card, g = S12 / Xc (Budiansky-Fleck with
             # an intrinsic misalignment, normalised by the pristine Xc),
-            # not from the layup confinement model, which was calibrated
+            # not from the layup confinement model, which was set
             # on multidirectional laminates and left UD carbon 58-78 %
             # conservative on this path (Thor 2021, Pilato 2022). With
             # the default c_AF = 0 this is KD_BF = g / (g + theta_eff);
-            # a user-set c_AF still applies on top. The graded
-            # profile-proportional branch above keeps gamma_Y_eff: its
-            # budget is calibrated jointly with the profile average. When
-            # this was decided it was not biased conservative on UD carbon
-            # (Hsiao-Daniel -22 %, Krishnappa WM -7 % to -34 %, and Shi
-            # +0.2 % to +26 % while its one-sided troughs were scored as
-            # graded), so g there would have pushed Shi further unsafe
-            # (and, until issue #454 removed the compression floor from
-            # tension, Dataset M's UD tension floor too). Since issue
-            # #461 Shi is scored as tool_flat, on this branch.
+            # a user-set c_AF still applies on top. The averaged branch
+            # above keeps gamma_Y_eff: the average already raises the
+            # knockdown, and with g there the kink-band value of Shi's
+            # shallowest dent (+1 % now) would be 19 % unsafe. The other
+            # UD carbon cases on it are conservative: Krishnappa WM -7 %
+            # to -34 %, and Hsiao-Daniel -46 % (-37 % with g), a wave
+            # that repeats along the specimen, so that no part of the
+            # average is straight.
             #
             # Issue #569: g used to switch on at 75 % 0-deg plies, which
             # tripled the retention from 14 to 15 of 20 plies. It is now
@@ -551,6 +597,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         ``cfg.amplitude``, so the band followed a field that described no
         wrinkle, and the penetration-gate path left ``D`` at 0
         ("pristine").
+
+        The formula takes the half height of a wave. The amplitude of a
+        rod, a dent and a hump is their full height, so half of it is
+        used: the same height and slope give the same index.
         """
         cfg = self.config
         if cfg.wrinkles is not None:
@@ -562,6 +612,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 )
                 for spec in cfg.wrinkles
             ]
+        elif cfg.morphology in SINGLE_BUMP_SHAPES:
+            wrinkles = [(cfg.amplitude / 2.0, theta_max)]
         else:
             wrinkles = [(cfg.amplitude, theta_max)]
         worst = max(
@@ -681,20 +733,20 @@ class _AnalyticalPathMixin(_AnalysisPart):
         if theta > 0.0:
             _check_closed_form_angles(angles)
 
-        E11 = mat.E1
-        E22 = mat.E2
-        G12 = mat.G12
         Xt = mat.Xt
         Yt = mat.Yt if mat.Yt else 49.0
         S12 = mat.S12 if mat.S12 else 85.0
 
         # --- Mechanism 1: Matrix tension (Hashin with in-situ strengths) ---
         # In-situ transverse: Yt_is = 1.12·√2·Yt (Pinho Eq. 47, thin ply)
-        # In-situ shear: thick-ply correction from Camanho (2006)
-        #   S12_is = sqrt(8·GIIc / (pi·t_eff·Lambda_22))
-        #   For typical carbon/epoxy (GIIc ≈ 1.0 N/mm), this gives
-        #   S12_is ≈ 2.3·S12 for n_adj=2 adjacent 0-deg plies.
-        #   Falls back to sqrt(2)·S12 for single-ply (thin) case.
+        # In-situ shear: thin embedded ply with linear shear (Camanho
+        # et al. 2006), a slit crack of the block's thickness that opens
+        # in mode II, whose compliance is the in-plane shear one, 1/G12:
+        #   S12_is = sqrt(8·G12·GII / (pi·t_eff))
+        #   with the reference toughness _GIIC_REF for GII and t_eff the
+        #   thickness of the longest block of adjacent 0-deg plies.
+        #   For IM7/8552 and one 0.125 mm ply this is 328 MPa (S12 =
+        #   92.3 MPa), and 232 MPa for a block of two.
         #   Bounded below by the lamina strength S12 (issue #454): the
         #   thin-ply formula falls as 1/sqrt(t_eff) and, past the
         #   thin/thick transition, drops below the strength measured on
@@ -702,22 +754,16 @@ class _AnalyticalPathMixin(_AnalysisPart):
         #   constraint of neighbouring plies only raises it; Camanho et
         #   al. 2006 hold thick plies at a constant in-situ value). Only
         #   very thick 0-blocks reach the bound (a [0]16 block of
-        #   T700GC/2510: 66.5 MPa against S12 = 154.4 MPa); every other
-        #   validated layup sits above it and is unchanged.
+        #   T700GC/2510: 66.5 MPa against S12 = 154.4 MPa).
         n_adj = _max_consecutive_zero_plies(angles)
         t_eff = n_adj * cfg.ply_thickness
         Yt_is = 1.12 * np.sqrt(2.0) * Yt
-        # Thick-ply in-situ shear, with the reference toughness _GIIC_REF.
-        _Lambda22 = 2.0 * (1.0 / E22 - (mat.nu12 ** 2) / E11)
-        if _Lambda22 > 0 and t_eff > 0:
+        S12_is = float(S12)
+        if t_eff > 0:
             S12_is = max(
-                float(np.sqrt(
-                    8.0 * _GIIC_REF / (np.pi * t_eff * _Lambda22)
-                )),
-                S12,
+                float(np.sqrt(8.0 * mat.G12 * _GIIC_REF / (np.pi * t_eff))),
+                S12_is,
             )
-        else:
-            S12_is = np.sqrt(2.0) * S12
 
         if theta > 1e-10:
             sin_t = np.sin(theta)
@@ -785,10 +831,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # fracture, at 40-78 %. Bounded, KD_oop >= 1/sqrt(2): once the
             # interface has failed the misaligned ply's own fibre / matrix
             # mechanisms set its ultimate. Below the interface strength
-            # (FI <= 1, e.g. every OOP-governed Dataset B case) nothing
+            # (FI <= 1) nothing
             # changes. The unbounded σ₃₃ still drives the onset
             # criterion below.
-            FI_s33 = min(sigma33 / Yt, 1.0) ** 2
+            FI_s33 = min(sigma33 / Yt, _SIGMA33_RATIO_LIMIT) ** 2
 
             kd_oop = 1.0 / np.sqrt(1.0 + FI_s33)
 
@@ -799,8 +845,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # Delamination-onset KD (Mukhopadhyay et al. 2015 first-load-drop)
         # ----------------------------------------------------------------
         # The two-mechanism kd_0 above is the *ultimate* fibre-failure
-        # KD.  Embedded-wrinkle tests (Mukhopadhyay 2015) also exhibit an
-        # earlier *first-load-drop* corresponding to delamination
+        # KD.  Embedded wrinkles can also show an earlier
+        # *first-load-drop* (the two severer of Mukhopadhyay's three
+        # tension levels did), corresponding to delamination
         # initiation at the curved 0-block interface.  We estimate that
         # initiation knockdown with a mode I energy criterion driven by
         # the σ₃₃ already computed for the OOP mechanism, compared with
@@ -817,11 +864,15 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # τ₁₃ was dropped together with that stress; see above.)
         #
         # Flaw size: a = t_eff (the 0-block thickness ``n_adj * t_ply``).
-        # The spec proposed a = t_ply but with that single-ply scale the
-        # criterion gives λ_onset > 1 for all the Mukhopadhyay cases —
-        # i.e. no onset before fibre fracture, which is unphysical.  An
-        # embedded delamination at the 0-block interface naturally spans
-        # the block thickness, so a = t_eff is the correct local scale.
+        # An embedded delamination at the 0-block interface naturally
+        # spans the block thickness.  With a single-ply flaw, a = t_ply,
+        # the criterion gives λ_onset > 1, no onset before fibre fracture,
+        # for Mukhopadhyay's middle level (C-TENS-2 of the ledger), whose
+        # coupons delaminated at 0.71 of the pristine strength.  With
+        # a = t_eff it gives λ_onset = 0.59 and 0.42 for the two levels
+        # that delaminated and more than 1 for the mildest, which did
+        # not.  At the laminate level these are 0.75 and 0.65; the cap
+        # below is lower (0.67 and 0.59) and is what is reported.
         #
         # The gate still asks for both GIc and GIIc, so an onset is
         # reported for exactly the materials it was reported for before.
@@ -853,19 +904,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             return float(kd_0), {}
 
         # CLT-weighted laminate knockdown
-        n_0 = sum(1 for a in angles if abs(a) < 5)
-        n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
-        n_90 = sum(1 for a in angles if abs(a) > 85)
-
-        Q11_0 = E11
-        Q11_45 = E11 / 4.0 + E22 / 4.0 + G12 / 2.0
-        Q11_90 = E22
-
-        total_stiffness = n_0 * Q11_0 + n_45 * Q11_45 + n_90 * Q11_90
-        if total_stiffness > 0:
-            f_0 = n_0 * Q11_0 / total_stiffness
-        else:
-            f_0 = 1.0
+        f_0 = _zero_ply_stiffness_share(angles, mat)
 
         kd_lam = f_0 * kd_0 + (1.0 - f_0) * 1.0
 
@@ -904,48 +943,69 @@ class _AnalyticalPathMixin(_AnalysisPart):
         self,
         results: AnalysisResults,
         laminate: Laminate,
-        wrinkle_config: WrinkleConfiguration,
+        wrinkle_config: WrinkleConfiguration | None,
     ) -> None:
         """Populate the load-path eccentricity and the bending flag (#439),
         and apply the eccentric-column bending bound (#452).
 
         Runs after :meth:`_compute_analytical`. On a compression analysis
         of a whole-thickness wave (both outer surfaces follow the load
-        path), the analytical knockdown becomes the lower of the
-        kink-band (or gate) value and
+        path), a rod, a dent or a hump, the analytical knockdown becomes
+        the lower of the kink-band (or gate) value and
         :func:`~wrinklefe.core.eccentricity.bending_knockdown`, at any
         eccentricity, so that it is continuous in the amplitude (issue
         #565). The threshold on ``e / t`` only sets ``bending_dominated``.
-        On a one-sided trough and in tension nothing changes.
+        On a ``tool_flat`` trough and in tension nothing changes.
         """
         from wrinklefe.core.eccentricity import (
             ECCENTRICITY_REGIME_THRESHOLD,
             bending_knockdown,
             load_path_eccentricity,
+            single_bump_bending_knockdown,
+            single_bump_section,
         )
 
         cfg = self.config
-        # Issue #564: a single wrinkle is measured on a fixed window about
-        # its centre, the one the graded strength average uses, so the
-        # offset does not depend on where the model is cut. The window is
-        # not shortened to a model shorter than it. A multi-wrinkle layout
+        if cfg.morphology == "strip":
+            # Not computed, which is not the same as zero: the plies over
+            # the strip rise and those below it stay, and the strip is
+            # section that no input describes. A strip is loaded in
+            # tension only, so no bound needs the offset.
+            results.load_path_eccentricity_mm = None
+            results.load_path_eccentricity_ratio = None
+            results.whole_thickness_wave = None
+            return
+        # Issue #564: a single wrinkle is searched on a fixed window about
+        # its centre, the one the graded strength average uses, whatever
+        # the length of the model. A multi-wrinkle layout
         # (``cfg.wrinkles``) has no one wavelength or centre to hang a
-        # window on, so it is still measured between the ends of the
-        # domain, and still depends on a ``domain_length`` set by hand.
+        # window on, so the whole domain is searched.
         window = (
             CLOSED_FORM_WINDOW_WAVELENGTHS * cfg.wavelength
             if cfg.wrinkles is None and cfg.wavelength > 0.0 else None
         )
-        ecc = load_path_eccentricity(
-            laminate, wrinkle_config, cfg.domain_length, cfg.domain_width,
-            window_length=window,
+        single_bump = cfg.morphology in SINGLE_BUMP_SHAPES
+        if single_bump:
+            ecc = single_bump_section(
+                cfg.morphology, cfg.amplitude, laminate.total_thickness,
+                kept=cfg.decay_floor, wrinkled_face=cfg.wrinkled_face,
+            )
+        else:
+            ecc = load_path_eccentricity(
+                laminate, wrinkle_config, cfg.domain_length,
+                cfg.domain_width, window_length=window,
+            )
+        moves_load_path = ecc.whole_thickness or (
+            single_bump and ecc.e_mm > 0.0
         )
         results.load_path_eccentricity_mm = ecc.e_mm
         results.load_path_eccentricity_ratio = ecc.ratio
         results.whole_thickness_wave = ecc.whole_thickness
         compression = str(cfg.loading).lower().strip() != "tension"
+        # The margin of 1e-9 keeps the rounding of the summed ply
+        # thicknesses from deciding a ratio of exactly 0.10.
         results.bending_dominated = bool(
-            compression and ecc.ratio >= ECCENTRICITY_REGIME_THRESHOLD
+            compression and ecc.ratio >= ECCENTRICITY_REGIME_THRESHOLD - 1e-9
         )
         if not compression:
             # Tension is left alone: an axial pull straightens the wave
@@ -958,7 +1018,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # INFO, not WARNING, from here on: the flag and the bound already
         # reach the summary, the exports and the app, and a stochastic or
         # sweep run would otherwise log them once per sample.
-        if not ecc.whole_thickness:
+        if not moves_load_path:
             if not results.bending_dominated:
                 return
             logger.info(
@@ -973,11 +1033,17 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 ecc.e_mm,
             )
             return
-        # Issue #565: the bound is taken on every whole-thickness wave,
-        # not only at and above the threshold, so the knockdown is
+        # Issue #565: the bound is taken on every wrinkle it covers, not
+        # only at and above the threshold, so the knockdown is
         # continuous in the amplitude. The threshold only sets the
         # ``bending_dominated`` flag.
-        kd_bend = bending_knockdown(ecc)
+        kd_bend = (
+            single_bump_bending_knockdown(
+                cfg.morphology, cfg.amplitude, laminate.total_thickness,
+                kept=cfg.decay_floor,
+            )
+            if single_bump else bending_knockdown(ecc)
+        )
         results.bending_bound_applied = True
         results.bending_knockdown = kd_bend
         if kd_bend < kd_kink:
@@ -987,9 +1053,9 @@ class _AnalyticalPathMixin(_AnalysisPart):
             assert material is not None  # set by AnalysisConfig.__post_init__
             results.analytical_strength_MPa = float(material.Xc) * kd_bend
         logger.info(
-            "Load-path eccentricity e/t = %.3f (flag threshold %.2f) on a "
-            "whole-thickness wave: eccentric-column bending bound %.4f "
-            "against kink-band %.4f, %s governs (issues #452, #565).",
+            "Load-path eccentricity e/t = %.3f (flag threshold %.2f): "
+            "eccentric-column bending bound %.4f against kink-band %.4f, "
+            "%s governs (issues #452, #565).",
             ecc.ratio, ECCENTRICITY_REGIME_THRESHOLD, kd_bend, kd_kink,
             results.governing_bound,
         )

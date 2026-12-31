@@ -2,8 +2,7 @@
 """Issue #439: does a bending-dominated failure mode explain the worst misses?
 
 The largest unsafe misses of the angle-based kink-band model are all high
-amplitude-to-thickness wrinkles (Shi multidirectional, Thor quasi-isotropic
-wave 1, the most severe Elhajjar case). Thor et al. (2021) attribute their
+amplitude-to-thickness wrinkles. Thor et al. (2021) attribute their
 wave-1 failure to bending from the wave geometry; Shi et al. (2025) report
 buckling participation. This study asks two things, without touching the
 shipped models:
@@ -23,19 +22,20 @@ shipped models:
 
    and the prototype predicts ``min(KD_kink, KD_bend)``.
 
-Issue #452 has since shipped that bound for bending-dominated
-whole-thickness waves (:func:`wrinklefe.core.eccentricity.bending_knockdown`),
-so on a re-run the "deployed" column already includes it on those cases
-(Thor wave 1, Elhajjar A = 0.61 and 0.73 mm). The write-up's numbers are
-the pre-#452 ones.
+The package has since shipped that bound for whole-thickness waves (issue
+#452) and for a wrinkle over a rod, a surface dent and a surface hump, so
+the "deployed" column includes it on those cases, and the "kink band"
+column shows the knockdown without it. The prototype still differs from
+the deployed model where the package compares no bound: on embedded
+wrinkles, and on the gate's cases (E, F). The write-up's numbers
+(``docs/internal/BENDING_MODE_INVESTIGATION.md``) are the original ones, on
+the recipes and the measured values of that time.
 
-The geometry comes from the shipped measurement,
+The geometry is the shipped one, on each dataset's closed-form recipe:
 :func:`wrinklefe.core.eccentricity.load_path_eccentricity` (the ply
-boundaries the FE mesh is built on, generated, not solved), on the recipe
-each dataset already uses. For Dataset H that is the one-sided
-``tool_flat`` trough, which since issue #461 is also the ledger's
-analytical recipe, so the "deployed" column scores Shi on it too (a
-plain ``graded`` profile before; the write-up's numbers predate that).
+boundaries the FE mesh is built on, generated, not solved), or
+:func:`wrinklefe.core.eccentricity.single_bump_section` for a rod, a dent
+and a hump.
 
 Run::
 
@@ -64,7 +64,7 @@ OUT_CSV = REPO / "validation" / "bending_mode_cases.csv"
 REPORTED_MODE = {
     "A Elhajjar comp": "kinking (early kink-band at the severe end)",
     "C Mukhopadhyay comp": "fibre compression below 8-9 deg, delamination above",
-    "D Wang conc/conv": "not reported",
+    "D Wang dent/hump": "bending at the thinnest section (the 20% dent)",
     "E Li2024 UD comp": "not reported",
     "F Li2025 UD comp": "not reported",
     "H Shi2025 UD comp": "kinking; buckling participation at t/T = 30%",
@@ -78,27 +78,34 @@ REPORTED_MODE = {
 def section_geometry(cfg) -> dict:
     """Eccentricity and thickness of the wrinkled section.
 
-    A thin wrapper over the shipped measurement,
-    :func:`wrinklefe.core.eccentricity.load_path_eccentricity`, which reads
-    the ply boundaries the FE mesh is built on (generated, not solved): the
-    largest offset ``e`` of the axial-stiffness-weighted centroid from the
-    far-field load line, the section thickness ``t_c`` there, and the
-    far-field thickness ``t_0``.
+    A thin wrapper over the shipped measurement: the largest offset ``e``
+    of the centroid from the far-field load line, the section thickness
+    ``t_c`` there, and the far-field thickness ``t_0``.
     """
     from wrinklefe.analysis import WrinkleAnalysis
-    from wrinklefe.core.eccentricity import load_path_eccentricity
+    from wrinklefe.core.eccentricity import (
+        load_path_eccentricity,
+        single_bump_section,
+    )
+    from wrinklefe.core.morphology import SINGLE_BUMP_SHAPES
 
-    kw = {f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)}
-    # Surface resin pockets are a material zone, not geometry, and they
-    # are FE-only, so they are switched off here.
-    kw.update(analytical_only=True, verbose=False,
-              enable_surface_resin_pockets=False)
-    cfg = type(cfg)(**kw)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        res = WrinkleAnalysis(cfg).run(analytical_only=True)
-    ecc = load_path_eccentricity(res.laminate, res.wrinkle_config,
-                                 cfg.domain_length, cfg.domain_width)
+    if cfg.morphology in SINGLE_BUMP_SHAPES:
+        ecc = single_bump_section(
+            cfg.morphology, cfg.amplitude,
+            len(cfg.angles) * cfg.ply_thickness, cfg.decay_floor,
+            cfg.wrinkled_face)
+    else:
+        kw = {f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)}
+        # Surface resin pockets are a material zone, not geometry, and
+        # they are FE-only, so they are switched off here.
+        kw.update(analytical_only=True, verbose=False,
+                  enable_surface_resin_pockets=False)
+        cfg = type(cfg)(**kw)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            res = WrinkleAnalysis(cfg).run(analytical_only=True)
+        ecc = load_path_eccentricity(res.laminate, res.wrinkle_config,
+                                     cfg.domain_length, cfg.domain_width)
     return {"e": ecc.e_mm, "t_c": ecc.section_thickness_mm,
             "t_0": ecc.thickness_mm}
 
@@ -113,6 +120,7 @@ def compression_cases() -> list[dict]:
     import strength_error_summary as ses
     from validate import case_config
 
+    from wrinklefe.analysis import WrinkleAnalysis
     from wrinklefe.core.layup import parse_layup
 
     h2h = {(r["dataset"], r["case"]): r for r in ses.head_to_head()}
@@ -121,6 +129,11 @@ def compression_cases() -> list[dict]:
     def add(label, case, cfg, thickness, amplitude, wavelength):
         r = h2h[(label, case)]
         deployed = ("gate (fitted)" if label[0] in "EF" else "analytical")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            kink = WrinkleAnalysis(cfg).run(
+                analytical_only=True).kink_band_knockdown
+        fe = r["FE LaRC05"]
         out.append({
             "dataset": label, "case": case, "cfg": cfg,
             "theta_deg": float(r["theta_deg"]),
@@ -129,15 +142,16 @@ def compression_cases() -> list[dict]:
             "measured": float(r["measured"]),
             "deployed": float(r[deployed]),
             "analytical": float(r["analytical"]),
-            "fe": float(r["FE LaRC05"]),
+            "kink_band": float(kink),
+            "fe": None if fe is None else float(fe),
         })
 
     for label, cases in ses._md_cases().items():
         if "tens" in label or "onset" in label:
             continue
-        for case, _theta, _kd, cfg in cases:
-            t = len(cfg.angles) * cfg.ply_thickness
-            add(label, case, cfg, t, cfg.amplitude, cfg.wavelength)
+        for c in cases:
+            t = len(c.cfg.angles) * c.cfg.ply_thickness
+            add(label, c.case, c.cfg, t, c.cfg.amplitude, c.cfg.wavelength)
     for case, _th, _dt, _kd, cfg in ses._li2024_configs():
         add("E Li2024 UD comp", case, cfg,
             len(cfg.angles) * cfg.ply_thickness, cfg.amplitude, cfg.wavelength)
@@ -148,7 +162,7 @@ def compression_cases() -> list[dict]:
         ("shi_2025_ud", "H Shi2025 UD comp"),
         ("shi_2025_md", "H Shi2025 MD comp"),
         ("thor_2021_qi", "J Thor2021 QI comp"),
-        ("thor_2021_ud", "J Thor2021 UD comp"),
+        ("thor_2021_ud_im7_compression", "J Thor2021 UD comp"),
         ("pilato_2022", "K Pilato2022 UD comp"),
     ):
         ds = next(d for d in ledger["datasets"] if d["name"].startswith(prefix))
@@ -161,6 +175,10 @@ def compression_cases() -> list[dict]:
 
 def _err(pred: float, meas: float) -> float:
     return (pred - meas) / meas * 100.0
+
+
+def _pct(pred: float | None, meas: float) -> str:
+    return "-" if pred is None else f"{_err(pred, meas):+.1f}"
 
 
 def best_threshold(cases, key, unsafe):
@@ -185,20 +203,22 @@ def main() -> None:
 
     print("1. Compression cases: geometry metrics and errors (signed %)")
     print(f"   {'dataset':22s} {'case':16s} {'theta':>6s} {'A/t':>6s} "
-          f"{'e/t':>6s} {'meas':>6s} {'deploy%':>8s} {'FE%':>7s} "
+          f"{'e/t':>6s} {'meas':>6s} {'kink%':>7s} {'deploy%':>8s} "
+          f"{'FE%':>7s} "
           f"{'KDbend':>7s} {'proto%':>7s}")
     for c in cases:
         print(f"   {c['dataset']:22s} {c['case']:16s} {c['theta_deg']:6.1f} "
               f"{c['a_over_t']:6.3f} {c['e_over_t']:6.3f} {c['measured']:6.3f} "
+              f"{_err(c['kink_band'], c['measured']):+7.1f} "
               f"{_err(c['deployed'], c['measured']):+8.1f} "
-              f"{_err(c['fe'], c['measured']):+7.1f} {c['kd_bend']:7.3f} "
+              f"{_pct(c['fe'], c['measured']):>7s} {c['kd_bend']:7.3f} "
               f"{_err(c['prototype'], c['measured']):+7.1f}")
 
     def unsafe(c):
-        return _err(c["deployed"], c["measured"]) > 15.0
+        return _err(c["kink_band"], c["measured"]) > 15.0
 
-    print("\n2. Which metric separates the deployed model's unsafe misses "
-          "(> +15 %)?")
+    print("\n2. Which metric separates the unsafe misses of the kink band "
+          "alone (> +15 %)?")
     n_bad = sum(unsafe(c) for c in cases)
     print(f"   {n_bad} of {len(cases)} cases are unsafe by more than 15 %")
     for key, name in (("theta_deg", "peak angle (deg)"),
@@ -209,24 +229,27 @@ def main() -> None:
         print(f"   {name:26s} best split at >= {v:.3f}: "
               f"{wrong} of {len(cases)} misclassified")
 
-    print("\n3. Prototype min(deployed, KD_bend) vs the deployed model")
-    for name, key in (("deployed", "deployed"), ("prototype", "prototype"),
-                      ("FE LaRC05", "fe")):
-        errs = [_err(c[key], c["measured"]) for c in cases]
+    print("\n3. The kink band alone, the deployed model, the prototype "
+          "min(deployed, KD_bend) and the FE")
+    for name, key in (("kink band", "kink_band"), ("deployed", "deployed"),
+                      ("prototype", "prototype"), ("FE LaRC05", "fe")):
+        errs = [_err(c[key], c["measured"]) for c in cases
+                if c[key] is not None]
         print(f"   {name:10s} mean {statistics.mean(errs):+6.1f}  "
               f"MAE {statistics.mean(abs(e) for e in errs):5.1f}  "
               f"unsafe {sum(e > 0.5 for e in errs):2d}/{len(errs)}  "
               f"> +15 %: {sum(e > 15 for e in errs)}  worst {max(errs):+6.1f}")
 
     fields = ["dataset", "case", "theta_deg", "a_over_t", "a_over_l",
-              "e_over_t", "e", "t_c", "t_0", "measured", "deployed",
-              "analytical", "fe", "kd_bend", "prototype"]
+              "e_over_t", "e", "t_c", "t_0", "measured", "kink_band",
+              "deployed", "analytical", "fe", "kd_bend", "prototype"]
     with OUT_CSV.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields + ["reported_mode"],
                            extrasaction="ignore")
         w.writeheader()
         for c in cases:
-            row = {k: (f"{c[k]:.4f}" if isinstance(c[k], float) else c[k])
+            row = {k: ("" if c[k] is None else
+                       f"{c[k]:.4f}" if isinstance(c[k], float) else c[k])
                    for k in fields}
             row["reported_mode"] = REPORTED_MODE.get(c["dataset"], "")
             w.writerow(row)

@@ -354,15 +354,16 @@ def test_up_to_forty_percent_the_layup_model_is_untouched(n_zero):
 
 def test_one_off_axis_ply_no_longer_halves_the_ud_budget():
     """The issue's first example. ``[0_7/90]`` sat on the 0.016 floor
-    and kept 0.4436 of the strength, against 0.5622 for ``[0]_8``."""
+    and kept 0.4436 of the strength, against 0.5622 for ``[0]_8`` (0.5615
+    with the average taken over 6001 points)."""
     ud = _issue_run([0.0] * 8, "graded")
     near = _issue_run([0.0] * 7 + [90.0], "graded")
     assert ud.gamma_Y_eff == _GAMMA_Y_UD
     assert near.gamma_Y_eff == _GAMMA_Y_UD
     assert _layup_gamma_Y([0.0] * 7 + [90.0]) == _GAMMA_Y_FLOOR
-    assert float(ud.analytical_knockdown) == pytest.approx(0.5622, abs=5e-5)
+    assert float(ud.analytical_knockdown) == pytest.approx(0.5615, abs=5e-5)
     assert float(near.analytical_knockdown) == pytest.approx(
-        0.5655, abs=5e-5)
+        0.5648, abs=5e-5)
     assert abs(float(near.analytical_knockdown)
                - float(ud.analytical_knockdown)) < 0.005
 

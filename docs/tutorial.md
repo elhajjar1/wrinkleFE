@@ -22,7 +22,7 @@ Three numbers come off the micrograph, all in millimetres (see
 
 | Symbol | Config field | How to read it off the section |
 |--------|--------------|--------------------------------|
-| *A* | `amplitude` | The **half**-amplitude: `A = (z_max − z_min) / 2` of the wrinkled mid-surface against the flat reference. The peak-to-trough height you measure directly is `2A`. |
+| *A* | `amplitude` | The **half**-amplitude: `A = (z_max − z_min) / 2` of the wrinkled mid-surface against the flat reference. The peak-to-trough height you measure directly is `2A`. (For a bump at one face, `rod`, `dent` or `hump`, the full height, with `wavelength` twice its length.) |
 | *λ* | `wavelength` | Crest-to-crest distance of the underlying cosine carrier along the load direction. |
 | *w* | `width` | Longitudinal envelope decay length about the wrinkle centre — the Gaussian 1/e length over which the wrinkle dies away. |
 
@@ -34,7 +34,10 @@ The fourth input is the **morphology** — how the wrinkle sits through
 the thickness. `stack` (two aligned wrinkles, the dual-wrinkle baseline)
 is the right default for an interior wrinkle spanning a ply interface;
 `concave` is the most damaging in compression and `convex` the least.
-The [overview](overview.md) has the full set.
+A dent, a hump or a wrinkle over a rod is a different shape and has its own
+name, because it bends the section: look at both faces of the part.
+The [overview](overview.md) has the full set, and
+[Interpreting results](interpreting_results.md) says how to choose.
 
 ## 2. Configure
 
@@ -133,9 +136,9 @@ solve is the rest):
     Max angle theta_max:    4.79 deg (0.0836 rad)
     Effective angle:        4.79 deg (0.0836 rad)
     Damage index D:         0.2253
-    Combined knockdown:     0.6865
+    Combined knockdown:     0.6961
     Modulus knockdown:      0.9811
-    0-degree ply strength:  823.8 MPa
+    0-degree ply strength:  835.3 MPa
       (not the laminate's: apply the knockdown to its own pristine strength)
     Load-path eccentricity: e/t = 0.006 (e = 0.027 mm)
     Governing bound:        kink_band
@@ -168,20 +171,20 @@ closed-form screen, or `--no-fe` for the same effect.
 [Interpreting results](interpreting_results.md) is the full reference;
 here is what this run says.
 
-- **Combined knockdown 0.6865.** The predicted compressive strength of
-  the wrinkled laminate is 68.65 % of the pristine one — a 31 % strength
+- **Combined knockdown 0.6961.** The predicted compressive strength of
+  the wrinkled laminate is 69.61 % of the pristine one — a 30 % strength
   loss — from the Budiansky–Fleck kink-band path at a peak fibre
   misalignment of 4.79°. It is a ratio against the *pristine* laminate,
   not a margin against a design allowable.
-- **0-degree ply strength 823.8 MPa.** The knockdown times the
+- **0-degree ply strength 835.3 MPa.** The knockdown times the
   material's `Xc`, which is the strength of a 0° ply. It is not this
   quasi-isotropic laminate's strength: multiply the laminate's own
-  pristine strength by 0.6865 for that.
+  pristine strength by 0.6961 for that.
 - **Damage index D = 0.2253.** Reporting only — nothing in the knockdown
   is derived from it — but the severity banding reads it as a second,
   independent metric.
 - **Modulus knockdown 0.9811 (closed form) and modulus retention
-  0.9979 (FE, global).** The wrinkle costs about 31 % of the strength
+  0.9979 (FE, global).** The wrinkle costs about 30 % of the strength
   but under 2 % of the axial stiffness. That asymmetry is the point:
   **stiffness retention is not strength retention**, and a
   stiffness-based screen would have passed this wrinkle. Of the two FE
@@ -194,7 +197,7 @@ here is what this run says.
 
 Severity, from the bands in
 [Interpreting results](interpreting_results.md#severity-bands): a
-knockdown of 0.6865 lands in **Major** (≥ 0.50), while D = 0.2253 lands
+knockdown of 0.6961 lands in **Major** (≥ 0.50), while D = 0.2253 lands
 in *Moderate* (< 0.40). The worst tier governs, so the recommendation is
 Major — governed by residual strength.
 
@@ -219,30 +222,30 @@ wrinklefe critical --config wrinkle_NCR.json \
   Range:     [0.000000, 4.392000]  (lower: zero, upper: laminate_thickness)
   Scan:      9 points, log-spaced, 1 sign change
 
-       amplitude    Knockdown   Strength (MPa)   phase
+       amplitude    Knockdown   phase
 ------------------------------------------------------------
-          0.0000       1.0000           1200.0   scan
-          0.0044       0.9886           1186.3   scan
-          0.0118       0.9703           1164.4   scan
-          0.0316       0.9264           1111.6   scan
-          0.0848       0.8353           1002.4   scan
-          0.2275       0.6948            833.8   scan
-          0.6103       0.5535            664.2   scan
-          1.6372       0.4637            556.4   scan
-          4.3920       0.4264            511.7   scan
-->        0.0748       0.8500           1020.0   verify
+          0.0000       1.0000   scan
+          0.0044       0.9890   scan
+          0.0118       0.9712   scan
+          0.0316       0.9286   scan
+          0.0848       0.8404   scan
+          0.2275       0.7041   scan
+          0.6103       0.5671   scan
+          1.6372       0.4801   scan
+          4.3920       0.4439   scan
+->        0.0780       0.8500   verify
 ------------------------------------------------------------
 
-  Largest acceptable amplitude: 0.074824
-  Achieved knockdown:  0.850010  (target 0.850000, rtol 1.0e-03)
-  Criterion satisfied: knockdown 0.850010 >= 0.850000
-  Forward-model evaluations: 15   (0.25 s)
+  Largest acceptable amplitude: 0.077971
+  Achieved knockdown:  0.850005  (target 0.850000, rtol 1.0e-03)
+  Criterion satisfied: knockdown 0.850005 >= 0.850000
+  Forward-model evaluations: 15   (0.26 s)
 ============================================================
 Critical configuration written to: wrinkle_NCR_limit.json
 ```
 
 Read the `verify` row, not the scan: the answer is **backed off to the
-safe side and re-evaluated**, so `0.074824 mm` satisfies
+safe side and re-evaluated**, so `0.077971 mm` satisfies
 `knockdown >= 0.85` under a real forward run rather than by
 interpolation. The measured 0.24 mm is more than three times that limit,
 which is why this wrinkle is a Major nonconformance and not a paperwork
@@ -323,10 +326,10 @@ criteria):
 ```markdown
 ## 3. Engineering analysis (WrinkleFE)
 
-- Analytical knockdown: **0.6865** (68.65% residual strength)
-- Validation margin: **1.00** (no reduction: the regime's fitted 5% quantile of measured / predicted is 1, above 1)
-- Margin regime: kink-band (analytical, Budiansky-Fleck); compression; multidirectional; not bending-dominated (n = 17)
-- 0° ply strength: 823.8 MPa (not the laminate's: apply the knockdown to the laminate's own pristine strength)
+- Analytical knockdown: **0.6961** (69.61% residual strength)
+- Validation margin: **insufficient evidence** (7 validation cases in this regime; at least 10 needed)
+- Margin regime: kink-band (analytical, Budiansky-Fleck); compression; multidirectional; not bending-dominated (n = 7)
+- 0° ply strength: 835.3 MPa (not the laminate's: apply the knockdown to the laminate's own pristine strength)
 - Damage index D: **0.2253**
 - Max fibre misalignment: 4.789°
 - Effective fibre angle: 4.789°
@@ -341,7 +344,7 @@ criteria):
 
 **Acceptance limit (goal-seek)**
 
-- Largest acceptable amplitude: **0.07482** mm
+- Largest acceptable amplitude: **0.07797** mm
 - Criterion: knockdown ≥ 0.85
 - Achieved at that value: knockdown 0.85
 - Method: analytical path, 15 forward evaluations, rtol 0.001
@@ -360,8 +363,8 @@ criteria):
 - **Severity:** Major
 - **Recommended path:** REPAIR or REWORK per a qualified procedure with
   full MRB substantiation. Customer/DER concurrence is likely required.
-- **Rationale:** Predicted residual strength is 68.7% of pristine
-  (≈31.3% strength loss); damage index D = 0.225. Severity is governed
+- **Rationale:** Predicted residual strength is 69.6% of pristine
+  (≈30.4% strength loss); damage index D = 0.225. Severity is governed
   by residual strength (analytical knockdown). Loading is
   compression-dominated: of the in-plane loads this tool covers,
   compression is the most severe for fibre wrinkles (kink-band /

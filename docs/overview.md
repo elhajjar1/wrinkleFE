@@ -16,9 +16,9 @@ angle and applies angle-based knockdown models: in compression, a
 CLT-weighted Budiansky–Fleck kink-band law with layup-dependent
 confinement (a UD-dominated laminate takes its strain budget from the
 material card, issue #451, blended in from 40% 0° plies, issue #569),
-capped on a bending-dominated
-whole-thickness wave by an eccentric-column bending bound (issue #452);
-in tension, a two-mechanism model (in-situ matrix cracking and
+capped by an eccentric-column bending bound where the wrinkle moves the load
+path (a wave through the whole thickness, a wrinkle over a rod, a dent or a
+hump; issue #452); in tension, a two-mechanism model (in-situ matrix cracking and
 curved-beam interlaminar delamination). These run
 from `amplitude`, `wavelength`, and `width` without meshing.
 
@@ -29,13 +29,23 @@ and evaluates ply failure with the LaRC05 criterion (Hashin, Puck,
 Tsai–Wu and others are available through
 {class}`~wrinklefe.failure.evaluator.FailureEvaluator`), with optional
 cohesive-zone modelling (CZM) for studying delamination (a
-[research output](interpreting_results.md#research-outputs)). Six morphologies are
-supported — `stack`, `convex`, and `concave` (dual wrinkles
-distinguished by phase) and `uniform`, `graded`, and `tool_flat` (single
-wrinkles distinguished by their through-thickness amplitude profile).
-Pick by what the outer surfaces do: `graded` (or a dual-wrinkle mode)
-when both stay flat, `uniform` when both are wavy, and `tool_flat` for a
-one-sided surface trough over a flat tool face. The
+[research output](interpreting_results.md#research-outputs)).
+
+## Wrinkle shapes
+
+Pick the `morphology` by what the outer surfaces of the part do:
+
+- both stay flat: `graded` (an embedded wrinkle), or a dual-wrinkle mode
+  (`stack`, `convex`, `concave`);
+- both are wavy: `uniform` (a wave through the whole thickness);
+- one is pushed in or out and the other is flat: `dent` or `hump`;
+- the plies arch over a resin pocket at the tool face: `rod`;
+- the plies arch over a strip or dropped plies inside the laminate, in
+  tension: `strip`.
+
+`rod`, `dent`, `hump` and `strip` have a closed-form knockdown and no mesh.
+For a finite-element run of a one-sided wrinkle use `tool_flat`, the nearest
+geometry that has one. The
 {class}`~wrinklefe.analysis.AnalysisConfig` API page is the full
 parameter reference, and [Units & conventions](units_conventions.md)
 defines the geometry inputs.

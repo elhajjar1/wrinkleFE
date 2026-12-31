@@ -13,9 +13,9 @@ that definition, not this page, is authoritative.
 | Quantity | Unit | Convention | Defined in |
 |----------|------|-----------|------------|
 | Lengths (`amplitude`, `wavelength`, `width`, `domain_length`, `domain_width`, `ply_thickness`) | mm | "All lengths are millimetres" | `AnalysisConfig`, [getting started](getting_started.md) |
-| Wrinkle amplitude *A* | mm | **Half**-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, so `z(x) = A·cos(2π(x−x₀)/λ)` and the peak-to-trough height is `2A`. For a measured wrinkle, `A = (z_max − z_min) / 2`. | `AnalysisConfig.amplitude` |
-| Wavelength *λ* | mm | Spatial period of the cosine carrier — the crest-to-crest distance along *x*. Wavenumber `k = 2π/λ` (1/mm). Must be > 0. | `AnalysisConfig.wavelength` |
-| Envelope width *w* | mm | Longitudinal envelope decay length about the wrinkle centre `x₀`: the Gaussian 1/e length in `exp(−(x−x₀)²/w²)`. Also the transverse (*y*) extent in the 3-D dual-wrinkle / graded mesh. Must be > 0. | `AnalysisConfig.width` |
+| Wrinkle amplitude *A* | mm | **Half**-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, so `z(x) = A·cos(2π(x−x₀)/λ)` and the peak-to-trough height is `2A`. For a measured wrinkle, `A = (z_max − z_min) / 2`. **Exception:** for a bump at one face (`rod`, `dent`, `hump`) it is the **full** height of the bump. | `AnalysisConfig.amplitude` |
+| Wavelength *λ* | mm | Spatial period of the cosine carrier — the crest-to-crest distance along *x*. Wavenumber `k = 2π/λ` (1/mm). Must be > 0. For `rod`, `dent` and `hump` it is **twice** the length of the bump; for `strip`, its length. | `AnalysisConfig.wavelength` |
+| Envelope width *w* | mm | Longitudinal envelope decay length about the wrinkle centre `x₀`: the Gaussian 1/e length in `exp(−(x−x₀)²/w²)`. Also the transverse (*y*) extent in the 3-D dual-wrinkle / graded mesh. Must be > 0. Not read for `rod`, `dent`, `hump` and `strip`. | `AnalysisConfig.width` |
 | Young's and shear moduli (`E1`, `E2`, `E3`, `G12`, `G13`, `G23`) | MPa | Fibre (1), in-plane transverse (2), through-thickness (3) directions. | `OrthotropicMaterial` |
 | Strength allowables (`Xt`, `Xc`, `Yt`, `Yc`, `Zt`, `Zc`, `S12`, `S13`, `S23`) | MPa | Longitudinal / transverse / through-thickness tensile and compressive strengths, and shear strengths. Stored as **positive magnitudes**. | `OrthotropicMaterial` |
 | Poisson's ratios (`nu12`, `nu13`, `nu23`) | — | Dimensionless. The reciprocal ratios (`nu21`, `nu31`, `nu32`) are derived from compliance-matrix symmetry, not supplied. | `OrthotropicMaterial` |
@@ -29,7 +29,7 @@ that definition, not this page, is authoritative.
 | Fibre volume fraction (`vf_nominal`, `vf_max`, `Vf_local`) | — | A **fraction** in `[0, 1]`, not a percentage. `vf_max` defaults to 0.75 (just under square packing). | `core/micromechanics.py`, `core/compaction.py` |
 | Through-thickness position (`wrinkle_z_position`) | — | A **fraction of the laminate thickness *T***: `0.0` = bottom surface, `0.5` = midplane (default), `1.0` = top surface. Must be in `[0, 1]`. | `AnalysisConfig.wrinkle_z_position` |
 | Penetration `D/T` | — | Dimensionless through-thickness penetration `D/T = A/T` used by the penetration gate. | `core/penetration_gate.py`, [getting started](getting_started.md) |
-| Decay floor (`decay_floor`) | — | Dimensionless fraction in `[0, 1]`: the minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces. `0.0` = full decay to zero, `1.0` = no decay. | `AnalysisConfig.decay_floor` |
+| Decay floor (`decay_floor`) | — | Dimensionless fraction in `[0, 1]`: the minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces. `0.0` = full decay to zero, `1.0` = no decay. For `rod`, the fraction of the height the far face keeps; for `strip`, the bulge of the face over the height of the strip. | `AnalysisConfig.decay_floor` |
 | Knockdowns / retentions / morphology factor | — | Dimensionless ratios; `1.0` = no loss relative to the pristine laminate. | `AnalysisResults` |
 | Damage index *D* | — | Dimensionless, `0` = pristine, `1` = full loss of load-carrying capacity (capped at 0.999). Reporting only. | `AnalysisResults.damage_index` |
 | Force resultants (`Nx`, `Ny`, `Nxy`, `Qx`, `Qy`) | N/mm | Per unit width. | `LoadState` |

@@ -41,13 +41,35 @@ LEDGER = REPO / "tests" / "test_validation" / "ledger.json"
 sys.path.insert(0, str(REPO / "src"))
 
 
-def case_config(dataset: dict, case: dict, *, with_gate: bool = False):
-    """Build the AnalysisConfig for one ledger case (the reference recipe).
+def _recipe(dataset: dict, case: dict, *, fe: bool = False) -> dict:
+    """The recipe fields of one case: the dataset's, overridden by its own.
+
+    With ``fe=True`` the ``fe_recipe`` of the dataset and then of the case
+    replace the fields the finite-element model reads differently, because
+    it has no mesh of the closed-form shape (a rod, a dent, a hump, a
+    strip) or needs one the closed form does not. A field set to null is
+    left out.
+    """
+    fields = {**dataset, **case}
+    if fe:
+        fields.update(dataset.get("fe_recipe", {}))
+        fields.update(case.get("fe_recipe", {}))
+    return {k: v for k, v in fields.items() if v is not None}
+
+
+def case_configs(dataset: dict, case: dict, *, with_gate: bool = False,
+                 fe: bool = False) -> list:
+    """Build the AnalysisConfigs of one ledger case (the reference recipe).
+
+    One configuration for every case but a coupon with strips at several
+    depths, whose ``stations`` list the fields that differ between them:
+    the coupon fails at the weakest, so its prediction is the lowest one
+    (:func:`governing_result`).
 
     Recipe fields default to the dataset level, but a case may override
-    ``morphology``, ``layup``, ``ply_thickness_mm``, ``material`` or
-    ``loading`` (used by Dataset G, whose uniform and graded specimens
-    differ in morphology, layup and ply thickness).
+    any of them (Dataset G's uniform and graded specimens differ in
+    morphology and layup). ``fe=True`` builds the
+    configuration the finite-element scoring runs (:func:`_recipe`).
 
     With ``with_gate=True`` (and the dataset naming a ``penetration_gate``
     preset), the config also carries the calibrated penetration gate and
@@ -56,33 +78,55 @@ def case_config(dataset: dict, case: dict, *, with_gate: bool = False):
     whose ``analytical_knockdown`` is the gate value instead of plain
     Budiansky-Fleck.
     """
+    recipe = _recipe(dataset, case, fe=fe)
+    return [_build_config({**recipe, **station}, with_gate=with_gate)
+            for station in recipe.get("stations", [{}])]
+
+
+def case_config(dataset: dict, case: dict, *, with_gate: bool = False,
+                fe: bool = False):
+    """The AnalysisConfig of a ledger case that has a single one.
+
+    Raises ``ValueError`` for a coupon with several stations; use
+    :func:`case_configs` there.
+    """
+    configs = case_configs(dataset, case, with_gate=with_gate, fe=fe)
+    if len(configs) != 1:
+        raise ValueError(
+            f"case {case['case']!r} has {len(configs)} stations, so it has "
+            f"no single configuration; use case_configs()"
+        )
+    return configs[0]
+
+
+def _build_config(recipe: dict, *, with_gate: bool):
+    """One ``AnalysisConfig`` from the recipe fields of the ledger."""
     from wrinklefe.analysis import AnalysisConfig
     from wrinklefe.core.layup import parse_layup
     from wrinklefe.core.material import MaterialLibrary
 
-    def field(key):
-        return case[key] if key in case else dataset[key]
+    kwargs: dict = {}
 
     def optional(key, cfg_key=None, cast=float):
-        # Optional recipe fields (dataset-level, case-overridable):
-        # Dataset H's one-sided surface trough needs an envelope width
-        # that is not the wavelength, interfaces near the top surface
-        # and a through-thickness position on the PLAIN path too.
-        if key in case or key in dataset:
-            kwargs[cfg_key or key] = cast(field(key))
+        # Optional recipe fields (dataset-level, case-overridable).
+        if key in recipe:
+            kwargs[cfg_key or key] = cast(recipe[key])
 
-    kwargs = {}
     optional("width_mm", "width")
     optional("interface_1", cast=int)
     optional("interface_2", cast=int)
     optional("wrinkle_z_position")
     optional("surface_pocket_side", cast=str)
     optional("surface_transition_plies", cast=int)
+    optional("tool_flat_free_face_fraction")
     optional("enable_surface_resin_pockets", cast=bool)
+    # Closed-form shapes: the face a rod, dent or hump is at, and the
+    # plies between a strip and that face.
+    optional("wrinkled_face", cast=str)
+    optional("strip_plies_above", cast=int)
     # A 'tool_flat' recipe auto-enables its FE-only surface pockets
     # unless the config is analytical-only, and the analytical path then
-    # refuses them, so Dataset H's one-sided trough recipe says it is
-    # analytical (issue #461). FE scoring re-enables the pockets.
+    # refuses them (issue #461). FE scoring re-enables the pockets.
     optional("analytical_only", cast=bool)
     optional("decay_floor")
     # Optional: AnalysisConfig's unset strain is 1 % in the ``loading``
@@ -90,21 +134,20 @@ def case_config(dataset: dict, case: dict, *, with_gate: bool = False):
     optional("applied_strain")
     optional("domain_length_mm", "domain_length")
     optional("domain_width_mm", "domain_width")
-    # Distributed multi-wave recipes (Dataset I): every wave shares the
-    # case's amplitude / wavelength / width and is placed at its own
+    # Distributed multi-wave recipes (Dataset I's FE model): every wave
+    # shares the amplitude / wavelength / width and is placed at its own
     # longitudinal station and ply interface. A station x maps to the
     # phase offset that shifts the domain-centred profile there.
-    placements = case.get("wrinkle_placements",
-                          dataset.get("wrinkle_placements"))
+    placements = recipe.get("wrinkle_placements")
     if placements:
         from wrinklefe.analysis import WrinkleSpec
 
-        lam = float(case["wavelength_mm"])
+        lam = float(recipe["wavelength_mm"])
         width = float(kwargs.get("width", lam))
         centre = float(kwargs.get("domain_length", 0.0)) / 2.0
         kwargs["wrinkles"] = [
             WrinkleSpec(
-                amplitude=case["amplitude_p2p_mm"] / 2.0,
+                amplitude=recipe["amplitude_p2p_mm"] / 2.0,
                 wavelength=lam,
                 width=width,
                 ply_interface=int(pl["ply_interface"]),
@@ -115,47 +158,59 @@ def case_config(dataset: dict, case: dict, *, with_gate: bool = False):
     if with_gate:
         import wrinklefe.core.penetration_gate as pg
 
-        preset_name = dataset["penetration_gate"]
-        kwargs["penetration_gate"] = getattr(pg, preset_name)
-        kwargs["wrinkle_z_position"] = float(case.get("z_frac", 0.5))
+        kwargs["penetration_gate"] = getattr(pg, recipe["penetration_gate"])
+        kwargs["wrinkle_z_position"] = float(recipe.get("z_frac", 0.5))
 
     return AnalysisConfig(
-        amplitude=case["amplitude_p2p_mm"] / 2.0,
-        wavelength=case["wavelength_mm"],
-        width=kwargs.pop("width", None) or case["wavelength_mm"],
-        morphology=field("morphology"),
-        loading=field("loading"),
-        material=MaterialLibrary().get(field("material")),
-        angles=parse_layup(field("layup")),
-        ply_thickness=field("ply_thickness_mm"),
+        amplitude=recipe["amplitude_p2p_mm"] / 2.0,
+        wavelength=recipe["wavelength_mm"],
+        width=kwargs.pop("width", None) or recipe["wavelength_mm"],
+        morphology=recipe["morphology"],
+        loading=recipe["loading"],
+        material=MaterialLibrary().get(recipe["material"]),
+        angles=parse_layup(recipe["layup"]),
+        ply_thickness=recipe["ply_thickness_mm"],
         **kwargs,
     )
 
 
-def run_case(dataset: dict, case: dict) -> float:
-    """Recompute one case's analytical *strength* knockdown."""
-    from wrinklefe.analysis import WrinkleAnalysis
+def governing_result(dataset: dict, case: dict, *, with_gate: bool = False):
+    """The analytical result that sets one case's prediction.
 
-    cfg = case_config(dataset, case)
-    return float(
-        WrinkleAnalysis(cfg).run(analytical_only=True).analytical_knockdown
-    )
-
-
-def run_case_both(dataset: dict, case: dict) -> tuple[float, float]:
-    """Recompute the analytical strength and modulus knockdowns in one solve.
-
-    Returns ``(strength_kd, modulus_kd)``. The modulus knockdown is the
-    closed-form CLT series-average ``analytical_modulus_knockdown`` (#324),
-    which is 1.0 for any non-unidirectional / degenerate config.
+    The only result of the case, or the one with the lowest knockdown for
+    a coupon with several stations.
     """
     from wrinklefe.analysis import WrinkleAnalysis
 
-    cfg = case_config(dataset, case)
-    result = WrinkleAnalysis(cfg).run(analytical_only=True)
+    results = [WrinkleAnalysis(cfg).run(analytical_only=True)
+               for cfg in case_configs(dataset, case, with_gate=with_gate)]
+    return min(results, key=lambda r: r.analytical_knockdown)
+
+
+def run_case(dataset: dict, case: dict) -> float:
+    """Recompute one case's analytical *strength* knockdown."""
+    return float(governing_result(dataset, case).analytical_knockdown)
+
+
+def run_case_both(dataset: dict, case: dict) -> tuple[float, float]:
+    """Recompute the analytical strength and modulus knockdowns.
+
+    Returns ``(strength_kd, modulus_kd)``. The modulus knockdown is the
+    closed-form CLT series-average ``analytical_modulus_knockdown`` (#324).
+    A dataset with ``modulus_from_fe_recipe`` takes it from its FE recipe:
+    Dataset I's measured modulus is that of the whole coupon with its
+    seven waves, while its strength is that of the weakest strip.
+    """
+    from wrinklefe.analysis import WrinkleAnalysis
+
+    result = governing_result(dataset, case)
+    modulus = result
+    if dataset.get("modulus_from_fe_recipe"):
+        modulus = WrinkleAnalysis(case_config(dataset, case, fe=True)).run(
+            analytical_only=True)
     return (
         float(result.analytical_knockdown),
-        float(result.analytical_modulus_knockdown),
+        float(modulus.analytical_modulus_knockdown),
     )
 
 
@@ -167,12 +222,8 @@ def run_case_gate(dataset: dict, case: dict) -> float:
     amplitude and through-thickness position independently of the peak
     angle — the axis plain Budiansky-Fleck cannot see.
     """
-    from wrinklefe.analysis import WrinkleAnalysis
-
-    cfg = case_config(dataset, case, with_gate=True)
-    return float(
-        WrinkleAnalysis(cfg).run(analytical_only=True).analytical_knockdown
-    )
+    return float(governing_result(
+        dataset, case, with_gate=True).analytical_knockdown)
 
 
 def _margins_module():

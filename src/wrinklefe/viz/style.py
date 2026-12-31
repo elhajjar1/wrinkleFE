@@ -48,6 +48,11 @@ MORPHOLOGY_COLORS: dict[str, str] = {
     "uniform": "#ff7f0e",    # muted orange
     "graded": "#17becf",     # muted cyan
     "tool_flat": "#8c564b",  # muted brown
+    # Shapes with a closed form only (``CLOSED_FORM_SHAPES``).
+    "rod": "#bcbd22",        # olive
+    "dent": "#e377c2",       # pink
+    "hump": "#393b79",       # dark indigo
+    "strip": "#637939",      # moss green
 }
 """Color mapping for morphology types.
 
@@ -57,7 +62,7 @@ in Monte Carlo results where a fourth classification is present.
 
 The three single-wrinkle modes were added when the app grew a
 morphology-comparison view (issue #263): every morphology
-``AnalysisConfig`` accepts now has its own hue, because a chart that
+``AnalysisConfig`` accepts has its own hue, because a chart that
 compares all six would otherwise collapse ``uniform``, ``graded`` and
 ``tool_flat`` onto the single ``"gray"`` fallback and read as one series.
 Callers keep using ``.get(morph, "gray")`` — the fallback is still the

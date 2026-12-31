@@ -25,7 +25,7 @@ ONSET_ESTIMATE_CAVEAT = (
     "The analytical delamination-onset estimate is unvalidated. Against "
     "the measured damage onset of one study's tension coupons it was "
     "above the measurement on all nine multidirectional coupons, by up "
-    "to about 240%, and 94% to 98% below it on the unidirectional ones: "
+    "to about 260%, and 94% to 98% below it on the unidirectional ones: "
     "its notional interface flaw spans the whole block of adjacent 0-deg "
     "plies, which on a unidirectional laminate is the full thickness. Do "
     "not use it to set an acceptance limit (issue #463)."
@@ -37,12 +37,22 @@ _BETA_ANGLE = 3.0  # Angle sensitivity
 _THETA_CRIT = 0.1  # Critical angle (rad)
 _A_REF = 0.183    # Reference amplitude (1 ply thickness, mm)
 
-# Number of x-integration points for profile-proportional knockdown
+# Number of x points of the modulus knockdown's series average.
 _N_PROFILE_PTS = 500
 
+# Number of x points of the profile-proportional strength knockdown,
+# integrated with the trapezoid rule over a window of three wavelengths.
+# The local angle has a kink at every crest and trough, so the average
+# converges slowly: a plain mean of 500 points was up to 1.2e-3 off, and
+# 6001 points (2000 steps per wavelength) are within about 2e-6 on the
+# validation cases and 3e-5 on extreme ones.
+_N_STRENGTH_PTS = 6001
+
 # Confinement model constants
-# Calibrated with CLT-weighted BF against Elhajjar (2025), T700/2510, and
-# Mukhopadhyay (2015) blocked-layup compression cases.
+# Rounded values, chosen by comparison with compression strengths of the
+# laminates of Elhajjar (2025), T700/2510, and Mukhopadhyay (2015), a
+# blocked layup. No fit is documented, and they have not been set again
+# since the data of both were corrected (docs/model_parameters.md).
 _GAMMA_Y_UD = 0.032   # UD matrix yield strain (no confinement)
 _ALPHA_CONF = 0.050   # confinement boost coefficient (per off-axis-neighbour score)
 
@@ -53,7 +63,8 @@ _ALPHA_CONF = 0.050   # confinement boost coefficient (per off-axis-neighbour sc
 # counting confinement score alone predicts: inner 0-deg faces of a block
 # are bracketed by another 0-deg ply that does not constrain lateral
 # expansion of the kink band. Only applied when at least one off-axis ply
-# exists so pure UD ([0]_n) remains at the UD calibration point.
+# exists so pure UD ([0]_n) remains at 0.032. Chosen to lower the error on
+# the three compression strengths of that laminate.
 _BETA_BLOCK = 0.010   # per-extra-ply block penalty on gamma_Y_eff
 
 # Lower bound on gamma_Y_eff so a long 0-deg block cannot drive it negative
@@ -126,7 +137,7 @@ def _confined_fraction(angles: list[float], tol: float = 5.0) -> float:
     Used to compute the effective matrix yield strain:
         gamma_Y_eff = gamma_Y_UD + alpha * f_confined
 
-    Calibrated (with CLT-weighted compression) against:
+    Values, before the block penalty of :func:`_layup_gamma_Y`:
         - UD [0]_n:       f=0.000, gamma_Y=0.032
         - Mukhopadhyay (2015): f=0.417, gamma_Y=0.053  (blocked [0_2])
         - Elhajjar (2025): f=0.833, gamma_Y=0.074  (dispersed)
@@ -229,7 +240,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
 
     The block penalty is only applied when at least one off-axis ply
     exists in the layup.  Pure UD ``[0]_n`` would otherwise be driven
-    below the calibration point by the penalty term; with the guard, UD
+    below that value by the penalty term; with the guard, UD
     retains ``gamma_Y_eff = gamma_Y_UD = 0.032`` regardless of ``n``.
 
     The result is floored at ``_GAMMA_Y_FLOOR`` (= gamma_Y_UD / 2) so
@@ -240,7 +251,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
     With CLT-weighted compression (``KD_lam = f0 * KD_BF + (1 - f0)``),
     the confinement effect is separated from load redistribution.
 
-    Calibration anchors (three-parameter model, beta_block = 0.010):
+    Values on the layups it was set on (beta_block = 0.010):
 
     ======================================  =======  ===============  ==========
     Layup                                   ``f``    ``n_block_max``  ``gamma_Y``
@@ -263,7 +274,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
     """
     fc = _confined_fraction(angles)
     # Guard: pure UD has no off-axis plies; the block penalty would
-    # otherwise drive its gamma_Y below the calibration point.
+    # otherwise drive its gamma_Y below the UD value.
     n_off_axis = sum(1 for a in angles if abs(a) >= 5.0)
     if n_off_axis == 0:
         return _GAMMA_Y_UD
@@ -333,6 +344,35 @@ def _is_ud_dominated(angles: Sequence[float], tol: float = 5.0) -> bool:
     return _zero_ply_fraction(angles, tol) >= _UD_DOMINATED_FRACTION
 
 
+def _zero_ply_stiffness_share(
+    angles: Sequence[float], material: OrthotropicMaterial
+) -> float:
+    """Share of the laminate's axial stiffness the 0-degree plies carry.
+
+    The weight ``f_0`` of the closed-form strength models: only the
+    0-degree plies lose strength to the waviness, so the laminate keeps
+    ``f_0 * KD_0 + (1 - f_0)``. A 0-degree ply counts with ``E1``, a
+    90-degree ply with ``E2`` and a 45-degree ply with its transformed
+    plane-stress stiffness::
+
+        Qbar11(45) = (Q11 + Q22) / 4 + Q12 / 2 + Q66
+
+    where ``Q11 = E1 / (1 - nu12 nu21)``, ``Q22 = E2 / (1 - nu12 nu21)``,
+    ``Q12 = nu12 Q22`` and ``Q66 = G12``. ``1.0`` when no ply is at one
+    of these angles.
+    """
+    n_0 = sum(1 for a in angles if abs(a) < 5)
+    n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
+    n_90 = sum(1 for a in angles if abs(a) > 85)
+    E1, E2, nu12 = material.E1, material.E2, material.nu12
+    reduced = 1.0 / (1.0 - nu12 ** 2 * E2 / E1)
+    qbar_45 = (
+        reduced * ((E1 + E2) / 4.0 + nu12 * E2 / 2.0) + material.G12
+    )
+    total = n_0 * E1 + n_45 * qbar_45 + n_90 * E2
+    return float(n_0 * E1 / total) if total > 0 else 1.0
+
+
 def _ud_kink_strain_budget(material: OrthotropicMaterial) -> float:
     """Material-anchored kink-band strain budget ``g = S12 / Xc`` (issue #451).
 
@@ -352,8 +392,8 @@ def _ud_kink_strain_budget(material: OrthotropicMaterial) -> float:
     3501-6) to 0.107 (T700GC/2510), against the layup model's 0.032 for
     UD and its 0.016 floor. Independent check: re-fitting the
     penetration gate's ``gamma_Y`` to one wrinkled test at a time
-    (``validation/gate_transfer_study.py``) gives 0.057-0.088 on Thor
-    (IM7/8552, S12/Xc = 0.077) and 0.064-0.087 on Pilato (S12/Xc =
+    (``validation/gate_transfer_study.py``) gives 0.041-0.066 on Thor
+    (IM7/8552, S12/Xc = 0.077) and 0.060-0.089 on Pilato (S12/Xc =
     0.102), the same order as the card values.
     """
     return float(material.S12) / float(material.Xc)
@@ -506,7 +546,7 @@ def _profile_proportional_kd(
     c_AF = float(kink_band_quadratic_coeff)
 
     # Longitudinal profile: compute |dz/dx| at each x-point
-    x = np.linspace(-L_s / 2.0, L_s / 2.0, _N_PROFILE_PTS)
+    x = np.linspace(-L_s / 2.0, L_s / 2.0, _N_STRENGTH_PTS)
 
     # z(x) = A * exp(-x^2/w^2) * cos(2*pi*x/lambda)
     gauss_env = np.exp(-(x ** 2) / (width ** 2))
@@ -520,7 +560,9 @@ def _profile_proportional_kd(
     )
     theta_x = np.abs(np.arctan(dz_dx)) * morphology_factor  # M_f-scaled angle
 
-    # Average over plies and x-positions
+    # Average over plies and x-positions, with the trapezoid rule along x.
+    weights = np.ones(x.size)
+    weights[[0, -1]] = 0.5
     kd_sum = 0.0
     for p in range(n_plies):
         z_p = (p + 0.5) * ply_thickness
@@ -532,7 +574,7 @@ def _profile_proportional_kd(
         theta_xz = theta_x * phi_p  # local angle at (x, z_p)
         r = theta_xz / gamma_Y
         kd_xz = 1.0 / (1.0 + r + c_AF * r * r)
-        kd_sum += np.mean(kd_xz)
+        kd_sum += float(np.dot(weights, kd_xz)) / (x.size - 1)
 
     return kd_sum / n_plies
 
@@ -562,7 +604,7 @@ NO_ZERO_PLY_BASIS = "no 0-degree ply"
 NO_ZERO_PLY_CAVEAT = (
     "This layup has no 0-degree ply. The closed-form strength models only "
     "weigh what a wrinkle costs the 0-degree plies, so for this layup only "
-    "the bending of a whole-thickness wave in compression can lower the "
+    "the bending of the section in compression can lower the "
     "knockdown, however severe the wrinkle. That is not a prediction: do "
     "not use the knockdown. Run the finite elements, or test the laminate."
 )
@@ -894,6 +936,12 @@ def estimate_wavelength_from_amplitude(
     ``theta_max = arctan(2*pi*A/lambda)``.  Two scaling rules are
     supported:
 
+    Neither rests on a recorded measurement, so treat the result as a
+    placeholder and measure the wavelength where you can. For the wrinkles
+    of Elhajjar (2025), whose length the paper does not report, the
+    validation ledger now uses a relation fitted to measured wrinkles
+    instead (length = 3.77 height**0.52 mm for a wrinkle over a rod).
+
     * ``"linear"`` (legacy):
         ``lambda = K_lambda * A``.  Reproduces the original convention
         of the early validation harnesses.  Because ``theta_max`` reduces to
@@ -905,13 +953,10 @@ def estimate_wavelength_from_amplitude(
     * ``"sqrt"`` (default, recommended):
         ``lambda = K_lambda * sqrt(A * lambda_ref)``.  At the reference
         amplitude ``A = lambda_ref`` the sqrt rule matches the legacy
-        linear rule exactly (``lambda = K_lambda * lambda_ref``), so
-        the calibration of mild wrinkles is preserved.  For
+        linear rule exactly (``lambda = K_lambda * lambda_ref``).  For
         ``A > lambda_ref`` the wavelength grows sub-linearly with
         amplitude, so ``theta_max = arctan(2*pi*A/lambda)`` increases
-        monotonically with ``A`` and the model captures the experimental
-        knockdown collapse seen at high D/T in the Elhajjar (2025)
-        compression dataset.
+        monotonically with ``A``.
 
     Both rules are clamped from below at ``lambda_min`` so that tiny
     amplitudes do not produce vanishingly small wavelengths.
@@ -921,11 +966,11 @@ def estimate_wavelength_from_amplitude(
     amplitude : float
         Wrinkle amplitude *A* [mm].  Must be non-negative.
     K_lambda : float, optional
-        Slope coefficient. Defaults to ``19.9`` (Elhajjar 2025
-        T700/2510 calibration).
+        Slope coefficient. Defaults to ``19.9``, the value of the early
+        validation harness; no source is recorded for it.
     lambda_min : float, optional
         Lower clamp on the returned wavelength [mm].  Defaults to
-        ``8.2`` mm (Elhajjar 2025).
+        ``8.2`` mm, from the same harness.
     lambda_ref : float, optional
         Reference amplitude [mm] at which the sqrt scaling is anchored
         to the legacy linear rule.  Defaults to ``0.366`` mm (two ply

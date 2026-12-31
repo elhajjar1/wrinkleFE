@@ -263,11 +263,11 @@ def test_a_library_is_read_from_text_of_any_length(length, tmp_path):
 @pytest.mark.parametrize("wavelength", [16, 16.0, np.float64(16.0)])
 def test_a_whole_number_length_can_be_searched(wavelength):
     # 0.6, not 0.8: since issue #565 the bending bound caps this
-    # whole-thickness wave at 0.663 whatever its wavelength.
+    # whole-thickness wave at 0.667 whatever its wavelength.
     found = find_critical_value(
         AnalysisConfig(wavelength=wavelength, morphology="uniform"),
         parameter="wavelength", target_knockdown=0.6).critical_value
-    assert found == pytest.approx(15.38, abs=0.05)
+    assert found == pytest.approx(14.04, abs=0.05)
     capped = find_critical_value(
         AnalysisConfig(wavelength=wavelength, morphology="uniform"),
         parameter="wavelength", target_knockdown=0.8)

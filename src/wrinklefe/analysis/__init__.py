@@ -50,6 +50,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _GAMMA_Y_FLOOR,
     _GAMMA_Y_UD,
     _N_PROFILE_PTS,
+    _N_STRENGTH_PTS,
     _THETA_CRIT,
     _UD_BLEND_END,
     _UD_BLEND_START,
@@ -73,11 +74,13 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _ud_blend_weight,
     _ud_kink_strain_budget,
     _zero_ply_fraction,
+    _zero_ply_stiffness_share,
     estimate_wavelength_from_amplitude,
     strength_basis,
 )
 from wrinklefe.analysis._analytical_path import (  # noqa: F401
     _GIIC_REF,
+    _SIGMA33_RATIO_LIMIT,
     _AnalyticalPathMixin,
 )
 from wrinklefe.analysis._common import (  # noqa: F401
@@ -128,13 +131,16 @@ from wrinklefe.analysis._pipeline import (  # noqa: F401
 )
 from wrinklefe.analysis._results import (  # noqa: F401
     AnalysisResults,
+    _shape_geometry_lines,
     _wrinkle_geometry_lines,
 )
 from wrinklefe.analysis._validation import (  # noqa: F401
     _DELTA_T_MAX,
     _FE_ONLY_FEATURES,
+    _reject_closed_form_shape_on_fe,
     _reject_fe_only_under_analytical,
     _validate_analytical_model,
+    _validate_closed_form_shape,
     _validate_czm,
     _validate_laminate,
     _validate_loading,
@@ -160,6 +166,7 @@ from wrinklefe.core.layup import validate_ply_angle  # noqa: F401
 from wrinklefe.core.material import MaterialLibrary, OrthotropicMaterial  # noqa: F401
 from wrinklefe.core.mesh import MeshData, WrinkleMesh  # noqa: F401
 from wrinklefe.core.morphology import (  # noqa: F401
+    CLOSED_FORM_SHAPES,
     MORPHOLOGY_PHASES,
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,

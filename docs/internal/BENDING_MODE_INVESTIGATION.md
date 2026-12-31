@@ -64,6 +64,38 @@ a few points:
 The FE figures in the #461 update above and in the sections below were
 measured with the earlier definition and are left as recorded.
 
+**Update (31 December 2026: replaced data and one-sided shapes).** The
+13 compression strengths of Elhajjar (Dataset A) this study used did not match
+the figure they came from and are withdrawn, with every statement below that
+rests on them. The 30 coupon strengths of that figure replace them, on a
+shape for a wrinkle over a rod. Shi's troughs (H) and Wang's wrinkles (D) are
+now surface dents and humps, Mukhopadhyay's sizes (C) are the measured ones,
+and the bending bound is compared for a rod wrinkle, a dent and a hump as
+well as for a wave through the whole thickness.
+`validation/bending_mode_cases.csv` holds the new values (67 cases, with a
+column for the kink band alone; 37 have an FE value):
+
+| Model | Mean error | Mean abs. error | More than 15% unsafe | Worst |
+|---|---|---|---|---|
+| Kink band alone (the gate not used) | +12.0% | 29.7% | 23 of 67 | +119% |
+| As deployed: bending bound, gate on Li's glass | +3.8% | 12.3% | 13 of 67 | +53% |
+| First-ply FE | −12.8% | 21.0% | 3 of 37 | +54% |
+
+- The question of the study, whether bending explains the worst misses, has
+  a clearer answer on the new data: with the bound the number of misses above
+  15% falls from 23 to 13 and the worst from +119% to +53%.
+- It does so below e/t = 0.10 too: 26 of the 36 cases it sets are there. The
+  threshold is a flag and not a switch.
+- No single measure of the geometry separates the kink band's unsafe misses
+  any more (14 to 16 of 67 misclassified by the best split of each), because
+  the shallow rod-made wrinkles of one depth fail at two levels of strength.
+- "It does not explain Shi's one-sided trough", below, no longer stands.
+  The prototype failed on it because the section was measured on the
+  `tool_flat` mesh, whose wrinkle is a crest and makes the section thicker.
+  The specimens have a dent, which makes it thinner. With the section of a
+  dent (the thickness less the depth, offset by half the depth) the bound
+  gives −11%, −4% and −6% on the three multidirectional dents.
+
 **Update (30 December 2026: the version 1.6 FE, and Dataset E's
 baseline).** `validation/bending_mode_cases.csv` was regenerated; until
 then it still held FE values from before the version 1.6 corrections.

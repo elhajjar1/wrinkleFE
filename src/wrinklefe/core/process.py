@@ -110,12 +110,9 @@ class ProcessEvidence:
 #: The route of every validation dataset, as its source states it.
 VALIDATION_EVIDENCE: tuple[ProcessEvidence, ...] = (
     ProcessEvidence(
-        "A/B Elhajjar (2025)",
-        (ManufacturingProcess.PREPREG_AUTOCLAVE,
-         ManufacturingProcess.PREPREG_PRESS),
-        "T700/2510 prepreg, autoclave or hot-press cure, with high "
-        "consolidation and fibre volume fraction (the author, R. Elhajjar, "
-        "2026)",
+        "A/B Elhajjar (2025)", (ManufacturingProcess.PREPREG_PRESS,),
+        "T700GC/2510 prepreg cured in a compression hot press (Elhajjar "
+        "2025, Methods)",
     ),
     ProcessEvidence(
         "C Mukhopadhyay, Jones & Hallett (2015)", (),
@@ -123,8 +120,8 @@ VALIDATION_EVIDENCE: tuple[ProcessEvidence, ...] = (
     ),
     ProcessEvidence(
         "D Wang et al. (2021)", (ManufacturingProcess.PREPREG_AUTOCLAVE,),
-        "T800/epoxy prepreg (modelled with the T800S_M21 card), cured in "
-        "an autoclave",
+        "T800/epoxy prepreg, 'cured together in an autoclave' (Wang et al. "
+        "2021, Sec. 2)",
     ),
     ProcessEvidence(
         "E Li et al. (2024)", (ManufacturingProcess.PREPREG_PRESS,),
@@ -135,8 +132,10 @@ VALIDATION_EVIDENCE: tuple[ProcessEvidence, ...] = (
         "the same AC318/S6C10 prepreg cured under a ~1 bar vacuum bag",
     ),
     ProcessEvidence(
-        "G Hsiao & Daniel (1996)", (),
-        "IM6G/3501-6 prepreg; cure route not recorded in the repository",
+        "G Hsiao & Daniel (1996)", (ManufacturingProcess.PREPREG_AUTOCLAVE,),
+        "IM6G/3501-6 prepreg; the uniform specimen was tape wound and 'cured "
+        "in an autoclave', the graded one made in a three-step cure whose "
+        "equipment is not named (Hsiao & Daniel 1996, Sec. 3.1)",
     ),
     ProcessEvidence(
         "H Shi et al. (2025)", (), "not stated in the paper",

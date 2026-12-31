@@ -89,7 +89,7 @@ def test_the_layup_caveat_allows_for_the_bending_bound():
     assert result.governing_bound == "bending"
     assert result.analytical_knockdown < 0.3
     assert result.layup_out_of_scope
-    assert "bending of a whole-thickness wave" in result.layup_scope_caveat
+    assert "bending of the section" in result.layup_scope_caveat
     assert "no strength loss" not in result.layup_scope_caveat
 
 

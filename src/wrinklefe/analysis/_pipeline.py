@@ -44,7 +44,10 @@ from wrinklefe.analysis._czm_path import _CzmPathMixin
 from wrinklefe.analysis._results import (
     AnalysisResults,
 )
-from wrinklefe.analysis._validation import _reject_fe_only_under_analytical
+from wrinklefe.analysis._validation import (
+    _reject_closed_form_shape_on_fe,
+    _reject_fe_only_under_analytical,
+)
 from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.mesh import (
     MeshData,
@@ -53,9 +56,11 @@ from wrinklefe.core.mesh import (
     bending_mesh_warning,
 )
 from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
     SINGLE_WRINKLE_MODES,
     WrinkleConfiguration,
     WrinklePlacement,
+    size_meaning,
 )
 from wrinklefe.core.wrinkle import (
     GaussianSinusoidal,
@@ -167,6 +172,7 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
     def _build_wrinkle_config(self) -> WrinkleConfiguration:
         """The wrinkle geometry of the config, centred in the specimen."""
         cfg = self.config
+        _reject_closed_form_shape_on_fe(cfg)
         # interface_1 / interface_2 are filled in __post_init__.
         assert cfg.interface_1 is not None and cfg.interface_2 is not None
         # _validate constrained these to the literal sets that
@@ -354,6 +360,8 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
             _reject_fe_only_under_analytical(
                 cfg, where="run(analytical_only=True)",
             )
+        else:
+            _reject_closed_form_shape_on_fe(cfg)
 
         # Multi-wrinkle FE solve (issue #252): overlapping and
         # non-overlapping layouts run through the linear FE path, and
@@ -391,8 +399,12 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         laminate = self._build_laminate()
         results.laminate = laminate
 
-        # 2. Create wrinkle configuration (centered in specimen)
-        wrinkle_config = self._build_wrinkle_config()
+        # 2. Create wrinkle configuration (centered in specimen). None for
+        # the shapes that have a closed form only.
+        wrinkle_config = (
+            None if cfg.morphology in CLOSED_FORM_SHAPES
+            else self._build_wrinkle_config()
+        )
         results.wrinkle_config = wrinkle_config
 
         _report("Computing analytical predictions", 0.05)
@@ -401,9 +413,9 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         self._compute_analytical(results, wrinkle_config)
 
         # 3a. Load-path eccentricity and the bending-regime flag (#439),
-        # and the eccentric-column bending bound on a bending-dominated
-        # whole-thickness wave in compression (#452), which can lower the
-        # analytical knockdown set in step 3. Geometry only (the ply
+        # and the eccentric-column bending bound in compression on a
+        # whole-thickness wave (#452), a rod, a dent or a hump, which can
+        # lower the analytical knockdown set in step 3. Geometry only (the ply
         # boundaries the FE mesh is built on, not a solve), so it runs on
         # the analytical path too.
         self._compute_eccentricity(results, laminate, wrinkle_config)
@@ -430,7 +442,8 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
             self._evaluate_clt_failure(results, laminate)
 
         # In analytical-only mode, skip mesh, solve, failure, and retention.
-        if analytical_only:
+        # Only that mode gets here without a wrinkle geometry.
+        if analytical_only or wrinkle_config is None:
             _report("Analytical predictions complete", 1.0)
             logger.info(
                 "Analysis complete (analytical only): knockdown=%s",
@@ -555,7 +568,8 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         ----------
         base_config : AnalysisConfig
             Base configuration.  The ``morphology`` field is overridden
-            for each entry in *morphologies*.
+            for each entry in *morphologies*, which all run at its
+            amplitude and wavelength.
         morphologies : sequence of str
             Morphology names to compare.
         analytical_only : bool, optional
@@ -570,7 +584,11 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
         Raises
         ------
         ValueError
-            If *base_config* carries a multi-wrinkle ``wrinkles`` list.
+            If *base_config* carries a multi-wrinkle ``wrinkles`` list, or
+            if the amplitude and the wavelength do not mean the same for
+            its morphology and all of *morphologies*: they are the full
+            height and twice the length of a rod, a dent and a hump, and
+            half the height and the period of a wave.
         """
         if base_config.wrinkles is not None:
             raise ValueError(
@@ -579,6 +597,20 @@ class WrinkleAnalysis(_CzmPathMixin, _AnalyticalPathMixin):
                 "list replaces, so every row would describe the same "
                 "wrinkles. Drop 'wrinkles' to compare morphologies."
             )
+        meant = size_meaning(base_config.morphology)
+        for morph in morphologies:
+            read_as = size_meaning(str(morph).lower().strip())
+            if read_as != meant:
+                raise ValueError(
+                    "the amplitude and the wavelength do not mean the same "
+                    "for the morphologies to compare, so one pair of values "
+                    "would describe wrinkles of different sizes. For "
+                    f"{base_config.morphology!r}, the morphology of the base "
+                    f"configuration, they are {meant}; for {morph!r} they "
+                    f"are {read_as}. Compare from a base configuration with "
+                    "the morphology and the sizes of the kind of wrinkle "
+                    "you compare."
+                )
         all_results: dict[str, AnalysisResults] = {}
 
         for morph in morphologies:

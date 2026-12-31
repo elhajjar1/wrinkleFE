@@ -77,8 +77,10 @@ def test_each_documented_value_is_the_code_value(name, value, code):
     "wrinklefe.analysis._UD_BLEND_END",
     "wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS",
     "wrinklefe.analysis._GIIC_REF",
+    "wrinklefe.analysis._SIGMA33_RATIO_LIMIT",
     "wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD",
     "wrinklefe.core.eccentricity.WHOLE_THICKNESS_SURFACE_FRACTION",
+    "wrinklefe.core.eccentricity.HUMP_BOUND_HEIGHT",
     "wrinklefe.core.margins.COVERAGE",
     "wrinklefe.core.margins.SIGMA_FLOOR",
     "wrinklefe.core.margins.MIN_CASES",
@@ -109,5 +111,5 @@ def test_the_reference_toughness_is_the_one_the_tension_model_uses():
     from wrinklefe.analysis import _analytical_path
 
     source = inspect.getsource(_analytical_path)
-    assert "8.0 * _GIIC_REF / (np.pi * t_eff * _Lambda22)" in source
+    assert "8.0 * mat.G12 * _GIIC_REF / (np.pi * t_eff)" in source
     assert "_GIIc_typical" not in source

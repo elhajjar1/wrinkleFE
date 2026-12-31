@@ -66,35 +66,32 @@ def test_only_the_preloaded_specimen_is_left_out_of_the_onset_score():
 
 
 def test_analytical_two_mechanism_on_the_steep_coupons():
-    """Against the ultimate (issues #454 and #567): signed mean -10.4%
-    on the nine multidirectional coupons (23-36 deg), 2 unsafe, worst
-    +10.9%; -15.1% on the four UD, 2 unsafe, worst +3.1%. Before #567
-    the taper left the outer 0-degree plies of both layups flat, and the
-    figures were -4.9%, 3 unsafe, worst +14.2%, and -2.8%, 2 unsafe,
-    worst +17.6%. Before #454 the compression floor set every one of
-    the 13 predictions and was unsafe on 8 of 9 (worst +29.6%) and 2 of
-    4 (worst +39.2%)."""
+    """Against the ultimate, as wrinkles over a rod: signed mean -2.2% on
+    the nine multidirectional coupons (23-36 deg), 4 unsafe, worst +11.5%;
+    +2.8% on the four UD, all 2 to 3% unsafe. Every coupon is within 20%.
+    Until December 2026 the recipe was a ``graded`` wrinkle at
+    mid-thickness, and the figures were -10.4%, 2 unsafe, worst +10.9%,
+    and -15.1%, 2 unsafe, worst +3.1% (9 of 13 within 20%)."""
     md = next(d for n, d in _HALVES.items() if "_md_" in n)["cases"]
     ud = next(d for n, d in _HALVES.items() if "_ud_" in n)["cases"]
     md_err = [_err(c["expected_analytical_kd"], c["measured_kd"]) for c in md]
     ud_err = [_err(c["expected_analytical_kd"], c["measured_kd"]) for c in ud]
     assert min(c["peak_angle_deg"] for c in md) >= 23.0
-    assert sum(e > 0.5 for e in md_err) == 2
-    assert 9.5 < max(md_err) < 12.5
-    assert -11.4 < statistics.mean(md_err) < -9.4
-    assert all(-32.5 < e < 12.5 for e in md_err)
-    assert sum(abs(e) <= 20.0 for e in md_err) == 6
-    assert sum(e > 0.5 for e in ud_err) == 2
-    assert 1.6 < max(ud_err) < 4.6
-    assert -16.0 < statistics.mean(ud_err) < -14.0
-    assert all(-34.0 < e < 4.6 for e in ud_err)
+    assert sum(e > 0.5 for e in md_err) == 4
+    assert max(md_err) == pytest.approx(11.5, abs=0.1)
+    assert min(md_err) == pytest.approx(-17.3, abs=0.1)
+    assert statistics.mean(md_err) == pytest.approx(-2.2, abs=0.1)
+    assert sum(e > 0.5 for e in ud_err) == 4
+    assert max(ud_err) == pytest.approx(3.4, abs=0.1)
+    assert statistics.mean(ud_err) == pytest.approx(2.8, abs=0.1)
+    assert all(abs(e) <= 20.0 for e in md_err + ud_err)
 
 
 def test_analytical_tension_is_not_held_up_by_the_compression_floor():
     """Issue #454: the tension KD used to be floored by the compression
     (kink-band) KD, which set all 13 Dataset M predictions. Each
-    prediction is now the tension model's own and sits below the
-    compression KD the floor would have imposed."""
+    prediction is now the tension model's own: 11 of the 13 sit below the
+    kink-band KD, where such a floor would have raised them."""
     import dataclasses
 
     sys.path.insert(0, str(_ROOT / "scripts"))
@@ -102,6 +99,7 @@ def test_analytical_tension_is_not_held_up_by_the_compression_floor():
 
     from wrinklefe.analysis import WrinkleAnalysis
 
+    below = 0
     for _name, ds in _HALVES.items():
         for case in ds["cases"]:
             cfg = case_config(ds, case)
@@ -110,8 +108,30 @@ def test_analytical_tension_is_not_held_up_by_the_compression_floor():
                 cfg, loading="compression",
                 applied_strain=-abs(cfg.applied_strain))
             comp = WrinkleAnalysis(comp_cfg).run(analytical_only=True)
-            assert tension.analytical_knockdown < comp.analytical_knockdown
+            below += tension.analytical_knockdown < comp.kink_band_knockdown
             assert "capped" not in tension.tension_mechanisms["mode"]
+    assert below == 11
+
+
+def test_the_onset_caveat_quotes_these_coupons():
+    """The delamination-onset estimate is unvalidated (issue #463): above
+    the measured onset on all nine multidirectional coupons and far below
+    it on the four unidirectional ones."""
+    sys.path.insert(0, str(_ROOT / "scripts"))
+    from validate import governing_result
+
+    from wrinklefe.analysis import ONSET_ESTIMATE_CAVEAT
+
+    errs = {"md": [], "ud": []}
+    for name, ds in _HALVES.items():
+        for case in ds["cases"]:
+            onset = governing_result(ds, case).analytical_onset_knockdown
+            errs["md" if "_md_" in name else "ud"].append(
+                _err(onset, case["measured_onset_kd"]))
+    assert min(errs["md"]) == pytest.approx(14.1, abs=0.1)
+    assert max(errs["md"]) == pytest.approx(260.2, abs=0.2)
+    assert (round(-max(errs["ud"])), round(-min(errs["ud"]))) == (94, 98)
+    assert "to about 260%, and 94% to 98% below it" in ONSET_ESTIMATE_CAVEAT
 
 
 @pytest.fixture(scope="module")

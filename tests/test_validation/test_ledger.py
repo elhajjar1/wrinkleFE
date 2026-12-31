@@ -56,6 +56,10 @@ def test_case_matches_pinned_baseline(dataset, case):
         f"({predicted} vs {pinned}). If intentional, re-pin via "
         f"'python scripts/validate.py --update' and explain the move."
     )
+    # The pins are rounded to six decimals, so a pin taken from this code
+    # is within half a unit of the last one. The relative tolerance above
+    # is what scripts/validate.py allows.
+    assert predicted == pytest.approx(pinned, abs=1e-6), case["case"]
 
 
 @pytest.mark.parametrize(("dataset", "case"), list(_modulus_cases()))
@@ -85,37 +89,287 @@ def test_validate_script_passes():
 
 
 # --------------------------------------------------------------------------- #
-# Issue #462 — Datasets A-D: the ledger and the parity chart agree
+# The ledger and the typed-in cases agree
 # --------------------------------------------------------------------------- #
 
-#: Ledger dataset -> the validation/plot_all_validation.py series scoring it.
-_PARITY_SERIES = {
-    "elhajjar_2025_md_cfrp_compression": "dataset_A",
-    "elhajjar_2025_md_cfrp_tension": "dataset_B",
-    "mukhopadhyay_2015_md_im7_compression": "dataset_C_comp",
-    "mukhopadhyay_2015_md_im7_tension": "dataset_C_tens",
-    "wang_2021_md_cfrp_compression": "dataset_D",
-}
+
+def _by_case() -> dict[str, tuple[dict, dict]]:
+    return {c["case"]: (d, c) for d in _LEDGER["datasets"] for c in d["cases"]}
 
 
-@pytest.mark.parametrize("name", sorted(_PARITY_SERIES))
-def test_md_datasets_match_the_parity_script(name):
-    """Datasets A-D are in two places since issue #462: the ledger, which
-    pins them and feeds the validation margins, and the parity chart's own
-    recipes, which the head-to-head and bending-mode studies reuse. Both
-    must score the same cases, with the same measured value and the same
-    prediction (bit for bit when they were added)."""
+def test_the_ledger_holds_the_closed_form_cases():
+    """``closed_form_cases.json`` types in the same coupons without the
+    ledger's recipe layer. Both must describe the same wrinkle, the same
+    measurement and the same prediction."""
+    cases = json.loads((_HERE / "closed_form_cases.json").read_text())["cases"]
+    ledger = _by_case()
+    assert len(cases) == 100
+    for typed in cases:
+        dataset, case = ledger[typed["case"]]
+        cfg = validate.case_configs(dataset, case)[0]
+        assert cfg.morphology == typed["morphology"], typed["case"]
+        assert cfg.loading == typed["loading"]
+        assert cfg.amplitude == pytest.approx(typed["amplitude_mm"], rel=1e-12)
+        assert cfg.wavelength == pytest.approx(
+            typed["wavelength_mm"], rel=1e-12)
+        assert cfg.ply_thickness == pytest.approx(
+            typed["ply_thickness_mm"], abs=5e-7)
+        assert cfg.material.name == typed["material"]
+        assert case["measured_kd"] == typed["measured_kd"], typed["case"]
+        assert case["expected_analytical_kd"] == pytest.approx(
+            typed["predicted_kd"], abs=1e-6), typed["case"]
+
+
+def test_the_cases_outside_that_set_are_the_documented_ones():
+    typed = {c["case"] for c in json.loads(
+        (_HERE / "closed_form_cases.json").read_text())["cases"]}
+    outside: dict[str, int] = {}
+    for dataset, case in _by_case().values():
+        if case["case"] not in typed:
+            key = dataset["name"].split("_")[0]
+            outside[key] = outside.get(key, 0) + 1
+    # Li (2025) is scored by the gate; Hsiao & Daniel's wave repeats along
+    # the specimen, where the others have one wrinkle or a few apart, and
+    # one of its two specimens has no strength; Krishnappa & Gururaja is
+    # quarantined.
+    assert outside == {"li": 6, "hsiao": 2, "krishnappa": 18}
+
+
+def test_the_parity_chart_reads_the_ledger():
+    """Every ledger series of the parity chart scores the ledger's cases
+    with the ledger's recipes (the FE and gate series aside)."""
     sys.path.insert(0, str(_HERE.parents[1] / "validation"))
     import plot_all_validation as pav
 
-    dataset = next(d for d in _LEDGER["datasets"] if d["name"] == name)
-    pairs = getattr(pav, _PARITY_SERIES[name])()
-    assert len(pairs) == len(dataset["cases"])
-    for case, (measured, predicted) in zip(dataset["cases"], pairs,
-                                           strict=True):
-        assert case["measured_kd"] == measured, case["case"]
-        assert validate.run_case(dataset, case) == pytest.approx(
-            predicted, rel=1e-12), case["case"]
+    for label, prefix in pav._LEDGER_SERIES.items():
+        if not pav.is_headline(label):
+            continue
+        dataset = next(d for d in _LEDGER["datasets"]
+                       if d["name"].startswith(prefix))
+        pairs = pav.DATASETS[label][0]()
+        assert [m for m, _ in pairs] == [
+            c["measured_kd"] for c in dataset["cases"]], label
+        assert [p for _, p in pairs] == pytest.approx(
+            [c["expected_analytical_kd"] for c in dataset["cases"]],
+            abs=1e-6), label
+
+
+def test_a_coupon_with_several_strips_takes_the_lowest_prediction():
+    dataset, case = _by_case()["I-B5"]
+    configs = validate.case_configs(dataset, case)
+    assert [(c.strip_plies_above, c.decay_floor) for c in configs] == [
+        (2, 0.84), (7, 0.94), (13, 0.83)]
+    each = [WrinkleAnalysis(c).run(analytical_only=True).analytical_knockdown
+            for c in configs]
+    assert [round(k, 4) for k in each] == [0.9586, 0.8729, 0.8071]
+    assert validate.run_case(dataset, case) == min(each)
+    with pytest.raises(ValueError, match="3 stations"):
+        validate.case_config(dataset, case)
+
+
+def test_the_fe_recipe_replaces_the_closed_form_shape():
+    """``fe=True`` builds a configuration the finite elements can mesh, and
+    the case's ``fe_recipe`` wins over the dataset's."""
+    from wrinklefe.core.morphology import CLOSED_FORM_SHAPES
+
+    for dataset, case in _by_case().values():
+        if dataset["name"].startswith("elhajjar_2025"):
+            assert "fe_recipe" not in dataset  # no mesh is set up for these
+            continue
+        cfg = validate.case_config(dataset, case, fe=True)
+        assert cfg.morphology not in CLOSED_FORM_SHAPES, case["case"]
+    dataset, case = _by_case()["D-DENT-2"]
+    fe = validate.case_config(dataset, case, fe=True)
+    assert (fe.morphology, fe.wavelength, fe.width) == ("concave", 24.0, 18.0)
+    closed = validate.case_config(dataset, case)
+    assert (closed.morphology, closed.wavelength) == ("dent", 11.0)
+    dataset, case = _by_case()["I-B5"]
+    assert len(validate.case_config(dataset, case, fe=True).wrinkles) == 7
+
+
+def test_every_dataset_says_where_its_values_come_from():
+    """A paper with a DOI (or journal, volume and pages), and a note on the
+    table, figure or text each measured value was read from."""
+    for dataset in _LEDGER["datasets"]:
+        assert any(ch.isdigit() for ch in dataset["reference"])
+        notes = " ".join(str(dataset.get(k, "")) for k in (
+            "data_note", "baseline_note", "geometry_note", "modulus_source",
+            "width_convention", "status"))
+        notes += " ".join(c.get("note", "") for c in dataset["cases"])
+        assert any(word in notes for word in ("Table", "Fig.", "Sec.",
+                                              "VALIDATION.md")), (
+            dataset["name"])
+
+
+def test_dataset_c_tension_follows_the_paper():
+    """Mukhopadhyay, Jones & Hallett (2015), tension: strengths over the
+    pristine 750.0 MPa, and heights that follow from the mean peak angles
+    and one wavelength, h = lambda tan(angle) / pi. The delamination onsets
+    are those of the two severer levels, on the same wrinkles."""
+    import math
+
+    sys.path.insert(0, str(_HERE.parents[1] / "validation"))
+    import plot_all_validation as pav
+
+    dataset, _ = _by_case()["C-TENS-1"]
+    assert dataset["pristine_strength_MPa"] == 750.0
+    assert [(c["peak_angle_deg"], c["measured_strength_MPa"])
+            for c in dataset["cases"]] == [
+        (4.9, 717.6), (8.8, 648.6), (12.1, 580.2)]
+    modes = []
+    for case in dataset["cases"]:
+        assert case["wavelength_mm"] == 11.7
+        assert case["measured_kd"] == pytest.approx(
+            case["measured_strength_MPa"] / 750.0, abs=5e-7)
+        assert case["amplitude_p2p_mm"] == pytest.approx(
+            11.7 * math.tan(math.radians(case["peak_angle_deg"])) / math.pi,
+            abs=2e-6)
+        result = validate.governing_result(dataset, case)
+        modes.append(result.tension_mechanisms["mode"].split()[0])
+    # In the ply with the full angle: out of plane on the mildest wrinkle,
+    # matrix cracking on the others.
+    assert modes == ["OOP", "matrix", "matrix"]
+
+    points = pav.c_onset_points()
+    assert [case["case"] for case, _, _ in points] == ["C-TENS-2", "C-TENS-3"]
+    assert [kd for _, kd, _ in points] == pytest.approx(
+        [529.6 / 750.0, 379.6 / 750.0])
+    # The cap just below the full-angle ultimate sets both estimates; the
+    # mode I energy criterion alone is higher (VALIDATION.md, Dataset C).
+    for (case, _, cfg), capped, energy in zip(
+            points, (0.669, 0.593), (0.752, 0.654), strict=True):
+        assert 2.0 * cfg.amplitude == case["amplitude_p2p_mm"]
+        result = WrinkleAnalysis(cfg).run()
+        mechanisms = result.tension_mechanisms
+        assert result.analytical_onset_knockdown == pytest.approx(
+            0.999 * mechanisms["kd_lam"], rel=1e-9)
+        assert result.analytical_onset_knockdown == pytest.approx(
+            capped, abs=5e-4)
+        block = 4 * cfg.ply_thickness  # the 0-degree plies at mid-thickness
+        sigma33 = (cfg.material.Xt * block * cfg.amplitude
+                   * (2.0 * math.pi / cfg.wavelength) ** 2)
+        factor = 1.0 / math.sqrt(sigma33 ** 2 * math.pi * block
+                                 / (2.0 * cfg.material.E3 * cfg.material.GIc))
+        f_0 = mechanisms["f_0"]
+        assert f_0 * factor + 1.0 - f_0 == pytest.approx(energy, abs=5e-4)
+
+
+def test_dataset_g_follows_the_paper():
+    """Hsiao & Daniel (1996): two specimens whose wave repeats along their
+    length, so no envelope. The closed form is 46 % too low on the graded
+    one. With the envelope of a single wrinkle, which the specimen does not
+    have, it would read closer, and so it would with the paper's linear
+    fall to zero at the faces in place of the Gaussian fade."""
+    import math
+
+    import numpy as np
+
+    dataset, uniform = _by_case()["HD-uniform"]
+    _, graded = _by_case()["HD-graded"]
+    assert dataset["process"]["route"] == "prepreg_autoclave"
+    assert dataset["quality"]["fibre_volume_fraction"] == 0.66
+    for case, modulus, plies, thickness, angle in (
+            (uniform, 96.5, 150, 19.0, 15.0), (graded, 159.0, 72, 9.12, 7.2)):
+        cfg = validate.case_config(dataset, case)
+        assert len(cfg.angles) == plies and set(cfg.angles) == {0.0}
+        assert plies * cfg.ply_thickness == pytest.approx(thickness, abs=1e-4)
+        assert case["measured_kd_modulus"] == pytest.approx(
+            modulus / cfg.material.E1 * 1e3, abs=5e-4)
+        assert math.degrees(math.atan(
+            2.0 * math.pi * cfg.amplitude / cfg.wavelength)) == pytest.approx(
+                angle, abs=0.1) == case["peak_angle_deg"]
+    assert "measured_kd" not in uniform  # not loaded to failure
+    assert graded["measured_kd"] == pytest.approx(
+        graded["measured_strength_MPa"] / dataset["pristine_strength_MPa"],
+        abs=5e-4)
+
+    def run(case, width):
+        res = validate.governing_result(dataset, {**case, "width_mm": width})
+        return res.analytical_knockdown, res.analytical_modulus_knockdown
+
+    # The stand-in for "no envelope" is wide enough not to matter.
+    for case in (uniform, graded):
+        assert run(case, 1e6) == pytest.approx(
+            run(case, dataset["width_mm"]), abs=3e-4)
+    assert run(uniform, dataset["width_mm"]) == pytest.approx(
+        (0.1419, 0.5603), abs=5e-5)
+    assert run(uniform, 27.9) == pytest.approx((0.1419, 0.7455), abs=5e-5)
+    assert run(graded, dataset["width_mm"]) == pytest.approx(
+        (0.3562, 0.8621), abs=5e-5)
+    # A single wrinkle: one wavelength, and 0.75.
+    assert run(graded, 14.5) == pytest.approx((0.5120, 0.9358), abs=5e-5)
+    assert run(graded, 0.75 * 14.5) == pytest.approx(
+        (0.5972, 0.9500), abs=5e-5)
+
+    # One period, the paper's linear fall over the half thickness.
+    cfg = validate.case_config(dataset, graded)
+    n = len(cfg.angles)
+    fall = 1.0 - np.abs(np.arange(n) + 0.5 - n / 2.0) / (n / 2.0)
+    x = (np.arange(4000) + 0.5) / 4000.0
+    slope = (2.0 * math.pi * cfg.amplitude / cfg.wavelength
+             * np.sin(2.0 * math.pi * x))
+    angle = np.arctan(np.abs(slope)) * fall[:, None]
+    assert float(np.mean(1.0 / (1.0 + angle / 0.032))) == pytest.approx(
+        0.539, abs=5e-4)
+    half = n * cfg.ply_thickness / 2.0
+    assert math.exp(-half**2 / (2.0 * (cfg.wavelength / 2.0) ** 2)) == (
+        pytest.approx(0.82, abs=5e-3))
+
+
+def _rod_and_strip_wrinkles() -> list[tuple[str, float, float]]:
+    """(group, height, length) of the wrinkles behind the length estimate:
+    the six rod-made sizes of Dataset M and Dataset L's 18 strip-made ones,
+    in one group for each strip width and position."""
+    out = []
+    for dataset in _LEDGER["datasets"]:
+        if dataset["name"].startswith("elhajjar_shams_2016"):
+            for c in dataset["cases"]:
+                point = ("rod", c["amplitude_p2p_mm"] / 2.0, c["width_mm"])
+                if point not in out:
+                    out.append(point)
+        if dataset["name"].startswith("krishnappa_2024"):
+            out += [(c["case"][:6], c["amplitude_p2p_mm"] / 2.0,
+                     c["wavelength_mm"] / 2.0) for c in dataset["cases"]]
+    return out
+
+
+def test_the_length_estimate_is_the_fit_the_ledger_states():
+    """l = 3.77 h^0.52 mm: one exponent for all 24 wrinkles, one
+    coefficient per group, least squares on the logarithms."""
+    import numpy as np
+
+    points = _rod_and_strip_wrinkles()
+    groups = sorted({g for g, _, _ in points})
+    assert (len(points), len(groups)) == (24, 7)
+    a = np.zeros((len(points), len(groups) + 1))
+    b = np.log([length for _, _, length in points])
+    for i, (group, height, _) in enumerate(points):
+        a[i, groups.index(group)] = 1.0
+        a[i, -1] = np.log(height)
+    x = np.linalg.lstsq(a, b, rcond=None)[0]
+    residual = b - a @ x
+    variance = residual @ residual / (len(points) - len(x))
+    error = np.sqrt(variance * np.linalg.inv(a.T @ a)[-1, -1])
+    assert round(float(x[-1]), 2) == 0.52
+    assert round(float(error), 2) == 0.10
+    assert round(float(np.exp(x[groups.index("rod")])), 2) == 3.77
+
+    heights = []
+    for dataset in _LEDGER["datasets"]:
+        if not dataset["name"].startswith("elhajjar_2025"):
+            continue
+        note = dataset["width_convention"]
+        assert "l = 3.77 h^0.52 (mm)" in note and "47 of the 60" in note
+        for c in dataset["cases"]:
+            h = c["amplitude_p2p_mm"] / 2.0
+            heights.append(h)
+            assert c["wavelength_mm"] / 2.0 == pytest.approx(
+                3.77 * h**0.52, rel=1e-9)
+    assert sum(h < 0.28 for h in heights) == 47
+    # The one wrinkle of the paper with a marked angle: 30 degrees.
+    h = 0.25 * 2.43
+    assert np.degrees(np.arctan(np.pi * h / (3.77 * h**0.52))) == (
+        pytest.approx(33.3, abs=0.05))
 
 
 # --------------------------------------------------------------------------- #

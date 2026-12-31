@@ -130,10 +130,10 @@ def _regime_of(table: dict, dataset_prefix: str, case: str) -> str:
     # Whole-thickness waves: Thor wave 1 bends, wave 2 kinks (issue #439).
     ("thor_2021_qi", "J-QI-1", "kink_band/compression/md/bending"),
     ("thor_2021_qi", "J-QI-2", "kink_band/compression/md/non-bending"),
-    # Shi's one-sided trough, measured on its own geometry, which is the
-    # ledger's knockdown recipe since issue #461 (tool_flat):
-    # e/t 0.06 / 0.12 / 0.17 multidirectional, 0.05 / 0.10 / 0.15 UD.
-    ("shi_2025_md", "H-MD-10", "kink_band/compression/md/non-bending"),
+    # Shi's surface dents: e/t is half the depth over the thickness, 0.05 /
+    # 0.10 / 0.15. The 10% multidirectional one is below the flag, but the
+    # bending bound sets its prediction, so it is in the bending regime.
+    ("shi_2025_md", "H-MD-10", "kink_band/compression/md/bending"),
     ("shi_2025_md", "H-MD-20", "kink_band/compression/md/bending"),
     ("shi_2025_md", "H-MD-30", "kink_band/compression/md/bending"),
     ("shi_2025_ud", "H-UD-10", "kink_band/compression/ud/non-bending"),
@@ -143,25 +143,29 @@ def _regime_of(table: dict, dataset_prefix: str, case: str) -> str:
     # laminate with two woven 90-degree plies.
     ("li_2025", "S-M-3", "kink_band/compression/ud/non-bending"),
     ("pilato_2022", "K-6", "kink_band/compression/ud/non-bending"),
-    # Elhajjar (2025), Dataset A, on its whole-thickness 'uniform' recipe
-    # (issue #462): the five largest waves bend (e/t 0.10-0.31), the rest
-    # do not. Mukhopadhyay's embedded wrinkles (C) and Wang's dual
-    # wrinkles (D) have both surfaces flat (e/t at most 0.02).
-    ("elhajjar_2025_md_cfrp_compression", "A-8",
+    # Elhajjar (2025), Dataset A, wrinkles over a rod: the kink band sets
+    # the two smallest, the bending bound the other 28. Mukhopadhyay's
+    # embedded wrinkles (C) have both surfaces flat. Of Wang's four (D) the
+    # kink band sets the humps and the bending bound the dents.
+    ("elhajjar_2025_md_cfrp_compression", "A-p18",
      "kink_band/compression/md/non-bending"),
-    ("elhajjar_2025_md_cfrp_compression", "A-9",
+    ("elhajjar_2025_md_cfrp_compression", "A-p28",
      "kink_band/compression/md/bending"),
-    ("elhajjar_2025_md_cfrp_compression", "A-13",
+    ("elhajjar_2025_md_cfrp_compression", "A-p7",
      "kink_band/compression/md/bending"),
     ("mukhopadhyay_2015_md_im7_compression", "C-COMP-3",
      "kink_band/compression/md/non-bending"),
-    ("wang_2021", "D-CONCAVE-2", "kink_band/compression/md/non-bending"),
+    ("wang_2021", "D-HUMP-2", "kink_band/compression/md/bending"),
+    ("wang_2021", "D-HUMP-1", "kink_band/compression/md/non-bending"),
+    ("wang_2021", "D-DENT-1", "kink_band/compression/md/bending"),
     # Tension is never bending-dominated.
     ("elhajjar_shams_2016_md", "M-MD-1", "two_mechanism/tension/md/non-bending"),
     ("elhajjar_shams_2016_ud", "M-UD-10", "two_mechanism/tension/ud/non-bending"),
     ("calvo_2023", "I-B5", "two_mechanism/tension/md/non-bending"),
-    ("elhajjar_2025_md_cfrp_tension", "B-7",
+    ("elhajjar_2025_md_cfrp_tension", "B-p7",
      "two_mechanism/tension/md/non-bending"),
+    ("thor_2021_ud_im7_tension", "J-UD-T1",
+     "two_mechanism/tension/ud/non-bending"),
     ("mukhopadhyay_2015_md_im7_tension", "C-TENS-3",
      "two_mechanism/tension/md/non-bending"),
 ])
@@ -169,31 +173,52 @@ def test_cases_fall_in_the_documented_regimes(regenerated, prefix, case, key):
     assert _regime_of(regenerated, prefix, case) == key
 
 
-def test_multidirectional_regimes_after_issue_462(regenerated):
-    """Datasets A-D (issue #462) give multidirectional compression that is
-    not bending-dominated, the commonest case, a margin. The
-    bending-dominated cell gains Elhajjar's five largest waves and stays
-    below the minimum; multidirectional tension doubles."""
+def test_multidirectional_regimes(regenerated):
+    """Multidirectional compression in the bending regime has a margin:
+    28 of Elhajjar's 30 coupons are there, with the dents of Shi and Wang,
+    Wang's deep hump and Thor's long wave. The one where the kink band
+    governs is left with 7 cases, below the minimum, so it has none."""
     regimes = regenerated["regimes"]
     plain = regimes["kink_band/compression/md/non-bending"]
-    assert (plain["n"], plain["status"]) == (17, STATUS_FITTED)
+    assert (plain["n"], plain["status"]) == (7, STATUS_INSUFFICIENT)
     assert plain["datasets"] == [
         "elhajjar_2025_md_cfrp_compression",
         "mukhopadhyay_2015_md_im7_compression",
-        "shi_2025_md_cfrp_compression",
         "thor_2021_qi_im7_compression",
         "wang_2021_md_cfrp_compression",
     ]
     bending = regimes["kink_band/compression/md/bending"]
-    assert (bending["n"], bending["status"]) == (8, STATUS_INSUFFICIENT)
+    assert (bending["n"], bending["status"]) == (35, STATUS_FITTED)
+    assert bending["margin_factor"] == pytest.approx(0.718, abs=0.002)
+    assert bending["datasets"] == [
+        "elhajjar_2025_md_cfrp_compression",
+        "shi_2025_md_cfrp_compression",
+        "thor_2021_qi_im7_compression",
+        "wang_2021_md_cfrp_compression",
+    ]
     tension = regimes["two_mechanism/tension/md/non-bending"]
-    assert (tension["n"], tension["status"]) == (20, STATUS_FITTED)
+    assert (tension["n"], tension["status"]) == (43, STATUS_FITTED)
     assert tension["datasets"] == [
         "calvo_2023_md_cfrp_tension",
         "elhajjar_2025_md_cfrp_tension",
         "elhajjar_shams_2016_md_cfrp_tension",
         "mukhopadhyay_2015_md_im7_tension",
     ]
+
+
+def test_a_case_is_counted_in_the_regime_its_result_reports():
+    """The table is fitted by the rule a report looks a margin up by."""
+    from wrinklefe.core.margins import margin_for_results
+
+    residuals = {(r.dataset, r.case): r.regime
+                 for r in fit_margins.ledger_residuals(_LEDGER)
+                 if r.regime.path in ("kink_band", "two_mechanism")}
+    for ds in _LEDGER["datasets"]:
+        for case in ds["cases"]:
+            key = (ds["name"], case["case"])
+            if key in residuals:
+                result = validate.governing_result(ds, case)
+                assert margin_for_results(result).regime == residuals[key]
 
 
 def test_the_gate_and_crack_band_paths_are_their_own_regimes(regenerated):

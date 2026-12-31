@@ -34,6 +34,7 @@ from wrinklefe.core.eccentricity import (
 )
 from wrinklefe.core.layup import parse_layup, to_contracted_layup
 from wrinklefe.core.margins import MARGIN_DEFINITION, lookup_margin, regime_for
+from wrinklefe.core.morphology import CLOSED_FORM_SHAPES
 from wrinklefe.core.process import parse_process, process_scope_caveat
 from wrinklefe.io._analysis_inputs import describe_inputs
 
@@ -144,6 +145,9 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
     written in full.
     """
     cfg = results.config
+    # What a rod, a dent, a hump and a strip need to be run again. The
+    # layout of the other morphologies stays as it was.
+    shape = cfg.morphology in CLOSED_FORM_SHAPES
     data: dict = {
         # Real installed version, not a literal (issue #261). Retained
         # as a top-level key for backward compatibility; the full
@@ -153,7 +157,7 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
         "configuration": {
             "amplitude_mm": cfg.amplitude,
             "wavelength_mm": cfg.wavelength,
-            "width_mm": cfg.width,
+            "width_mm": cfg.envelope_width,
             "morphology": cfg.morphology,
             "loading": cfg.loading,
             "material": cfg.material.name if cfg.material else None,
@@ -166,6 +170,13 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
             "wrinkles": (
                 None if cfg.wrinkles is None
                 else [asdict(spec) for spec in cfg.wrinkles]
+            ),
+            **(
+                {
+                    "wrinkled_face": cfg.wrinkled_face,
+                    "strip_plies_above": cfg.strip_plies_above,
+                    "decay_floor": cfg.decay_floor,
+                } if shape else {}
             ),
         },
         "analytical_predictions": {
@@ -181,6 +192,7 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
             ),
             "analytical_strength_MPa": float(results.analytical_strength_MPa),
             "analytical_strength_basis": results.analytical_strength_basis,
+            **({"governing_bound": results.governing_bound} if shape else {}),
         },
     }
 
@@ -637,9 +649,10 @@ FE_STRENGTH_CAVEAT = (
     "FE strength retention is indicative, not an allowable, and should not "
     "be used to override the analytical knockdown. On multidirectional "
     "laminates in compression it came within about 16% of measured strength "
-    "on four studies (21 coupons, over-predicting by at most about 16%), "
-    "but on a fifth it over-predicted retained strength by up to about 54%: "
-    "it does not tell a concave pair of wrinkles from a convex one. On "
+    "on three studies (8 coupons, over-predicting by at most about 15%), "
+    "but on a fourth it over-predicted retained strength by up to about 54%: "
+    "that study's surface dents and humps have no mesh of their own and were "
+    "run as pairs of embedded wrinkles. On "
     "unidirectional laminates in compression it was conservative on all 16 "
     "coupons of four studies, by up to about 66%; on the nine glass/epoxy "
     "coupons of a fifth, scored against a supplier's pristine strength, it "
@@ -813,8 +826,9 @@ def build_analysis_summary(
     if engineering.get("bending_bound_applied"):
         governing = engineering.get("governing_bound")
         criteria.append(
-            "Eccentric-column bending bound for a whole-thickness wave, "
-            "(t_c/t_0) / (1 + 6 e/t_c); the analytical knockdown is the "
+            "Eccentric-column bending bound for a wrinkle that moves the "
+            "load path, (t_c/t_0) / (1 + 6 e/t_c); the analytical knockdown "
+            "is the "
             "lower of it and the kink-band knockdown (issues #452, #565)"
             + (f" — governing: {governing}." if governing else ".")
         )
@@ -1083,8 +1097,9 @@ def _margin_lines(block: dict | None) -> list[str]:
             head = (
                 f"- Validation margin: **{_fmt(factor)}** (fitted so "
                 f"{block['coverage']:.0%} of the regime's {n} validation "
-                f"cases are conservative)  ·  margined knockdown "
-                f"**{_fmt(block.get('margined_knockdown'))}**"
+                f"cases are conservative)  ·  knockdown times that factor "
+                f"**{_fmt(block.get('margined_knockdown'))}**, for "
+                f"reference only"
             )
     else:
         head = (

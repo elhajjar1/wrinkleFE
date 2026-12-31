@@ -11,7 +11,7 @@ optional **3-D finite-element solve**, both driven by one
 {class}`~wrinklefe.analysis.AnalysisConfig`. The guiding split:
 
 - **Multidirectional laminates** are governed by *fibre-scale kinking
-  (compression)* or *competing fibre / matrix / delamination mechanisms
+  (compression)* or *competing matrix-cracking and delamination mechanisms
   (tension)*, which depend mainly on the peak fibre-misalignment angle.
   Use the angle-based analytical models.
 - **Unidirectional laminates** show a strong dependence on how deep the
@@ -47,8 +47,9 @@ $$
 $$
 
 This deliberately uses the *un-attenuated* amplitude $A$ (not the
-envelope-reduced numerical maximum) because the calibration datasets
-report knockdown against the full wrinkle amplitude.
+envelope-reduced numerical maximum), so that the angle follows from the
+height and the length of a wrinkle, which are what tests report, and not
+from an envelope that they rarely do.
 
 For unidirectional laminates a second geometric measure matters — the
 **through-thickness penetration**
@@ -58,6 +59,32 @@ D/T = \frac{A}{T}, \qquad T = n_\text{plies}\, t_\text{ply}
 $$
 
 i.e. how far the wrinkle reaches through the laminate thickness $T$.
+
+### 1.1 Shape through the thickness
+
+The profile above is the displacement of the most wrinkled ply. The
+**morphology** says how it varies through the thickness, and that decides
+which plies are misaligned and whether the section bends. The closed form
+has six single-wrinkle shapes (`core/morphology.py`):
+
+| `morphology` | Shape | `amplitude` | `wavelength` | Largest at | Outer faces |
+|---|---|---|---|---|---|
+| `uniform` | wave through the whole thickness | half the trough-to-crest height | wave length | every ply | both follow the wave |
+| `graded` | embedded wrinkle | half the height | wave length | `wrinkle_z_position` (mid-thickness) | both flat |
+| `rod` | wrinkle over a rod: the plies arch over a resin pocket at the tool face | the full height $h$ | $2\ell$ | `wrinkled_face` | one filled with resin; the other flat, or following with `decay_floor` of $h$ |
+| `dent` | surface dent | the full depth $h$ | $2\ell$ | `wrinkled_face` | one pushed in, the other flat |
+| `hump` | surface hump | the full height $h$ | $2\ell$ | `wrinkled_face` | one pushed out, the other flat |
+| `strip` | wrinkle over an internal strip, `strip_plies_above` plies below a face | half the height | bump length | the ply on the strip | flat below the strip; the face above bulges by `decay_floor` |
+
+A rod, a dent and a hump are single **bumps**: a sine of height $h$ that
+rises and falls once over the length $\ell$. Written with the profile
+above, that is an amplitude $h$ and a wavelength $2\ell$, which gives the
+peak angle $\arctan(\pi h/\ell)$ of the bump's flank, and an envelope of
+$\ell$ (`AnalysisConfig.envelope_width`; the `width` field is not read).
+These four shapes have a closed form only. The finite-element path refuses
+them, because it has no mesh of the same geometry; `tool_flat` is the
+nearest one it can mesh. `tool_flat` on the analytical path is read as
+`uniform`, at its peak angle.
 
 ## 2. Compression — Budiansky–Fleck kink-band
 
@@ -92,8 +119,22 @@ $$
 f_0 = \frac{n_0\,Q^{0}_{11}}{n_0\,Q^{0}_{11} + n_{45}\,Q^{45}_{11} + n_{90}\,Q^{90}_{11}}
 $$
 
-with $Q^{0}_{11}=E_{11}$, $Q^{45}_{11}=E_{11}/4 + E_{22}/4 + G_{12}/2$,
-$Q^{90}_{11}=E_{22}$. The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
+with $Q^{0}_{11}=E_{11}$, $Q^{90}_{11}=E_{22}$ and, for a ±45° ply, the
+transformed stiffness of lamination theory from the reduced stiffnesses of
+the ply:
+
+$$
+Q^{45}_{11} = \tfrac14(Q_{11}+Q_{22}) + \tfrac12 Q_{12} + G_{12},
+\qquad
+Q_{11} = \tfrac{E_{11}}{q},\;\; Q_{22} = \tfrac{E_{22}}{q},\;\;
+Q_{12} = \tfrac{\nu_{12}E_{22}}{q},\;\;
+q = 1-\nu_{12}^2 E_{22}/E_{11}
+$$
+
+(`_zero_ply_stiffness_share`; until December 2026 the ±45° ply counted
+with $E_{11}/4 + E_{22}/4 + G_{12}/2$, 8% to 12% too low for a carbon ply,
+19% for AC318 glass and 25% for S-2 glass, which made the 0° plies' share
+too large.) The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
 off-axis plies riding through at $\mathrm{KD}=1$.
 
 The models know these three kinds of ply only: 0° (within 5°), ±45° (40°
@@ -127,19 +168,23 @@ $$
   the neighbour score alone implies.
 - The result is floored at $0.016$ (half the UD value) so a long block
   cannot drive a degenerate knockdown, and the block penalty is
-  suppressed for pure UD `[0]_n` so UD stays at the $0.032$ calibration
-  point. Between the two the penalty fades out with the share of 0°
-  plies (issue #569, below), so one off-axis ply no longer halves the
-  budget of a UD laminate.
+  suppressed for pure UD `[0]_n`, which keeps $0.032$. Between the two the
+  penalty fades out with the share of 0° plies (issue #569, below), so one
+  off-axis ply no longer halves the budget of a UD laminate.
+
+The three constants are rounded values. They were set on compression
+strengths of two carbon/epoxy laminates with the errors on a third in
+view, and no fit of them is documented; see
+[Model parameters](model_parameters.md) for what each was set on.
 
 Net effect: a dispersed `[0/45/90/-45]s` is far more wrinkle-tolerant
 than a blocked `[0_4/90_4]s`.
 
 **UD-dominated laminates: a material-anchored budget (issue #451).** The
-confinement model was calibrated on multidirectional laminates and does
-not read the material. On the peak-angle path (every morphology except
-`graded`) a unidirectional or near-unidirectional laminate, with at
-least 87.5% 0° plies, takes its strain budget from the material card
+confinement model was set on multidirectional laminates and does not read
+the material. On the peak-angle path (`uniform`, `tool_flat`, the dual
+wrinkles and wrinkle lists) a unidirectional or near-unidirectional
+laminate, with at least 87.5% 0° plies, takes its strain budget from the material card
 instead (`_ud_kink_strain_budget`); from 40% to 87.5% the card's budget
 is blended in (issue #569, below):
 
@@ -160,15 +205,16 @@ model left whole-thickness UD carbon waves 58–78% conservative (Thor,
 Pilato); with $g$ they are −10% to −23%. Every multidirectional
 validation layup has at most 40% 0° plies, so its result is unchanged.
 
-The `graded` path (§2.4) keeps $\gamma_{Y,\text{eff}}$ even for UD. Its
-budget was calibrated together with the profile average, which already
-raises the knockdown; when issue #451 was decided, $g$ there would have
-pushed Shi's UD troughs (then scored as `graded`) up to +53% unsafe.
-Since issue #461 those one-sided troughs are scored as `tool_flat`, on
-the peak-angle path with $g$ (−59% to −71%). The `graded` UD carbon
-cases left are Hsiao & Daniel (−22%) and the quarantined Krishnappa
-mid-plane strips (−7% to −34%). The reported `gamma_Y_eff` is the budget
-the path actually used.
+The profile-averaged path (§2.4: `graded`, `rod`, `dent` and `hump`) keeps
+$\gamma_{Y,\text{eff}}$ even for UD, because the average already raises
+the knockdown. With $g$ there Hsiao & Daniel's graded specimen would read
+−37% instead of −46%, but the kink-band value of Shi's shallowest UD dent
++19% instead of +1%.
+The UD carbon cases on this path are Hsiao & Daniel (−46%), Shi's three
+dents (the kink band sets the 10% one, +1%; the bending bound of §2.5 the
+other two, −7% and −23%) and the quarantined Krishnappa mid-plane strips
+(−7% to −34%). The reported `gamma_Y_eff` is the budget the path actually
+used.
 
 **Between multidirectional and UD: a blend (issue #569).** The two
 rules above used to meet at two switches. The block penalty was skipped
@@ -212,7 +258,7 @@ this does and does not establish:
 - The steps are gone: from 8 to 20 plies at 0° in that 20-ply family the
   largest change for one ply is 0.022 of knockdown on the peak-angle
   path and 0.010 on the `graded` path (0.24 and 0.12 before).
-- Up to 40% 0° plies the confinement model is as calibrated. Its block
+- Up to 40% 0° plies the confinement model stands as it is. Its block
   penalty is steep there: in the same family, where every added 0° ply
   lengthens a block, one ply moves the knockdown by up to 0.12.
 
@@ -234,8 +280,9 @@ $$
 
 with $\alpha_\text{asym}=0.288$, $\alpha_\text{offset}=0$ in compression
 (in tension $0.033$ and $0.183$). For $N$ wrinkles the factors combine as
-a geometric mean; single-wrinkle modes (`uniform`, `graded`,
-`tool_flat`) have $M_f=1$.
+a geometric mean; every single-wrinkle shape has $M_f=1$. (Wang et al.'s
+"convex" and "concave" laminates, which this factor used to be compared
+with, are surface humps and dents and are now scored as such.)
 
 **Amplitude contract in the FE mesh.** The morphology factor above scales
 the *analytical* angle. The FE mesh builds the same paired-wrinkle geometry
@@ -251,14 +298,18 @@ cancel below $A$. (Explicit multi-wrinkle configurations built through the
 `WrinkleSpec` API bypass this convention: each listed wrinkle carries the
 amplitude the caller specifies.) See issue #305.
 
-### 2.4 Graded morphology averaging
+### 2.4 Averaging over the wrinkle profile
 
-For the `graded` morphology the Budiansky–Fleck knockdown is averaged
-over the wrinkle profile rather than evaluated at a single angle
-(`_profile_proportional_kd`). The longitudinal average sweeps 500 points
-along $x$ using the *analytical* slope of $z(x)$, over a window of three
-wavelengths centred on the wrinkle (see "The averaging window" below);
-the through-thickness average weights each ply $p$ by a Gaussian
+For `graded`, `rod`, `dent` and `hump` the misalignment occupies only part
+of the length and the thickness, and the Budiansky–Fleck knockdown is
+averaged over the wrinkle profile rather than evaluated at a single angle
+(`_profile_proportional_kd`). The longitudinal average uses the
+*analytical* slope of $z(x)$ at 6001 points, integrated with the trapezoid
+rule over a window of three wavelengths centred on the wrinkle (see "The
+averaging window" below); on the validation cases it is within about 2e-6
+of the converged value. (Until December 2026 it was a plain mean of 500
+points, up to about 0.0012 too high and 0.0005 to 0.0007 on the validation
+cases.) The through-thickness average weights each ply $p$ by a Gaussian
 envelope:
 
 $$
@@ -268,18 +319,34 @@ $$
 $$
 
 centred at $z_c = \texttt{wrinkle\_z\_position}\cdot T$ (mid-plane by
-default) with decay scale $\sigma = \texttt{through\_thickness\_decay\_scale}$
+default) for `graded`, and at the wrinkled face for a rod, a dent and a
+hump, with $z_p$ the mid-height of the ply and decay scale $\sigma = \texttt{through\_thickness\_decay\_scale}$
 (auto default $\max(\lambda/2, A)$). `decay_floor` $=0$ is a fully
 embedded wrinkle that fades to flat at the surfaces; `decay_floor` $=1$
 gives the geometry of `uniform`, but **not its compression knockdown**:
 `graded` averages the kink-band knockdown over the wrinkle's profile and
-`uniform` takes the peak angle, which is lower (0.82 against 0.59 for
+`uniform` takes the peak angle, which is lower (0.83 against 0.61 for
 $A = 0.4$ mm, $\lambda = 16$ mm in the default laminate). Model a wave
 through the whole thickness as `uniform`. The **tension** graded path uses a
 *linear* through-thickness taper instead of the Gaussian (section 3).
 The two are different laws for the same input: the linear taper falls
 to zero at the surfaces, where the Gaussian, at its default scale,
-usually leaves most plies near the full angle.
+usually leaves most plies near the full angle. The same holds for the
+surface shapes. The weight in compression is therefore part of the
+averaging model and not a statement about the shape: with
+$\sigma = \lambda/2$, 79% of the misalignment is still counted at the flat
+face of the dents of Datasets D and H, 92% at the flat faces of
+Dataset C, and 82% at those of Hsiao & Daniel's graded specimen, whose
+waviness falls linearly to zero there.
+
+**A wave that repeats along the part** has no envelope: give `width` many
+wavelengths. The average then has no straight part, and it reads low. On the
+one such specimen with a strength, Hsiao & Daniel's, it gives 0.356 against
+the measured 0.660 (−46%). An envelope of one wavelength gives 0.512 (−22%)
+and one of 0.75 wavelengths 0.597 (−10%), but these describe a single wrinkle
+between straight fibres, which that specimen is not. The slow fade through
+the thickness adds to the miss: with the specimen's linear one the same
+average gives 0.539 (−18%).
 
 **The averaging window (issue #564).** The longitudinal average depends
 on the length it is taken over: the straight part of a longer window
@@ -289,33 +356,24 @@ three wavelengths, $1.5\lambda$ either side of the wrinkle centre
 model length `domain_length`. Until issue #564 it was `domain_length`
 itself, so the retention of the same wrinkle in `[0]_16` read 0.44 in a
 32 mm model and 0.93 in a 300 mm one; it is now 0.56 in both. Three
-wavelengths is not a fitted value. It is the default model length, at
-which every `graded` compression validation case was run and with which
-the strain budget of §2.2 was calibrated, so it is the only window that
-has been compared with measurements. A model shorter than the window
-does not shorten it: the closed form describes the wrinkle as specified,
-not the part of it the model holds. `domain_length`
+wavelengths is not a fitted value. It is the default model length, with
+which the strain budget of §2.2 was set and at which every compression
+validation case on this path is run, and windows of 2 and 5 wavelengths
+give 80 and 78 of the 100 pooled cases within ±20%, against 79. A model
+shorter than the window does not shorten it: the closed form describes the
+wrinkle as specified, not the part of it the model holds. `domain_length`
 still sets the FE mesh and the gauge length of the modulus knockdown
 (§5), which is a gauge-length effect and does tend to 1 as the model
 grows.
 
-### 2.5 Eccentric-column bending bound (whole-thickness waves)
+### 2.5 Eccentric bending of the wrinkled section
 
-A wrinkle that moves the laminate's outer surfaces moves its load path:
-the axial-stiffness-weighted centroid of the section at the wrinkle sits
-a distance $e$ off the line joining the end centroids
-(`wrinklefe.core.eccentricity.load_path_eccentricity`, measured on
-the generated ply boundaries). For a single wrinkle the two ends are
-those of the three-wavelength window of §2.4, not of the model (issue
-#564): a wave with no envelope has no far field, and its $e/t$ used to
-change with where the model was cut (0.08 to 0.17 for one wave cut at 40
-to 56 mm). A multi-wrinkle layout is still measured between the ends of
-the model, in whose coordinates its waves are placed. At $e/t \ge 0.10$
-a compression result is
-`bending_dominated` (issue #439). When both outer surfaces follow the
-load path (`whole_thickness_wave`), at any $e/t$ (issue #565), the
-section is treated as an eccentric column of thickness $t_c$ at the
-wrinkle. The outer fibres
+A wrinkle that moves an outer surface of the laminate, or leaves a pocket
+of resin under the plies, moves the load path: the plies that carry the
+load at the crest have their centroid a distance $e$ from the load line,
+in a section of thickness $t_c$, and the section bends. The load line is
+that of the flat laminate, because the load enters the coupon where it is
+flat. The section is treated as an eccentric column. Its outer fibres
 carry $\sigma\,(t_0/t_c)(1 + 6e/t_c)$, so
 
 $$
@@ -325,10 +383,52 @@ $$
 $$
 
 where $\mathrm{KD}_\text{kink}$ is the Budiansky–Fleck value above (or
-the penetration gate's, §4.1). Homogeneous-section beam theory, with no
-P-delta amplification: a screening bound (issue #452). A one-sided
-trough, with one face pinned flat by the tool, gets no bound and keeps
-the advice to run FE; tension is not bounded.
+the penetration gate's, §4.1). The 6 is the section modulus of a
+rectangle, $t_c^2/6$ per unit width; nothing in the bound is fitted. With
+$h$ the full height and $f$ = `decay_floor`:
+
+| Shape | $t_c$ | $e$ | $\mathrm{KD}_\text{bend}$ |
+|---|---|---|---|
+| `uniform` wave ($h = 2A$) | $t_0$ | $A$ | $1/(1 + 3h/t_0)$ |
+| `rod` | $t_0 - (1-f)\,h$ | $(1+f)\,h/2$ | for $f=0$: $(1-h/t_0)^2/(1+2h/t_0)$ |
+| `dent` | $t_0 - h$ | $h/2$ | $(1-h/t_0)^2/(1+2h/t_0)$ |
+| `hump` | $t_0 + h$ | $h/2$ | $(1+h/t_0)^2/(1+4h/t_0)$, for $h \ge t_0/2$: $0.75$ |
+| `graded` | — | about 0 | not applied |
+| `strip` | — | not computed | tension only |
+
+A dent costs more than a hump of the same height, because it thins the
+section where the hump thickens it, as Wang et al. (2021) measured (0.635
+and 0.419 against 0.729 and 0.677 for 10% and 20% of the thickness). The
+resin pocket beside a rod is not counted as section.
+
+`rod`, `dent` and `hump` take $t_c$ and $e$ from the table
+(`wrinklefe.core.eccentricity.single_bump_section`). For every other
+morphology $e$ is measured on the generated ply boundaries as the largest
+offset of the axial-stiffness-weighted centroid from the flat laminate's
+own (`wrinklefe.core.eccentricity.load_path_eccentricity`), and the bound
+is compared when both outer surfaces follow the load path
+(`whole_thickness_wave`). A `tool_flat` trough, one face pinned flat by
+the tool, is not a whole-thickness wave and gets no bound: enter it as a
+`dent`, a `hump` or a `rod`. (Until December 2026 $e$ was measured from the
+line through the two ends of the three-wavelength window, which gave
+$1.1A$ for a wave whose envelope is as long as its wavelength.)
+
+The bound is compared at any $e/t$ (issue #565). At $e/t \ge 0.10$ a
+compression result is also **flagged** `bending_dominated` (issue #439),
+which is for reporting only.
+
+**What it is.** Linear beam theory for a homogeneous section: a screening
+bound (issue #452). The growth of the offset under load and the restraint
+of the grips are neglected, which act in opposite directions; the wrinkles
+are often shorter than the laminate is thick, so plane sections are an
+approximation; and taking the lower of two values neglects any interaction
+between bending and kinking. For a hump the formula is lowest, 0.75, at
+$h/t_0 = 0.5$ and rises beyond it, because it counts the plies of the hump
+as sound section; a higher hump keeps the 0.75, and a goal-seek on the
+height in compression ends there. The highest hump measured is 20% of the thickness.
+On the 52 compression cases of the closed-form validation set it governs
+36. Without it 22 of the 52 are more than 20% unsafe, with it 10.
+Tension is not bounded: it straightens the wrinkle.
 
 ## 3. Tension — two competing mechanisms
 
@@ -345,10 +445,9 @@ with the same CLT weighting $f_0$ as compression.
 
 A third term, fibre load-rotation ($\mathrm{KD}_\text{fiber} =
 \cos^2\theta$, the axial projection of the load in a misaligned fibre),
-was dropped in issue #546. It never governed a validation case: the
-matrix term governs 20 of the 24 pooled tension cases and the
-out-of-plane term the other 4. Where it could govern, on wrinkles whose
-knockdown is above 0.997, it lowered the result by at most 0.0016.
+was dropped in issue #546. It never governed a validation case. Where it
+could govern, on wrinkles whose knockdown is above 0.997, it lowered the
+result by at most 0.0016.
 
 **1. In-situ matrix cracking** — a Hashin/LaRC $\sigma_{22}$–$\tau_{12}$
 interaction at the misalignment angle, using *in-situ* (thin/thick-ply
@@ -362,20 +461,27 @@ $$
 $$
 
 The transverse in-situ strength is $Y_t^\text{is} = 1.12\sqrt{2}\,Y_t$;
-the shear in-situ strength uses the Camanho thin-ply formula over the
-effective 0° block thickness $t_\text{eff}$, bounded below by the
-lamina strength:
+the shear in-situ strength uses the Camanho thin-ply formula for a linear
+shear response over the thickness $t_\text{eff}$ of the thickest block of
+0° plies, bounded below by the lamina strength:
 
 $$
-S_{12}^\text{is} = \max\!\left(\sqrt{\frac{8\,G_{IIc}}{\pi\, t_\text{eff}\, \Lambda_{22}}},\; S_{12}\right),
-\qquad \Lambda_{22}=2(1/E_{22}-\nu_{12}^2/E_{11})
+S_{12}^\text{is} = \max\!\left(\sqrt{\frac{8\,G_{12}\,G_\text{II}^\text{ref}}{\pi\, t_\text{eff}}},\; S_{12}\right)
 $$
+
+with $G_\text{II}^\text{ref}$ = 1 N/mm for every material. (Until December
+2026 the formula had $1/\Lambda_{22}$, the compliance of the transverse
+crack problem, in place of $G_{12}$.) The strengths were derived for
+in-plane loading, where the neighbouring plies hold back a crack through a
+ply; using them on planes parallel to the plies is an assumption.
 
 The thin-ply formula falls as $1/\sqrt{t_\text{eff}}$; past the
 thin/thick transition it would drop below the strength measured on thick
 UD coupons, which an in-situ strength cannot do (neighbouring plies only
 raise it). Only very thick 0° blocks reach the bound: a $[0]_{16}$ block
-of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454).
+of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454),
+where one 0.152 mm ply of it in a multidirectional laminate reaches 266 MPa
+and a block of two 188 MPa.
 
 **2. Curved-beam out-of-plane delamination** — the wrinkle curvature
 generates an interlaminar tension, a mode-I $\sigma_{33}$ at the crest
@@ -413,14 +519,15 @@ delamination-*onset* knockdown, a mode I energy criterion driven by the
 unbounded $\sigma_{33}$ at a notional interface flaw, is reported
 alongside the ultimate value. It is unvalidated (issue #463): against
 Dataset M's measured onset it is above the measurement on every
-multidirectional coupon, by up to about 240%, and 94–98% below it on the
+multidirectional coupon, by up to about 260%, and 94–98% below it on the
 UD ones, whose notional interface flaw spans the full thickness. The output flags it (`analytical_onset_caveat`).
 
-For the `graded` morphology the 0° plies are averaged at their local
-angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude, and so
-its curvature and interlaminar stress, decays with the same factor
-$B_p$ (issue #454). The taper is linear in the ply index $p$ (ply
-centres, $0$ to $n-1$):
+For `graded`, `rod`, `dent`, `hump` and `strip` the 0° plies are averaged at
+their local angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude,
+and so its curvature and interlaminar stress, decays with the same factor
+$B_p$ (issue #454). `uniform`, the dual-wrinkle modes and `tool_flat` take the
+peak angle and the full amplitude in every 0° ply. For `graded` the taper is
+linear in the ply index $p$ (ply centres, $0$ to $n-1$):
 
 $$
 B_p = \text{decay\_floor} + (1 - \text{decay\_floor})\,
@@ -435,18 +542,36 @@ $P = n/2$: a mid-plane taper is zero at the laminate surfaces, and an
 outer ply, evaluated at its centre half a ply inside, keeps $1/n$ of
 the angle and of the amplitude.
 
-Until issue #567 the cap on $P$ was $(n-1)/2$, which put the zero at
+**The surface shapes** (`closed_form_ply_weights`) measure the taper from
+the wrinkled face. With $z$ the distance of the ply's mid-height from it
+over the laminate thickness and $s = \max(\lambda/2, A)/t_0$:
+
+- `rod` and `dent`: $B = f + (1-f)\max(0,\, 1 - z/\min(s, 1))$, with
+  $f$ = `decay_floor` (0 for a dent). The waviness fades over the length of
+  the bump, or to the far face if that is nearer.
+- `hump`: the same, with a reach of at most half the thickness.
+- `strip`: 0 for the plies below the strip, and above it
+  $B = f + (1-f)(k + \tfrac12)/K$ for the $k$-th of the $K$ plies counted
+  from the face, so it falls from 1 at the strip to $f$, the bulge of the
+  face over the height of the strip. A coupon with strips at several
+  depths is run once per strip, and the lowest result is its prediction.
+
+None of these fadings was measured on the rod-made coupons, 43 of the 48
+tension cases, and the predictions are sensitive to them.
+
+Until issue #567 the cap on $P$ in the `graded` taper was $(n-1)/2$,
+which put the zero at
 the centres of the outer plies. A laminate whose only 0° plies are the
 outer ones then reported no tension loss at any amplitude, and the
 result depended strongly on the ply count. For a 0.8 mm wrinkle with
 the other inputs at their defaults:
 
-| Layup | Before | Now |
+| Layup | Zero at the outer ply centres | Now |
 |---|---|---|
 | $[0/90]_s$ | 1.000 | 0.980 |
 | $[0/\pm45/90]_s$ | 1.000 | 0.997 |
-| $[0]_2$ | 1.000 | 0.493 |
-| $[0]_4$ | 0.633 | 0.473 |
+| $[0]_2$ | 1.000 | 0.527 |
+| $[0]_4$ | 0.633 | 0.508 |
 | $[0]_{24}$ | 0.392 | 0.356 |
 
 What this taper is and is not:
@@ -460,57 +585,23 @@ What this taper is and is not:
   predictions. A thin laminate with outer 0° plies still loses little
   in the closed form (0.980 for $[0/90]_s$ under a wrinkle taller than
   the laminate), and it is still not the law the compression path uses
-  (0.612 for the same input).
+  (0.611 for the same input).
 - Where the decay scale is shorter than the half-thickness
   ($\sigma < n\,t_\text{ply}/2$: a wavelength below the laminate
   thickness and an amplitude below half of it), the taper ends inside
   the laminate and 0° plies beyond it are still flat. A thick laminate
   whose only 0° plies are at the surfaces then still returns exactly 1.
 
-**What governs Dataset M's coupons now.** Dataset M is the one dataset
-with 0° plies at the surfaces (`[0/45/90/-45/0/45/-45/0]s` and
-`[0]16`), so it is where issue #567 moves the validation. The surface
-plies went from flat ($\mathrm{KD}_0 = 1$) to $1/16$ of the wrinkle,
-where the out-of-plane mechanism governs:
-
-| Coupons | $\sigma_{33}/Y_t$ at $A/16$ | Surface-ply $\mathrm{KD}_0$, before → now |
-|---|---|---|
-| M-MD-1, -2 (30°, $\lambda$ = 8.7 mm) | 0.35 | 1.000 → 0.944 |
-| M-MD-3 to -5 (23°, 8.9 mm) | 0.25 | 1.000 → 0.970 |
-| M-MD-6, -7 (36°, 2.6 mm) | 1.48 | 1.000 → 0.707 (bounded) |
-| M-MD-8, -9 (34°, 4.6 mm) | 0.79 | 1.000 → 0.786 |
-| M-UD-10, -11 (27°, 3.4 mm) | 6.4 | 1.000 → 0.707 (bounded) |
-| M-UD-12, -13 (22°, 5.4 mm) | 3.2 | 1.000 → 0.707 (bounded) |
-
-On the short-wavelength coupons the curvature is high enough that
-$1/16$ of the amplitude already exceeds the interface strength, so the
-surface ply goes straight to the bounded value $1/\sqrt{2}$: the bound
-of issue #454 acts there as a step, not a gradual loss. On the UD
-coupons the 0° block is the whole laminate ($h_\text{eff}$ = 2.4 mm),
-the bound is reached at an amplitude of 0.003 to 0.007 mm, and every
-ply that carries any of the wrinkle and is not governed by matrix
-cracking sits at $1/\sqrt{2}$. The corrections of issue #454 are all
-still in force: no ply collapses below the bounded value through the
-out-of-plane term.
-
-The surface plies account for most of the move: 56% to 76% of it on
-M-MD-1 to -5, 93% to 95% on M-MD-6 to -9 and about 65% on the UD
-coupons. The rest comes from the inner 0° plies, governed as before
-(matrix cracking, apart from the second ply of the UD coupons, which
-stays at the bounded value): their $B_p$ rises by 0.004 to 0.05, and
-the matrix-cracking knockdown falls with it.
-
-The effect on the laminate knockdown follows the same split: −2% to
-−3% on the long-wavelength coupons (M-MD-1 to -5), −9% to −12% on the
-short-wavelength multidirectional ones (M-MD-6 to -9) and −12% to −13%
-on the UD ones. Every prediction moved down, so the unsafe errors
-shrank and the conservative ones grew (multidirectional mean −10.4%, 6
-of 9 within 20%, worst unsafe +10.9%; UD mean −15.1%, worst unsafe
-+3.1%; before: −4.9%, 8 of 9, +14.2%, and −2.8%, +17.6%). The #454
-corrections were diagnosed on these coupons, so agreement above 20°
-remains in-sample. Issue #567 was not fitted to them: it raised the
-multidirectional mean absolute error from 10.8% to 14.1% and lowered
-the UD one from 19.7% to 17.5%.
+**Where this was seen: Dataset M.** Its coupons (`[0/45/90/-45/0/45/-45/0]s`
+and `[0]16`) have 0° plies at the surfaces and steep, short wrinkles made
+over a rod. They were scored as `graded`, an embedded wrinkle at
+mid-thickness, until December 2026, and that recipe drove both issue #454
+and issue #567 (the record is in `docs/internal/VALIDATION.md`). As `rod`
+wrinkles, with the waviness largest at the pocket, the nine
+multidirectional coupons are predicted at −17% to +12% (mean −2.2%) and
+the four unidirectional ones at +2% to +3%. No constant was changed for
+it, but the shape and the distance the waviness fades over were chosen
+with these strengths known, so the agreement is in-sample.
 
 The tension knockdown is **not** bounded by the compression value: a
 kink band is a compressive micro-buckling failure with no counterpart
@@ -819,8 +910,8 @@ extremum.
   homogenised continuum cannot resolve (findings D.2/D.4). The one
   exception is a UD-dominated laminate on the peak-angle path, whose
   budget $S_{12}/X_c$ is read from the material card (§2.2, issue #451);
-  the graded path and every multidirectional layup keep the fitted
-  confinement model. Between 40% and 87.5% 0° plies the two are blended
+  the profile-averaged path and every multidirectional layup keep the
+  empirical confinement model. Between 40% and 87.5% 0° plies the two are blended
   by a rule that no test supports (§2.2, issue #569).
 - **The quantitative comparison with experiment lives in the
   [validation ledger](validation.md)**, whose pinned predictions
@@ -842,7 +933,9 @@ every model, see the [API reference](api/index.rst).
 
 | Symbol | Meaning |
 |---|---|
-| $A$ | wrinkle half-amplitude (mm); peak-to-trough $=2A$ |
+| $A$ | wrinkle half-amplitude (mm); peak-to-trough $=2A$. For a rod wrinkle, a dent and a hump, the full height $h$ |
+| $h$, $\ell$ | full height and length of a single bump (mm), $\lambda = 2\ell$ |
+| $t_c$, $e$ | section thickness at the crest, offset of its centroid from the load line (mm) |
 | $\lambda$ | wrinkle wavelength (mm) |
 | $w$ | longitudinal envelope decay length (mm) |
 | $T$, $t_\text{ply}$ | laminate thickness, single-ply thickness (mm) |

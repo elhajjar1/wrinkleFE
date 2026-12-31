@@ -14,7 +14,69 @@ version produced a given file.
 
 ## [Unreleased]
 
+The first release since 1.5.0. Versions 1.5.1, 1.6.0 and 1.7.0 were
+prepared but not published; their changes, listed below under those
+numbers, are part of this one.
+
+**Coming from 1.5.0, recalculate every strength, closed form and finite
+element.** Two formulas of the closed form were wrong (the stiffness of a
+±45° ply, and the in-situ shear strength in tension), and several rules were
+corrected. Most knockdowns of multidirectional laminates rise. These can
+fall, so the earlier value may have been unsafe:
+- `graded` wrinkles in tension;
+- glass, Kevlar and `UD_CFRP_PILATO2022` laminates in tension;
+- whole-thickness waves with a small angle, in compression;
+- `uniform` wrinkles entered as a `wrinkles` list;
+- `graded` wrinkles in compression, from a model longer than three wavelengths;
+- laminates with 75 % to 87.5 % 0° plies, in compression;
+- anything run with the gate preset `li2024-moulded`.
+
+Of the 100 pooled carbon-fibre cases, 79 are within ±20 % and ten are more
+than 20 % unsafe. The strengths of Datasets A and B in earlier versions were
+wrong and have been replaced.
+
 ### Added
+- **Four wrinkle shapes with a closed-form knockdown: `rod`, `dent`, `hump`
+  and `strip`.** A wrinkle made over a rod on the tool, with its resin
+  pocket; a surface dent; a surface hump; and a wrinkle over a strip of
+  material inside the laminate (tension only). For `rod`, `dent` and `hump`
+  `amplitude` is the **full** height and `wavelength` twice the length. In
+  compression they take the lower of the kink band, averaged over the bump,
+  and the eccentric bending bound. New `AnalysisConfig` fields
+  `wrinkled_face` and `strip_plies_above`; `decay_floor` says what the far
+  face of a `rod` keeps and how far the face above a `strip` bulges. The
+  command line and the app offer them. The finite-element path refuses them,
+  because it has no mesh of these shapes: use `tool_flat` there. Until now a
+  one-sided wrinkle had no closed-form prediction worth the name: on six
+  measured dents `tool_flat` was up to 71 % conservative and `graded` up to
+  117 % unsafe, where `dent` is within −23 % to +1 %.
+  - The sizes of a bump are not those of a wave, so `compare_morphologies`,
+    `wrinklefe compare` and the app refuse to compare the two kinds at one
+    amplitude and wavelength, and `replace_config` logs a warning when a new
+    morphology reads the sizes it keeps in another way.
+  - The bending bound of a `hump` is lowest, 0.75, at half the laminate
+    thickness; a higher one keeps that value, and a goal-seek on the height
+    in compression stops there.
+  - The damage index *D* takes half the height of a bump, so that it is the
+    same for a wave of the same height and slope.
+  - Their modulus knockdown follows from the ply angles alone. It does not
+    count the thinner or thicker section and has not been compared with a
+    test; the summary and the app say so.
+  - The legacy results JSON, still the default of the command line, carries
+    their `wrinkled_face`, `strip_plies_above`, `decay_floor` and
+    `governing_bound`. Its layout does not change for the others.
+  - No load-path eccentricity is computed for a `strip`: it is `None`
+    (`null` in the results JSON) and not 0.
+  - A setting that the morphology would ignore is refused:
+    `wrinkled_face="bottom"` on any other morphology (`tool_flat` has
+    `surface_pocket_side`), `strip_plies_above` on any but `strip`, and on
+    the command line `--decay-floor` on one without a floor.
+- Material card `T800_WANG2021`, the T800/epoxy ply of Wang et al. (2021).
+- `tests/test_validation/closed_form_cases.json`: 100 measured coupons typed
+  in as a user would enter them, with their pinned predictions.
+- The validation ledger holds 126 cases in 17 datasets (85 in 16), and says
+  for each measured value from which table, figure or text it was read and
+  how.
 - Three-point bending for library users:
   `BoundaryHandler.three_point_bend_bcs` (two line supports and a load of exact
   total spread over a patch) and `MeshData.bending_gauge_elements` (the shear
@@ -42,6 +104,79 @@ version produced a given file.
   the evidence in the results guide.
 
 ### Changed
+- The validation margin is described as what it is, a record of how far the
+  predictions missed on the validation cases. The guide, the NCR summary and the
+  results JSON no longer present it as a factor to apply: it is not a correction
+  and not a design margin. Its values, the JSON keys and every prediction are
+  unchanged.
+- **The validation data of eight datasets were read again from their sources
+  and replaced (A to D, H, I, J and M).** Two of them, A and B (Elhajjar
+  2025), were wrong: their 13 compression and 7 tension strengths did not
+  match the figure they were said to come from. The 60 coupon markers of that
+  figure take their place. **Agreement quoted on Datasets A and B in earlier
+  versions, for the closed form and for the finite elements, is withdrawn.**
+  Mukhopadhyay's compression coupons (C) have their measured sizes and the
+  tension coupons sizes and strengths of their own (next entry), Thor's
+  laminates (J) are 5.1 mm thick and not 5.24 mm, and Wang's, Shi's, Calvo's
+  and Elhajjar & Shams' coupons (D, H, I, M) are modelled as the dents, humps,
+  strips and rod wrinkles they have. Thor's unidirectional tension test joins.
+  The new scores are under "Numerical results".
+- **Dataset C in tension (Mukhopadhyay, Jones & Hallett 2015, *Composites
+  Part A* 77:219–228) is read from the paper's own table.**
+  - *Strengths.* Final failure at 717.6, 648.6 and 580.2 MPa over the pristine
+    750.0 MPa, knockdowns 0.957, 0.865 and 0.774. The record had 0.94, 0.83
+    and 0.77, of which no table or figure was recorded.
+  - *Sizes.* The tension coupons were given the wrinkles of the compression
+    coupons. They have their own: peak angles 4.9, 8.8 and 12.1°. The paper
+    prints no wavelength; 11.7 mm is that of a cosine fitted to the wavy ply
+    in its Fig. 3 and is assumed for all three. The heights that follow are
+    0.319, 0.577 and 0.798 mm from trough to crest.
+  - *Delamination onset.* The paper has two onsets, 529.6 and 379.6 MPa (0.706
+    and 0.506); the mildest coupons showed none before they failed. The
+    record plotted three points, 0.70, 0.67 and 0.51, on other sizes. The
+    middle one is in no table of the paper and is dropped.
+  - The compression cases of the dataset do not change with this.
+- **Dataset G (Hsiao & Daniel 1996) is read from the paper, and its wave has
+  no envelope.** Both specimens carry a wave that repeats along their length.
+  The record gave them the envelope of a single wrinkle, one wavelength, and
+  said that the geometry had not been checked against the source.
+  - *Strength.* The closed form is **46 % too low** on the graded specimen,
+    0.356 against 0.660, because the wave repeats and no part of the length
+    it is averaged over is straight. With the envelope of a single wrinkle it
+    read 0.512 (−22 %), and 0.75 wavelengths would give 0.597 (−10 %): closer,
+    but for a specimen that was not tested. The slow fade of `graded` through
+    the thickness adds to the miss: with the paper's linear fall to zero at
+    the faces the average gives 0.539 (−18 %).
+  - *Modulus.* The shipped `analytical_modulus_knockdown` reads 0.560 on the
+    uniform specimen (0.745 before; measured 0.571) and 0.862 on the graded
+    one (0.936 before; measured 0.941). `validation/validate_modulus.py`
+    treated the waves as repeating already, so its numbers do not change. Its
+    figure is redrawn, with no visible difference.
+  - *Record.* 150 and 72 plies in place of 20 and 24 thicker layers, fibre
+    volume fraction 0.66, the autoclave cure of the uniform specimen and the
+    three-step cure of the graded one, the test fixture, the failure mode and
+    the source of each value. The measured knockdowns do not change. The
+    recorded manufacturing route of the dataset is "autoclave", which was
+    in the validated scope already.
+  - The dataset is not in the parity counts. The graded specimen would make
+    them 94 of 116 and 79 of 101.
+- `scripts/validate.py` has an `fe_recipe` for a dataset or a case, where the
+  finite elements need another geometry than the closed form, and `stations`
+  for a coupon with strips at several depths. `validation/plot_all_validation.py`
+  and `strength_error_summary.py` read recipes and measured values from the
+  ledger instead of repeating them. Datasets A and B have no finite-element
+  column any more.
+- The validation margins are fitted in the regime a report looks them up in.
+  A result the bending bound set below e/t = 0.10 was looked up with the
+  bending cases and counted with the others; no case was of that kind until
+  now, and 26 are.
+- The model-parameters page says of each constant what it was set on, and no
+  longer calls the strain-budget constants (0.032, 0.05, 0.01) and the
+  morphology-factor constants fitted: no fit of them is documented.
+- `BENDING_BOUND_CAVEAT`, `BENDING_BOUND_BELOW_FLAG_CAVEAT`,
+  `BENDING_REGIME_CAVEAT` and `FE_STRENGTH_CAVEAT` quote the new evidence.
+- The recorded manufacturing route of Datasets A and B is a hot press, as
+  their paper states, and not "autoclave or hot press".
 - **Dataset E (Li et al. 2024) is now scored against the pristine strength
   its source papers give, 1216 MPa.** The paper reports strengths, not
   knockdowns, and takes its material data from Li et al. (2023, *Mater.
@@ -51,8 +186,8 @@ version produced a given file.
   value on 2 mm coupons, no pristine laminate of the tested thicknesses (4.2,
   6.3 and 8.4 mm) was tested, and the paper itself shows a thickness effect.
   What it does to Dataset E's scores:
-  - Default kink-band model: mean error −37.4% → −8.2%, range −17.5% to
-    +7.1%, 9 of 9 within 20%, 1 above the measurement.
+  - Default kink-band model: mean error −37.4% → −8.4%, range −17.6% to
+    +6.9%, 9 of 9 within 20%, 1 above the measurement.
   - First-ply FE: −32.8% → −1.6%, range −28.6% to +11.7%, 5 of 9 above the
     measurement (none before). The progressive-damage peak: −36.3% → −6.7%,
     2 above (worst +10.3%). The cohesive-zone onset load: +0.5% → +47.2%,
@@ -69,16 +204,17 @@ version produced a given file.
     (D/T 0.105), so deeper wrinkles are extrapolated.
   - The moulded preset used unchanged on unidirectional carbon was unsafe on
     7 of 10 cases (up to +97%). It is now unsafe on none: Shi −44% to
-    −82%, Thor −23% and +0.3%, Pilato −9% to −17%. The vacuum-bag preset is
+    −82%, Thor −25% and −0.4%, Pilato −9% to −17%. The vacuum-bag preset is
     still unsafe on all 10 (up to +179%), so the presets still do not
     transfer, and the gate scope warning now says which way each one missed.
     With `gamma_Y` refitted to one test, Pilato stays within 10%, Shi goes
-    from within 3% to −26%…+14%, and Thor from −29%/+15% to −23%/+13%.
+    from within 3% to −26%…+14%, and Thor from −29%/+15% to −24%/+13%.
   - The same six wrinkles in short-beam shear and compression: the
     compression losses read 55% to 66% (were 34% to 49%).
 
-  No prediction of the default model or of the FE changed, on this dataset or
-  any other, and Dataset F (measured pristine, 335.5 MPa) is untouched. The
+  This change alone moved no prediction of the default model or of the FE, on
+  this dataset or any other (for those that did move see "Numerical results"
+  below), and Dataset F (measured pristine, 335.5 MPa) is untouched. The
   material card `AC318_S6C10` is unchanged (Xc = 830 MPa, E1 = 58 GPa), as is
   Dataset E's stiffness comparison. `validation/d3_two_parameter.py` now
   allows the gate exponent down to 0.2, as `calibrate_gate` does, so that it
@@ -136,8 +272,7 @@ version produced a given file.
   the finite-element mesh, and that the analytical model uses the full
   amplitude, so the analytical knockdown, and with it the strength loss, the
   severity, the acceptable limit and the morphology comparison, does not show
-  the taper. The exception is the bending bound in compression, which is
-  measured on the tapered wrinkle. The page drew the tapered wrinkle and said
+  the taper. The page drew the tapered wrinkle and said
   none of this. The text summary, the NCR summary, the README parameter table,
   `wrinklefe analyze --help` and the `AnalysisConfig` documentation say it
   too. No number changes (#602).
@@ -210,7 +345,7 @@ version produced a given file.
   without trouble. The error, the app's check before a run and the
   finite-element goal seek now read the limit off the deformed mesh.
   `MeshData.validate` checks the Gauss points, so a mesh that passed no longer
-  fails later with a bare Jacobian error
+  fails later with a bare Jacobian error.
   `wrinklefe.core.mesh.mesh_shear_diagnostics` and the `MESH_DECAY_*`
   constants, which were not in the API documentation, are replaced by
   `WrinkleAnalysis.mesh_shear_diagnostics()` and
@@ -252,24 +387,22 @@ version produced a given file.
   of the load-path eccentricity was drawn between the two ends of the model,
   so a `uniform` wave with no envelope read e/t = 0.08, 0.14, 0.17 and 0.08
   when cut at 40, 44, 48 and 56 mm, and the governing bound flipped between
-  kink-band and bending. Both are now measured on a window of three
+  kink-band and bending. The average is now taken over a window of three
   wavelengths centred on the wrinkle
   (`wrinklefe.core.wrinkle.CLOSED_FORM_WINDOW_WAVELENGTHS`), also when the
-  model is shorter than that. **A single-wrinkle analysis run with a
+  model is shorter than that, and the eccentricity is measured from the flat
+  laminate, so no length enters it. **A single-wrinkle analysis run with a
   `domain_length` other than the default three wavelengths now returns the
   value the default gave: expect lower `graded` compression knockdowns from
   long models (0.563 where a 300 mm model gave 0.928), higher ones from
   models shorter than three wavelengths, and a different e/t and possibly a
   different governing bound for waves that reach the ends of the model.**
-  Analyses at the default length do not change, and no validation case
-  moves: every recipe on these paths runs at three wavelengths. Three
-  wavelengths is that default and not a fitted value; no other window has
-  been compared with a measurement. Not changed:
-  - `analytical_modulus_knockdown` still follows `domain_length`, which is
-    its gauge length.
-  - A multi-wrinkle layout (`wrinkles`) still has its eccentricity measured
-    between the ends of the model, and so does a direct call of
-    `load_path_eccentricity` without the new `window_length` argument.
+  The window by itself changes no analysis at the default length and no
+  validation case: every recipe on these paths runs at three wavelengths. Three
+  wavelengths is that default and not a fitted value; windows of 2 and 5
+  wavelengths give 80 and 78 of the 100 pooled cases within 20 %, against 79.
+  `analytical_modulus_knockdown` still follows `domain_length`, which is its
+  gauge length.
 - **The kink-band strain budget no longer steps with the layup (#569).**
   Two switches are replaced by one linear blend on the share of 0° plies,
   from 40% to 87.5%. The block penalty was skipped for pure UD only, so on
@@ -304,10 +437,10 @@ version produced a given file.
   strength off a long wave (0.780 to 0.623). **Long waves with a small peak
   angle below e/t = 0.10 now return lower knockdowns** (for example 0.706
   where the kink-band alone gave more, at e/t = 0.07 on a 60 mm wave). No
-  validation case moves: on all 18 whole-thickness validation cases below the
+  whole-thickness validation case moves: on every one below the
   threshold the kink-band value is the lower of the two. A result the bound
-  sets below the threshold carries its own warning ("Bending bound governs"),
-  is marked as unvalidated, and takes the bending regime's validation margin.
+  sets below the threshold carries its own warning ("Bending bound governs")
+  and takes the bending regime's validation margin.
   `bending_bound_applied` is now true on every whole-thickness compression
   wave; `governing_bound` says which value was taken.
 - `analytical_modulus_knockdown` differed between tension and compression for
@@ -325,13 +458,15 @@ version produced a given file.
   any amplitude: `[0/90]s`, `[0/±45/90]s` and `[0]_2` all returned 1.000 under
   a 0.8 mm wrinkle. It now reaches zero at the laminate surfaces and an outer
   ply keeps 1/n of the angle and amplitude; those three return 0.980, 0.997
-  and 0.493. **Every `graded` tension knockdown is now equal or lower: re-run
+  and 0.493 (0.527 with the corrected in-situ strength below). **This lowers
+  every `graded` tension knockdown or leaves it equal: re-run
   any analysis that used `morphology="graded"` with `loading="tension"`**,
   above all for laminates with 0° plies at or near the surfaces. The change
   is largest on steep, short wrinkles in such laminates (9% to 13% lower on
   eight of Dataset M's coupons) and small where the 0° plies are well inside
   (0.2% to 0.7% on Mukhopadhyay's).
-  - Validation, all moves towards the conservative side: 16 ledger pins
+  - Validation, on the data and recipes the ledger held then (Dataset M is
+    modelled as `rod` now), all moves towards the conservative side: 16 ledger pins
     (Dataset M's 13 tension ultimates and Mukhopadhyay's 3). Dataset M
     multidirectional mean error −4.9% → −10.4%, within 20% on 6 of 9 (was
     8); UD −2.8% → −15.1%; worst unsafe error on M +17.6% → +10.9%.
@@ -429,8 +564,140 @@ version produced a given file.
   goes from 10.5 % to 10.4 % (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
+- The README said that Elhajjar (2025) compares the predictions with tests,
+  and the API reference cited equations of that paper for the morphology
+  factor. The paper reports coupon tests and has neither. No number changes.
 
 ### Numerical results
+- **Closed-form knockdowns change: those of multidirectional laminates rise,
+  in compression by 0.002 to 0.02 and in tension by up to 0.05 on the
+  validation laminates, and those of glass, Kevlar and one carbon card fall
+  in tension, by up to 0.16.** Two corrections:
+  - *The share of the load the 0° plies carry.* A ±45° ply counts with its
+    transformed stiffness, (Q11 + Q22)/4 + Q12/2 + G12. It counted with
+    (E1 + E2)/4 + G12/2, which is 8 to 12 % too low for a carbon ply, 19 %
+    for AC318 glass and 25 % for S-2 glass, so the 0° plies seemed to carry
+    more and a wrinkle in them cost more. It does not move laminates
+    without ±45° plies.
+  - *The in-situ shear strength in tension* is
+    √(8 G12 G_ref / (π t)), at least S12. The formula had the compliance of
+    another crack problem in the place of G12. By card, where it is above
+    S12: IM6G/3501-6 +20 %, M21E/IMA and YC300 +10 %, AS4 +9 %, IM7/8552 and
+    IM10 +8 %, T700/2510 +5 %, T700 (Shi) +3 %, the other T700, T800 and T300
+    cards within 1 %, AC318 glass −5 %, `UD_CFRP_PILATO2022` −8 %, Kevlar −9 %,
+    S-2 glass −17 %. Tension knockdowns set by matrix cracking follow it, on
+    unidirectional laminates too, by at most the same percentage. **They fall
+    by up to 0.16 for S-2 glass, 0.08 for `UD_CFRP_PILATO2022`, 0.06 for Kevlar
+    and 0.05 for AC318 glass**, most on long waves (S-2 glass, 8 plies at 0°,
+    A = 0.8 mm, wavelength 60 mm: 0.913 → 0.758). A laminate without a 0° ply
+    keeps its knockdown of 1; only the reported `kd_matrix` and `kd_0` move,
+    because its in-situ strength is now S12 and was √2 S12.
+
+  The default laminate and material (24 plies, IM7/8552, wavelength 16 mm,
+  A = 0.366 mm):
+
+  | Morphology | Compression | Tension |
+  |---|---|---|
+  | `stack`, `uniform` | 0.6056 → 0.6176 | 0.8276 → 0.8618 |
+  | `convex` | 0.6484 → 0.6591 | 0.8276 → 0.8618 |
+  | `concave` | 0.5659 → 0.5792 | 0.8276 → 0.8618 |
+  | `graded` | 0.8304 → 0.8353 | 0.9905 → 0.9908 |
+
+- **Whole-thickness waves the bending bound sets: knockdowns rise, by 0.004
+  to 0.024 on the validation cases.** The load-path eccentricity is measured
+  from the flat laminate, so a wave of amplitude A gives e = A. It was
+  measured from the line through the ends of the three-wavelength window,
+  which gave 1.1 A for an envelope as long as the wavelength. The default
+  laminate with A = 0.8 mm: 0.4733 → 0.4778. **A `uniform` wave with an
+  envelope longer than its wavelength rises by much more**, because the old
+  offset grew with the envelope, up to 2 A: for the default laminate with
+  A = 0.6 mm, 0.525 → 0.550 at `width` 16 mm, 0.418 → 0.550 at 40 mm and
+  0.386 → 0.550 at 100 mm. Some of these waves also lose the bending-dominated
+  flag (A = 0.366 mm, `width` 40 mm: e/t 0.141 → 0.083). Reported e/t values
+  change with it, and lists of whole-thickness waves can move as well.
+- **`graded` in compression: down by up to about 0.0012** (by 0.0005 to 0.0007
+  on the validation cases), on unidirectional laminates too. The average over
+  the profile uses 6001 points and the trapezoid rule; the mean of 500 points
+  was that far off.
+- The unvalidated delamination-onset estimate moves with both corrections, up
+  or down: on Dataset M's multidirectional coupons it is now 14 to 260 %
+  above the measured onset (8 to 244 %), on the unidirectional ones it does
+  not move, and on the cards whose in-situ strength fell it is lower wherever
+  the ultimate knockdown, which caps it, is lower.
+- An `amplitude_profile` no longer moves the analytical knockdown of a single
+  wrinkle. In a `wrinkles` list it still lowers the crests that sit off the
+  centre, which can raise the bending bound.
+- The closed-form corrections above do not change the moduli, the values of the
+  penetration gates or the finite-element, cohesive-zone and
+  progressive-damage models. Other entries of this release do change results:
+  the refitted moulded gate preset ("Changed"); issues #564, #565, #567, #569,
+  #571 and #592 for the closed form and #591 to #594 for the finite elements
+  ("Fixed"); and issue #595 (below). A `uniform` wave
+  run with a gate is compared with the bending bound all the same, so where
+  the bound governs it rises as above.
+- **Validation.** 94 of 115 analytical strength cases are within ±20 % (59 of
+  74), and **10 are more than 20 % unsafe, where none was**: nine of the 30
+  compression coupons of Dataset A, by up to +53 %, and Thor's severe
+  quasi-isotropic wave, +20.2 %. Without the 15 cases the gate presets were
+  fitted to: 79 of 100 within ±20 %, 89 within ±25 %, mean error −1.6 %. The
+  shapes, the bending bound for wrinkles at one face, the fading in tension
+  and the lengths of 60 of the wrinkles were chosen with the strengths known.
+  No constant was fitted. The table lists every ledger case that moved. Its
+  values before already include the change of issue #567 ("Fixed" above).
+  Versions 1.5.0 to 1.7.0 gave 0.873, 0.699 and 0.664 on C in tension and
+  0.619, 0.656, 0.599, 0.603, 0.421 and 0.475 on the six groups of M, in the
+  order of the rows; the default `graded` wrinkle in tension gave 0.9911.
+  Corrections and data together, as predicted knockdown and error against the
+  measurement:
+
+  | Cases | Knockdown | Error |
+  |---|---|---|
+  | A, 30 rod-made coupons in compression | (13 withdrawn) → 0.348 to 0.865 | −13 % to +53 %, mean +13.1 % |
+  | B, 30 rod-made coupons in tension | (7 withdrawn) → 0.617 to 0.830 | −28 % to +16 %, mean −11.4 % |
+  | C compression 1, 2, 3 | 0.731, 0.644, 0.623 → 0.744, 0.681, 0.666 | −10.8, −5.2, −7.1 % → −9.4, +2.4, −0.8 % |
+  | C tension 1, 2, 3 | 0.871, 0.695, 0.659 → 0.924, 0.820, 0.742 | −7.3, −16.3, −14.4 % → −3.4, −5.2, −4.1 % |
+  | D humps 10, 20 % (were convex) | 0.610, 0.492 → 0.814, 0.750 | −16.4, −27.4 % → +11.6, +10.8 % |
+  | D dents 10, 20 % (were concave) | 0.509, 0.412 → 0.675, 0.457 | −19.9, −1.6 % → +6.3, +9.1 % |
+  | H-UD dents 10, 20, 30 % (were `tool_flat`) | 0.262, 0.156, 0.116 → 0.647, 0.457, 0.306 | −58.9, −68.4, −71.0 % → +1.3, −7.4, −23.4 % |
+  | H-MD dents 10, 20, 30 % | 0.440, 0.369, 0.342 → 0.675, 0.457, 0.306 | −42.1, −22.4, +5.0 % → −11.1, −3.7, −6.2 % |
+  | I-B5 (strip) | 0.770 → 0.807 | −8.4 % → −4.0 % |
+  | J-QI-1, J-QI-2 | 0.399, 0.625 → 0.417, 0.636 | +15.1, −7.9 % → +20.2, −6.2 % |
+  | J-UD-T1 (tension, new) | 0.154 | −44.8 % |
+  | M-MD-1, -2 (were `graded`, now `rod`) | 0.601 → 0.587 | +6.1, +10.9 % → +3.7, +8.4 % |
+  | M-MD-3 to -5 | 0.643 → 0.645 | −17.6, −7.0, −2.4 % → −17.3, −6.8, −2.1 % |
+  | M-MD-6, -7 | 0.525 → 0.773 | −24.2, −31.4 % → +11.5, +1.0 % |
+  | M-MD-8, -9 | 0.549 → 0.580 | −21.5, −6.2 % → −17.1, −0.9 % |
+  | M-UD-10, -11 | 0.366 → 0.559 | −32.7, −32.4 % → +2.7, +3.2 % |
+  | M-UD-12, -13 | 0.416 → 0.417 | +1.8, +3.1 % → +2.1, +3.4 % |
+  | F (S-M-1 to -5, S-A-2), L-WM (6), kink band | down by 0.0005 to 0.0007 | within 0.2 points |
+  | G graded (no envelope; not in the counts) | 0.513 → 0.356 | −22.3 % → −46.0 % |
+
+  Unchanged: J-UD-1 and -2, K, L-WL, L-WR, G uniform, and every gate value.
+  The modulus knockdowns of C, D, G, H, J and M follow their new sizes and
+  shapes. Of the two with a measured modulus, J's do not move and G's do
+  ("Changed" above).
+
+  The second figure (first-ply FE and the onset estimates) has 15 of 30 points
+  within ±20 % (14 of 31), with two onset points of Dataset C in place of
+  three. The analytical onset estimate is −5.2 and +17.1 % on them (−22.5 to
+  +1.9 % on the three). Its cap just below the ultimate sets both, so they do
+  not test the energy criterion behind it. The first-ply FE, which is not in
+  the figure for them, is at +3.9 and +22.5 % (−23 to +1 %).
+- **Validation margins.** Multidirectional compression in the bending regime
+  now has one, **0.718** (n = 35; it had 8 cases and none), and
+  multidirectional compression that does not bend **no longer has one** (7
+  cases; it was 1.00 on 17, eight of them withdrawn values). An NCR summary of
+  such a wrinkle therefore reads "insufficient evidence" where it read "1.00".
+  Tension, multidirectional: 0.908 → 0.915 (n = 43). Unidirectional
+  compression stays at 1.00.
+- **Finite-element validation.** Datasets C and J were solved again on their
+  corrected sizes: first-ply retention −3.6, +5.3 and +1.3 % on C in
+  compression (−4.5 to −2.8 %), −11.9 to −19.8 % on C in tension (−25 % on
+  average), +14.5 and +1.6 % on J quasi-isotropic (+15.7 and +2.1 %), −16.0
+  and −21.2 % on J unidirectional (−15.5 and −20.9 %). The progressive-damage
+  peak on C reads +21.7 to +33.8 % (worst +32.6 % before) and the load at
+  cohesive-zone onset +21.9 to +50.2 % (worst +49.3 %). The models are the
+  same; the sizes are not.
 - **Finite-element results with `amplitude_profile` along x change.** The
   fibre angles left out the slope of the profile itself, so they were smaller
   than the slope of the plies in the mesh: 3.3° against 8° for a linear
@@ -459,9 +726,10 @@ version produced a given file.
 
 ## [1.7.0] - 2026-12-23
 
-The first release since 1.5.0. Versions 1.5.1 and 1.6.0 were prepared but
-not published; their changes, listed below under those numbers, are part
-of this one.
+*Not published; released as part of the version above.*
+
+This entry compares version 1.7.0 with 1.5.0. It includes the changes of
+versions 1.5.1 and 1.6.0, listed below under those numbers.
 
 **Coming from 1.5.0, recalculate every finite-element strength.** Most
 fall, some by half. The closed-form knockdowns of the validation set are
@@ -576,7 +844,7 @@ coupons, unsafe on 10.
 
 ## [1.6.0] - 2026-12-22
 
-*Not published; released as part of 1.7.0.*
+*Not published; released as part of the version after 1.7.0.*
 
 The finite-element strength path, corrected. **FE strength numbers from
 earlier versions should be recalculated**; most fall, some by half. The
@@ -653,7 +921,7 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
 
 ## [1.5.1] - 2026-12-22
 
-*Not published; released as part of 1.7.0.*
+*Not published; released as part of the version after 1.7.0.*
 
 Fixes from an audit of the code. The closed-form knockdowns of the
 validation set are unchanged. Some inputs that used to return a wrong or
@@ -4883,8 +5151,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.7.0...HEAD
-[1.7.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.7.0
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.0...HEAD
+[1.7.0]: https://github.com/elhajjar1/wrinkleFE/tree/50962bf93d14aa164001e33106b40fae9d1f1c1e
 [1.6.0]: https://github.com/elhajjar1/wrinkleFE/tree/c48f9873b28a4b9c41e6fd914d31e7f8c5f4d614
 [1.5.1]: https://github.com/elhajjar1/wrinkleFE/tree/6c457277301d823deb6e0329e580a1b8eab9f6f7
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0

@@ -19,14 +19,15 @@ laminate as a fraction of the pristine one, so `1.0` means no strength
 loss. In compression it is the CLT-weighted Budiansky–Fleck kink-band
 knockdown (with the layup-dependent confinement `gamma_Y_eff` and the
 optional Argon–Fleck quadratic coefficient). A unidirectional or
-near-unidirectional laminate (at least 87.5% 0° plies) on any morphology
-except `graded` takes its strain budget from the material card instead,
+near-unidirectional laminate (at least 87.5% 0° plies) modelled as a wave
+(`uniform`, `tool_flat`, the dual wrinkles or a list) takes its strain
+budget from the material card instead,
 `gamma_Y_eff = S12 / Xc`, and between 40% and 87.5% the two are blended
 (issues #451 and #569; see "UD laminates: which kink-band budget"
-below). On a
-whole-thickness wave it is the lower of that and the
-eccentric-column bending bound (issues #452 and #565; see
-"`governing_bound`" below). In tension it is the *ultimate* fibre-failure knockdown taken
+below). For a wrinkle that moves the load path (a whole-thickness wave, a
+wrinkle over a rod, a surface dent or hump) it is the lower of that and
+the eccentric-column bending bound (issues #452 and #565; see
+"`governing_bound`" below). In tension it is the *ultimate* knockdown taken
 as the minimum of the two-mechanism model.
 
 `analytical_strength_MPa` is the knockdown times the material's `Xc`
@@ -39,8 +40,8 @@ quasi-isotropic laminate is far below `Xc`.
 
 **A layup without a 0° ply is outside the closed-form models** (a ±45 shear
 web, for example). They weigh only what a wrinkle costs the 0° plies, so
-such a layup reads 1.000 for any wrinkle, or the bending bound of a
-whole-thickness wave if that is lower. Either way the misalignment of its
+such a layup reads 1.000 for any wrinkle, or the bending bound where one is
+compared and is lower. Either way the misalignment of its
 plies is left out, so the number is not a prediction:
 `layup_out_of_scope` is set, `layup_scope_caveat` carries the warning, and
 `analytical_strength_basis` is `"no 0-degree ply"` because the MPa value
@@ -57,9 +58,9 @@ It does **not** mean:
   material card lacks both `GIc` and `GIIc`. It is **unvalidated**
   (issue #463): against Dataset M's measured onset it was above the
   measurement on all nine multidirectional coupons, by up to about
-  240%, and 94% to 98% below it on the UD ones. The structured results
+  260%, and 94% to 98% below it on the UD ones. The structured results
   JSON (`wrinklefe.io.results`, or `--json-schema structured` on the
-  CLI; currently schema 1.9) flags it
+  CLI; currently schema 2.2) flags it
   (`analytical_onset_validated: false` and `analytical_onset_caveat`,
   since schema 1.7);
 - a UD compression prediction that is scale-aware. The angle-based
@@ -73,10 +74,10 @@ It does **not** mean:
   prepreg and do not transfer to new UD carbon. On the same 10 carbon
   cases the vacuum-bag preset is unsafe on all 10 (up to +179%) and the
   moulded preset on none: it is 9% to 82% conservative on nine and
-  matches the tenth (+0.3%).
+  matches the tenth (−0.4%).
   Whether re-fitting its `gamma_Y` to one wrinkled test of a new
   material is enough is **unresolved**: it predicted one carbon set's
-  other cases within 10%, missed two others by up to −26% and −23%, and
+  other cases within 10%, missed two others by up to −26% and −24%, and
   failed on a quarantined wet lay-up set (up to +78%). See [Validation](validation.md)
   ("Gate transfer to new materials").
 
@@ -88,25 +89,23 @@ kink-band strain budget its morphology selects (issue #451):
 
 | Morphology | Budget (`gamma_Y_eff`) | On validation data |
 |---|---|---|
-| any except `graded` (peak-angle cross-section) | `S12 / Xc` from the material card | Thor and Pilato whole-thickness waves: −10% to −23%, never unsafe; Shi's one-sided troughs as `tool_flat`: −59% to −71% |
-| `graded` (averaged over the wrinkle profile) | the layup model's 0.032 for UD | Hsiao & Daniel −22%; Krishnappa embedded −7% to −34% (quarantined); Shi's one-sided troughs entered as `graded` (the wrong shape, the ledger recipe before issue #461): +0.2% to +26% |
+| `uniform`, `tool_flat`, the dual wrinkles, lists (peak-angle cross-section) | `S12 / Xc` from the material card | Thor and Pilato whole-thickness waves: −10% to −23%, never unsafe |
+| `graded`, `rod`, `dent`, `hump` (averaged over the wrinkle profile) | the layup model's 0.032 for UD | Hsiao & Daniel −46% (a wave that repeats along the specimen; −22% with the envelope of a single wrinkle); Shi's 10% dent +1% (the bending bound sets the 20% and 30% ones, −7% and −23%); Krishnappa embedded −7% to −34% (quarantined) |
 
-- **The card's `S12` and `Xc` now set the UD answer** on the peak-angle
+- **The card's `S12` and `Xc` set the UD answer** on the peak-angle
   path. Use measured values for the material: a card whose `Xc` is a
   vendor value well above the coupon's pristine strength gives too small
   a budget, which errs conservative.
-- **Pick the morphology that matches the wrinkle.** `uniform` for a wave
-  through the whole thickness; `graded` for an embedded wrinkle with
-  flat surfaces; `tool_flat` for a one-sided surface trough (see
-  "One-sided surface troughs" below). `graded` uses a different budget
-  and a different angle measure (profile-averaged against peak), so on
-  UD it can differ substantially from the other two.
+- **Pick the morphology that matches the wrinkle** (see "Which shape"
+  below). The averaged shapes use a different budget and a different angle
+  measure (profile-averaged against peak), so on UD they can differ
+  substantially from a wave.
 - `AnalysisResults.gamma_Y_eff` reports the budget the run used.
   Multidirectional laminates (at most 40% 0° plies in the validation
   set) keep the layup confinement model on every path.
 - **Between 40% and 87.5% 0° plies the budget is interpolated, and no
   test checks it** (issue #569). On the peak-angle path it passes
-  linearly from the layup model to `S12 / Xc`; on the `graded` path the
+  linearly from the layup model to `S12 / Xc`; on the averaged path the
   layup model's block penalty fades out, up to 0.032. The two ends are
   set by the gap in the validation layups (none lies between 40% and
   88.9%), not fitted. The blend replaced two switches, at 75% 0° plies
@@ -118,8 +117,10 @@ kink-band strain budget its morphology selects (issue #451):
 
 `AnalysisResults.damage_index` (the interlaminar damage index *D*, 0 =
 pristine, 1 = full loss of load-carrying capacity) is computed from the
-amplitude, the peak misalignment angle and the morphology factor; a
-multi-wrinkle run takes the worst of its wrinkles. It is
+half height, the peak misalignment angle and the morphology factor; a
+multi-wrinkle run takes the worst of its wrinkles. The half height is the
+amplitude of a wave and half the amplitude of a `rod`, a `dent` and a
+`hump`, so wrinkles of the same height and slope get the same index. It is
 **for reporting only and is not used in the knockdown computation** — no
 strength number is derived from it. It matters downstream because the
 severity banding below reads it as a second, independent metric.
@@ -128,219 +129,191 @@ severity banding below reads it as a second, independent metric.
 
 `AnalysisResults.load_path_eccentricity_ratio` is e/t: how far the wrinkle
 moves the laminate's load path, as a fraction of the laminate thickness.
-- **e** is the largest offset of the section's axial-stiffness-weighted
-  centroid from the straight line joining its values at two end
-  sections. For a single wrinkle the two sections are 1.5 wavelengths
-  either side of its centre, so the value does not depend on the model
-  length `domain_length` (issue #564; a wave with no envelope used to
-  read 0.08 to 0.17 depending on where the model was cut). For a
-  multi-wrinkle layout (`wrinkles`) they are the ends of the model, and
-  the value still changes with a `domain_length` that cuts through the
-  waves.
-- It is measured on the ply boundaries the FE mesh is built on, in about
-  a millisecond and without a solve, so analytical-only runs report it too.
+- **e** is how far the centroid of the load-carrying section at the
+  wrinkle sits from the load line, which is that of the flat laminate. For
+  a wrinkle over a rod, a dent and a hump it follows from the height
+  ([theory](theory.md) §2.5). For the other shapes it is the largest offset
+  of the axial-stiffness-weighted centroid, measured on the ply boundaries
+  the FE mesh is built on, in about a millisecond and without a solve, so
+  analytical-only runs report it too. It does not depend on where the model
+  is cut.
 - `load_path_eccentricity_mm` is the same offset in millimetres.
+- For a `strip` both are `None`, and so is `whole_thickness_wave`: the
+  offset is not computed. A strip has a tension knockdown only, which does
+  not use it.
 
 Typical values:
 
 | Wrinkle | e |
 |---|---|
-| Whole-thickness wave (both surfaces wavy) | about its amplitude |
-| One-sided surface trough over a flat tool face (`tool_flat`) | about half the trough depth |
-| Embedded wrinkle with flat outer surfaces | close to zero (exactly zero on UD) |
+| Whole-thickness wave (`uniform`) | its amplitude, half the height |
+| Wrinkle over a rod, surface dent, surface hump (`rod`, `dent`, `hump`) | half its height |
+| One-sided trough as `tool_flat` | about half the trough depth |
+| Embedded wrinkle with flat outer surfaces (`graded`) | close to zero (exactly zero on UD) |
 
-The offset is measured on the modelled geometry, so a one-sided trough
-shows up only if it is modelled with one surface free: as `tool_flat`,
-not `graded` (see "One-sided surface troughs" below).
+The offset is that of the modelled geometry, so a one-sided wrinkle shows
+up only if it is modelled as one, not as `graded` (see "Which shape"
+below).
 
 `bending_dominated` is `True` for a **compression** analysis with
-e/t ≥ 0.10. At that point the section bends as well as kinks, and the
-angle-based kink-band knockdown does not represent that.
+e/t ≥ 0.10. It is a flag for reporting: the bending bound below is compared
+on either side of it. Of the 12 measured cases above it, the kink band
+alone is more than 20% unsafe on 9, by up to +119%.
 
-On measured cases (issue #439):
-- **Below 0.10** (39 cases), the deployed analytical model was never more
-  than 15% unsafe.
-- **Above 0.15** (8 cases, Shi's one-sided troughs on their `tool_flat`
-  geometry, issue #461), the kink-band is unsafe on 6, by up to +52%
-  (Thor's wave 1; +15% with the bending bound below). First-ply FE on
-  the specimen's own wrinkle geometry ran from −39% to +16% there,
-  unsafe on 4.
+### `governing_bound` — the bending bound
 
-### `governing_bound` — the bending bound on whole-thickness waves
-
-What happens next depends on whether the wave runs through the whole
-thickness. `whole_thickness_wave` is `True` when **both** outer surfaces
-follow the load path: at the section where the offset e is largest, each
-surface has moved, the same way, by at least half of e. It is measured
-on the same generated ply boundaries as e, so it works for every
-morphology, decay setting and multi-wrinkle layout:
-
-| Wrinkle | Surfaces at the offset | `whole_thickness_wave` |
-|---|---|---|
-| `uniform`, or `graded` with a `decay_floor` that keeps the surfaces wavy | both move by about e | `True` |
-| `tool_flat` (a face pinned flat by the tool: a one-sided trough) | one moves about 2e, the pinned one 0 | `False` |
-| `graded` (floor 0), `stack`, `convex`, `concave`, `tool_flat` pinned on both faces, multi-wrinkle specs | both flat | `False` |
-
-**A whole-thickness wave** (`bending_bound_applied`) is treated as an
-eccentric column (issue #452), whether or not it is flagged
-bending-dominated (issue #565). The far-field load runs
-a distance e from the centroid of the section at the wrinkle, whose
-thickness is t_c, so the outer fibres reach the pristine strength at
+A wrinkle that moves an outer surface, or leaves a resin pocket under the
+plies, makes the section bend as well as kink. The section is treated as an
+eccentric column (issue #452): the far-field load runs a distance e from the
+centroid of the section at the wrinkle, whose thickness is t_c, so the
+outer fibres reach the pristine strength at
 
 ```text
 bending_knockdown = (t_c / t_0) / (1 + 6 e / t_c)
 ```
 
-and `analytical_knockdown` becomes the lower of `kink_band_knockdown`
-(the angle-based value, or the penetration gate's when one is
-configured) and `bending_knockdown`. `governing_bound` says which one
-won: `"kink_band"` or `"bending"`. On the measured whole-thickness waves
-in this regime:
+and `analytical_knockdown` is the lower of `kink_band_knockdown` (the
+angle-based value, or the penetration gate's when one is configured) and
+`bending_knockdown`. `governing_bound` says which one it was: `"kink_band"`
+or `"bending"`. `bending_bound_applied` says whether the bound was compared
+at all:
 
-| Case | e/t | Measured | Kink-band | With the bound |
-|---|---|---|---|---|
-| Thor quasi-isotropic, wave 1 (J-QI-1) | 0.25 | 0.347 | +52.1% | **+15.1%** (bending governs) |
-| Elhajjar A = 0.73 mm | 0.31 | 0.320 | +29.6% | **+10.4%** (bending governs) |
-| Elhajjar A = 0.61 mm | 0.25 | 0.350 | +18.5% | **+13.1%** (bending governs) |
-| Elhajjar A = 0.24–0.49 mm (3 cases) | 0.10–0.20 | 0.37–0.47 | +1.0% … +12.1% | unchanged (kink-band governs) |
-| Thor UD, wave 1 (J-UD-1) | 0.25 | 0.252 | −10.0% (UD budget, issue #451) | unchanged (kink-band governs) |
+| Morphology | Bound compared? |
+|---|---|
+| `rod`, `dent`, `hump` | yes, with the section and offset of the shape |
+| `uniform`, or any other geometry whose outer surfaces both follow the load path (`whole_thickness_wave`) | yes |
+| `graded` (floor 0), `stack`, `convex`, `concave`: both surfaces flat | no, the load path stays |
+| `tool_flat`: one surface pinned flat | no; model the wrinkle as `dent`, `hump` or `rod` |
 
-The bound is a screening bound, not a validated allowable. It is
-homogeneous-section beam theory with no column-stability (P-delta)
-amplification, and it still leaves Thor's wave 1 15% unsafe. Check it
-against FE on the measured wrinkle profile.
+`whole_thickness_wave` is `True` when, at the section where e is largest,
+each outer surface has moved the same way by at least half of e. It is
+measured on the generated ply boundaries, so it works for every meshed
+morphology, decay setting and multi-wrinkle layout alike.
 
-**A bending-dominated wrinkle that is not a whole-thickness wave** (a
-one-sided trough, like Shi's Dataset H, modelled as `tool_flat`) gets no bound:
-the eccentric-column formula did not explain its measured knockdown,
-which points to a local effect under the trough. The kink-band knockdown
-stands, `governing_bound` is `"kink_band"`, and the advice is to prefer
-FE on the measured profile. The trough has to be modelled with its free
-surface for any of this to happen: see the next section.
+**On the measured cases** (52 in compression; errors against the measured
+knockdown, positive is unsafe):
 
-The bound is compared at every eccentricity, so the knockdown is
-continuous in the amplitude (issue #565; until then it switched on at
-e/t = 0.10, and a long wave with a small peak angle stepped down by up
-to 16 points as it crossed that value). The threshold now only sets the
-`bending_dominated` flag. Below it the bound governs only where the
-kink-band knockdown is mild for the eccentricity: long waves with a
-small peak angle. None of the 18 whole-thickness
-validation cases below 0.10 is of that kind: the kink-band value is the
-lower of the two on every one, so no validated prediction changed. A
-result the bound sets below the threshold says so ("Bending bound
-governs"), is marked as an unvalidated screening value, and takes the
-bending regime's validation margin. In tension `governing_bound`,
+| Cases | Kink band alone | With the bound |
+|---|---|---|
+| All 52 | 22 more than 20% unsafe, worst +119% | 10 more than 20% unsafe, worst +53% |
+| Wrinkles over a rod (Elhajjar, 30) | −5% to +104% | −13% to +53%, mean +13%, 21 within 20% |
+| Surface dents (Shi and Wang, 8) | +1% to +119% | −23% to +9%, mean −4%, 7 within 20% |
+| Surface humps (Wang, 2) | +11% to +12% | unchanged (kink band governs) |
+| Whole-thickness waves (Thor and Pilato, 9) | −23% to +56% | −23% to +20% (the bound sets Thor's quasi-isotropic wave 1) |
+| Embedded (Mukhopadhyay, 3) | −9% to +2% | not compared |
+
+The bound sets 36 of the 52. Where it does and the result is flagged (10
+cases) the prediction ran from −23% to +20%; where it does below the flag
+(26 cases, 24 of them small wrinkles over a rod) from −13% to +53%, with 9
+more than 20% unsafe. Eight of those nine are shallow wrinkles, 5% to 9% of
+the thickness deep, that kept 0.50 to 0.62 of the pristine strength where
+other coupons of the same depth kept 0.71 to 0.85. The source describes that
+split, and no model that reads the geometry alone can follow it.
+
+The bound is a screening bound, not a validated allowable: homogeneous-
+section beam theory with no column-stability (P-delta) amplification. It is
+compared at every eccentricity, so the knockdown is continuous in the
+amplitude (issue #565). In tension `governing_bound`,
 `kink_band_knockdown` and `bending_knockdown` are `None` and nothing
-changes: an axial pull straightens the wave rather than bending it
-further, and the evidence is compression only. Tension analyses still
-report e/t and `whole_thickness_wave`.
+changes: an axial pull straightens the wrinkle rather than bending it
+further. Tension analyses still report e/t and `whole_thickness_wave`.
 
 The text summary (a `Governing bound:` line and the bending warning),
 the results JSON (`analytical` block, since schema 1.5), the NCR summary and
-the app carry the same information. The warning text differs by case:
-`BENDING_BOUND_CAVEAT` when the bound was applied,
-`BENDING_REGIME_CAVEAT` (prefer FE) when it was not
-(`wrinklefe.core.eccentricity`).
+the app carry the same information. The warning text differs by case
+(`wrinklefe.core.eccentricity`): `BENDING_BOUND_CAVEAT` when the result is
+flagged and the bound was compared, `BENDING_BOUND_BELOW_FLAG_CAVEAT` when
+the bound set the result below the flag, and `BENDING_REGIME_CAVEAT` when a
+flagged geometry gets no bound.
 
-### One-sided surface troughs: model them as `tool_flat`
+### Which shape: choose the morphology by what the outer surfaces do
 
-`bending_dominated` is measured on the geometry you modelled, not on the
-part (issue #461). Choose the morphology by what the outer surfaces do:
+The closed form knows the wrinkle only through its shape, its height and
+its length, so the shape is as important an input as the size:
 
-| Wrinkle | Outer surfaces | Morphology |
-|---|---|---|
-| Embedded | both flat | `graded` (decay floor 0), or `stack` / `convex` / `concave` |
-| A wave through the whole thickness | both wavy | `uniform` |
-| A one-sided surface trough (or hump) over a flat tool face | one follows the wrinkle, the tool face stays flat | `tool_flat`, `surface_pocket_side` set to the tool face |
+| Wrinkle | Outer surfaces | `morphology` | `amplitude` |
+|---|---|---|---|
+| A wave through the whole thickness | both wavy | `uniform` | half the trough-to-crest height |
+| Embedded | both flat | `graded` (decay floor 0) | half the height |
+| Made over a rod or a similar insert at the tool | flat, with a resin pocket under the plies | `rod` | the full height |
+| A dent in one face | one pushed in, the other flat | `dent` | the full depth |
+| A hump on one face | one pushed out, the other flat | `hump` | the full height |
+| Over a strip or dropped plies inside the laminate, in tension | flat below, bulging above | `strip` | half the height |
 
-**Do not model a one-sided trough as `graded`.** `graded` with
-`decay_floor=0` keeps both outer surfaces flat, which is what an
-embedded wrinkle is. On a UD laminate the centroid of a section with
-flat surfaces sits exactly midway between them, so e/t is 0 at any
-amplitude. On a multidirectional laminate only the shift of stiff plies
-against compliant ones moves it. Shi's troughs (Dataset H) show the gap.
-The validation ledger itself scored them as `graded` until issue #461
-corrected its recipe to `tool_flat`, after these errors were known,
-because the specimens are one-sided (see
-[Validation](validation.md), "Dataset H"). Errors are against the
-measured knockdown; positive is unsafe:
+For `rod`, `dent` and `hump` the `wavelength` is **twice** the length of the
+bump, and `width` is not used. `wrinkled_face` says which face the wrinkle
+is at (the other morphologies refuse `"bottom"`; the flat face of
+`tool_flat` is `surface_pocket_side`). For `strip` give
+`strip_plies_above`, the plies between the strip and that face, and
+`decay_floor`, the bulge of the face over the height of the strip; run once
+per strip and take the lowest result. A `strip` in compression is refused:
+there is no rule and no test.
 
-| Shi case (depth / thickness) | `graded` (the ledger recipe before issue #461) | `tool_flat` (flat bottom, 10-ply ramp; the ledger recipe now) |
-|---|---|---|
-| H-UD-10 (0.10) | e/t 0.000, not flagged, +0.2% | e/t 0.050, not flagged, −58.9% |
-| H-UD-20 (0.20) | e/t 0.000, not flagged, +11.8% | e/t 0.100, **flagged**, −68.4% |
-| H-UD-30 (0.30) | e/t 0.000, not flagged, +25.9% | e/t 0.150, **flagged**, −71.0% |
-| H-MD-10 (0.10) | e/t 0.013, not flagged, +5.8% | e/t 0.056, not flagged, −42.1% |
-| H-MD-20 (0.20) | e/t 0.026, not flagged, +55.6% | e/t 0.113, **flagged**, −22.4% |
-| H-MD-30 (0.30) | e/t 0.040, not flagged, +115.2% | e/t 0.170, **flagged**, +5.0% |
+**Do not carry the sizes of a bump over to a wave.** The amplitude 0.6 mm
+of a rod wrinkle is its full height; for `uniform` or `stack` the same
+number describes a wrinkle 1.2 mm high. A comparison of morphologies
+(`compare_morphologies`, `wrinklefe compare`, the app) therefore refuses a
+configuration of one kind with morphologies of the other, and changing
+`morphology` through `replace_config` or a command-line flag without giving
+new sizes logs a warning.
 
-The 10% troughs are not flagged on either morphology. On `graded` the
-analytical model was within +6% on them; on `tool_flat` it is 42% to
-59% conservative.
+**Do not model a one-sided wrinkle as `graded`** (issue #461). `graded`
+with `decay_floor=0` keeps both outer surfaces flat, which is what an
+embedded wrinkle is, so the section does not bend and nothing warns you.
+Shi's six dents (Dataset H) show what the choice costs:
 
-**Why the kink-band errs so far on the conservative side here.** On
-one-sided troughs it is usually excessively conservative, for two
-reasons:
-- It applies the trough's peak misalignment angle to the whole cross-section
-  (on the 20% UD trough the effective angle equals the 23.5° peak),
-  although the misalignment fades to nothing toward the flat tool face.
-- It does not credit the straighter plies near that face with the load
-  the wavy plies shed: on a UD section every ply is knocked down alike.
+| Shi case (depth / thickness) | `graded` | `tool_flat` (flat bottom, 10-ply ramp) | `dent` (the ledger recipe) |
+|---|---|---|---|
+| H-UD-10 (0.10) | e/t 0.000, not flagged, +0.1% | e/t 0.050, not flagged, −58.9% | e/t 0.05, not flagged, **+1.3%** |
+| H-UD-20 (0.20) | e/t 0.000, not flagged, +11.7% | e/t 0.100, flagged, −68.3% | e/t 0.10, flagged, **−7.4%** |
+| H-UD-30 (0.30) | e/t 0.000, not flagged, +25.7% | e/t 0.150, flagged, −71.0% | e/t 0.15, flagged, **−23.4%** |
+| H-MD-10 (0.10) | e/t 0.013, not flagged, +6.4% | e/t 0.056, not flagged, −40.4% | e/t 0.05, not flagged, **−11.1%** |
+| H-MD-20 (0.20) | e/t 0.026, not flagged, +56.8% | e/t 0.113, flagged, −19.3% | e/t 0.10, flagged, **−3.7%** |
+| H-MD-30 (0.30) | e/t 0.040, not flagged, +116.9% | e/t 0.170, flagged, +9.5% | e/t 0.15, flagged, **−6.2%** |
 
-First-ply FE on the measured profile resolves both effects and is
-closer: −16% to +15% on the multidirectional half, −39% to −41% on the UD
-half. The kink-band is not always conservative here: the deepest
-multidirectional trough is 5% unsafe. The warning a flagged trough
-gets says all of this, and still advises FE on the measured profile.
+- `graded` misses the bending, which costs the two deep multidirectional
+  dents most of their strength.
+- `tool_flat` on the analytical path applies the peak misalignment angle to
+  the whole cross-section, although the misalignment fades to nothing
+  toward the flat face, and it gets no bound. It is the geometry to use for
+  the **finite elements**, which have no mesh of a dent, a hump or a rod:
+  first-ply FE on it ran from −16% to +15% on the multidirectional dents
+  and −39% to −41% on the UD ones.
+- `dent` averages the angle over the bump and takes the lower of that and
+  the bending bound.
 
-**Scope: no closed-form strength prediction for one-sided troughs**
-(issue #461). WrinkleFE offers no validated closed-form knockdown for a
-one-sided surface trough in compression:
-- The kink-band reads only the peak angle. On Shi's six troughs,
-  modelled as `tool_flat`, it is 22% to 71% conservative on five and 5%
-  unsafe on the deepest multidirectional one.
-- The eccentric-column bending bound covers waves through the whole
-  thickness only, not troughs.
-- The evidence is one laboratory's six cases (Dataset H). A model or
-  bound for the trough needs a second laboratory's one-sided-trough
-  strengths, and none is known yet.
+**What supports this, and what does not.**
+- Dents rest on two studies that share a layup, a coupon size and the
+  nominal depths, and that differ from each other by 13% to 20% on nominally
+  equal dents. The one 20% dent shown in a micrograph is about 28% deep.
+- Humps rest on two coupons, 10% and 20% of the thickness high. The one
+  direct comparison of the two (Wang 2021) has the dents weaker than the
+  humps, as the bound says. The formula of the bound is lowest, 0.75, for a
+  hump of half the thickness and would rise for a higher one, so it is held
+  at 0.75 from there on, and a search for an acceptable height in
+  compression stops there.
+- Wrinkles over a rod rest on 73 coupons of one laboratory. Whether a small
+  bulge was left at the far face was not measured. In tension it matters: if
+  that face kept a tenth of the height (`decay_floor=0.1`), 23 instead of 38
+  of the 43 tension coupons would be within 20%, and the mean error would be
+  −18% instead of −8%.
+- The strip rests on one coupon.
+- The shapes were assigned with the measured strengths known.
 
-Until then, model the trough as `tool_flat` with the tool face pinned,
-read the bending flag, and use FE on the measured profile. Treat the
-analytical knockdown as a screen only: usually far too conservative,
-and not always conservative.
-
-Other choices for the same troughs:
-- `uniform` flags all six (e/t 0.10 to 0.30), but as whole-thickness
-  waves, so it applies the eccentric-column bound, which was not
-  validated on troughs. The kink-band governs there, with the same
-  errors as `tool_flat`.
-- `graded` with `wrinkle_z_position` at exactly 1.0 (or 0.0) centres the
-  decay on a surface and leaves that surface wavy. That flags the 20% and
-  30% troughs (e/t 0.10 to 0.16), but the knockdown stays the `graded`
-  one (+13% to +117%). Any position strictly between 0 and 1 keeps both
-  surfaces flat and flags nothing.
-- `tool_flat` with `surface_pocket_side="both"` pins both faces flat, so
-  it reads like `graded`. So do `stack`, `convex` and `concave`.
-
-**Why the trough is not detected on `graded`.** A trough entered as
-`graded` has the inputs of an embedded wrinkle, and measured embedded
-wrinkles cover the same ranges:
-- amplitude / thickness: Krishnappa's mid-plane L-WM-4-3, 0.207; Shi's
-  20% trough, 0.200;
-- amplitude / wavelength and peak angle: Li's S-M-3, 0.093 and 30°;
-  Shi's 20% trough, 0.069 and 23.5°.
-
-Any threshold that warned on Shi's 20% troughs would also warn on
-embedded wrinkles, which are not bending-dominated. The one thing that
-separates the two is whether an outer surface follows the wrinkle, and
-the morphology is where you state that. The app's **Morphology** help
-and the CLI's `--morphology` help say so
+**Why a one-sided wrinkle is not detected on `graded`.** Its inputs are
+those of an embedded wrinkle, and measured embedded wrinkles cover the same
+ranges: Krishnappa's mid-plane L-WM-4-3 has a larger amplitude over
+thickness (0.207) than Shi's 20% dent (0.200), and Li's S-M-3 a larger
+amplitude over wavelength (0.093 against 0.069) and peak angle (30° against
+23.5°). Only the outer surfaces separate the two, and the morphology is
+where you state them. The app's **Morphology** help and the CLI's
+`--morphology` help say so
 (`wrinklefe.core.eccentricity.ONE_SIDED_TROUGH_ADVICE`).
 
-**Setting up `tool_flat` for a trough:**
-- `amplitude` is the trough depth.
-- `surface_pocket_side` is the face that stays flat on the tool.
+**Setting up `tool_flat` for the finite elements:**
+- `amplitude` is the depth of the trough and `wavelength` twice its length.
+- `surface_pocket_side` is the face that stays flat on the tool (not
+  `"both"`, which pins both and reads like `graded`).
 - `surface_transition_plies` is about the number of plies the trough
   fades out over (10 of 20 for Shi). It also bounds the amplitude:
   `amplitude ≤ 0.8 · surface_transition_plies · ply_thickness / nz_per_ply`.
@@ -348,16 +321,12 @@ and the CLI's `--morphology` help say so
   message names the ply count needed. With only the bottom face pinned
   the ramp squeezes the shallower trough lobe instead of the crest, and
   the bound is divided by its depth fraction τ (issue #469).
-- On a UD laminate e/t is depth / (2 · thickness), so the flag comes on
-  at a depth of 20% of the thickness. Shi's 20% UD trough sits on that
-  line (e/t 0.10001), so a slightly shallower one is not flagged. On
-  Shi's multidirectional layup the flag comes on a little earlier.
 
-What you then get is the `BENDING_REGIME_CAVEAT` warning (no bound,
-prefer FE) and the peak-angle kink-band knockdown, which `tool_flat`
-shares with `uniform`; on Shi's troughs, the `tool_flat` column of the
-table above, which is what the validation scores. Follow the warning
-and run FE on the measured profile.
+The other settings that touch a surface do not replace the shapes above.
+`graded` with `wrinkle_z_position` at exactly 1.0 (or 0.0) leaves one
+surface wavy and flags the 20% and 30% dents, but it gets no bound;
+anything strictly between keeps both surfaces flat. `uniform` flags all six
+dents, as whole-thickness waves, which they are not.
 
 ### `manufacturing_process` — is the laminate in the validated scope?
 
@@ -368,9 +337,10 @@ Set `AnalysisConfig.manufacturing_process` (CLI `--process`, app
 
 The knockdown models have been validated only on laminates made by the
 routes a validation dataset documents: prepreg cured in an autoclave
-(Elhajjar, Wang, Thor), in a hot press or closed mould (Elhajjar,
-Elhajjar & Shams, Li 2024) and under a vacuum bag (Li 2025). The other
-datasets do not state their route, so they add nothing to the scope.
+(Wang and Thor; also Hsiao & Daniel's uniform specimen, for its modulus
+only), in a hot press or closed mould (Elhajjar, Elhajjar & Shams, Li 2024)
+and under a vacuum bag (Li 2025). The other datasets do not state their
+route, so they add nothing to the scope.
 Laminate quality — fibre volume fraction, porosity, how straight the
 fibres are in the undamaged laminate — differs between routes, and no
 model represents it.
@@ -400,7 +370,7 @@ number**: the scope is derived from
 by a new route brings that route into scope when it is added (issue
 #445).
 
-### `validation_margin` — how far to discount the knockdown, by regime
+### `validation_margin` — how far the predictions missed, by regime
 
 The results JSON (`validation_margin` block, since schema 1.6) and the NCR
 summary (all three formats) report, next to `analytical_knockdown`, the
@@ -409,15 +379,20 @@ the number of validation cases behind it (issue #455). Reporting only:
 no knockdown changes, and the severity banding still reads the
 unmargined value.
 
-**Definition.** The margin *m* is the factor to multiply the predicted
-knockdown by so that 95% of the validation cases in the same regime
-would have been conservative:
+**It is a record of past misses, not a correction.** The margin describes
+how one sample of tests, from a few laboratories, was missed, and it changes
+with the datasets in that sample. Do not use it to correct a prediction or
+to set a design margin. Confirm a critical wrinkle by a test or a detailed
+analysis.
+
+**Definition.** The margin *m* is the factor that would have made 95% of
+the validation cases in the same regime conservative:
 
 > measured knockdown ≥ *m* × predicted knockdown, for 95% of the regime's cases.
 
 So *m* is the 5% quantile of measured / predicted, capped at 1 (a
-margin never raises a knockdown). The report gives the margined
-knockdown *m* × `analytical_knockdown` alongside.
+margin never raises a knockdown). The report also prints
+*m* × `analytical_knockdown`, for reference only.
 
 **Regimes.** Four things decide how far a prediction can be trusted, so
 each cell of their product is a regime:
@@ -433,20 +408,19 @@ each cell of their product is a regime:
   into a regime that holds no laminate like it, and its strain budget is
   an interpolation (issue #569; "UD laminates: which kink-band budget"
   above).
-- **Bending regime.** `bending_dominated` (compression only; see above).
-  For each validation case it is measured on the specimen's own wrinkle
-  geometry, which is the case's knockdown recipe. For Dataset H's
-  one-sided troughs that is `tool_flat` since issue #461 (before it, a
-  separate `eccentricity_recipe` supplied that geometry, because the
-  knockdown recipe was an embedded profile).
+- **Bending regime** (compression only): the result is flagged
+  `bending_dominated`, or the bending bound set it below the flag. For each
+  validation case it is read from the case's own recipe, by the rule a
+  report uses to look its margin up.
 
 **Fitting method, and why not a normal.** The residuals are fat-tailed
 and often multi-modal. On the kink-band UD cases measured / predicted
-runs from 1.1 to 3.4. On the multidirectional tension cases it falls in
-two clusters. A normal fitted to such a sample puts the 5%
-quantile in the wrong place. It is too high when a minority of cases
-sits far on the unsafe side, because it averages them into a symmetric
-bell. It is too low when two tight clusters are read as one wide one.
+runs from 0.99 to 3.2. The rod-made coupons in compression split into a
+strong and a weak group at the same wrinkle depth. A normal fitted to
+such a sample puts the 5% quantile in the wrong place. It is too high
+when a minority of cases sits far on the unsafe side, because it
+averages them into a symmetric bell. It is too low when two tight
+clusters are read as one wide one.
 
 The margin therefore comes from a **two-component Gaussian mixture**,
 the model Elhajjar (2025) fitted to the fat-tailed, multi-modal strength
@@ -472,56 +446,38 @@ non-quarantined ledger cases only):
 
 | Regime | n | Margin | Mixture 5% quantile | Normal 5% quantile (comparison) | Smallest ratio |
 |---|---|---|---|---|---|
-| kink-band · compression · UD-dominated · not bending-dominated | 14 | **1.00** | 1.188 | 0.961 | 1.200 |
-| kink-band · compression · multidirectional · not bending-dominated | 17 | **1.00** | 1.001 | 0.917 | 1.017 |
-| two-mechanism · tension · multidirectional | 20 | **0.908** | 0.908 | 0.878 | 0.902 |
-| kink-band · compression · UD-dominated · bending-dominated | 3 | insufficient evidence | — | — | 1.111 |
-| kink-band · compression · multidirectional · bending-dominated | 8 | insufficient evidence | — | — | 0.869 |
+| kink-band · compression · UD-dominated · not bending | 14 | **1.00** | 1.155 | 0.907 | 0.987 |
+| kink-band · compression · multidirectional · bending | 35 | **0.718** | 0.718 | 0.714 | 0.652 |
+| two-mechanism · tension · multidirectional | 43 | **0.915** | 0.915 | 0.919 | 0.858 |
+| kink-band · compression · multidirectional · not bending | 7 | insufficient evidence | — | — | 0.872 |
+| kink-band · compression · UD-dominated · bending | 3 | insufficient evidence | — | — | 1.080 |
 | penetration gate · compression · UD-dominated | 6 | insufficient evidence | — | — | 0.866 |
-| two-mechanism · tension · UD-dominated | 4 | insufficient evidence | — | — | 0.970 |
+| two-mechanism · tension · UD-dominated | 5 | insufficient evidence | — | — | 0.967 |
 | progressive damage (crack band) · compression · UD-dominated | 3 | insufficient evidence | — | — | 0.880 |
 | FE first-ply retention (LaRC05), any regime | 0 | insufficient evidence | — | — | — |
 
 Reading it:
 
-- **Multidirectional compression that is not bending-dominated, the
-  most common case in practice, has a margin of 1.00** (issue #462
-  brought Datasets A, C and D into the ledger: 17 cases from five labs,
-  2 before). The kink-band was conservative on every one: measured /
-  predicted runs from 1.017 (Wang's deeper concave wrinkle) to 1.73
-  (Shi's 10% trough), and 13 of the 17 sit between 1.017 and 1.12. The
-  mixture's 5% quantile is 1.001, just above 1, so the cap binds. A
-  normal fit would put it at 0.917, because the few far-safe cases
-  (Wang's other three and Shi's trough, 1.20 to 1.73) widen one bell.
-  A margin of 1.00 says no case in this regime has been unsafe yet, not
-  that the prediction is exact; the cases sit close to parity, so one
-  unsafe case could pull it below 1. Most of them rest on assumed
-  wavelengths (Elhajjar's and Mukhopadhyay's amplitude-scaled rules,
-  Wang's fixed 24 mm).
-- **Bending-dominated multidirectional compression still has no
-  margin, and is unsafe on 7 of its 8 cases.** Elhajjar's five largest
-  whole-thickness waves joined Thor's wave 1 and Shi's two deeper
-  troughs. Measured / predicted is 0.869 to 0.990 on all but H-MD-20
-  (1.29). That is what the bending warning says: run FE on the measured
-  profile and carry a margin of your own.
-- **The kink-band UD margin is 1.00** because the kink-band stays
+- **Multidirectional compression in the bending regime has a margin of
+  0.718**: in this sample 5% of the measured knockdowns were below about
+  0.72 of the prediction. Its 35 cases are 28 of
+  the 30 rod-made coupons, the dents of Shi and Wang, Wang's deeper hump
+  and Thor's long wave. 25 of them are predicted above the measurement.
+  The low tail is the weak group of shallow rod-made wrinkles described
+  above; the dents, the hump and the wave alone run from 0.83 to 1.13.
+- **Multidirectional compression that does not bend no longer has a
+  margin.** It had 17 cases and 1.00 while Dataset A held values that did
+  not match its source's figure and was modelled as a whole-thickness
+  wave. Seven cases are left, two short wrinkles over a rod,
+  Mukhopadhyay's three embedded ones, Wang's shallow hump and Thor's short
+  wave, and measured / predicted runs from 0.87 to 1.10 on them.
+- **The kink-band UD margin is 1.00** because the kink band stays
   conservative on the UD sets: measured / predicted is 1.2 to 1.3 on
-  Thor and Pilato with the UD strain budget of issue #451 (1.9 to 4.7
-  before it), 1.9 to 3.2 on Li (2025) and 2.4 on Shi's 10% trough
-  (H-UD-10, level at 0.998 on the `graded` recipe it had before issue
-  #461). No case is below 1.2, yet a normal fit would put the 5%
-  quantile below 1 (0.961), because the wide spread of ratios reads as
-  one wide bell. The mixture puts it at 1.188, so the margin is capped
-  at 1.
-- **The tension multidirectional margin is 0.908** (0.881 before issue
-  #462 added Elhajjar's tension cases and Mukhopadhyay's ultimates: 20
-  cases from three labs, 10 before; 0.896 until issue #567 lowered the
-  `graded` tension predictions of Datasets M and C, and lower
-  predictions need a smaller reduction). Five of the 20 are unsafe
-  (ratio 0.902 to 0.955), and M-MD-2 (0.902) is the one still below
-  the margin. It sits above the normal's 0.878 because the residuals
-  form two clusters, near parity and about 17% on the safe side, not
-  one wide bell.
+  Thor and Pilato, 1.9 on Hsiao & Daniel and 1.9 to 3.2 on Li (2025). The
+  one case below 1 is Shi's 10% dent, at 0.99.
+- **The tension multidirectional margin is 0.915.** Nine of the 43 cases
+  are predicted above the measurement, by at most 16%, and two stay below
+  the margin.
 - **The gate's six cases are in-sample:** the preset was fitted to them.
   Even with more cases its margin would measure fit quality, not
   prediction error.
@@ -550,7 +506,7 @@ measured coupon modulus:
 
 | Attribute | Source | What it is |
 |-----------|--------|------------|
-| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Averaged over the model length `domain_length`, which is its gauge length: around one wrinkle it tends to 1 as the model grows. Available on the analytical path (no mesh needed). |
+| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Averaged over the model length `domain_length`, which is its gauge length: around one wrinkle it tends to 1 as the model grows. Available on the analytical path (no mesh needed). For `rod`, `dent`, `hump` and `strip` it counts the angle of the plies and not the thinner or thicker section, so a dent and a hump of the same height get the same value, and no test has measured it for these shapes. |
 | `modulus_retention` | FE, local proxy | `E_eff = <σ₁₁> / ε_applied` from the mean *element-frame* fibre-direction stress, wrinkled vs pristine. |
 | `modulus_retention_global` | FE, global reaction | `E_eff = σ_nominal / ε_applied` with `σ_nominal = R / A` — the total axial reaction on the loaded face over the cross-section — wrinkled vs pristine. |
 
@@ -624,9 +580,12 @@ with the `nx` to use.
 is depends on the laminate and the loading:
 
 - **Multidirectional, compression:** within 16% of the measurement on
-  four studies (21 coupons, Datasets A, C, H and J; worst +16%). On a
-  fifth, Wang et al. (Dataset D), it is up to 54% unsafe, because it does
-  not tell a concave pair of wrinkles from a convex one.
+  three studies (8 coupons, Datasets C, H and J; worst +15%). On a
+  fourth, Wang et al. (Dataset D), it is up to 54% unsafe: the surface
+  dents and humps of that study have no mesh of their own and were run as
+  pairs of embedded wrinkles, which give a dent and a hump the same
+  retention. No mesh of a wrinkle over a rod has been set up for the 60
+  coupons of Datasets A and B.
 - **Unidirectional, compression:** conservative on all 16 coupons of four
   studies, by 11% to 66%. On a fifth, Li et al. 2024 (Dataset E, nine
   glass/epoxy coupons scored against a supplier's pristine strength), it
@@ -898,15 +857,13 @@ for (`czm_n_load_increments`, `czm_newton_tol`, the applied strain).
 - **Multidirectional laminates** — the angle-based analytical models are
   the intended path. Use `analytical_knockdown` for screening and the FE
   numbers to check the mechanism and the load redistribution.
-- **Any compression result with `bending_dominated` set** (e/t ≥ 0.10) —
-  the kink-band knockdown is outside its validated regime. On a
-  whole-thickness wave `analytical_knockdown` already carries the
-  eccentric-column bending bound (`governing_bound`), which brought the
-  measured cases to within about +15%; treat it as a screening number.
-  On a one-sided trough there is no bound. Either way, run FE on the
-  measured wrinkle profile and carry the lower number, with margin. A
-  one-sided trough is flagged only when it is modelled as `tool_flat`;
-  as `graded` it reads e/t ≈ 0 (see "One-sided surface troughs" above).
+- **A compression result the bending bound sets** (`governing_bound` is
+  `"bending"`) — a screening number: on the measured cases it ran from −23%
+  to +53%. Check it against a test, or against FE on the measured wrinkle
+  profile. A one-sided wrinkle gets the bound only
+  when it is modelled as `rod`, `dent` or `hump`; as `graded` it reads
+  e/t ≈ 0, and as `tool_flat` it is flagged but not bounded (see "Which
+  shape" above).
 - **Unidirectional laminates in compression** — the angle-only knockdown
   is scale-invariant and misses the penetration effect. On the UD glass
   the presets were fitted to, use the penetration gate. On other UD
@@ -919,8 +876,8 @@ for (`czm_n_load_increments`, `czm_newton_tol`, the applied strain).
   prediction (see its section above), so use it to study the mechanism,
   not to set a knockdown.
 - **Embedded wrinkles under flat surfaces** — no FE strength number
-  governs, in either loading: the first-ply FE was up to 54% unsafe on
-  one compression study and 224% on tension onset. The size-aware
+  governs, in either loading: the first-ply FE was up to 224% unsafe on
+  tension onset. The size-aware
   candidates (progressive peak, CZM delamination onset) are not safe
   either: both did worse in compression, and in tension the better one
   was up to 83% unsafe
@@ -955,9 +912,11 @@ keeps *more* strength than it did: the unsafe direction. Every figure here
 is regenerated by `python validation/strength_error_summary.py`.
 
 **Analytical paths** — each dataset predicted by the model that applies to
-it; 59 of the 74 analytical strength cases fall within ±20%, the
-headline parity figure (`validation/fig_all_validation_parity.png`).
-Mukhopadhyay's three analytical onset estimates are listed below but
+it; 94 of the 115 analytical strength cases fall within ±20%, the
+headline parity figure (`validation/fig_all_validation_parity.png`). Without
+the 15 glass cases the gate presets were fitted to, it is 79 of 100, or 89
+within ±25%.
+Mukhopadhyay's two analytical onset estimates are listed below but
 scored with the first-ply FE series in the second figure
 (`validation/fig_fe_onset_parity.png`), because onset is a different
 measured quantity. Dataset L is **quarantined** (issue #445): a low-quality wet
@@ -965,52 +924,51 @@ lay-up laminate, listed for reference and left out of every count here.
 
 | Dataset | Model | n | Mean abs. error | Range | Non-conservative |
 |---|---|---|---|---|---|
-| A Elhajjar (2025), compression | Budiansky–Fleck, bending bound | 13 | 7.6% | −9.1% … +13.1% | 5 / 13 |
-| B Elhajjar (2025), tension | two-mechanism | 7 | 6.2% | −15.7% … +9.7% | 3 / 7 |
-| C Mukhopadhyay (2015), compression | Budiansky–Fleck | 3 | 7.7% | −10.8% … −5.2% | 0 / 3 |
-| C Mukhopadhyay (2015), tension | two-mechanism | 3 | 12.7% | −16.3% … −7.3% | 0 / 3 |
-| C Mukhopadhyay (2015), delam. onset | two-mechanism onset | 3 | 15.2% | −22.5% … +1.9% | 1 / 3 |
-| D Wang (2021), concave/convex | Budiansky–Fleck + morphology | 4 | 16.3% | −27.4% … −1.6% | 0 / 4 |
+| A Elhajjar (2025), compression, wrinkles over a rod | kink band, bending bound | 30 | 16.7% | −13.0% … +53.3% | 23 / 30 |
+| B Elhajjar (2025), tension, the same wrinkles | two-mechanism | 30 | 13.5% | −28.4% … +16.5% | 5 / 30 |
+| C Mukhopadhyay (2015), compression, embedded | kink band | 3 | 4.2% | −9.4% … +2.4% | 1 / 3 |
+| C Mukhopadhyay (2015), tension, embedded | two-mechanism | 3 | 4.2% | −5.2% … −3.4% | 0 / 3 |
+| C Mukhopadhyay (2015), delam. onset | two-mechanism onset | 2 | 11.1% | −5.2% … +17.1% | 1 / 2 |
+| D Wang (2021), two surface humps and two dents | kink band, bending bound | 4 | 9.5% | +6.3% … +11.6% | 4 / 4 |
 | E Li (2024), UD | penetration gate | 9 | 2.8% | −3.9% … +7.7% | 4 / 9 |
 | F Li (2025), UD | penetration gate + position | 6 | 5.0% | −12.9% … +14.6% | 2 / 6 |
-| H Shi (2025), UD CFRP, one-sided troughs (`tool_flat`) | Budiansky–Fleck, UD budget S12/Xc (no gate preset) | 3 | 66.1% | −71.0% … −58.9% | 0 / 3 |
-| H Shi (2025), multidirectional CFRP, one-sided troughs (`tool_flat`) | Budiansky–Fleck | 3 | 23.2% | −42.1% … +5.0% | 1 / 3 |
-| I Calvo (2023), multidirectional CFRP, tension, 7 distributed waves | two-mechanism | 1 | 8.4% | −8.4% | 0 / 1 |
-| M Elhajjar & Shams (2016), multidirectional T700GC/2510, tension, steep rod-made wrinkles (23–36°) | two-mechanism | 9 | 14.1% | −31.4% … +10.9% | 2 / 9 |
-| M Elhajjar & Shams (2016), UD T700GC/2510, tension (22–27°) | two-mechanism | 4 | 17.5% | −32.7% … +3.1% | 2 / 4 |
-| J Thor (2021), quasi-isotropic IM7/8552, whole-thickness waves | Budiansky–Fleck, bending bound | 2 | 11.5% | −7.9% … +15.1% | 1 / 2 |
-| J Thor (2021), UD IM7/8552 | Budiansky–Fleck, UD budget S12/Xc (no gate preset) | 2 | 16.6% | −23.2% … −10.0% | 0 / 2 |
-| K Pilato (2022), near-UD industrial wrinkles | Budiansky–Fleck, UD budget S12/Xc (no gate preset) | 5 | 20.3% | −22.9% … −16.7% | 0 / 5 |
-| *L Krishnappa & Gururaja (2024), wet lay-up UD carbon, 18 strip-induced wrinkles (quarantined)* | Budiansky–Fleck (no gate preset; UD budget S12/Xc on the 12 WL/WR cases) | 18 | 31.7% | −48.0% … −6.9% | 0 / 18 |
+| H Shi (2025), UD CFRP, surface dents | kink band, bending bound (no gate preset) | 3 | 10.7% | −23.4% … +1.3% | 1 / 3 |
+| H Shi (2025), multidirectional CFRP, surface dents | kink band, bending bound | 3 | 7.0% | −11.1% … −3.7% | 0 / 3 |
+| I Calvo (2023), multidirectional CFRP, tension, wrinkles over strips | two-mechanism | 1 | 4.0% | −4.0% | 0 / 1 |
+| M Elhajjar & Shams (2016), multidirectional T700GC/2510, tension, wrinkles over a rod (23–36°) | two-mechanism | 9 | 7.7% | −17.3% … +11.5% | 4 / 9 |
+| M Elhajjar & Shams (2016), UD T700GC/2510, tension (22–27°) | two-mechanism | 4 | 2.8% | +2.1% … +3.4% | 4 / 4 |
+| J Thor (2021), quasi-isotropic IM7/8552, whole-thickness waves | kink band, bending bound | 2 | 13.2% | −6.2% … +20.2% | 1 / 2 |
+| J Thor (2021), UD IM7/8552 | kink band, UD budget S12/Xc (no gate preset) | 2 | 16.6% | −23.2% … −10.0% | 0 / 2 |
+| J Thor (2021), UD IM7/8552, tension, the long wave | two-mechanism | 1 | 44.8% | −44.8% | 0 / 1 |
+| K Pilato (2022), near-UD industrial wrinkles | kink band, UD budget S12/Xc (no gate preset) | 5 | 20.3% | −22.9% … −16.7% | 0 / 5 |
+| *L Krishnappa & Gururaja (2024), wet lay-up UD carbon, 18 strip-induced wrinkles (quarantined)* | Budiansky–Fleck (no gate preset; UD budget S12/Xc on the 12 WL/WR cases) | 18 | 31.7% | −48.0% … −7.1% | 0 / 18 |
 
-All 15 analytical strength cases outside ±20% are conservative. Four
-are the kink-band on UD carbon (J, K), just outside the band (−22% to
-−23%), five are Dataset M tension coupons (−22% to −33%; three, at
-−22% to −23%, before issue #567), five are Shi's one-sided troughs (H,
-−22% to −71%) and one is Wang's (D, −27%).
-Two of Mukhopadhyay's onset estimates are also outside, at −22% and
-−21%. The quarantined Dataset L adds fifteen more conservative ones.
+**Dataset G is not in the 115, and the closed form misses it.** Hsiao &
+Daniel (1996) tested one unidirectional carbon specimen to failure, with a
+wave that repeats along its whole length and fades to nothing at the faces.
+`graded` with a `width` of many wavelengths, which is what a repeating wave
+is, gives 0.356 against the measured 0.660: 46% too low. The envelope of a
+single wrinkle would give 0.512 (−22%, one wavelength) or 0.597 (−10%, 0.75),
+closer, but for a specimen with straight fibres on either side of the wave,
+which was not tested. Counting it would give 94 of 116 and 79 of 101.
 
-None is more than 20% unsafe. Dataset H is scored on its one-sided
-`tool_flat` geometry (issue #461; see "One-sided surface troughs"
-above): the analytical path is conservative on it except H-MD-30
-(+5.0%), and the 20% and 30% troughs are flagged bending-dominated,
-with the advice to run FE; the bending bound does not cover a one-sided
-trough. The bending-dominated whole-thickness waves carry the
-eccentric-column bending bound (issue #452; see "`governing_bound`"
-above): +10.4% on the most severe Dataset A wrinkle (A = 0.73 mm,
-measured knockdown 0.32, predicted 0.35) and +15.1% on Thor's severe
-quasi-isotropic wave, which fails by bending of the wavy coupon (+29.6%
-and +52.1% without the bound). These sit at high amplitude-to-thickness
-ratios, where the failure mode is not the kinking the kink-band model
-represents (issue #439). The CHANGELOG records how issues #451, #452,
-#454 and #461 moved these errors. On Thor's waves and Shi's
-multidirectional troughs the FE
-retention, run on the specimen's own geometry, is within ±16%
-(tables below). On the other multidirectional compression
-datasets, with generic recipes, it is within 9% on two and up to 54%
-unsafe on the third: see
-[the head-to-head](#head-to-head-which-model-when-provisional).
+**Ten of the 115 are more than 20% unsafe:** nine compression coupons of
+Dataset A, by up to 53%, and Thor's severe quasi-isotropic wave, by 20.2%.
+The other eleven outside ±20% are conservative: five of Dataset B, Thor's
+UD wave in tension, four of the kink band on UD carbon waves (Thor and
+Pilato, −22% to −23%) and Shi's deepest UD dent. The two directions do not
+cancel: the compression predictions of the 100 are 4.8% too high on average
+and the tension predictions 8.6% too low. The quarantined Dataset L adds
+fifteen more conservative ones.
+
+**This is agreement in hindsight.** The shapes, the use of the bending
+bound for bumps at one face, the distance the waviness fades over in
+tension and the estimate of the lengths of Datasets A and B were all chosen
+with these strengths known, and 73 of the 100 coupons come from one
+laboratory. Without the bending bound the count is 68 of 100. No constant
+was fitted to them. What changed in December 2026, and what every case read
+before, is in [Validation](validation.md) ("Shapes, stiffness share and
+replaced data").
 
 **FE strength (LaRC05)** — Li (2025) UD glass/epoxy, the FE path's
 first measured-strength check (Dataset H below was the second; the
@@ -1034,18 +992,18 @@ the laminate. That put these cases between −22% and +40%, unsafe on the
 two most severe. In a unidirectional laminate no neighbour constrains a
 ply, so its shear and transverse strengths are the measured ones.
 
-**Dataset H — Shi et al. (2025) CFRP** (first-ply FE, `tool_flat`
-recipe, nx = 48; `validation/strength_error_summary.py` section 2b). The
+**Dataset H — Shi et al. (2025) CFRP** (first-ply FE on `tool_flat`,
+the nearest geometry to a dent that has a mesh, nx = 48; `validation/strength_error_summary.py` section 2b). The
 multidirectional half is the first measured-strength check of the FE
 retention path outside UD:
 
 | Case | Layup | t/T | FE retention | Measured | Error |
 |---|---|---|---|---|---|
-| H-MD-10 | [45/0/−45/90/45/0/−45/0/45/0]s | 10% | 0.641 | 0.760 | −15.7% |
-| H-MD-20 | 〃 | 20% | 0.477 | 0.475 | +0.3% |
-| H-MD-30 | 〃 | 30% | 0.375 | 0.326 | **+15.2%** |
+| H-MD-10 | [45/0/−45/90/45/0/−45/0/45/0]s | 10% | 0.640 | 0.760 | −15.7% |
+| H-MD-20 | 〃 | 20% | 0.477 | 0.475 | +0.4% |
+| H-MD-30 | 〃 | 30% | 0.375 | 0.326 | **+15.0%** |
 | H-UD-10 | [0]₂₀ | 10% | 0.385 | 0.638 | −39.7% |
-| H-UD-20 | 〃 | 20% | 0.291 | 0.494 | −41.2% |
+| H-UD-20 | 〃 | 20% | 0.291 | 0.494 | −41.1% |
 | H-UD-30 | 〃 | 30% | 0.243 | 0.400 | −39.2% |
 
 Within ±16% on the multidirectional laminate, unsafe on the deepest
@@ -1059,11 +1017,11 @@ One dataset, three cases per layup, with buckling participation in the
 (2016): T700GC/2510 tension coupons with a measured damage onset, the
 DIC limit point (interlaminar damage, no load drop). No pristine onset is
 reported, so the FE is compared in absolute stress: the wrinkled coupon's
-nominal stress at first ply failure. The FE geometry follows the coupons
-(issue #469): flat on the rod side, with the waviness sharpest next to it
-and decaying to a gentle bump, a quarter of the wrinkle height, on the
-far face (`tool_flat` pinned at the bottom with
-`tool_flat_free_face_fraction=0.25`).
+nominal stress at first ply failure. The FE geometry follows the coupons as
+their author described them in October 2026 (issue #469): flat on the rod
+side, with the waviness sharpest next to it and decaying to a gentle bump, a
+quarter of the wrinkle height, on the far face (`tool_flat` pinned at the
+bottom with `tool_flat_free_face_fraction=0.25`).
 
 | Case | Layup, wrinkle | FE onset (MPa) | Measured (MPa) | Error |
 |---|---|---|---|---|
@@ -1105,9 +1063,8 @@ Up to version 1.6 the crack band did not follow its own law. Damage was
 driven by the stress of the softened element, which stops growing, so a
 bar in compression carried its full strength for ever, and the fracture
 energy fitted then (3 N/mm) described something else.
-The analytical knockdown (the penetration gate for UD) is the validated
-strength path; carry the usual design margin on it, and more for severe
-wrinkles.
+The analytical knockdown is the recommended strength path; carry the usual
+design margin on it, and more for severe wrinkles.
 
 ### Size-aware FE candidates, embedded flat-surface wrinkles (issue #453)
 
@@ -1136,8 +1093,8 @@ Signed error against the measurement; "unsafe" = above +0.5%:
 
 | Dataset (n) | First-ply FE | (a) progressive peak | (b) CZM onset |
 |---|---|---|---|
-| C Mukhopadhyay, MD compression (3) | −3.9% mean, worst −2.8%, 0 unsafe | +28.1%, worst **+32.6%**, 3 unsafe | +39.4%, worst **+49.3%**, 3 unsafe |
-| D Wang, MD compression (4) | +20.9%, worst **+54.4%**, 3 unsafe | +35.8%, worst **+73.9%**, 4 unsafe | +70.3%, worst **+138.7%**, 4 unsafe |
+| C Mukhopadhyay, MD compression (3) | +1.0% mean, worst +5.3%, 2 unsafe | +28.0%, worst **+33.8%**, 3 unsafe | +40.4%, worst **+50.2%**, 3 unsafe |
+| D Wang, MD compression, run as pairs of embedded wrinkles (4) | +20.9%, worst **+54.4%**, 3 unsafe | +35.8%, worst **+73.9%**, 4 unsafe | +70.3%, worst **+138.7%**, 4 unsafe |
 | E Li 2024, UD glass (9) | −1.6%, worst +11.7%, 5 unsafe | −6.7%, worst +10.3%, 2 unsafe | +47.2%, worst **+72.7%**, 9 unsafe |
 | *L-WM Krishnappa, wet lay-up UD, embedded (6), quarantined* | −4.0%, worst +11.3%, 3 unsafe | −3.6%, worst **+23.1%**, 2 unsafe | +41.4%, worst **+74.0%**, 6 unsafe |
 | M Elhajjar & Shams, tension damage onset, MPa (12) | +52.1%, worst **+223.9%**, 10 unsafe | +174.5%, worst **+535.8%**, 12 unsafe (no peak on 9: see below) | −12.3%, worst **+83.2%**, 4 unsafe |
@@ -1166,7 +1123,7 @@ lies above the pristine coupon's own peak, so every knockdown caps at 1.
 A near-flat coupon first initiates at a loaded end of the model, where
 the uniform end displacement meets the free edge (459 MPa on C, 1486 MPa
 on D): a boundary-condition artefact. Away from the ends it holds out to
-2573 and 3501 MPa. Since issue #465 the analysis records where the onset
+2563 and 3501 MPa. Since issue #465 the analysis records where the onset
 is, warns when it sits within one laminate thickness of a loaded end,
 and reports the gauge-section onset (`CzmDamageHistory.gauge_initiation`),
 which is what this study scores. Mesh: over the gauge section the CZM
@@ -1187,29 +1144,32 @@ available as a delamination diagnostic, not as a strength prediction.
 The tables above mostly score each dataset with the one model that
 applies to it. Section 4 of `validation/strength_error_summary.py`
 (issue #433) instead runs **every applicable model on every strength
-dataset**, on the same cases. The FE on Datasets A–E is given exactly
+dataset**, on the same cases. The FE on Datasets C and E is given exactly
 the inputs the analytical model gets: same amplitude, wavelength,
 envelope, layup and material, at the default interfaces and
-through-thickness decay. Per-case values, with the wrinkle angle, are
+through-thickness decay. The shapes without a mesh (D, H, I and M) run on
+the ledger's `fe_recipe`, the nearest geometry that has one, and Datasets A
+and B have no FE recipe. Per-case values, with the wrinkle angle, are
 in `validation/head_to_head_cases.csv`.
 
 | Dataset | Analytical | Gate | FE LaRC05 (first ply) |
 |---|---|---|---|
-| A Elhajjar, MD compression (13) | **−1.0%** mean, 5 unsafe, worst +13.1% | — | **+2.6%**, 8 unsafe, worst +8.6% |
-| B Elhajjar, MD tension (7) | **−0.7%**, 3 unsafe, worst +9.7% | — | −15.2%, 2 unsafe, worst +7.2% |
-| C Mukhopadhyay, MD compression (3) | −7.7%, 0 unsafe | — | **−3.9%**, 0 unsafe |
-| C Mukhopadhyay, MD tension (3) | **−12.7%**, 0 unsafe | — | −25.0%, 0 unsafe |
-| C Mukhopadhyay, onset (3) | −13.9%, 1 unsafe | — | −12.3%, 1 unsafe, worst +1.0% |
-| D Wang, MD compression (4) | **−16.3%**, 0 unsafe | — | +20.9%, 3 unsafe, worst +54.4% |
-| E Li 2024, UD glass (9) | −8.2%, 1 unsafe, worst +7.1% | +0.2% *(fitted)* | −1.6%, 5 unsafe, worst +11.7% |
+| A Elhajjar, MD compression (30) | +13.1% mean, 23 unsafe, worst +53.3% | — | not run |
+| B Elhajjar, MD tension (30) | −11.4%, 5 unsafe, worst +16.5% | — | not run |
+| C Mukhopadhyay, MD compression (3) | −2.6%, 1 unsafe, worst +2.4% | — | **+1.0%**, 2 unsafe, worst +5.3% |
+| C Mukhopadhyay, MD tension (3) | **−4.2%**, 0 unsafe | — | −15.7%, 0 unsafe |
+| C Mukhopadhyay, onset (2) | +5.9%, 1 unsafe, worst +17.1% | — | +13.2%, 2 unsafe, worst +22.5% |
+| D Wang, MD compression (4) | **+9.5%**, 4 unsafe, worst +11.6% | — | +20.9%, 3 unsafe, worst +54.4% (not the coupons' geometry) |
+| E Li 2024, UD glass (9) | −8.4%, 1 unsafe, worst +6.9% | +0.2% *(fitted)* | −1.6%, 5 unsafe, worst +11.7% |
 | F Li 2025, UD glass (6) | −58.2%, 0 unsafe | +0.4% *(fitted)* | −54.9%, 0 unsafe |
-| H Shi, UD carbon (3) | −66.1%, 0 unsafe | −63.4% *(blind, moulded preset)*, 0 unsafe | −40.0%, 0 unsafe |
-| H Shi, MD compression (3) | −19.8%, 1 unsafe, worst +5.0% | — | **−0.1%**, 1 unsafe, worst +15.2% |
-| I Calvo, MD tension (1) | **−8.4%** | — | −29.2% |
-| M Elhajjar & Shams, MD tension (9) | **−10.4%**, 2 unsafe, worst +10.9% | — | −50.4% (vs the ultimate); onset: +68.3%, 9 unsafe, worst +224% |
-| M Elhajjar & Shams, UD tension (4) | **−15.1%**, 2 unsafe, worst +3.1% | — | −63.0% (vs the ultimate); onset (3): +3.2%, 1 unsafe, worst +71% |
-| J Thor, quasi-isotropic compression (2) | +3.6%, 1 unsafe, worst +15.1% | — | +8.9%, 2 unsafe, worst +15.7% |
-| J Thor, UD carbon (2) | −16.6%, 0 unsafe | −11.3% *(blind)*, 0 unsafe, worst +0.3% | −18.2%, 0 unsafe |
+| H Shi, UD carbon (3) | **−9.8%**, 1 unsafe, worst +1.3% | −63.4% *(blind, moulded preset)*, 0 unsafe | −40.0%, 0 unsafe |
+| H Shi, MD compression (3) | −7.0%, 0 unsafe | — | **−0.1%**, 1 unsafe, worst +15.0% |
+| I Calvo, MD tension (1) | **−4.0%** | — | −29.2% |
+| M Elhajjar & Shams, MD tension (9) | **−2.2%**, 4 unsafe, worst +11.5% | — | −50.4% (vs the ultimate); onset: +68.3%, 9 unsafe, worst +224% |
+| M Elhajjar & Shams, UD tension (4) | **+2.8%**, 4 unsafe, worst +3.4% | — | −63.0% (vs the ultimate); onset (3): +3.2%, 1 unsafe, worst +71% |
+| J Thor, quasi-isotropic compression (2) | +7.0%, 1 unsafe, worst +20.2% | — | +8.1%, 2 unsafe, worst +14.5% |
+| J Thor, UD carbon (2) | −16.6%, 0 unsafe | −12.6% *(blind)*, 0 unsafe, worst −0.4% | −18.6%, 0 unsafe |
+| J Thor, UD carbon, tension (1) | −44.8% | — | −56.4% (vs the ultimate) |
 | K Pilato, near-UD carbon (5) | −20.3%, 0 unsafe | −13.0% *(blind)*, 0 unsafe, worst −9.2% | **−15.1%**, 0 unsafe |
 | *L Krishnappa, wet lay-up UD carbon (18), quarantined* | −31.7%, 0 unsafe, −48% … −7% | −42.8% *(blind)*, 0 unsafe, worst −10.8% | −18.6%, 3 unsafe, worst +11.3% (embedded mid-plane wrinkles) |
 
@@ -1231,17 +1191,21 @@ Two things to know about the UD rows:
   FE read −37.4% and −32.8% here.
 - **The blind gate column is the moulded preset, refitted to those
   knockdowns.** It is unsafe on none of the 10 pooled carbon cases (−82%
-  to +0.3%); fitted to the ÷830 values it was unsafe on 7 of them, by up
+  to −0.4%); fitted to the ÷830 values it was unsafe on 7 of them, by up
   to +97%. The vacuum-bag preset on the same cases is unsafe on all 10
   (+22% to +179%).
 
 Split by severity, multidirectional compression (A, C, D, H, J) reads:
 
-| Peak angle | n | Analytical | FE LaRC05 |
-|---|---|---|---|
-| < 5° | 6 | −7.8% mean, 0 unsafe | +1.5%, 3 unsafe, worst +7% |
-| 5–10° | 6 | −10.7%, 0 unsafe | +7.1%, 5 unsafe, worst +25% |
-| ≥ 10° | 13 | −3.3%, **7 unsafe**, worst +15% | +5.5%, **6 unsafe**, worst +54% |
+| Peak angle | Analytical | FE LaRC05 (C, D, H, J) |
+|---|---|---|
+| < 10° | 3 cases, −4.4% mean, 1 unsafe, worst +2% | 3 cases, +1.1%, 2 unsafe, worst +5% |
+| 10–20° | 24 cases, +14.4%, 19 unsafe (8 by more than 20%), worst +53% | 5 cases, +6.8%, 4 unsafe, worst +25% |
+| ≥ 20° | 15 cases, +5.5%, 9 unsafe (1 by more than 20%, 1 at +20.2%), worst +38% | 4 cases, +16.3%, 2 unsafe, worst +54% |
+
+The angle no longer sorts the misses. The bending bound, which reads the
+height and not the angle, sets 34 of these 42 predictions, and most of the
+large ones are the weak group of shallow rod-made wrinkles.
 
 **Provisional guidance.** Confidence reflects the number of independent
 sources behind each row, not the size of the errors.
@@ -1250,28 +1214,31 @@ Every row rests on prepreg laminates. No row covers wet lay-up, infusion or RTM:
 
 | Case | Use | Evidence | Process route (as stated) | Confidence |
 |---|---|---|---|---|
-| Multidirectional compression, peak angle < 10° | Analytical kink-band, never unsafe here. FE is closer on average (+4% against −9%) but above the measurement on 8 of 12, by up to 25%. | 12 cases, 4 labs | Prepreg: autoclave or hot press (A, D, J); C not stated | **Moderate**  |
-| One-sided surface trough over a flat tool face, compression | **Outside the closed-form scope** (issue #461): no validated analytical knockdown. Model the trough as `tool_flat` with the tool face pinned, so the bending flag can see it, and use FE on the measured profile, with margin (Shi: −16% to +15% multidirectional, −39% to −41% UD). The kink-band is a screen only: 22% to 71% conservative on five of Shi's six troughs, 5% unsafe on the deepest multidirectional one. | 6 cases, 1 lab (H) | H not stated | **Low**: one lab; outside scope  |
-| Multidirectional compression, peak angle ≥ 10° | The analytical model is unsafe at high amplitude-to-thickness: on whole-thickness waves the bending bound (issue #452) holds Thor to +15% and Elhajjar to +13% (+52% and +30% without it). On Shi's one-sided troughs, modelled as `tool_flat` (issue #461), it is −42% to +5% and flags the 20% and 30% troughs as bending-dominated; modelled as `graded` (an embedded wrinkle, the wrong shape) it was up to +115% unsafe with no warning. FE is within ±16% on 12 of the 13 cases there and unsafe on Wang's concave pair (+54%). Take the lower of the two and add margin. | 13 cases, 5 labs | Prepreg: autoclave or hot press (A, D, J); C, H not stated | **Low**: issues #434, #439  |
-| Any compression wrinkle that moves the load path (eccentricity e/t ≥ 0.15: whole-thickness waves, one-sided surface troughs) | The lower of the analytical knockdown and FE on the measured profile, with margin. FE runs from −39% to +16% there and is unsafe on 4 of 8; the deployed analytical model on 6 of 8. With the eccentric-column bending bound on the whole-thickness waves (issue #452), 1 of the 8 stays more than 15% unsafe (3 without it): Thor's wave 1 at +15.1%. Shi's two one-sided troughs here, which the bound does not cover, are −71% and +5% on their `tool_flat` geometry. Below e/t = 0.10 the analytical model is the better choice. e/t is measured on the modelled geometry: enter a one-sided trough as `tool_flat`, with the tool face pinned. As `graded` it reads e/t ≈ 0 and gets no warning (see "One-sided surface troughs" above). See [the bending-mode investigation](bending_mode_investigation.md). | 8 cases, 3 studies above 0.15; 39 below 0.10 | Prepreg: autoclave or hot press (A, J); H not stated | **Low–moderate**: issues #439, #452, #461  |
-| Multidirectional tension, ultimate | Analytical two-mechanism. On steep wrinkles (23–36°, Dataset M) it is −31% to +11% (mean −10.4%, 6 of 9 within 20%, unsafe on 2 of 9). Before issue #567 gave the outer 0° plies their share of the wrinkle it was −22% to +14% (mean −4.9%, unsafe on 3); before issue #454 the compression floor set those predictions and was unsafe on 8 of 9, by up to +30%. The #454 corrections carry no fitted constant but were diagnosed on these coupons, so above 20° the agreement is in-sample: keep a margin there. | 20 cases, 3 labs; 9 above 20°, from one lab | Prepreg: autoclave or hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
-| UD tension, ultimate | Analytical two-mechanism, with margin: −32% to −33% (conservative) on the smaller wrinkles, +2% to +3% unsafe on the larger (−23% and +16% to +18% before issue #567). The angles are estimated, and the larger wrinkles knock down more at the lower estimated angle, which no angle-driven model follows. | 4 cases, 1 lab, in-sample (issue #454) | Prepreg: hot press (M) | **Low** |
-| Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and −23% to +1% on Mukhopadhyay's 3. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +240%) and 94–98% below it on the UD ones (issue #463). | 15 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
+| Multidirectional compression, embedded wrinkle (`graded`) or a mild wave the kink band sets | Analytical. −9% to +2% on Mukhopadhyay, −6% on Thor's short wave; FE within −4% to +5%. | 4 cases, 2 labs | Prepreg: autoclave (J); C not stated | **Moderate**: few cases, no margin fitted |
+| Multidirectional compression, wrinkle over a rod (`rod`) | Analytical with the bending bound, **with the regime's margin (0.718)**. 21 of 30 within 20%, 9 more than 20% unsafe, by up to +53%. The deepest four are within −8% to +18%; the misses are shallow wrinkles whose strengths split into two groups. | 30 cases, 1 lab, lengths estimated | Prepreg: hot press (A) | **Low–moderate** |
+| Multidirectional compression, surface dent or hump (`dent`, `hump`) | Analytical with the bending bound: −11% to +9% on five dents, +11% to +12% on two humps. Do not enter one as `graded` (up to +117% unsafe on the same dents). FE on `tool_flat` ran from −16% to +15% on Shi's three. | 7 cases, 2 studies sharing layup, coupon size and nominal depths (D, H) | Prepreg: autoclave (D); H not stated | **Low–moderate**: nominal depths, shapes assigned with the strengths known |
+| Multidirectional compression, severe whole-thickness wave (`uniform`, e/t ≥ 0.15) | The lower of the analytical knockdown and FE on the measured profile, with margin: +20% and +14% on Thor's long wave (+56% without the bending bound). See [the bending-mode investigation](bending_mode_investigation.md). | 1 case | Prepreg: autoclave (J) | **Low** |
+| Multidirectional tension, ultimate | Analytical two-mechanism: 38 of 43 within 20%, none more than 20% unsafe, mean −9%. Give a strip or a rod wrinkle its own shape. The fading through the thickness was not measured on the 39 rod-made coupons and the predictions are sensitive to it, so above 20° the agreement is in-sample: keep the margin (0.915). | 43 cases, 3 labs; 34 above 20°, all from one lab | Prepreg: hot press (B, M); C, I not stated | **Moderate** below 20°, **Low** above |
+| UD tension, ultimate | Analytical two-mechanism, with margin: +2% to +3% (unsafe) on four rod-made wrinkles, −45% on one whole-thickness wave. | 5 cases, 2 labs, in-sample | Prepreg: hot press (M), autoclave (J) | **Low** |
+| Tension, damage onset | No reliable predictor. First-ply FE is an onset estimate only: −32% to +224% on the 12 Dataset M coupons, unsafe on 10, and +4% and +23% on Mukhopadhyay's 2. The analytical onset estimate is unvalidated and flagged in the output: on Dataset M it is above the measurement on all nine multidirectional coupons (up to about +260%) and 94–98% below it on the UD ones (issue #463). | 14 cases, 2 labs | Prepreg: hot press (M); C not stated | **Low** |
 | UD glass compression | Penetration gate, on the material and cure it was fitted to. On the vacuum-bag laminate (F) the kink-band and FE are both far too conservative (means −58% and −55%). On the moulded one (E), scored against a supplier's pristine strength rather than a tested laminate, the kink-band is within 20% on all nine (mean −8%, one unsafe at +7%) and FE runs from −29% to +12%, unsafe on 5. FE ignores wrinkle depth on both. | 15 cases, 1 group, in-sample | Prepreg: hot press (E), vacuum bag (F) | **Fit only**  |
-| UD carbon compression (not wet lay-up) | FE on the specimen's measured geometry: conservative on all 10, −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink-band, with its UD strain budget read from the material card (S12/Xc, issue #451), is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's one-sided troughs, modelled as `tool_flat` (issue #461), it is strongly conservative (−59% to −71%) and flags the 20% and 30% troughs as bending-dominated; entered as `graded`, which keeps the layup budget, it over-predicted by +0.2% to +26% with no warning. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to +0.3%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −23% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
+| UD carbon compression (not wet lay-up) | The lower of the analytical knockdown and FE on the specimen's measured geometry. FE is conservative on all 10: −11% to −21% on Thor and Pilato and −39% to −41% on Shi. The kink band with its UD strain budget read from the material card (S12/Xc, issue #451) is a conservative screen on Thor's and Pilato's whole-thickness waves (−10% to −23%, never unsafe). On Shi's surface dents the averaged kink band and the bending bound give +1% to −23%. On a wave that repeats along the specimen (Hsiao & Daniel's graded one; not among the 10, and FE was run for its modulus only) the averaged kink band is 46% conservative. Not the gate presets as shipped: on these 10 cases the vacuum-bag preset is unsafe on all (up to +179%) and the moulded preset on none (−82% to −0.4%), so the answer depends on which glass laminate a preset was fitted to. Re-fitting the moulded preset's `gamma_Y` to one wrinkled test is unproven: within 10% on Pilato (mean 5%), −26% to +14% on Shi, −24% / +13% on Thor's two cases. For an embedded wrinkle with flat surfaces FE does not see the wrinkle's size on the UD glass sets: it is conservative on F and runs from −29% to +12% on E. The two size-aware FE candidates of issue #453 did not change that (see [above](#size-aware-fe-candidates-embedded-flat-surface-wrinkles-issue-453)). Wet lay-up is outside this row (issue #445): on the quarantined Dataset L, FE ran from −48% to +11% and the one-test gate was up to +78% unsafe. | 10 cases, 3 labs | Prepreg: autoclave (J); H, K not stated | **Low**: issues #435, #445  |
 
 Caveats on the FE column:
-- The A–E FE recipe uses the analytical inputs at the default interfaces
-  and decay. It is not tuned per specimen the way Dataset H's one-sided
-  `tool_flat` recipe or Dataset J's whole-thickness wave is.
-- On Dataset D the FE gives the same retention for the convex and
-  concave pairs, so it does not reproduce the morphology difference that
-  Wang measured (0.677 vs 0.419 at A = 0.76 mm).
+- Datasets A and B have no FE column. Until December 2026 it read −3% to
+  +9% on A and −15% on average on B, against strengths that did not match
+  the source's figure and on a whole-thickness wave, which the coupons do
+  not have. That agreement is withdrawn.
+- On Dataset D the FE runs the pairs of embedded wrinkles ("convex",
+  "concave") the coupons were first read as. They are surface humps and
+  dents. The two meshes give the same retention, so the FE does not
+  reproduce the difference Wang measured (0.677 against 0.419 at 20% of the
+  thickness), which the bending bound explains.
 - These cases are run at 48 elements along the length, or more. On four
   laminates checked, 72 elements moved the retention by at most 1 point
   from there.
 - In tension the FE is a first-ply quantity. Against a measured ultimate
-  (B, C tension, I, M) its conservatism is partly by construction;
+  (C tension, I, J tension, M) its conservatism is partly by construction;
   against a measured damage onset (Dataset M) it was unsafe on 10 of 12
   coupons, −32% to +224%.
 

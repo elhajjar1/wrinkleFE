@@ -210,12 +210,14 @@ available in both the hosted Streamlit instance and a local
 When **Expert mode** is on, the **Morphology** selectbox is followed by a
 live cartoon (rendered by `_morphology_schematic()` in `app.py`) that
 matches the active choice — stack / convex / concave / uniform / graded /
-tool_flat — and tracks the amplitude, wavelength and envelope-width inputs.
-The selector's help text describes all six and says which to pick from what
-the outer surfaces do. For the `graded` mode an additional **Decay floor**
-slider appears (0 = full decay to zero at the surface, 1 = uniform); for
+tool_flat / rod / dent / hump / strip — and tracks the amplitude, wavelength
+and envelope-width inputs.
+The selector's help text describes them all and says which to pick from what
+the outer surfaces do. For `graded`, `rod` and `strip` an additional **Decay
+floor** slider appears; for `rod`, `dent`, `hump` and `strip` the wrinkled
+face, for `strip` the plies above it; for
 `tool_flat` the pinned-surface and transition-ply controls appear below the
-cartoon.
+cartoon. `rod`, `dent`, `hump` and `strip` always run on the analytical path.
 
 On the **Analyze** tab, the **Wrinkle & laminate preview** expander draws the
 deformed ply stack through the thickness from the same inputs, so you can see

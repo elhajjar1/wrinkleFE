@@ -2,8 +2,8 @@
 
 This module implements the wrinkle morphology configuration system for
 composite laminates with fiber waviness defects. It manages multi-wrinkle
-setups and computes morphology factors based on the physics-based model
-from wavy plate theory.
+setups and computes morphology factors, whose form is attributed to wavy
+plate theory (no derivation or fit is documented).
 
 The morphology factor M_f quantifies how the relative phase offset between
 adjacent wrinkles amplifies or attenuates compression strength knockdown.
@@ -21,8 +21,6 @@ References
 - Jin, L. et al. (2026). Interlaminar damage analysis of dual-wrinkled
   composite laminates under multidirectional static loading. Thin-Walled
   Structures, 219, 114237.
-- Elhajjar, R. (2025). Fat-tailed failure strength distributions and
-  manufacturing defects in advanced composites. Scientific Reports, 15, 25977.
 - Budiansky, B. & Fleck, N.A. (1993). Compressive failure of fibre
   composites. J. Mech. Phys. Solids, 41(1), 183-211.
 - Timoshenko, S. & Woinowsky-Krieger, S. (1959). Theory of Plates and Shells.
@@ -59,8 +57,149 @@ SINGLE_WRINKLE_MODES = {"uniform", "graded", "tool_flat"}
 - ``'concave'``: phi = -pi/2 -- interface pinches inward (worst under compression).
 
 These values correspond to the morphology classifications in Jin et al. (2026)
-Table 3 and the analytical model in Elhajjar (2025) Eq. 8.
+Table 3.
 """
+
+#: Wrinkles that are one bump at one face of the laminate. Their
+#: ``amplitude`` is the full height of the bump and their ``wavelength``
+#: twice its length.
+#:
+#: - ``'rod'``: plies laid over a rod on the tool. A resin pocket fills the
+#:   space beside the rod, so the ply section is thinner there.
+#: - ``'dent'``: a dent in one face, the section thinner by its depth.
+#: - ``'hump'``: a hump on one face, the section thicker by its height.
+SINGLE_BUMP_SHAPES = ("rod", "dent", "hump")
+
+#: The shapes that have a closed-form knockdown and no mesh geometry:
+#: the single bumps, and ``'strip'``, plies lifted by a strip of extra plies
+#: inside the laminate. They are in neither :data:`MORPHOLOGY_PHASES` nor
+#: :data:`SINGLE_WRINKLE_MODES`, which name the shapes a
+#: :class:`WrinkleConfiguration` can build.
+CLOSED_FORM_SHAPES = (*SINGLE_BUMP_SHAPES, "strip")
+
+#: The morphologies whose single wrinkle has a ``decay_floor``: the share of
+#: the amplitude left at the outer surfaces (``graded``), at the far face
+#: (``rod``) or at the wrinkled face (``strip``).
+DECAY_FLOOR_MORPHOLOGIES = ("graded", "rod", "strip")
+
+
+def size_meaning(morphology: str) -> str:
+    """What ``amplitude`` and ``wavelength`` measure for *morphology*.
+
+    In words, for messages. Two morphologies with the same text can take
+    the same pair of sizes; with another text the same numbers describe a
+    wrinkle of another size.
+    """
+    if morphology in SINGLE_BUMP_SHAPES:
+        return "the full height of the bump and twice its length"
+    if morphology in CLOSED_FORM_SHAPES:
+        return "half the height of the bump and its length"
+    return "half the height of the wave and its period"
+
+
+def closed_form_envelope(morphology: str, wavelength: float) -> float:
+    """Envelope length *w* (mm) of a shape of :data:`CLOSED_FORM_SHAPES`.
+
+    The length of the bump: half the *wavelength* of a rod, a dent and a
+    hump, and the *wavelength* of a strip.
+    """
+    if morphology in SINGLE_BUMP_SHAPES:
+        return wavelength / 2.0
+    if morphology in CLOSED_FORM_SHAPES:
+        return wavelength
+    raise ValueError(
+        f"closed_form_envelope: morphology must be one of "
+        f"{list(CLOSED_FORM_SHAPES)}, got {morphology!r}"
+    )
+
+
+def closed_form_ply_weights(
+    morphology: str,
+    loading: str,
+    n_plies: int,
+    ply_thickness: float,
+    *,
+    wavelength: float,
+    amplitude: float,
+    decay_floor: float = 0.0,
+    wrinkled_face: str = "top",
+    strip_plies_above: int | None = None,
+    decay_scale: float | None = None,
+) -> np.ndarray:
+    """Share of the wrinkle's angle and height each ply has, bottom ply first.
+
+    For the shapes of :data:`CLOSED_FORM_SHAPES`, read at the mid-height of
+    each ply. With ``z`` the distance of the ply from the wrinkled face,
+    ``T`` the laminate thickness, ``f`` the *decay_floor* and ``s`` the
+    *decay_scale* (``max(wavelength / 2, amplitude)`` unless given):
+
+    - ``rod`` and ``dent`` in tension: ``f + (1 - f) max(0, 1 - z / min(s,
+      T))``, a straight fade that ends at the far face at the latest;
+    - ``hump`` in tension: the same, ending at half the thickness at the
+      latest;
+    - ``rod``, ``dent`` and ``hump`` in compression: ``f + (1 - f)
+      exp(-z**2 / (2 s**2))``;
+    - ``strip``, either loading: rising from ``f`` at the wrinkled face to 1
+      at the strip, ``f + (1 - f) z / z_strip``, and 0 below it.
+
+    Parameters
+    ----------
+    morphology : str
+        One of :data:`CLOSED_FORM_SHAPES`.
+    loading : str
+        ``'tension'`` or ``'compression'``.
+    n_plies : int
+        Number of plies.
+    ply_thickness, wavelength, amplitude : float
+        Lengths (mm), as in ``AnalysisConfig``.
+    decay_floor : float
+        Fraction kept at the far face (``rod``) or at the wrinkled face
+        (``strip``), in [0, 1].
+    wrinkled_face : str
+        ``'top'`` or ``'bottom'``: the face *z* is measured from.
+    strip_plies_above : int or None
+        Plies between the strip and the wrinkled face. Needed for
+        ``strip``.
+    decay_scale : float or None
+        The length *s* (mm).
+
+    Returns
+    -------
+    np.ndarray
+        Shape ``(n_plies,)``.
+    """
+    if morphology not in CLOSED_FORM_SHAPES:
+        raise ValueError(
+            f"closed_form_ply_weights: morphology must be one of "
+            f"{list(CLOSED_FORM_SHAPES)}, got {morphology!r}"
+        )
+    # Distance of each ply centre from the wrinkled face, in plies,
+    # counted from that face.
+    depth = np.arange(n_plies, dtype=float) + 0.5
+    if morphology == "strip":
+        if strip_plies_above is None:
+            raise ValueError(
+                "closed_form_ply_weights: 'strip' needs strip_plies_above"
+            )
+        weights = np.where(
+            depth < strip_plies_above,
+            decay_floor + (1.0 - decay_floor) * depth / strip_plies_above,
+            0.0,
+        )
+    else:
+        scale = (
+            max(wavelength / 2.0, amplitude) if decay_scale is None
+            else float(decay_scale)
+        )
+        z = depth * ply_thickness
+        if loading == "tension":
+            total = n_plies * ply_thickness
+            reach = min(scale, 0.5 * total if morphology == "hump" else total)
+            raw = np.maximum(0.0, 1.0 - z / reach)
+        else:
+            raw = np.exp(-(z ** 2) / (2.0 * scale ** 2))
+        weights = decay_floor + (1.0 - decay_floor) * raw
+    return np.asarray(weights if wrinkled_face == "bottom" else weights[::-1])
 
 
 # ======================================================================
@@ -201,7 +340,9 @@ _LOADING_PARAMS: dict[str, dict[str, float]] = {
     "compression": {"alpha_asym": 0.288, "alpha_offset": 0.0},
     "tension": {"alpha_asym": 0.033, "alpha_offset": 0.183},
 }
-"""Morphology factor parameters calibrated from wavy plate theory.
+"""Morphology factor parameters, attributed to wavy plate theory since
+version 1.0. Neither a derivation nor a fit is documented
+(docs/model_parameters.md).
 
 For compression loading, the asymmetry parameter alpha_asym = 0.288 captures the
 pinch/bulge asymmetry in kink-band formation. The offset parameter is zero because
@@ -335,8 +476,8 @@ class WrinkleConfiguration:
       ``free_face_fraction < 1`` lets the core decay toward the free face
       instead (issue #469).
 
-    The aggregate morphology factor for N wrinkles uses the geometric-mean
-    normalisation from the N-wrinkle extension (Eq. 12)::
+    The aggregate morphology factor for N wrinkles is the geometric mean of
+    the factors of the adjacent pairs::
 
         M_f_agg = (prod_{i=1}^{N-1} M_f(phi_i))^{1/(N-1)}
 
@@ -434,7 +575,6 @@ class WrinkleConfiguration:
     References
     ----------
     - Jin et al. (2026), Thin-Walled Structures 219:114237, Eq. 2-6.
-    - Elhajjar (2025), Scientific Reports 15:25977, Eq. 7-12.
     """
 
     _VALID_AMPLITUDE_PROFILES = ("constant", "gaussian", "linear")
@@ -593,7 +733,7 @@ class WrinkleConfiguration:
 
     @staticmethod
     def morphology_factor_analytical(phi: float, loading: str = "compression") -> float:
-        """Physics-based morphology factor from wavy plate theory.
+        """Morphology factor of two adjacent wrinkles.
 
         Computes the morphology factor M_f that modifies the effective fiber
         misalignment angle based on the relative phase between adjacent
@@ -619,7 +759,8 @@ class WrinkleConfiguration:
 
         Notes
         -----
-        The morphology factor is defined as (Elhajjar, 2025, Eq. 8):
+        The morphology factor is defined as (no derivation or fit is
+        documented):
 
         .. math::
 
@@ -644,8 +785,9 @@ class WrinkleConfiguration:
         - phi = pi/2 : Convex (bulges outward), M_f < 1 (BEST for compression)
         - phi = -pi/2 : Concave (pinches inward), M_f > 1 (WORST for compression)
 
-        The model derives from curved-beam interaction mechanics under axial
-        load (Timoshenko & Gere, 1961) applied to the wavy plate interface.
+        The form has been attributed to curved-beam interaction mechanics
+        under axial load (Timoshenko & Gere, 1961) applied to the wavy plate
+        interface.
         """
         if loading not in _LOADING_PARAMS:
             raise ValueError(
@@ -683,7 +825,7 @@ class WrinkleConfiguration:
         The curvature correlation quantifies the degree to which adjacent ply
         curvatures reinforce or cancel. It enters the interface normal stress
         calculation in the wavy plate theory framework (Timoshenko &
-        Woinowsky-Krieger, 1959, adapted in Elhajjar, 2025, Eq. 6).
+        Woinowsky-Krieger, 1959).
         """
         return float(np.cos(phi))
 
@@ -742,8 +884,7 @@ class WrinkleConfiguration:
 
         For N wrinkles there are N-1 pairwise interactions. The aggregate
         factor uses a geometric-mean normalisation so that the result is
-        independent of the number of wrinkle pairs (Eq. 12 from the
-        N-wrinkle extension):
+        independent of the number of wrinkle pairs:
 
         .. math::
 

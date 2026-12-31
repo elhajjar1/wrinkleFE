@@ -76,7 +76,7 @@ def test_interlaminar_traction_is_bounded_by_the_interface_strength(
 
 def test_below_the_interface_strength_kd_oop_is_unchanged():
     """Dataset B, A = 0.1215 mm: sigma33 is below Yt, KD_oop governs and
-    keeps its pre-#454 value (laminate KD 0.8065 against 0.77 measured)."""
+    keeps its pre-#454 value, 0.726 (laminate KD 0.8127)."""
     angles = [0, 45, 90, -45, 0, 45, -45, 0]
     cfg = AnalysisConfig(
         amplitude=0.1215, wavelength=8.2, width=0.75 * 8.2,
@@ -87,7 +87,7 @@ def test_below_the_interface_strength_kd_oop_is_unchanged():
     res = WrinkleAnalysis(cfg).run(analytical_only=True)
     assert res.tension_mechanisms["kd_oop"] == pytest.approx(0.726, abs=5e-4)
     assert res.tension_mechanisms["mode"].startswith("OOP")
-    assert res.analytical_knockdown == pytest.approx(0.8065, abs=5e-4)
+    assert res.analytical_knockdown == pytest.approx(0.8127, abs=5e-4)
 
 
 def test_in_situ_shear_is_never_below_the_lamina_strength():
@@ -154,9 +154,9 @@ def _graded_tension_kd(angles, **overrides) -> float:
 
 @pytest.mark.parametrize("angles, expected, before", [
     ([0, 90, 90, 0], 0.979591, 1.0),
-    ([0, 45, -45, 90, 90, -45, 45, 0], 0.996581, 1.0),
-    ([0] * 2, 0.492712, 1.0),
-    ([0] * 4, 0.473463, 0.633),
+    ([0, 45, -45, 90, 90, -45, 45, 0], 0.996686, 1.0),
+    ([0] * 2, 0.527433, 1.0),
+    ([0] * 4, 0.508313, 0.633),
     ([0] * 24, 0.356304, 0.392),
 ])
 def test_issue_567_example_outer_zero_plies_lose_strength(

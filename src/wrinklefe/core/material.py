@@ -596,6 +596,8 @@ class MaterialLibrary:
     - ``AC318_S6C10_vacbag`` : same prepreg, *vacuum-bag* realization
       (Li 2025; measured ``Xc = 335.5`` MPa, ``E1 = 50.8`` GPa)
     - ``T800S_M21`` : Hexcel T800S / M21 toughened epoxy (A350 / A400M primary)
+    - ``T800_WANG2021`` : T800 / epoxy ply of Wang et al. (2021), Polymers
+      13:3204 (Dataset D)
     - ``M21E_IMA`` : M21E / IMA-12K (measured ply card of Calvo et al.
       2023, Composite Structures 323:117498; Dataset I)
     - ``IM10_8552`` : Hexcel IM10 / 8552 (high-strain toughened epoxy)
@@ -617,8 +619,8 @@ class MaterialLibrary:
     ['AC318_S6C10', 'AC318_S6C10_vacbag', 'AS4_3501_6', 'EPOXY_S6C10',
      'IM10_8552', 'IM6G_3501_6', 'IM7_8552', 'KEVLAR49_EPOXY',
      'M21E_IMA', 'S2_GLASS_EPOXY', 'T300_914', 'T700GC_2510_AGATE',
-     'T700_2510', 'T700_SHI2025', 'T800S_M21', 'UD_CFRP_PILATO2022',
-     'YC300_LY5052']
+     'T700_2510', 'T700_SHI2025', 'T800S_M21', 'T800_WANG2021',
+     'UD_CFRP_PILATO2022', 'YC300_LY5052']
     """
 
     def __init__(self) -> None:
@@ -1043,6 +1045,31 @@ class MaterialLibrary:
             Yt=70.0, Yc=290.0,
             Zt=70.0, Zc=290.0,
             S12=98.0, S13=98.0, S23=80.0,
+            alpha1=-0.4e-6, alpha2=30.0e-6, alpha3=30.0e-6,
+            beta1=0.0, beta2=0.4, beta3=0.4,
+            gamma_Y=0.02,
+            GIc=0.21, GIIc=0.77, alpha_0=53.0,
+            sigma_max=80.0, tau_max=90.0,
+        ))
+
+        # 6a. T800 / epoxy  (Wang et al. 2021; Dataset D).
+        #     Ply properties of the wrinkled compression coupons of Wang,
+        #     Zhu, Li, Zhou & Yi (2021), Polymers 13(19):3204: E1 142.5,
+        #     E2 8.54, G12 4.34 GPa, nu12 0.32, Xt 2737, Xc 1585, Yt 86.4,
+        #     S12 110 MPa. Every other field is inherited from the
+        #     T800S_M21 card above (transverse compression, the
+        #     through-thickness shear terms, CTEs, toughness, cohesive
+        #     strengths) and is approximate; no closed-form knockdown
+        #     reads one of them.
+        self.add(OrthotropicMaterial(
+            name="T800_WANG2021",
+            E1=142_500.0, E2=8_540.0, E3=8_540.0,
+            G12=4_340.0, G13=4_340.0, G23=2_800.0,
+            nu12=0.32, nu13=0.32, nu23=0.50,
+            Xt=2_737.0, Xc=1_585.0,
+            Yt=86.4, Yc=290.0,
+            Zt=86.4, Zc=290.0,
+            S12=110.0, S13=110.0, S23=80.0,
             alpha1=-0.4e-6, alpha2=30.0e-6, alpha3=30.0e-6,
             beta1=0.0, beta2=0.4, beta3=0.4,
             gamma_Y=0.02,

@@ -33,8 +33,10 @@ print(result.summary())
 `amplitude` is the **half-amplitude** in mm (peak displacement of the
 wrinkled mid-surface from the flat reference); `wavelength` is the
 crest-to-crest period; `width` is the longitudinal envelope decay
-length. All lengths are millimetres. The geometry inputs are defined in
-[Units & conventions](units_conventions.md), the six morphologies in the
+length. (For a bump at one face, `rod`, `dent` or `hump`, `amplitude` is
+the full height and `wavelength` twice the length.) All lengths are
+millimetres. The geometry inputs are defined in
+[Units & conventions](units_conventions.md), the morphologies in the
 [overview](overview.md), and every field with its default on the
 {class}`~wrinklefe.analysis.AnalysisConfig` API page.
 

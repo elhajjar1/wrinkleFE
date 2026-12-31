@@ -40,17 +40,23 @@ def _ud_config(morphology: str) -> AnalysisConfig:
 
 def test_whole_thickness_wave_offsets_the_load_path_by_its_amplitude(study):
     geom = study.section_geometry(_ud_config("uniform"))
-    # Measured from the domain edge, where the load line runs: the
-    # Gaussian-sinusoid's side lobe sits about 0.05 mm below the far-field
-    # line there (envelope exp(-1.5**2) at 1.5 wavelengths), so e is a
-    # little above the amplitude.
-    assert 0.5 <= geom["e"] <= 0.5 * 1.12
+    assert geom["e"] == pytest.approx(0.5, rel=1e-6)
     assert geom["t_c"] == pytest.approx(geom["t_0"], rel=0.01)
 
 
 def test_embedded_flat_surface_wrinkle_leaves_the_load_path(study):
     geom = study.section_geometry(_ud_config("graded"))
     assert geom["e"] < 0.01 * geom["t_0"]
+
+
+@pytest.mark.parametrize(("morphology", "section"), [
+    ("rod", 3.5), ("dent", 3.5), ("hump", 4.5)])
+def test_a_single_bump_moves_the_load_path_by_half_its_height(
+        study, morphology, section):
+    geom = study.section_geometry(_ud_config(morphology))
+    assert geom["e"] == pytest.approx(0.25)
+    assert geom["t_c"] == pytest.approx(section)
+    assert geom["t_0"] == pytest.approx(4.0)
 
 
 def test_bending_knockdown_is_the_eccentric_column_formula(study):

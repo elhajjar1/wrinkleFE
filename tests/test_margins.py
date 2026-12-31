@@ -278,7 +278,15 @@ def _thor_wave_1():
     """Thor (2021) wave 1: quasi-isotropic, bending-dominated."""
     return WrinkleAnalysis(_config(
         amplitude=1.19, wavelength=27.9, width=27.9, morphology="uniform",
-        angles=_QI, ply_thickness=0.131,
+        angles=_QI, ply_thickness=0.1275,
+    )).run(analytical_only=True)
+
+
+def _thor_wave_2():
+    """Thor (2021) wave 2: quasi-isotropic, set by the kink band."""
+    return WrinkleAnalysis(_config(
+        amplitude=0.29, wavelength=14.5, width=14.5, morphology="uniform",
+        angles=_QI, ply_thickness=0.1275,
     )).run(analytical_only=True)
 
 
@@ -308,10 +316,12 @@ def test_results_json_carries_the_margin_block():
 
 
 def test_results_json_reports_insufficient_evidence_with_its_n():
-    res = _thor_wave_1()
-    assert res.bending_dominated
+    """Multidirectional compression set by the kink band has 7 validation
+    cases, below the minimum."""
+    res = _thor_wave_2()
+    assert not res.bending_dominated and res.governing_bound == "kink_band"
     block = results_to_dict(res)["validation_margin"]
-    assert block["regime"]["key"] == "kink_band/compression/md/bending"
+    assert block["regime"]["key"] == "kink_band/compression/md/non-bending"
     assert block["status"] == "insufficient_evidence"
     assert 0 < block["n"] < MIN_CASES
     assert block["margin_factor"] is None
@@ -319,16 +329,12 @@ def test_results_json_reports_insufficient_evidence_with_its_n():
 
 
 def test_results_json_reports_a_multidirectional_compression_margin():
-    """Issue #462: Thor (2021) wave 2, quasi-isotropic and not
-    bending-dominated, the commonest regime in practice, now has enough
-    validation cases (Datasets A, C, D in the ledger) for a margin."""
-    res = WrinkleAnalysis(_config(
-        amplitude=0.29, wavelength=14.5, width=14.5, morphology="uniform",
-        angles=_QI, ply_thickness=0.131,
-    )).run(analytical_only=True)
-    assert not res.bending_dominated
+    """Thor (2021) wave 1, in the bending regime, which has a margin: 35
+    validation cases, 28 of them wrinkles over a rod (Dataset A)."""
+    res = _thor_wave_1()
+    assert res.bending_dominated
     block = results_to_dict(res)["validation_margin"]
-    assert block["regime"]["key"] == "kink_band/compression/md/non-bending"
+    assert block["regime"]["key"] == "kink_band/compression/md/bending"
     assert block["status"] == "fitted"
     assert block["n"] >= MIN_CASES
     assert 0.0 < block["margin_factor"] <= 1.0
@@ -396,7 +402,7 @@ def test_ncr_summary_infers_the_path_from_the_loading():
 def test_ncr_summary_reports_insufficient_evidence():
     summary = _ncr(defect={**_DEFECT, "loading": "compression",
                            "layup": _QI},
-                   bending_dominated=True)
+                   bending_dominated=False)
     block = summary["engineering_analysis"]["validation_margin"]
     assert block["status"] == "insufficient_evidence"
     md = render_summary_markdown(summary)

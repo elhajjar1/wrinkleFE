@@ -118,6 +118,12 @@ def _fe_retention_kd(cfg, **overrides) -> float:
     return _fe_first_ply(cfg, **overrides)[0]
 
 
+def _ledger_ds(prefix: str) -> dict:
+    """The first ledger dataset whose name starts with *prefix*."""
+    ledger = json.loads(LEDGER.read_text())
+    return next(d for d in ledger["datasets"] if d["name"].startswith(prefix))
+
+
 def analytical_section() -> None:
     import plot_all_validation as pav
 
@@ -167,8 +173,7 @@ def fe_larc05_errors() -> dict[str, tuple[float, float, float]]:
     """
     from validate import case_config
 
-    ledger = json.loads(LEDGER.read_text())
-    ds = next(d for d in ledger["datasets"] if d["name"].startswith("li_2025"))
+    ds = _ledger_ds("li_2025")
     out = {}
     for case in ds["cases"]:
         kd = _fe_retention_kd(case_config(ds, case), **_LI_FE_MESH)
@@ -199,13 +204,13 @@ def fe_larc05_errors_shi() -> dict[str, tuple[float, float, float]]:
     multidirectional laminate; ``tests/test_fe_strength_caveat.py`` keeps
     the caveat's claim about it true.
 
-    FE recipe: the ledger's recipe, the one-sided geometry the specimens
-    actually have (``morphology='tool_flat'`` with the flat tool face on
-    the bottom and a 10-ply ramp; see the ledger's ``geometry_note``: for
+    FE recipe: the ledger's ``fe_recipe``, a one-sided geometry like the
+    specimens' (``morphology='tool_flat'`` with the flat tool face on the
+    bottom and a 10-ply ramp; see the ledger's ``geometry_note``: for
     these symmetric layups the flat-bottom crest is the z-mirror of the
     paper's flat-bottom dip, which is a symmetry of the specimen), with
-    its FE-only surface pockets switched on. The analytical recipe is the
-    same geometry since issue #461 (a plain ``graded`` profile before).
+    its FE-only surface pockets switched on. The closed form scores the
+    same coupons as surface dents, for which there is no mesh.
     nx = 48 is mesh-checked: at nx = 64 every error moves by < 2.5
     percentage points (H-MD: -3.5/-11.6/-9.8 %).
     """
@@ -218,7 +223,7 @@ def fe_larc05_errors_shi() -> dict[str, tuple[float, float, float]]:
             continue
         for case in ds["cases"]:
             kd = _fe_retention_kd(
-                case_config(ds, case), nx=48, ny=4, nz_per_ply=1,
+                case_config(ds, case, fe=True), nx=48, ny=4, nz_per_ply=1,
                 enable_surface_resin_pockets=True,
             )
             meas = float(case["measured_kd"])
@@ -244,20 +249,19 @@ def fe_larc05_shi_section() -> None:
 def fe_larc05_errors_calvo(nx: int = 200) -> dict[str, tuple[float, float, float]]:
     """``{case: (FE knockdown, measured, error %)}`` for Calvo (2023), Dataset I.
 
-    Tension, multidirectional, seven distributed waves: the ledger recipe
-    (multi-wave placements, graded decay with floor 0.5) run through the
-    FE. First-ply retention, so it reads the onset of off-axis matrix
+    Tension, multidirectional, seven distributed waves: the ledger's
+    ``fe_recipe`` (multi-wave placements, graded decay with floor 0.5) run
+    through the FE. First-ply retention, so it reads the onset of off-axis matrix
     cracking against a fibre-governed measured ultimate: expected to be
     conservative. nx = 200 (1 mm columns, ~13 per bump) is mesh-checked
     against nx = 300.
     """
     from validate import case_config
 
-    ledger = json.loads(LEDGER.read_text())
-    ds = next(d for d in ledger["datasets"] if d["name"].startswith("calvo_2023"))
+    ds = _ledger_ds("calvo_2023")
     out = {}
     for case in ds["cases"]:
-        kd = _fe_retention_kd(case_config(ds, case), nx=nx, ny=2,
+        kd = _fe_retention_kd(case_config(ds, case, fe=True), nx=nx, ny=2,
                               nz_per_ply=1)
         meas = float(case["measured_kd"])
         out[case["case"]] = (kd, meas, _err(kd, meas))
@@ -278,18 +282,16 @@ def fe_larc05_errors_ledger(prefix: str) -> dict[str, tuple[float, float, float]
     Gururaja 2024). J and K are whole-thickness waves
     (``morphology='uniform'``): the FE mesh carries the coupon's own
     waviness, so its retention includes the bending that the angle-based
-    model does not see (issue #439). A case may carry an ``fe_recipe``
-    (config overrides the FE needs but the analytical path does not, e.g.
-    L's one-sided ``tool_flat`` cases), applied here.
+    model does not see (issue #439). The ledger's ``fe_recipe``, where a
+    dataset or a case has one (e.g. L's one-sided ``tool_flat`` cases), is
+    applied here.
     """
     from validate import case_config
 
-    ledger = json.loads(LEDGER.read_text())
-    ds = next(d for d in ledger["datasets"] if d["name"].startswith(prefix))
+    ds = _ledger_ds(prefix)
     out = {}
     for case in ds["cases"]:
-        kd = _fe_retention_kd(case_config(ds, case),
-                              **{**_JK_FE_MESH, **case.get("fe_recipe", {})})
+        kd = _fe_retention_kd(case_config(ds, case, fe=True), **_JK_FE_MESH)
         meas = float(case["measured_kd"])
         out[case["case"]] = (kd, meas, _err(kd, meas))
     return out
@@ -312,13 +314,8 @@ def fe_larc05_calvo_section() -> None:
 #: squeezed trough-side elements within the package's inversion bound, and
 #: a core decaying to a quarter of the wrinkle height at the far face, so
 #: the waviness is sharpest next to the rod and a gentle bump remains on the
-#: other face, as on the coupons.
+#: other face, as the coupons were described (the bump was not measured).
 _M_FE_MESH = dict(nx=48, ny=4, nz_per_ply=1, enable_surface_resin_pockets=True)
-
-
-def m_fe_recipe(case: dict) -> dict:
-    """Dataset M's FE overrides for one ledger case: mesh and geometry."""
-    return {**_M_FE_MESH, **case["fe_recipe"]}
 
 
 @functools.cache
@@ -341,8 +338,8 @@ def fe_onset_elhajjar_shams() -> dict[str, tuple[float, float, float]]:
         if not ds["name"].startswith("elhajjar_shams_2016"):
             continue
         for case in ds["cases"]:
-            kd, onset = _fe_first_ply(case_config(ds, case),
-                                      **m_fe_recipe(case))
+            kd, onset = _fe_first_ply(case_config(ds, case, fe=True),
+                                      **_M_FE_MESH)
             out[case["case"]] = (onset, float(case["measured_onset_MPa"]), kd)
     return out
 
@@ -389,9 +386,10 @@ def progressive_section() -> None:
 # 4. Head-to-head matrix (issue #433)
 # ----------------------------------------------------------------------
 
-#: FE mesh for the A-D head-to-head. Mesh-checked on one case per dataset
-#: (A, B, C-comp, D): nx = 72, nz_per_ply = 2 or ny = 4 each move the
-#: retention by at most 4 points, and refining makes it LESS conservative.
+#: FE mesh for Datasets C and D in the head-to-head. Mesh-checked on one
+#: case of each (on the sizes C had before December 2026): nx = 72,
+#: nz_per_ply = 2 or ny = 4 each move the retention by at most 4 points,
+#: and refining makes it LESS conservative.
 _MD_FE_MESH = {"nx": 48, "ny": 2, "nz_per_ply": 1}
 
 #: The model columns, in print order.
@@ -400,15 +398,19 @@ MODELS = ("analytical", "gate (fitted)", "gate (blind)", "FE LaRC05")
 #: Cells left empty on purpose, with the physical reason.
 _GATE_MD = "the gate is UD-scoped (no multidirectional form)"
 _GATE_TENSION = "the gate is a compression model"
+_NO_ROD_MESH = ("no finite-element mesh of these wrinkles over a rod has been "
+                "set up: the closed-form shape has no mesh geometry")
 _NO_PRISTINE_ONSET = ("the analytical onset model is relative to the "
                       "pristine onset, which the paper does not report")
 NOT_APPLICABLE = {
+    ("A Elhajjar comp", "FE LaRC05"): _NO_ROD_MESH,
+    ("B Elhajjar tens", "FE LaRC05"): _NO_ROD_MESH,
     ("A Elhajjar comp", "gate (fitted)"): _GATE_MD,
     ("B Elhajjar tens", "gate (fitted)"): _GATE_MD,
     ("C Mukhopadhyay comp", "gate (fitted)"): _GATE_MD,
     ("C Mukhopadhyay tens", "gate (fitted)"): _GATE_MD,
     ("C Mukhopadhyay onset", "gate (fitted)"): _GATE_MD,
-    ("D Wang conc/conv", "gate (fitted)"): _GATE_MD,
+    ("D Wang dent/hump", "gate (fitted)"): _GATE_MD,
     ("H Shi2025 MD comp", "gate (fitted)"): _GATE_MD,
     ("I Calvo2023 MD tens", "gate (fitted)"): _GATE_MD,
     ("J Thor2021 QI comp", "gate (fitted)"): _GATE_MD,
@@ -418,6 +420,7 @@ NOT_APPLICABLE = {
         "in-sample: the vacuum-bag preset was fitted to these cases",
     ("H Shi2025 UD comp", "gate (fitted)"):
         "no preset is calibrated for this carbon (see gate (blind))",
+    ("J Thor2021 UD tens", "gate (fitted)"): _GATE_TENSION,
     ("J Thor2021 UD comp", "gate (fitted)"):
         "no preset is calibrated for IM7/8552 (see gate (blind))",
     ("K Pilato2022 UD comp", "gate (fitted)"):
@@ -455,10 +458,7 @@ def _li2024_configs() -> list[tuple[str, float, float, float, object]]:
     import plot_all_validation as pav
     from validate import case_config
 
-    ledger = json.loads(LEDGER.read_text())
-    ds = copy.deepcopy(
-        next(d for d in ledger["datasets"] if d["name"].startswith("li_2025"))
-    )
+    ds = copy.deepcopy(_ledger_ds("li_2025"))
     ds["material"] = "AC318_S6C10"
     thickness = 14 * float(ds["ply_thickness_mm"])
     out = []
@@ -471,43 +471,55 @@ def _li2024_configs() -> list[tuple[str, float, float, float, object]]:
     return out
 
 
-def _md_cases() -> dict[str, list[tuple[str, float, float, object]]]:
-    """Datasets A-D: ``{label: [(case, theta_deg, KD_exp, config)]}``.
+#: The multidirectional datasets A-D of the head-to-head, by ledger name.
+_MD_DATASETS = {
+    "A Elhajjar comp": "elhajjar_2025_md_cfrp_compression",
+    "B Elhajjar tens": "elhajjar_2025_md_cfrp_tension",
+    "C Mukhopadhyay comp": "mukhopadhyay_2015_md_im7_compression",
+    "C Mukhopadhyay tens": "mukhopadhyay_2015_md_im7_tension",
+    "D Wang dent/hump": "wang_2021_md_cfrp_compression",
+}
 
-    The configs are exactly the ones the analytical parity series runs
-    (``plot_all_validation.case_config``): the FE sees the same inputs.
+
+@dataclasses.dataclass(frozen=True)
+class MdCase:
+    """One case of Datasets A-D."""
+
+    case: str
+    theta_deg: float      # peak angle of the closed-form recipe
+    measured: float
+    cfg: object           # AnalysisConfig of the closed form
+    fe_cfg: object | None  # AnalysisConfig the FE runs; None: no FE recipe
+
+
+def _md_cases() -> dict[str, list[MdCase]]:
+    """Datasets A-D by series label, with Mukhopadhyay's onset points.
+
+    Recipes come from the ledger; the onset points are two of its tension
+    cases (``plot_all_validation.c_onset_points``). The FE recipe is the closed
+    form's own where the FE can mesh it (C, embedded wrinkles), the
+    ledger's ``fe_recipe`` where there is one (D), and none for the
+    wrinkles over a rod of A and B.
     """
     import plot_all_validation as pav
+    from validate import case_config
 
-    def elhajjar(A, loading):
-        lam = pav.elhajjar_wavelength(A)
-        return _theta_deg(A, lam), pav.case_config(
-            A, lam, material="T700_2510", angles=pav.ELHAJJAR, t_ply=0.152,
-            loading=loading)
-
-    def mukho(A, loading):
-        lam = pav.mukhopadhyay_wavelength(A)
-        return _theta_deg(A, lam), pav.case_config(
-            A, lam, material="IM7_8552", angles=pav.MUKHO, t_ply=0.125,
-            loading=loading, morphology="graded")
-
-    out: dict[str, list] = {}
-    for label, rows, build, loading in (
-        ("A Elhajjar comp", pav.A_ROWS, elhajjar, "compression"),
-        ("B Elhajjar tens", pav.B_ROWS, elhajjar, "tension"),
-        ("C Mukhopadhyay comp", pav.C_COMP_ROWS, mukho, "compression"),
-        ("C Mukhopadhyay tens", pav.C_TENS_ROWS, mukho, "tension"),
-        ("C Mukhopadhyay onset", pav.C_ONSET_ROWS, mukho, "tension"),
-    ):
-        for A, kd in rows:
-            theta, cfg = build(A, loading)
-            out.setdefault(label, []).append((f"A={A}", theta, kd, cfg))
-    for A, morph, kd in pav.D_ROWS:
-        cfg = pav.case_config(A, 24.0, material="T800S_M21",
-                              angles=pav.WANG, t_ply=0.19,
-                              loading="compression", morphology=morph)
-        out.setdefault("D Wang conc/conv", []).append(
-            (f"{morph} A={A}", _theta_deg(A, 24.0), kd, cfg))
+    out: dict[str, list[MdCase]] = {}
+    for label, name in _MD_DATASETS.items():
+        ds = _ledger_ds(name)
+        meshed = (label, "FE LaRC05") not in NOT_APPLICABLE
+        out[label] = [
+            MdCase(case["case"], float(case["peak_angle_deg"]),
+                   float(case["measured_kd"]), case_config(ds, case),
+                   case_config(ds, case, fe=True) if meshed else None)
+            for case in ds["cases"]
+        ]
+        if label == "C Mukhopadhyay tens":
+            out["C Mukhopadhyay onset"] = [
+                MdCase(case["case"], float(case["peak_angle_deg"]), kd,
+                       cfg, cfg)
+                for case, kd, cfg in pav.c_onset_points()
+            ]
     return out
 
 
@@ -532,15 +544,17 @@ def head_to_head() -> list[dict]:
       column holds the moulded-preset value and the CSV also carries the
       vacuum-bag one.
     * **FE LaRC05** -- first-ply retention (:func:`_fe_retention_kd`).
-      A-E use the analytical recipe's own inputs; F, H, I reuse sections
-      2, 2b and 2c; J, K and L run their ledger recipes
-      (:func:`fe_larc05_errors_ledger`). In tension it is a first-ply quantity scored against
-      the measured ultimate (B, C-tens, I, M-tens), except the onset
+      C and E use the analytical recipe's own inputs, D the ledger's
+      ``fe_recipe`` (:func:`_md_cases`); F, H, I reuse sections 2, 2b and
+      2c; J, K and L run their ledger recipes
+      (:func:`fe_larc05_errors_ledger`). A and B have none. In tension it
+      is a first-ply quantity scored against the measured ultimate
+      (C-tens, I, J-tens, M-tens), except the onset
       series (C-onset, and M-onset in absolute stress, over the pristine
       ultimate: :func:`fe_onset_elhajjar_shams`).
     """
     import plot_all_validation as pav
-    from validate import case_config
+    from validate import run_case
 
     from wrinklefe.analysis import WrinkleAnalysis
     from wrinklefe.core.penetration_gate import (
@@ -559,13 +573,14 @@ def head_to_head() -> list[dict]:
     rows: list[dict] = []
     for label, cases in _md_cases().items():
         onset = label.endswith("onset")
-        for case, theta, kd, cfg in cases:
-            res = WrinkleAnalysis(cfg).run(analytical_only=True)
+        for c in cases:
+            res = WrinkleAnalysis(c.cfg).run(analytical_only=True)
             an = (res.analytical_onset_knockdown if onset
                   else res.analytical_knockdown)
-            rows.append(row(label, case, theta, kd, analytical=float(an),
-                            **{"FE LaRC05": _fe_retention_kd(
-                                cfg, **_MD_FE_MESH)}))
+            fe_kd = (None if c.fe_cfg is None
+                     else _fe_retention_kd(c.fe_cfg, **_MD_FE_MESH))
+            rows.append(row(label, c.case, c.theta_deg, c.measured,
+                            analytical=float(an), **{"FE LaRC05": fe_kd}))
 
     for case, theta, dt, kd, cfg in _li2024_configs():
         an = WrinkleAnalysis(cfg).run(analytical_only=True)
@@ -576,21 +591,14 @@ def head_to_head() -> list[dict]:
                 theta, dt, GATE_LI2024_MOULDED, z_position=0.5),
                "FE LaRC05": _fe_retention_kd(cfg, **_LI_FE_MESH)}))
 
-    ledger = json.loads(LEDGER.read_text())
-
-    def ledger_ds(prefix):
-        return next(d for d in ledger["datasets"]
-                    if d["name"].startswith(prefix))
-
-    ds = ledger_ds("li_2025")
+    ds = _ledger_ds("li_2025")
     fe = fe_larc05_errors()
     for (theta, dt, z, _kd), case in zip(pav.F_GRID, ds["cases"],
                                          strict=True):
-        an = WrinkleAnalysis(case_config(ds, case)).run(analytical_only=True)
         rows.append(row(
             "F Li2025 UD comp", case["case"], theta,
             float(case["measured_kd"]), dt=dt,
-            analytical=float(an.analytical_knockdown),
+            analytical=run_case(ds, case),
             **{"gate (fitted)": penetration_gate_kd(
                 theta, dt, GATE_LI2025_VACBAG, z_position=z),
                "FE LaRC05": fe[case["case"]][0]}))
@@ -598,15 +606,13 @@ def head_to_head() -> list[dict]:
     fe = fe_larc05_errors_shi()
     for half, label in (("ud", "H Shi2025 UD comp"),
                         ("md", "H Shi2025 MD comp")):
-        ds = ledger_ds(f"shi_2025_{half}")
+        ds = _ledger_ds(f"shi_2025_{half}")
         n_plies = 20
         for case in ds["cases"]:
-            an = WrinkleAnalysis(case_config(ds, case)).run(
-                analytical_only=True)
             theta = float(case["peak_angle_deg"])
             dt = (float(case["amplitude_p2p_mm"]) / 2.0
                   / (n_plies * float(ds["ply_thickness_mm"])))
-            preds = {"analytical": float(an.analytical_knockdown),
+            preds = {"analytical": run_case(ds, case),
                      "FE LaRC05": fe[case["case"]][0]}
             r = row(label, case["case"], theta, float(case["measured_kd"]),
                     dt=dt if half == "ud" else None, **preds)
@@ -617,37 +623,36 @@ def head_to_head() -> list[dict]:
                     theta, dt, GATE_LI2025_VACBAG)
             rows.append(r)
 
-    ds = ledger_ds("calvo_2023")
+    ds = _ledger_ds("calvo_2023")
     fe = fe_larc05_errors_calvo()
     for case in ds["cases"]:
-        an = WrinkleAnalysis(case_config(ds, case)).run(analytical_only=True)
         rows.append(row(
             "I Calvo2023 MD tens", case["case"],
             float(case["peak_angle_deg"]), float(case["measured_kd"]),
-            analytical=float(an.analytical_knockdown),
+            analytical=run_case(ds, case),
             **{"FE LaRC05": fe[case["case"]][0]}))
 
     from wrinklefe.core.layup import parse_layup
 
     for prefix, label in (("thor_2021_qi", "J Thor2021 QI comp"),
-                          ("thor_2021_ud", "J Thor2021 UD comp"),
+                          ("thor_2021_ud_im7_compression",
+                           "J Thor2021 UD comp"),
+                          ("thor_2021_ud_im7_tension", "J Thor2021 UD tens"),
                           ("pilato_2022", "K Pilato2022 UD comp"),
                           ("krishnappa_2024", "L Krishnappa2024 UD comp")):
-        ds = ledger_ds(prefix)
+        ds = _ledger_ds(prefix)
         fe = fe_larc05_errors_ledger(prefix)
         thickness = (len(parse_layup(ds["layup"]))
                      * float(ds["ply_thickness_mm"]))
-        unidirectional = "UD" in label
+        gated = "UD comp" in label
         for case in ds["cases"]:
-            an = WrinkleAnalysis(case_config(ds, case)).run(
-                analytical_only=True)
             theta = float(case["peak_angle_deg"])
             dt = float(case["amplitude_p2p_mm"]) / 2.0 / thickness
             r = row(label, case["case"], theta, float(case["measured_kd"]),
-                    dt=dt if unidirectional else None,
-                    analytical=float(an.analytical_knockdown),
+                    dt=dt if gated else None,
+                    analytical=run_case(ds, case),
                     **{"FE LaRC05": fe[case["case"]][0]})
-            if unidirectional:
+            if gated:
                 r["gate (blind)"] = penetration_gate_kd(
                     theta, dt, GATE_LI2024_MOULDED)
                 r["gate (blind, vacuum-bag preset)"] = penetration_gate_kd(
@@ -662,17 +667,15 @@ def head_to_head() -> list[dict]:
     fe_on = fe_onset_elhajjar_shams()
     scored = _m_onset_scored()
     for half, tag in (("md", "MD"), ("ud", "UD")):
-        ds = ledger_ds(f"elhajjar_shams_2016_{half}")
+        ds = _ledger_ds(f"elhajjar_shams_2016_{half}")
         pristine = float(ds["pristine_strength_MPa"])
         for case in ds["cases"]:
-            an = WrinkleAnalysis(case_config(ds, case)).run(
-                analytical_only=True)
             theta = float(case["peak_angle_deg"])
             onset_mpa, _meas, kd_fe = fe_on[case["case"]]
             rows.append(row(
                 f"M ElhajjarShams2016 {tag} tens", case["case"], theta,
                 float(case["measured_kd"]),
-                analytical=float(an.analytical_knockdown),
+                analytical=run_case(ds, case),
                 **{"FE LaRC05": kd_fe}))
             if case["case"] in scored:
                 rows.append(row(
