@@ -275,8 +275,11 @@ gives the geometry of `uniform`, but **not its compression knockdown**:
 `graded` averages the kink-band knockdown over the wrinkle's profile and
 `uniform` takes the peak angle, which is lower (0.82 against 0.59 for
 $A = 0.4$ mm, $\lambda = 16$ mm in the default laminate). Model a wave
-through the whole thickness as `uniform`. The **tension** graded path uses an analogous
-*linear* through-thickness taper instead of the Gaussian.
+through the whole thickness as `uniform`. The **tension** graded path uses a
+*linear* through-thickness taper instead of the Gaussian (section 3).
+The two are different laws for the same input: the linear taper falls
+to zero at the surfaces, where the Gaussian, at its default scale,
+usually leaves most plies near the full angle.
 
 **The averaging window (issue #564).** The longitudinal average depends
 on the length it is taken over: the straight part of a longer window
@@ -416,7 +419,98 @@ UD ones, whose notional interface flaw spans the full thickness. The output flag
 For the `graded` morphology the 0° plies are averaged at their local
 angle $\theta_p = B_p\,\theta_{\max}$, and each ply's amplitude, and so
 its curvature and interlaminar stress, decays with the same factor
-$B_p$ (issue #454).
+$B_p$ (issue #454). The taper is linear in the ply index $p$ (ply
+centres, $0$ to $n-1$):
+
+$$
+B_p = \text{decay\_floor} + (1 - \text{decay\_floor})\,
+\max\!\left(0,\; 1 - \frac{|p - p_c|}{P}\right),
+\qquad
+P = \min\!\left(\frac{\sigma}{t_\text{ply}},\; \frac{n}{2}\right)
+$$
+
+with $p_c = \texttt{wrinkle\_z\_position}\cdot(n-1)$ and $\sigma$ the
+decay scale of section 2.4. When the decay scale reaches the surfaces,
+$P = n/2$: a mid-plane taper is zero at the laminate surfaces, and an
+outer ply, evaluated at its centre half a ply inside, keeps $1/n$ of
+the angle and of the amplitude.
+
+Until issue #567 the cap on $P$ was $(n-1)/2$, which put the zero at
+the centres of the outer plies. A laminate whose only 0° plies are the
+outer ones then reported no tension loss at any amplitude, and the
+result depended strongly on the ply count. For a 0.8 mm wrinkle with
+the other inputs at their defaults:
+
+| Layup | Before | Now |
+|---|---|---|
+| $[0/90]_s$ | 1.000 | 0.980 |
+| $[0/\pm45/90]_s$ | 1.000 | 0.997 |
+| $[0]_2$ | 1.000 | 0.493 |
+| $[0]_4$ | 0.633 | 0.473 |
+| $[0]_{24}$ | 0.392 | 0.356 |
+
+What this taper is and is not:
+
+- The $1/n$ is geometric, not fitted, and no dataset isolates a surface
+  ply. The FE mesh of a mid-plane `graded` wrinkle is flat from each
+  surface to the centre of the outer ply and reaches $1/(n-1)$ of the
+  amplitude at that ply's inner face, so $1/n$ for the whole ply is
+  near the top of what the mesh gives it.
+- The values in the table are regression baselines, not validated
+  predictions. A thin laminate with outer 0° plies still loses little
+  in the closed form (0.980 for $[0/90]_s$ under a wrinkle taller than
+  the laminate), and it is still not the law the compression path uses
+  (0.612 for the same input).
+- Where the decay scale is shorter than the half-thickness
+  ($\sigma < n\,t_\text{ply}/2$: a wavelength below the laminate
+  thickness and an amplitude below half of it), the taper ends inside
+  the laminate and 0° plies beyond it are still flat. A thick laminate
+  whose only 0° plies are at the surfaces then still returns exactly 1.
+
+**What governs Dataset M's coupons now.** Dataset M is the one dataset
+with 0° plies at the surfaces (`[0/45/90/-45/0/45/-45/0]s` and
+`[0]16`), so it is where issue #567 moves the validation. The surface
+plies went from flat ($\mathrm{KD}_0 = 1$) to $1/16$ of the wrinkle,
+where the out-of-plane mechanism governs:
+
+| Coupons | $\sigma_{33}/Y_t$ at $A/16$ | Surface-ply $\mathrm{KD}_0$, before → now |
+|---|---|---|
+| M-MD-1, -2 (30°, $\lambda$ = 8.7 mm) | 0.35 | 1.000 → 0.944 |
+| M-MD-3 to -5 (23°, 8.9 mm) | 0.25 | 1.000 → 0.970 |
+| M-MD-6, -7 (36°, 2.6 mm) | 1.48 | 1.000 → 0.707 (bounded) |
+| M-MD-8, -9 (34°, 4.6 mm) | 0.79 | 1.000 → 0.786 |
+| M-UD-10, -11 (27°, 3.4 mm) | 6.4 | 1.000 → 0.707 (bounded) |
+| M-UD-12, -13 (22°, 5.4 mm) | 3.2 | 1.000 → 0.707 (bounded) |
+
+On the short-wavelength coupons the curvature is high enough that
+$1/16$ of the amplitude already exceeds the interface strength, so the
+surface ply goes straight to the bounded value $1/\sqrt{2}$: the bound
+of issue #454 acts there as a step, not a gradual loss. On the UD
+coupons the 0° block is the whole laminate ($h_\text{eff}$ = 2.4 mm),
+the bound is reached at an amplitude of 0.003 to 0.007 mm, and every
+ply that carries any of the wrinkle and is not governed by matrix
+cracking sits at $1/\sqrt{2}$. The corrections of issue #454 are all
+still in force: no ply collapses below the bounded value through the
+out-of-plane term.
+
+The surface plies account for most of the move: 56% to 76% of it on
+M-MD-1 to -5, 93% to 95% on M-MD-6 to -9 and about 65% on the UD
+coupons. The rest comes from the inner 0° plies, governed as before
+(matrix cracking, apart from the second ply of the UD coupons, which
+stays at the bounded value): their $B_p$ rises by 0.004 to 0.05, and
+the matrix-cracking knockdown falls with it.
+
+The effect on the laminate knockdown follows the same split: −2% to
+−3% on the long-wavelength coupons (M-MD-1 to -5), −9% to −12% on the
+short-wavelength multidirectional ones (M-MD-6 to -9) and −12% to −13%
+on the UD ones. Every prediction moved down, so the unsafe errors
+shrank and the conservative ones grew (multidirectional mean −10.4%, 6
+of 9 within 20%, worst unsafe +10.9%; UD mean −15.1%, worst unsafe
++3.1%; before: −4.9%, 8 of 9, +14.2%, and −2.8%, +17.6%). The #454
+corrections were diagnosed on these coupons, so agreement above 20°
+remains in-sample. Issue #567 was not fitted to them: it raised the
+multidirectional mean absolute error from 10.8% to 14.1% and lowered
+the UD one from 19.7% to 17.5%.
 
 The tension knockdown is **not** bounded by the compression value: a
 kink band is a compressive micro-buckling failure with no counterpart
