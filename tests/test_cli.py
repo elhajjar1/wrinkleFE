@@ -128,6 +128,35 @@ def test_analyze_passes_solver_and_mesh_options():
     assert cfg.solver == "iterative"
 
 
+def test_analyze_help_states_the_defaults_that_are_used():
+    """#587: --czm-load-increments said 20 where the run used 100. An
+    omitted analyze flag takes the AnalysisConfig default."""
+    import argparse
+    import re
+    from dataclasses import fields
+
+    from wrinklefe.analysis import AnalysisConfig
+    from wrinklefe.cli import _build_parser
+
+    renamed = {
+        "czm_load_increments": "czm_n_load_increments",
+        "increments": "progressive_n_increments",
+    }
+    defaults = {f.name: f.default for f in fields(AnalysisConfig)}
+    commands = next(
+        action for action in _build_parser()._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    stated = {}
+    for action in commands.choices["analyze"]._actions:
+        field = renamed.get(action.dest, action.dest)
+        number = re.search(r"default: (\d[\d.e-]*)[),]", action.help or "")
+        if field in defaults and number:
+            stated[field] = float(number.group(1))
+    assert {"czm_n_load_increments", "nx", "ply_thickness"} <= set(stated)
+    assert stated == {name: defaults[name] for name in stated}
+
+
 # --------------------------------------------------------------------------- #
 # compare: --analytical-only / --no-analytical-only
 # --------------------------------------------------------------------------- #

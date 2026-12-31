@@ -558,11 +558,11 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_analyze.add_argument(
-        "--czm-load-increments", type=int, default=20,
+        "--czm-load-increments", type=int, default=100,
         dest="czm_load_increments",
         help=(
             "Number of Newton-Raphson load increments for the CZM "
-            "solve (default: 20)."
+            "solve (default: 100)."
         ),
     )
     p_analyze.add_argument(
