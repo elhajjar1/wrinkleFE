@@ -60,7 +60,7 @@ It does **not** mean:
   measurement on all nine multidirectional coupons, by up to about
   260%, and 94% to 98% below it on the UD ones. The structured results
   JSON (`wrinklefe.io.results`, or `--json-schema structured` on the
-  CLI; currently schema 1.9) flags it
+  CLI; currently schema 2.2) flags it
   (`analytical_onset_validated: false` and `analytical_onset_caveat`,
   since schema 1.7);
 - a UD compression prediction that is scale-aware. The angle-based

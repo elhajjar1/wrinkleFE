@@ -11,7 +11,7 @@ optional **3-D finite-element solve**, both driven by one
 {class}`~wrinklefe.analysis.AnalysisConfig`. The guiding split:
 
 - **Multidirectional laminates** are governed by *fibre-scale kinking
-  (compression)* or *competing fibre / matrix / delamination mechanisms
+  (compression)* or *competing matrix-cracking and delamination mechanisms
   (tension)*, which depend mainly on the peak fibre-misalignment angle.
   Use the angle-based analytical models.
 - **Unidirectional laminates** show a strong dependence on how deep the

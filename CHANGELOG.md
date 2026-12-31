@@ -14,6 +14,27 @@ version produced a given file.
 
 ## [Unreleased]
 
+The first release since 1.5.0. Versions 1.5.1, 1.6.0 and 1.7.0 were
+prepared but not published; their changes, listed below under those
+numbers, are part of this one.
+
+**Coming from 1.5.0, recalculate every strength, closed form and finite
+element.** Two formulas of the closed form were wrong (the stiffness of a
+±45° ply, and the in-situ shear strength in tension), and several rules were
+corrected. Most knockdowns of multidirectional laminates rise. These can
+fall, so the earlier value may have been unsafe:
+- `graded` wrinkles in tension;
+- glass, Kevlar and `UD_CFRP_PILATO2022` laminates in tension;
+- whole-thickness waves with a small angle, in compression;
+- `uniform` wrinkles entered as a `wrinkles` list;
+- `graded` wrinkles in compression, from a model longer than three wavelengths;
+- laminates with 75 % to 87.5 % 0° plies, in compression;
+- anything run with the gate preset `li2024-moulded`.
+
+Of the 100 pooled carbon-fibre cases, 79 are within ±20 % and ten are more
+than 20 % unsafe. The strengths of Datasets A and B in earlier versions were
+wrong and have been replaced.
+
 ### Added
 - **Four wrinkle shapes with a closed-form knockdown: `rod`, `dent`, `hump`
   and `strip`.** A wrinkle made over a rod on the tool, with its resin
@@ -319,7 +340,7 @@ version produced a given file.
   without trouble. The error, the app's check before a run and the
   finite-element goal seek now read the limit off the deformed mesh.
   `MeshData.validate` checks the Gauss points, so a mesh that passed no longer
-  fails later with a bare Jacobian error
+  fails later with a bare Jacobian error.
   `wrinklefe.core.mesh.mesh_shear_diagnostics` and the `MESH_DECAY_*`
   constants, which were not in the API documentation, are replaced by
   `WrinkleAnalysis.mesh_shear_diagnostics()` and
@@ -601,8 +622,12 @@ version produced a given file.
 - An `amplitude_profile` no longer moves the analytical knockdown of a single
   wrinkle. In a `wrinkles` list it still lowers the crests that sit off the
   centre, which can raise the bending bound.
-- Moduli, the values of the penetration gates and the finite-element,
-  cohesive-zone and progressive-damage models do not change. A `uniform` wave
+- The closed-form corrections above do not change the moduli, the values of the
+  penetration gates or the finite-element, cohesive-zone and
+  progressive-damage models. Other entries of this release do change results:
+  the refitted moulded gate preset ("Changed"); issues #564, #565, #567, #569,
+  #571 and #592 for the closed form and #591 to #594 for the finite elements
+  ("Fixed"); and issue #595 (below). A `uniform` wave
   run with a gate is compared with the bending bound all the same, so where
   the bound governs it rises as above.
 - **Validation.** 94 of 115 analytical strength cases are within ±20 % (59 of
@@ -612,8 +637,13 @@ version produced a given file.
   fitted to: 79 of 100 within ±20 %, 89 within ±25 %, mean error −1.6 %. The
   shapes, the bending bound for wrinkles at one face, the fading in tension
   and the lengths of 60 of the wrinkles were chosen with the strengths known.
-  No constant was fitted. Every ledger case that moved, corrections and data
-  together, as predicted knockdown and error against the measurement:
+  No constant was fitted. The table lists every ledger case that moved. Its
+  values before already include the change of issue #567 ("Fixed" above).
+  Versions 1.5.0 to 1.7.0 gave 0.873, 0.699 and 0.664 on C in tension and
+  0.619, 0.656, 0.599, 0.603, 0.421 and 0.475 on the six groups of M, in the
+  order of the rows; the default `graded` wrinkle in tension gave 0.9911.
+  Corrections and data together, as predicted knockdown and error against the
+  measurement:
 
   | Cases | Knockdown | Error |
   |---|---|---|
@@ -691,9 +721,10 @@ version produced a given file.
 
 ## [1.7.0] - 2026-12-23
 
-The first release since 1.5.0. Versions 1.5.1 and 1.6.0 were prepared but
-not published; their changes, listed below under those numbers, are part
-of this one.
+*Not published; released as part of the version above.*
+
+This entry compares version 1.7.0 with 1.5.0. It includes the changes of
+versions 1.5.1 and 1.6.0, listed below under those numbers.
 
 **Coming from 1.5.0, recalculate every finite-element strength.** Most
 fall, some by half. The closed-form knockdowns of the validation set are
@@ -808,7 +839,7 @@ coupons, unsafe on 10.
 
 ## [1.6.0] - 2026-12-22
 
-*Not published; released as part of 1.7.0.*
+*Not published; released as part of the version after 1.7.0.*
 
 The finite-element strength path, corrected. **FE strength numbers from
 earlier versions should be recalculated**; most fall, some by half. The
@@ -885,7 +916,7 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
 
 ## [1.5.1] - 2026-12-22
 
-*Not published; released as part of 1.7.0.*
+*Not published; released as part of the version after 1.7.0.*
 
 Fixes from an audit of the code. The closed-form knockdowns of the
 validation set are unchanged. Some inputs that used to return a wrong or
@@ -5115,8 +5146,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.7.0...HEAD
-[1.7.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.7.0
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.0...HEAD
+[1.7.0]: https://github.com/elhajjar1/wrinkleFE/tree/50962bf93d14aa164001e33106b40fae9d1f1c1e
 [1.6.0]: https://github.com/elhajjar1/wrinkleFE/tree/c48f9873b28a4b9c41e6fd914d31e7f8c5f4d614
 [1.5.1]: https://github.com/elhajjar1/wrinkleFE/tree/6c457277301d823deb6e0329e580a1b8eab9f6f7
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
