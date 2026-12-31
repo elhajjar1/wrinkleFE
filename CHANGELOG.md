@@ -124,8 +124,8 @@ version produced a given file.
   - *Modulus.* The shipped `analytical_modulus_knockdown` reads 0.560 on the
     uniform specimen (0.745 before; measured 0.571) and 0.862 on the graded
     one (0.936 before; measured 0.941). `validation/validate_modulus.py`
-    treated the waves as repeating already, and its numbers and figure do not
-    change.
+    treated the waves as repeating already, so its numbers do not change. Its
+    figure is redrawn, with no visible difference.
   - *Record.* 150 and 72 plies in place of 20 and 24 thicker layers, fibre
     volume fraction 0.66, the autoclave cure of the uniform specimen and the
     three-step cure of the graded one, the test fixture, the failure mode and
