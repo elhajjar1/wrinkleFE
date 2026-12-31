@@ -734,8 +734,8 @@ sections above replace it.
 
 **Coming from 1.5.0, recalculate every finite-element strength.** Most
 fall, some by half. This step left the closed-form knockdowns of the
-validation set unchanged; the sections above change them. Some inputs that used to give a wrong
-number now stop with a message (see the first step).
+validation set unchanged; the sections above change them. Some inputs that
+used to give a wrong number now stop with a message (see the first step).
 
 Against measured strength, FE retention is within 20 % on 23 of the 25
 multidirectional compression coupons of five studies and up to 54 % unsafe
