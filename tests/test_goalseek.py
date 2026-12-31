@@ -568,7 +568,7 @@ def test_no_crossing_is_clean_not_a_traceback():
     assert result.status == "no_crossing"
     assert result.critical_value is None
     assert result.bounds_source[1] == "laminate_thickness"
-    assert min(result.scan_objectives) == pytest.approx(0.41, rel=0.05)
+    assert min(result.scan_objectives) == pytest.approx(0.442, rel=0.05)
     assert "not necessarily an error" in result.message
 
 

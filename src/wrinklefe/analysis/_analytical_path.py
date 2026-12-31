@@ -34,6 +34,7 @@ from wrinklefe.analysis._analytical import (
     _peak_angle_gamma_Y,
     _profile_modulus_knockdown,
     _profile_proportional_kd,
+    _zero_ply_stiffness_share,
     strength_basis,
 )
 from wrinklefe.analysis._common import (
@@ -60,7 +61,7 @@ from wrinklefe.core.wrinkle import CLOSED_FORM_WINDOW_WAVELENGTHS
 logger = logging.getLogger("wrinklefe.analysis")
 
 #: Reference mode II fracture toughness (N/mm) in the in-situ shear
-#: strength of the tension model, ``S12_is = sqrt(8 G / (pi t Lambda22))``
+#: strength of the tension model, ``S12_is = sqrt(8 G12 G / (pi t))``
 #: (Camanho et al. 2006). One value for every material, of the order of
 #: the mode II toughness of carbon/epoxy prepregs; it is not read from the
 #: material card. Listed with the other model parameters in
@@ -338,20 +339,8 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # bound) the tension model stands on its own.
         mat = cfg.material
         assert mat is not None  # filled in __post_init__
-        E11 = mat.E1
-        E22 = mat.E2
-        G12 = mat.G12
-
         n_0 = sum(1 for a in angles if abs(a) < 5)
-        n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
-        n_90 = sum(1 for a in angles if abs(a) > 85)
-
-        Q11_0 = E11
-        Q11_45 = E11 / 4.0 + E22 / 4.0 + G12 / 2.0
-        Q11_90 = E22
-
-        total_stiffness = n_0 * Q11_0 + n_45 * Q11_45 + n_90 * Q11_90
-        f_0 = n_0 * Q11_0 / total_stiffness if total_stiffness > 0 else 1.0
+        f_0 = _zero_ply_stiffness_share(angles, mat)
 
         # For graded morphology (embedded wrinkle), use profile-proportional
         # knockdown: the BF knockdown is averaged over the wrinkle profile
@@ -681,20 +670,20 @@ class _AnalyticalPathMixin(_AnalysisPart):
         if theta > 0.0:
             _check_closed_form_angles(angles)
 
-        E11 = mat.E1
-        E22 = mat.E2
-        G12 = mat.G12
         Xt = mat.Xt
         Yt = mat.Yt if mat.Yt else 49.0
         S12 = mat.S12 if mat.S12 else 85.0
 
         # --- Mechanism 1: Matrix tension (Hashin with in-situ strengths) ---
         # In-situ transverse: Yt_is = 1.12·√2·Yt (Pinho Eq. 47, thin ply)
-        # In-situ shear: thick-ply correction from Camanho (2006)
-        #   S12_is = sqrt(8·GIIc / (pi·t_eff·Lambda_22))
-        #   For typical carbon/epoxy (GIIc ≈ 1.0 N/mm), this gives
-        #   S12_is ≈ 2.3·S12 for n_adj=2 adjacent 0-deg plies.
-        #   Falls back to sqrt(2)·S12 for single-ply (thin) case.
+        # In-situ shear: thin embedded ply with linear shear (Camanho
+        # et al. 2006), a slit crack of the block's thickness that opens
+        # in mode II, whose compliance is the in-plane shear one, 1/G12:
+        #   S12_is = sqrt(8·G12·GII / (pi·t_eff))
+        #   with the reference toughness _GIIC_REF for GII and t_eff the
+        #   thickness of the longest block of adjacent 0-deg plies.
+        #   For IM7/8552 and one 0.125 mm ply this is 328 MPa (S12 =
+        #   92.3 MPa), and 232 MPa for a block of two.
         #   Bounded below by the lamina strength S12 (issue #454): the
         #   thin-ply formula falls as 1/sqrt(t_eff) and, past the
         #   thin/thick transition, drops below the strength measured on
@@ -702,22 +691,16 @@ class _AnalyticalPathMixin(_AnalysisPart):
         #   constraint of neighbouring plies only raises it; Camanho et
         #   al. 2006 hold thick plies at a constant in-situ value). Only
         #   very thick 0-blocks reach the bound (a [0]16 block of
-        #   T700GC/2510: 66.5 MPa against S12 = 154.4 MPa); every other
-        #   validated layup sits above it and is unchanged.
+        #   T700GC/2510: 66.5 MPa against S12 = 154.4 MPa).
         n_adj = _max_consecutive_zero_plies(angles)
         t_eff = n_adj * cfg.ply_thickness
         Yt_is = 1.12 * np.sqrt(2.0) * Yt
-        # Thick-ply in-situ shear, with the reference toughness _GIIC_REF.
-        _Lambda22 = 2.0 * (1.0 / E22 - (mat.nu12 ** 2) / E11)
-        if _Lambda22 > 0 and t_eff > 0:
+        S12_is = float(S12)
+        if t_eff > 0:
             S12_is = max(
-                float(np.sqrt(
-                    8.0 * _GIIC_REF / (np.pi * t_eff * _Lambda22)
-                )),
-                S12,
+                float(np.sqrt(8.0 * mat.G12 * _GIIC_REF / (np.pi * t_eff))),
+                S12_is,
             )
-        else:
-            S12_is = np.sqrt(2.0) * S12
 
         if theta > 1e-10:
             sin_t = np.sin(theta)
@@ -853,19 +836,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             return float(kd_0), {}
 
         # CLT-weighted laminate knockdown
-        n_0 = sum(1 for a in angles if abs(a) < 5)
-        n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
-        n_90 = sum(1 for a in angles if abs(a) > 85)
-
-        Q11_0 = E11
-        Q11_45 = E11 / 4.0 + E22 / 4.0 + G12 / 2.0
-        Q11_90 = E22
-
-        total_stiffness = n_0 * Q11_0 + n_45 * Q11_45 + n_90 * Q11_90
-        if total_stiffness > 0:
-            f_0 = n_0 * Q11_0 / total_stiffness
-        else:
-            f_0 = 1.0
+        f_0 = _zero_ply_stiffness_share(angles, mat)
 
         kd_lam = f_0 * kd_0 + (1.0 - f_0) * 1.0
 

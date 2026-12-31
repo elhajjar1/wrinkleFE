@@ -333,6 +333,35 @@ def _is_ud_dominated(angles: Sequence[float], tol: float = 5.0) -> bool:
     return _zero_ply_fraction(angles, tol) >= _UD_DOMINATED_FRACTION
 
 
+def _zero_ply_stiffness_share(
+    angles: Sequence[float], material: OrthotropicMaterial
+) -> float:
+    """Share of the laminate's axial stiffness the 0-degree plies carry.
+
+    The weight ``f_0`` of the closed-form strength models: only the
+    0-degree plies lose strength to the waviness, so the laminate keeps
+    ``f_0 * KD_0 + (1 - f_0)``. A 0-degree ply counts with ``E1``, a
+    90-degree ply with ``E2`` and a 45-degree ply with its transformed
+    plane-stress stiffness::
+
+        Qbar11(45) = (Q11 + Q22) / 4 + Q12 / 2 + Q66
+
+    where ``Q11 = E1 / (1 - nu12 nu21)``, ``Q22 = E2 / (1 - nu12 nu21)``,
+    ``Q12 = nu12 Q22`` and ``Q66 = G12``. ``1.0`` when no ply is at one
+    of these angles.
+    """
+    n_0 = sum(1 for a in angles if abs(a) < 5)
+    n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
+    n_90 = sum(1 for a in angles if abs(a) > 85)
+    E1, E2, nu12 = material.E1, material.E2, material.nu12
+    reduced = 1.0 / (1.0 - nu12 ** 2 * E2 / E1)
+    qbar_45 = (
+        reduced * ((E1 + E2) / 4.0 + nu12 * E2 / 2.0) + material.G12
+    )
+    total = n_0 * E1 + n_45 * qbar_45 + n_90 * E2
+    return float(n_0 * E1 / total) if total > 0 else 1.0
+
+
 def _ud_kink_strain_budget(material: OrthotropicMaterial) -> float:
     """Material-anchored kink-band strain budget ``g = S12 / Xc`` (issue #451).
 

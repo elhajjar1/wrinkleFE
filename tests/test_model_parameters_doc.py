@@ -109,5 +109,5 @@ def test_the_reference_toughness_is_the_one_the_tension_model_uses():
     from wrinklefe.analysis import _analytical_path
 
     source = inspect.getsource(_analytical_path)
-    assert "8.0 * _GIIC_REF / (np.pi * t_eff * _Lambda22)" in source
+    assert "8.0 * mat.G12 * _GIIC_REF / (np.pi * t_eff)" in source
     assert "_GIIc_typical" not in source

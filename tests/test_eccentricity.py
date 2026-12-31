@@ -120,7 +120,7 @@ def test_the_flag_alone_does_not_change_the_knockdown():
     it is also a whole-thickness wave (``tests/test_bending_bound.py``).
     The kink-band value it replaced is still reported, unchanged."""
     res = _run(_config())
-    assert res.kink_band_knockdown == pytest.approx(0.5271, abs=5e-4)
+    assert res.kink_band_knockdown == pytest.approx(0.5416, abs=5e-4)
     assert res.bending_bound_applied
     assert res.analytical_knockdown == pytest.approx(0.3990, abs=5e-4)
 

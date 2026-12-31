@@ -142,9 +142,9 @@ def test_the_regime_caveat_quotes_the_flagged_troughs():
                                  float(case["measured_kd"])))
     assert len(errs) == 4
     assert min(errs) == pytest.approx(-71.0, abs=0.05)
-    assert max(errs) == pytest.approx(5.0, abs=0.05)
+    assert max(errs) == pytest.approx(9.6, abs=0.05)
     caveat = " ".join(BENDING_REGIME_CAVEAT.split())
-    assert "about 70% conservative to 5% unsafe" in caveat
+    assert "about 70% conservative to 10% unsafe" in caveat
     # The two reasons the kink-band errs conservative on these troughs,
     # and the honest exception.
     assert "peak misalignment angle to the whole cross-section" in caveat

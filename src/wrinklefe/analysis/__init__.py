@@ -73,6 +73,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _ud_blend_weight,
     _ud_kink_strain_budget,
     _zero_ply_fraction,
+    _zero_ply_stiffness_share,
     estimate_wavelength_from_amplitude,
     strength_basis,
 )

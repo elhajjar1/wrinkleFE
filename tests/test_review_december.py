@@ -267,7 +267,7 @@ def test_a_whole_number_length_can_be_searched(wavelength):
     found = find_critical_value(
         AnalysisConfig(wavelength=wavelength, morphology="uniform"),
         parameter="wavelength", target_knockdown=0.6).critical_value
-    assert found == pytest.approx(15.38, abs=0.05)
+    assert found == pytest.approx(14.04, abs=0.05)
     capped = find_critical_value(
         AnalysisConfig(wavelength=wavelength, morphology="uniform"),
         parameter="wavelength", target_knockdown=0.8)

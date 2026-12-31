@@ -210,7 +210,7 @@ def test_thor_wave_1_is_governed_by_bending():
     assert res.bending_dominated and res.whole_thickness_wave
     assert res.bending_bound_applied
     assert res.governing_bound == "bending"
-    assert res.kink_band_knockdown == pytest.approx(0.5271, abs=5e-4)
+    assert res.kink_band_knockdown == pytest.approx(0.5416, abs=5e-4)
     assert res.bending_knockdown == pytest.approx(bending_knockdown(ecc))
     assert res.analytical_knockdown == res.bending_knockdown
     assert res.analytical_strength_MPa == pytest.approx(
@@ -235,7 +235,7 @@ def test_below_the_threshold_the_bound_is_compared_and_does_not_govern():
     assert res.whole_thickness_wave and not res.bending_dominated
     assert res.bending_bound_applied
     assert res.bending_knockdown == pytest.approx(0.7315, abs=5e-4)
-    assert res.kink_band_knockdown == pytest.approx(0.6250, abs=5e-4)
+    assert res.kink_band_knockdown == pytest.approx(0.6365, abs=5e-4)
     assert res.governing_bound == "kink_band"
     assert res.analytical_knockdown == res.kink_band_knockdown
     assert bending_caveat(res.bending_dominated, res.bending_bound_applied,
@@ -281,7 +281,7 @@ def _without_bound(monkeypatch):
 
 
 @pytest.mark.parametrize("amplitude, governing", [
-    (0.05, "kink_band"), (0.15, "kink_band"), (0.3, "kink_band"),
+    (0.05, "kink_band"), (0.15, "kink_band"), (0.25, "kink_band"),
     (0.45, "bending"),
 ])
 def test_the_lower_of_the_two_below_the_threshold(amplitude, governing):
@@ -340,7 +340,7 @@ def test_a_bound_governed_result_below_the_threshold_says_so():
     assert "bending bound governs" in text
     assert "".join(caveat.split())[:60] in "".join(text.split())
     assert margin_for_results(res).regime.bending_dominated
-    kink_governed = _run(_config(amplitude=0.3))
+    kink_governed = _run(_config(amplitude=0.25))
     assert not margin_for_results(kink_governed).regime.bending_dominated
 
     summary = _ncr(bending_dominated=False, bending_bound_applied=True,
@@ -448,7 +448,7 @@ def test_elhajjar_severe_cases_move_within_15_percent():
 
 def test_summary_names_the_governing_bound_and_the_applied_caveat():
     applied = _run(_config()).summary()
-    assert "Governing bound:        bending (kink-band 0.5271" in applied
+    assert "Governing bound:        bending (kink-band 0.5416" in applied
     assert "WARNING (bending-dominated, bending bound applied)" in applied
     mild = _run(_config(amplitude=0.29, wavelength=14.5)).summary()
     assert "Governing bound:        kink_band" in mild
@@ -464,7 +464,7 @@ def test_results_json_carries_the_bound():
     assert analytical["bending_bound_applied"] is True
     assert analytical["governing_bound"] == "bending"
     assert analytical["analytical_knockdown"] == analytical["bending_knockdown"]
-    assert analytical["kink_band_knockdown"] == pytest.approx(0.5271, abs=5e-4)
+    assert analytical["kink_band_knockdown"] == pytest.approx(0.5416, abs=5e-4)
     tension = results_to_dict(_run(_config(loading="tension")))["analytical"]
     assert tension["governing_bound"] is None
     assert tension["bending_knockdown"] is None
@@ -506,7 +506,7 @@ def _ncr(**extra):
 def test_ncr_summary_reports_the_applied_bound():
     summary = _ncr(bending_dominated=True, bending_bound_applied=True,
                    governing_bound="bending", bending_knockdown=0.399,
-                   kink_band_knockdown=0.5271)
+                   kink_band_knockdown=0.5416)
     ea = summary["engineering_analysis"]
     assert ea["bending_bound_applied"] is True
     assert ea["governing_bound"] == "bending"
@@ -514,7 +514,7 @@ def test_ncr_summary_reports_the_applied_bound():
     assert any("Eccentric-column bending bound" in c and "bending." in c
                for c in summary["criteria_cited"])
     md = render_summary_markdown(summary)
-    assert ("- Governing bound: bending (kink-band 0.5271, eccentric-column "
+    assert ("- Governing bound: bending (kink-band 0.5416, eccentric-column "
             "bending 0.399)") in md
     assert f"> **Bending-dominated:** {BENDING_BOUND_CAVEAT}" in md
 
@@ -556,4 +556,4 @@ def test_app_result_dict_carries_the_bound():
     assert result["governing_bound"] == "bending"
     assert result["analytical_knockdown"] == pytest.approx(
         result["bending_knockdown"])
-    assert result["kink_band_knockdown"] == pytest.approx(0.5271, abs=5e-4)
+    assert result["kink_band_knockdown"] == pytest.approx(0.5416, abs=5e-4)

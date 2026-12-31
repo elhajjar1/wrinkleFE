@@ -80,7 +80,7 @@ def test_one_constant_sets_both_windows(monkeypatch):
 
 @pytest.mark.parametrize("angles, expected", [
     ([0.0] * 16, 0.5630),   # the issue's example; 0.4439 to 0.9284 before
-    (None, 0.8304),         # the default 24-ply quasi-isotropic laminate
+    (None, 0.8356),         # the default 24-ply quasi-isotropic laminate
 ])
 def test_graded_knockdown_does_not_depend_on_the_model_length(
     angles, expected

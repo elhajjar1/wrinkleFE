@@ -143,7 +143,11 @@ class TestAnalyticalOnly:
         n_45 = sum(1 for a in angles if 40 < abs(a) < 50)
         n_90 = sum(1 for a in angles if abs(a) > 85)
         Q0 = mat.E1
-        Q45 = mat.E1 / 4 + mat.E2 / 4 + mat.G12 / 2
+        reduced = 1 / (1 - mat.nu12 ** 2 * mat.E2 / mat.E1)
+        Q45 = (
+            reduced * ((mat.E1 + mat.E2) / 4 + mat.nu12 * mat.E2 / 2)
+            + mat.G12
+        )
         Q90 = mat.E2
         total = n_0 * Q0 + n_45 * Q45 + n_90 * Q90
         f_0 = n_0 * Q0 / total if total > 0 else 1.0
