@@ -727,7 +727,11 @@ transmits normal compression in full: pure compression causes no damage,
 and compression with shear damages the interface on the mode-II envelope.
 The law is static, with no fatigue, rate or thermal effects. The full nonlinear
 solve uses Newton–Raphson with backtracking line search
-(`solver/nonlinear.py`). An arc-length continuation exists
+(`solver/nonlinear.py`). The cohesive stiffness it iterates with is the
+damaged secant $(1-d)\,K$, not the derivative of the traction, which is
+negative where the interface softens. A converged step is in equilibrium
+all the same, but convergence there is linear rather than quadratic,
+which is one reason a solve may stop before the full load. An arc-length continuation exists
 (`solver/arclength.py`) but is experimental: no analysis option uses it,
 and it does not yet handle DCB-style snap-back.
 

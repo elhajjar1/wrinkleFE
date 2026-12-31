@@ -21,8 +21,10 @@ softening regime where a full step can overshoot the descent direction.
 
 This is intentionally a slim siblng to :class:`StaticSolver` — no
 arc-length, no adaptive stepping, no callbacks.  It exists to drive
-intrinsic-CZM problems where the global tangent loses positive
-definiteness once damage starts accumulating.
+intrinsic-CZM problems.  There ``K_t`` holds the damaged *secant*
+stiffness of the cohesive elements, not the consistent tangent: it stays
+positive semi-definite while an interface softens, and the iteration
+converges linearly, not quadratically.
 """
 
 from __future__ import annotations
@@ -51,7 +53,7 @@ class NewtonRaphsonSolver:
     Parameters
     ----------
     assembler : GlobalAssembler
-        Provides ``assemble_stiffness()`` (consistent tangent) and
+        Provides ``assemble_tangent(u)`` (Newton stiffness) and
         ``assemble_internal_force(u)`` (internal force vector) for the
         current state.  The assembler may carry internal history state
         (e.g. cohesive-element damage) that the solver does not own; the

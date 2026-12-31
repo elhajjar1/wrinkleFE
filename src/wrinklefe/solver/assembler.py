@@ -348,8 +348,8 @@ class GlobalAssembler:
         ------
         RuntimeError
             If cohesive elements are registered.  Use
-            :meth:`assemble_tangent` (consistent tangent including the
-            cohesive contribution) for nonlinear CZM problems.
+            :meth:`assemble_tangent` (which includes the cohesive
+            contribution) for nonlinear CZM problems.
         """
         if self.cohesive_elements:
             raise RuntimeError(
@@ -497,15 +497,17 @@ class GlobalAssembler:
         return K_csc
 
     # ------------------------------------------------------------------
-    # Consistent tangent (Newton-Raphson)
+    # Newton-Raphson stiffness
     # ------------------------------------------------------------------
 
     def assemble_tangent(self, u: np.ndarray) -> sparse.csc_matrix:
-        """Assemble the consistent global tangent at ``u``.
+        """Assemble the global Newton stiffness at ``u``.
 
         Sibling to :meth:`assemble_stiffness` for the nonlinear solver:
         identical to the linear hex8 path, plus per-Gauss-point cohesive-
-        element contributions linearised at the current trial state.
+        element contributions at the current trial state.  Those are the
+        damaged secant stiffness, not the consistent tangent (see
+        :meth:`Cohesive8Element.tangent_and_force`).
         Updates ``self.cohesive_state_trial`` as a side effect.
 
         Parameters
@@ -516,7 +518,7 @@ class GlobalAssembler:
         Returns
         -------
         scipy.sparse.csc_matrix
-            Shape ``(n_dof, n_dof)`` global tangent in CSC format.
+            Shape ``(n_dof, n_dof)`` global stiffness in CSC format.
         """
         u = np.asarray(u, dtype=float).reshape(-1)
         K = self._assemble_hex8_stiffness()
@@ -552,7 +554,7 @@ class GlobalAssembler:
     def assemble_residual_and_tangent(
         self, u: np.ndarray
     ) -> tuple[sparse.csc_matrix, np.ndarray]:
-        """Combined consistent tangent + internal force in one pass.
+        """Combined Newton stiffness + internal force in one pass.
 
         Calling :meth:`assemble_internal_force` and :meth:`assemble_tangent`
         back-to-back would invoke each cohesive element's
@@ -568,7 +570,8 @@ class GlobalAssembler:
         Returns
         -------
         K_t : scipy.sparse.csc_matrix
-            Shape ``(n_dof, n_dof)`` global tangent.
+            Shape ``(n_dof, n_dof)`` global stiffness, with the secant
+            cohesive contribution of :meth:`assemble_tangent`.
         F_int : np.ndarray
             Shape ``(n_dof,)`` global internal force vector.
         """

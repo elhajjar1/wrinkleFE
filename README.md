@@ -630,9 +630,9 @@ vs far-separated contrast).
 
 ### When a CZM solve fails to converge
 
-CZM solves can fail for physical reasons — the tangent goes indefinite
-near peak load, the load steps are too coarse for the damage evolution,
-or the residual stagnates. When that happens the run still returns
+CZM solves can stop before the full load — the interface softens near
+peak load, the load steps are too coarse for the damage evolution, or
+the residual stagnates. When that happens the run still returns
 (partial) results with `czm_converged = False`, and the solver
 classifies *why* and hands back one actionable hint. `AnalysisResults`
 carries `czm_failure_diagnostics` (increment index + load fraction,
