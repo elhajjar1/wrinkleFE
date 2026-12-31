@@ -22,6 +22,7 @@ from wrinklefe.core.mesh import (
     mesh_resolution_warning,
 )
 from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
     WrinkleConfiguration,
     graded_floor_warning,
 )
@@ -34,12 +35,38 @@ from wrinklefe.solver.results import FieldResults
 # Results
 # ======================================================================
 
+def _shape_geometry_lines(cfg: AnalysisConfig) -> list[str]:
+    """The same for a rod, a dent, a hump or a strip, whose ``amplitude``
+    and ``wavelength`` do not mean what they do for a wave."""
+    if cfg.morphology == "strip":
+        return [
+            f"    Amplitude:       {cfg.amplitude:.3f} mm (half the height)",
+            f"    Wavelength:      {cfg.wavelength:.1f} mm (length of the "
+            "bump)",
+            f"    Strip:           {cfg.strip_plies_above} plies from the "
+            f"{cfg.wrinkled_face} face",
+            f"    Kept at that face: {cfg.decay_floor:g} of the height",
+        ]
+    lines = [
+        f"    Amplitude:       {cfg.amplitude:.3f} mm (full height)",
+        f"    Wavelength:      {cfg.wavelength:.1f} mm (twice the length "
+        f"of the bump, {cfg.envelope_width:.2f} mm)",
+        f"    Wrinkled face:   {cfg.wrinkled_face}",
+    ]
+    if cfg.morphology == "rod":
+        lines.append(
+            f"    Kept at far face: {cfg.decay_floor:g} of the height")
+    return lines
+
+
 def _wrinkle_geometry_lines(cfg: AnalysisConfig) -> list[str]:
     """The wrinkle dimensions a run used, for :meth:`AnalysisResults.summary`.
 
     A multi-wrinkle run lists its wrinkles; its scalar ``amplitude``,
     ``wavelength`` and ``width`` describe none of them.
     """
+    if cfg.morphology in CLOSED_FORM_SHAPES:
+        return _shape_geometry_lines(cfg)
     if cfg.wrinkles is None:
         return [
             f"    Amplitude:       {cfg.amplitude:.3f} mm",
@@ -66,8 +93,9 @@ class AnalysisResults:
         The configuration used for this analysis.
     mesh : MeshData
         The generated finite element mesh.
-    wrinkle_config : WrinkleConfiguration
-        The wrinkle configuration object.
+    wrinkle_config : WrinkleConfiguration or None
+        The wrinkle configuration object. ``None`` for a shape that has a
+        closed form only (``rod``, ``dent``, ``hump``, ``strip``).
     laminate : Laminate
         The laminate definition.
     morphology_factor : float
@@ -81,8 +109,8 @@ class AnalysisResults:
     analytical_knockdown : float
         Analytical combined knockdown factor (the *ultimate* fibre-failure
         KD for tension; the kink-band KD for compression, lowered to the
-        eccentric-column bending bound on a bending-dominated
-        whole-thickness wave: see ``governing_bound``).
+        eccentric-column bending bound on a whole-thickness wave, a rod, a
+        dent or a hump: see ``governing_bound``).
     analytical_onset_knockdown : float or None
         Delamination-onset (first-load-drop) knockdown for tension
         loading, computed from a curved-beam mode I energy criterion
@@ -103,14 +131,14 @@ class AnalysisResults:
         ``analytical_knockdown`` to the laminate's own pristine strength.
     load_path_eccentricity_mm, load_path_eccentricity_ratio : float
         How far the wrinkle moves the laminate's load path: the largest
-        offset of the section's axial-stiffness-weighted centroid from the
-        far-field load line (mm), and that offset over the laminate
-        thickness (``e / t``). See :mod:`wrinklefe.core.eccentricity`.
+        offset of the section's axial-stiffness-weighted centroid from
+        that of the flat laminate (mm), and that offset over the laminate
+        thickness (``e / t``). For a rod, a dent and a hump, the offset of
+        the middle of the section. See :mod:`wrinklefe.core.eccentricity`.
     bending_dominated : bool
         ``True`` for a compression analysis whose ``e / t`` is at or above
         :data:`~wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD`:
-        outside the regime where the kink-band knockdown was validated
-        (issue #439).
+        the section bends as well as kinks (issue #439).
     whole_thickness_wave : bool
         Whether both outer surfaces follow the load path, i.e. the
         wrinkle is a whole-thickness wave rather than a one-sided trough
@@ -119,12 +147,12 @@ class AnalysisResults:
         Geometry, loading-independent (issue #452).
     bending_bound_applied : bool
         ``True`` when the eccentric-column bending bound was compared: a
-        compression analysis of a ``whole_thickness_wave``, at any
-        eccentricity (issue #565; before it, only when
+        compression analysis of a ``whole_thickness_wave``, a rod, a dent
+        or a hump, at any eccentricity (issue #565; before it, only when
         ``bending_dominated``). ``analytical_knockdown`` is then
         ``min(kink_band_knockdown, bending_knockdown)``, and
         ``governing_bound`` says which of the two it is. A
-        bending-dominated result without it (a one-sided trough) keeps
+        bending-dominated result without it (a ``tool_flat`` trough) keeps
         the advice to run FE on the measured profile (issue #452).
     bending_knockdown : float or None
         The bound, :func:`~wrinklefe.core.eccentricity.bending_knockdown`

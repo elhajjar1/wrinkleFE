@@ -1,14 +1,13 @@
 """The eccentric-column bending bound on whole-thickness waves (issue #452).
 
-On a compression analysis whose load-path eccentricity is at or above
-``ECCENTRICITY_REGIME_THRESHOLD`` (``bending_dominated``) AND whose outer
-surfaces both follow the load path (a whole-thickness wave), the
-analytical knockdown is ``min(kink-band, (t_c/t_0) / (1 + 6 e/t_c))``.
-A one-sided trough (Shi, Dataset H) is not covered and keeps the FE
-advice. These tests pin the formula, the two-sided test, the governing
-bound wherever a result is reported, the validation numbers the docs
-quote, and the two properties the change must not break: nothing moves
-below the threshold, and tension is untouched.
+On a compression analysis of a wave whose outer surfaces both follow the
+load path (a whole-thickness wave), the analytical knockdown is
+``min(kink-band, (t_c/t_0) / (1 + 6 e/t_c))`` at any eccentricity. A
+``tool_flat`` trough is not covered and keeps the FE advice; the rod, dent
+and hump shapes are, and have their own tests
+(``tests/test_closed_form_shapes.py``). These tests pin the formula, the
+two-sided test, the governing bound wherever a result is reported, the
+validation numbers the docs quote, and that tension is untouched.
 """
 
 from __future__ import annotations
@@ -330,7 +329,7 @@ def test_the_knockdown_has_no_step_at_the_threshold():
 
 
 def test_a_bound_governed_result_below_the_threshold_says_so():
-    """It is no measured case's situation, so it carries its own warning
+    """It carries its own warning, with the errors measured on such cases,
     and takes the bending regime's validation margin (issue #565)."""
     from wrinklefe.core.margins import margin_for_results
 
@@ -339,7 +338,7 @@ def test_a_bound_governed_result_below_the_threshold_says_so():
     caveat = bending_caveat(res.bending_dominated, res.bending_bound_applied,
                             res.governing_bound)
     assert caveat == BENDING_BOUND_BELOW_FLAG_CAVEAT
-    assert "No measured case" in caveat and "unvalidated" in caveat
+    assert "26 measured cases" in caveat and "screening value" in caveat
     text = res.summary()
     assert "bending bound governs" in text
     assert "".join(caveat.split())[:60] in "".join(text.split())
@@ -414,13 +413,15 @@ def _err(pred, meas):
     return (pred - meas) / meas * 100.0
 
 
-def test_thor_wave_1_moves_from_plus_52_to_plus_15_percent():
-    cfg, case = _ledger_case("thor_2021_qi", "J-QI-1")
-    res = _run(cfg)
-    meas = float(case["measured_kd"])
-    assert _err(res.kink_band_knockdown, meas) == pytest.approx(52.1, abs=0.05)
-    assert _err(res.analytical_knockdown, meas) == pytest.approx(15.1, abs=0.05)
-    assert "from +52% to +15%" in BENDING_BOUND_CAVEAT
+def test_thor_wave_1_is_the_worst_unsafe_wave_the_bound_governs():
+    """Thor (2021), quasi-isotropic, wave 1: 237.9 MPa of 686.4 MPa on a
+    5.1 mm laminate. ``tests/test_validation/test_closed_form_cases.py``
+    checks the ranges the two caveats quote against all the cases."""
+    res = _run(_config(ply_thickness=5.1 / 40))
+    meas = 237.9 / 686.4
+    assert _err(res.kink_band_knockdown, meas) == pytest.approx(56.3, abs=0.05)
+    assert _err(res.analytical_knockdown, meas) == pytest.approx(20.2, abs=0.05)
+    assert "20% unsafe" in BENDING_BOUND_CAVEAT
 
 
 def test_elhajjar_severe_cases_move_within_15_percent():

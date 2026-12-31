@@ -56,13 +56,14 @@ _ADDED_SINCE = """
     _UD_BLEND_START _UD_BLEND_END _ud_blend_weight _layup_gamma_Y
     _peak_angle_gamma_Y NO_ZERO_PLY_BASIS NO_ZERO_PLY_CAVEAT
     _zero_ply_stiffness_share _N_STRENGTH_PTS
+    _reject_closed_form_shape_on_fe _shape_geometry_lines
 """.split()
 
 #: The configuration's checks, one function per concern since the
 #: 940-line ``AnalysisConfig._validate`` was split.
 _VALIDATORS = """
     _validate_laminate _validate_wrinkle_geometry _validate_loading
-    _validate_placement _validate_mesh_and_solver
+    _validate_closed_form_shape _validate_placement _validate_mesh_and_solver
     _validate_analytical_model _validate_resin_pockets
     _validate_tool_flat _validate_vf_gradient
     _validate_progressive_damage _validate_czm _validate_wrinkle_list

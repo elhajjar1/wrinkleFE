@@ -84,10 +84,10 @@ if TYPE_CHECKING:
 #: (issue #445); 1.5 added the ``analytical`` keys
 #: ``whole_thickness_wave``, ``bending_bound_applied``,
 #: ``bending_knockdown``, ``kink_band_knockdown`` and ``governing_bound``:
-#: the eccentric-column bending bound on a bending-dominated
-#: whole-thickness wave (issue #452). ``analytical_knockdown`` keeps its
-#: meaning (the analytical prediction) and is the lower of the two bounds
-#: when the bending bound applies.
+#: the eccentric-column bending bound (issue #452), now compared at any
+#: eccentricity on every whole-thickness wave, rod, dent and hump.
+#: ``analytical_knockdown`` keeps its meaning (the analytical prediction)
+#: and is the lower of the two bounds when the bending bound applies.
 #: 1.6 added the ``validation_margin`` block: the regime-conditional
 #: margin on the analytical knockdown, its regime and the number of
 #: validation cases behind it (issue #455). 1.7 added the ``analytical``

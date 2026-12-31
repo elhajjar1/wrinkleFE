@@ -12,6 +12,8 @@ from collections.abc import Callable
 from dataclasses import MISSING, asdict, fields, is_dataclass
 from typing import TYPE_CHECKING, Any
 
+from wrinklefe.core.morphology import CLOSED_FORM_SHAPES, SINGLE_BUMP_SHAPES
+
 if TYPE_CHECKING:
     from wrinklefe.analysis import AnalysisConfig
 
@@ -30,6 +32,8 @@ _LABELS: dict[str, tuple[str, str]] = {
     "decay_floor": ("Decay floor (amplitude kept at the surfaces)", ""),
     "wrinkle_z_position": (
         "Wrinkle position (0 bottom, 1 top)", ""),
+    "wrinkled_face": ("Wrinkled face", ""),
+    "strip_plies_above": ("Plies between the strip and the wrinkled face", ""),
     "amplitude_profile": (
         "Amplitude profile (finite-element mesh only)", ""),
     "amplitude_profile_decay_length": ("Amplitude profile length", "mm"),
@@ -84,11 +88,20 @@ _LABELS: dict[str, tuple[str, str]] = {
     "czm_newton_tol": ("Cohesive solver tolerance", ""),
 }
 
+#: What ``decay_floor`` is for a shape other than ``graded``.
+_DECAY_FLOOR_OF = {
+    "rod": "Height kept at the far face",
+    "strip": "Height kept at the wrinkled face",
+}
+
 _Test = Callable[["AnalysisConfig"], bool]
 
 #: Fields that change nothing unless another setting brings them in.
 _IN_USE: tuple[tuple[tuple[str, ...], _Test], ...] = (
-    (("decay_floor",), lambda c: c.morphology.lower().strip() == "graded"),
+    (("decay_floor",), lambda c: c.morphology.lower().strip() in (
+        "graded", "rod", "strip")),
+    (("wrinkled_face", "strip_plies_above"),
+     lambda c: c.morphology.lower().strip() in CLOSED_FORM_SHAPES),
     (("amplitude_profile_",), lambda c: c.amplitude_profile != "constant"),
     (("transverse_span", "transverse_width"),
      lambda c: c.transverse_mode != "uniform"),
@@ -174,6 +187,13 @@ def describe_inputs(config: AnalysisConfig, *, finite_elements: bool) -> dict:
     add("analytical_only", "Analysis",
         "closed form and finite elements" if finite_elements
         else "closed form only")
+    shape = config.morphology.lower().strip()
+    if shape in SINGLE_BUMP_SHAPES:
+        add("geometry", "Amplitude and wavelength",
+            "the full height of the bump and twice its length")
+    elif shape in CLOSED_FORM_SHAPES:
+        add("geometry", "Amplitude and wavelength",
+            "half the height of the bump and its length")
     if finite_elements:
         if config.load_state is not None:
             add("load_state", "Load (N/mm)", _shown(config.load_state))
@@ -195,6 +215,8 @@ def describe_inputs(config: AnalysisConfig, *, finite_elements: bool) -> dict:
             continue
         # A field added later still shows, under its own name.
         label, unit = _LABELS.get(name, (name, ""))
+        if name == "decay_floor":
+            label = _DECAY_FLOOR_OF.get(shape, label)
         add(name, label, _shown(value, unit))
 
     card = _material_to_jsonable(config.material) or {}

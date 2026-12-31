@@ -59,6 +59,7 @@ from wrinklefe.analysis import (
     AnalysisConfig,
     AnalysisResults,
     WrinkleAnalysis,
+    _reject_closed_form_shape_on_fe,
     _replace_swept,
     check_field_in_use,
     strength_basis,
@@ -259,7 +260,7 @@ class CriticalValueResult:
     bounds_source: tuple[str, str]
     """Which rule set each bound: ``'user_bracket'`` | ``'zero'`` |
     ``'scaled_base'`` | ``'laminate_thickness'`` | ``'tool_flat_bound'``
-    | ``'mesh_amplitude_safe'`` | ``'user_max_value'`` — so a refusal
+    | ``'remaining_section'`` | ``'mesh_amplitude_safe'`` | ``'user_max_value'`` — so a refusal
     message can point at the knob that has to move."""
     scan_values: list[float]
     scan_objectives: list[float]
@@ -474,6 +475,8 @@ def _resolve_analytical_only(
             )
         return False
     resolved = True if analytical_only is None else bool(analytical_only)
+    if not resolved:
+        _reject_closed_form_shape_on_fe(cfg)
     if resolved and cfg.morphology == "tool_flat":
         raise ValueError(
             "morphology='tool_flat' cannot be searched on the "
@@ -710,6 +713,18 @@ def _resolve_bounds(
                         cap, bound,
                     )
                 cap, source_hi = float(bound), "tool_flat_bound"
+        if cfg.morphology in ("rod", "dent") and cfg.decay_floor < 1.0:
+            # A bump that takes the whole section is refused.
+            thickness = max(len(cfg.angles or ()), 1) * cfg.ply_thickness
+            bound = 0.999 * thickness / (1.0 - cfg.decay_floor)
+            if bound < cap:
+                if bracket is not None:
+                    logger.warning(
+                        "requested upper bound %.6g leaves no section under "
+                        "the %s, whose limit is %.6g mm; clamping",
+                        cap, cfg.morphology, bound,
+                    )
+                cap, source_hi = float(bound), "remaining_section"
         if not analytical_only:
             # The limit is the same whatever amplitude it is measured at,
             # but a flat laminate has none to measure.
@@ -754,6 +769,12 @@ def _bound_clause(
             f"mm); above it the tool_flat transition (or decaying core) "
             f"elements invert. Increase surface_transition_plies or "
             f"reduce nz_per_ply."
+        )
+    if source == "remaining_section":
+        return (
+            f"The upper bound came from 'remaining_section' ({cap:.6g} "
+            f"mm); above it the {cfg.morphology} takes the whole thickness "
+            f"of the laminate."
         )
     if source == "user_bracket":
         return "The upper bound came from the explicit bracket."

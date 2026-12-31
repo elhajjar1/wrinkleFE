@@ -556,10 +556,9 @@ def _profile_proportional_kd(
     )
     theta_x = np.abs(np.arctan(dz_dx)) * morphology_factor  # M_f-scaled angle
 
-    # Average over plies and x-positions: trapezoid weights along x,
-    # which sum to 1.
-    weights = np.full(x.size, 1.0 / (x.size - 1))
-    weights[[0, -1]] *= 0.5
+    # Average over plies and x-positions, with the trapezoid rule along x.
+    weights = np.ones(x.size)
+    weights[[0, -1]] = 0.5
     kd_sum = 0.0
     for p in range(n_plies):
         z_p = (p + 0.5) * ply_thickness
@@ -571,7 +570,7 @@ def _profile_proportional_kd(
         theta_xz = theta_x * phi_p  # local angle at (x, z_p)
         r = theta_xz / gamma_Y
         kd_xz = 1.0 / (1.0 + r + c_AF * r * r)
-        kd_sum += float(np.dot(weights, kd_xz))
+        kd_sum += float(np.dot(weights, kd_xz)) / (x.size - 1)
 
     return kd_sum / n_plies
 

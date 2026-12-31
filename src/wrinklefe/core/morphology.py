@@ -62,6 +62,128 @@ These values correspond to the morphology classifications in Jin et al. (2026)
 Table 3 and the analytical model in Elhajjar (2025) Eq. 8.
 """
 
+#: Wrinkles that are one bump at one face of the laminate. Their
+#: ``amplitude`` is the full height of the bump and their ``wavelength``
+#: twice its length.
+#:
+#: - ``'rod'``: plies laid over a rod on the tool. A resin pocket fills the
+#:   space beside the rod, so the ply section is thinner there.
+#: - ``'dent'``: a dent in one face, the section thinner by its depth.
+#: - ``'hump'``: a hump on one face, the section thicker by its height.
+SINGLE_BUMP_SHAPES = ("rod", "dent", "hump")
+
+#: The shapes that have a closed-form knockdown and no mesh geometry:
+#: the single bumps, and ``'strip'``, plies lifted by a strip of extra plies
+#: inside the laminate. They are in neither :data:`MORPHOLOGY_PHASES` nor
+#: :data:`SINGLE_WRINKLE_MODES`, which name the shapes a
+#: :class:`WrinkleConfiguration` can build.
+CLOSED_FORM_SHAPES = (*SINGLE_BUMP_SHAPES, "strip")
+
+
+def closed_form_envelope(morphology: str, wavelength: float) -> float:
+    """Envelope length *w* (mm) of a shape of :data:`CLOSED_FORM_SHAPES`.
+
+    The length of the bump: half the *wavelength* of a rod, a dent and a
+    hump, and the *wavelength* of a strip.
+    """
+    if morphology in SINGLE_BUMP_SHAPES:
+        return wavelength / 2.0
+    if morphology in CLOSED_FORM_SHAPES:
+        return wavelength
+    raise ValueError(
+        f"closed_form_envelope: morphology must be one of "
+        f"{list(CLOSED_FORM_SHAPES)}, got {morphology!r}"
+    )
+
+
+def closed_form_ply_weights(
+    morphology: str,
+    loading: str,
+    n_plies: int,
+    ply_thickness: float,
+    *,
+    wavelength: float,
+    amplitude: float,
+    decay_floor: float = 0.0,
+    wrinkled_face: str = "top",
+    strip_plies_above: int | None = None,
+    decay_scale: float | None = None,
+) -> np.ndarray:
+    """Share of the wrinkle's angle and height each ply has, bottom ply first.
+
+    For the shapes of :data:`CLOSED_FORM_SHAPES`, read at the mid-height of
+    each ply. With ``z`` the distance of the ply from the wrinkled face,
+    ``T`` the laminate thickness, ``f`` the *decay_floor* and ``s`` the
+    *decay_scale* (``max(wavelength / 2, amplitude)`` unless given):
+
+    - ``rod`` and ``dent`` in tension: ``f + (1 - f) max(0, 1 - z / min(s,
+      T))``, a straight fade that ends at the far face at the latest;
+    - ``hump`` in tension: the same, ending at half the thickness at the
+      latest;
+    - ``rod``, ``dent`` and ``hump`` in compression: ``f + (1 - f)
+      exp(-z**2 / (2 s**2))``;
+    - ``strip``, either loading: rising from ``f`` at the wrinkled face to 1
+      at the strip, ``f + (1 - f) z / z_strip``, and 0 below it.
+
+    Parameters
+    ----------
+    morphology : str
+        One of :data:`CLOSED_FORM_SHAPES`.
+    loading : str
+        ``'tension'`` or ``'compression'``.
+    n_plies : int
+        Number of plies.
+    ply_thickness, wavelength, amplitude : float
+        Lengths (mm), as in ``AnalysisConfig``.
+    decay_floor : float
+        Fraction kept at the far face (``rod``) or at the wrinkled face
+        (``strip``), in [0, 1].
+    wrinkled_face : str
+        ``'top'`` or ``'bottom'``: the face *z* is measured from.
+    strip_plies_above : int or None
+        Plies between the strip and the wrinkled face. Needed for
+        ``strip``.
+    decay_scale : float or None
+        The length *s* (mm).
+
+    Returns
+    -------
+    np.ndarray
+        Shape ``(n_plies,)``.
+    """
+    if morphology not in CLOSED_FORM_SHAPES:
+        raise ValueError(
+            f"closed_form_ply_weights: morphology must be one of "
+            f"{list(CLOSED_FORM_SHAPES)}, got {morphology!r}"
+        )
+    # Distance of each ply centre from the wrinkled face, in plies,
+    # counted from that face.
+    depth = np.arange(n_plies, dtype=float) + 0.5
+    if morphology == "strip":
+        if strip_plies_above is None:
+            raise ValueError(
+                "closed_form_ply_weights: 'strip' needs strip_plies_above"
+            )
+        weights = np.where(
+            depth < strip_plies_above,
+            decay_floor + (1.0 - decay_floor) * depth / strip_plies_above,
+            0.0,
+        )
+    else:
+        scale = (
+            max(wavelength / 2.0, amplitude) if decay_scale is None
+            else float(decay_scale)
+        )
+        z = depth * ply_thickness
+        if loading == "tension":
+            total = n_plies * ply_thickness
+            reach = min(scale, 0.5 * total if morphology == "hump" else total)
+            raw = np.maximum(0.0, 1.0 - z / reach)
+        else:
+            raw = np.exp(-(z ** 2) / (2.0 * scale ** 2))
+        weights = decay_floor + (1.0 - decay_floor) * raw
+    return np.asarray(weights if wrinkled_face == "bottom" else weights[::-1])
+
 
 # ======================================================================
 # tool_flat element-inversion bounds

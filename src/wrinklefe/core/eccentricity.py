@@ -10,27 +10,30 @@ at all: it misaligns fibres, which is what the kink-band model
 represents, but it leaves the load path where it was.
 
 The validation study behind issue #439
-(``docs/internal/BENDING_MODE_INVESTIGATION.md``) scored 50 measured
-compression cases against this offset, as a fraction ``e / t`` of the
-laminate thickness. Below :data:`ECCENTRICITY_REGIME_THRESHOLD` the
-angle-based analytical knockdown was never more than 15 % unsafe. Above
-it the analytical model missed on the unsafe side by up to +115 % (Shi's
-one-sided troughs, scored then on an embedded ``graded`` recipe; +52 %,
-on Thor's whole-thickness wave, once issue #461 scored them as
-``tool_flat``); first-ply FE on the specimen's own geometry missed by at
-most +16 %. The ratio is
-therefore reported with every analysis, and compression analyses above
-the threshold are flagged as bending-dominated.
+(``docs/internal/BENDING_MODE_INVESTIGATION.md``) compared the measured
+compression cases with this offset, as a fraction ``e / t`` of the
+laminate thickness, and found that the angle-based knockdown alone misses
+on the unsafe side where the wrinkle moves the load path. The ratio is
+therefore reported with every analysis, and compression analyses at or
+above :data:`ECCENTRICITY_REGIME_THRESHOLD` are flagged as
+bending-dominated.
 
-Issue #452 acts on the flag for whole-thickness waves, where both outer
-surfaces follow the load path (:attr:`LoadPathEccentricity.whole_thickness`).
-The wrinkled section is treated as an eccentric column: the outer fibres
-carry ``sigma * (t_0 / t_c) * (1 + 6 e / t_c)``, so they reach the
-pristine strength at :func:`bending_knockdown`, and the analytical
-compression knockdown becomes the lower of the kink-band value and that
-bound. A one-sided trough (one surface pinned flat by the tool) is not
-covered: the bound did not explain its measured knockdown, so it keeps
-the warning and the advice to run FE.
+The wrinkled section is then treated as an eccentric column (issue #452):
+the outer fibres carry ``sigma * (t_0 / t_c) * (1 + 6 e / t_c)``, so they
+reach the pristine strength at :func:`bending_knockdown`, and the
+analytical compression knockdown is the lower of the kink-band value and
+that bound, at any eccentricity. The bound covers
+
+- a wave through the whole thickness, where both outer surfaces follow the
+  load path (:attr:`LoadPathEccentricity.whole_thickness`). Its offset is
+  measured on the modelled geometry (:func:`load_path_eccentricity`);
+- a wrinkle over a rod, a dent and a hump, whose section follows from their
+  height (:func:`single_bump_section`).
+
+It does not cover a ``tool_flat`` wrinkle (one surface pinned flat by the
+tool), whose kink-band value takes the peak angle through the whole
+thickness and was already below the measured strength on most of them. That
+morphology keeps the warning and the advice to run FE.
 
 The measurement reads the geometry the user modelled, not the specimen
 (issue #461). ``graded`` with ``decay_floor=0`` keeps both outer surfaces
@@ -42,7 +45,7 @@ one-sided surface trough modelled as ``graded`` therefore gets no
 warning. Its inputs are those of an embedded wrinkle: measured embedded
 wrinkles reach the same amplitude-to-thickness ratio, peak angle and
 amplitude-to-wavelength ratio as Shi's troughs. So nothing detects it,
-and :data:`ONE_SIDED_TROUGH_ADVICE` steers users to ``tool_flat``
+and :data:`ONE_SIDED_TROUGH_ADVICE` steers users to the one-sided shapes
 instead.
 """
 
@@ -54,16 +57,17 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from wrinklefe.core.morphology import SINGLE_BUMP_SHAPES
+
 if TYPE_CHECKING:
     from wrinklefe.core.laminate import Laminate
     from wrinklefe.core.morphology import WrinkleConfiguration
 
 #: ``e / t`` at and above which a compression wrinkle is flagged as
-#: bending-dominated: outside the regime where the angle-based kink-band
-#: knockdown was validated (issue #439). Below 0.10 the deployed model was
-#: never more than 15 % unsafe on 39 measured cases; between 0.10 and 0.15
-#: the evidence is mixed (3 cases), and above 0.15 it was unsafe on 7 of 8
-#: (6 of 8 once issue #461 scored Shi's troughs on their one-sided geometry).
+#: bending-dominated (issue #439). A reporting flag: the bending bound is
+#: compared on every wrinkle it covers, above and below it (issue #565).
+#: The value is the one the study of issue #439 chose, where the angle-based
+#: knockdown alone began to miss on the unsafe side by more than 15 %.
 ECCENTRICITY_REGIME_THRESHOLD = 0.10
 
 #: Fraction of the load-path offset ``e`` that EACH outer surface must
@@ -74,8 +78,9 @@ ECCENTRICITY_REGIME_THRESHOLD = 0.10
 WHOLE_THICKNESS_SURFACE_FRACTION = 0.5
 
 #: Warning for a bending-dominated result the eccentric-column bound does
-#: NOT cover (a one-sided trough, or any wave whose outer surfaces do not
-#: both follow the load path). Shown wherever such a result is reported
+#: NOT cover (a ``tool_flat`` trough, or any listed wave whose outer
+#: surfaces do not both follow the load path). Shown wherever such a result
+#: is reported
 #: (text summary, app, NCR summary), so they cannot disagree.
 BENDING_REGIME_CAVEAT = (
     "This wrinkle moves the laminate's load path (load-path eccentricity "
@@ -93,55 +98,60 @@ BENDING_REGIME_CAVEAT = (
     "multidirectional trough it was 10% unsafe. First-ply FE on the measured "
     "geometry resolves both effects and came closer, from about 40% "
     "conservative to 15% unsafe. Prefer FE on the measured wrinkle profile, "
-    "with margin (issues #439, #452, #461)."
+    "with margin, or model the wrinkle as 'dent', 'hump' or 'rod', whose "
+    "closed form includes the bending bound (issues #439, #452, #461)."
 )
 
-#: Warning for a bending-dominated whole-thickness wave, where the
-#: analytical knockdown is the lower of the kink-band value and the
-#: eccentric-column bound (issue #452). The bound is compared on every
-#: whole-thickness wave (issue #565); this warning goes with the flag.
+#: Warning for a bending-dominated wrinkle the bound covers (a
+#: whole-thickness wave, a rod, a dent or a hump), where the analytical
+#: knockdown is the lower of the kink-band value and the eccentric-column
+#: bound (issue #452). The bound is compared at any eccentricity (issue
+#: #565); this warning goes with the flag.
 BENDING_BOUND_CAVEAT = (
-    "This wrinkle moves the laminate's load path through its whole "
-    "thickness (load-path eccentricity e/t at or above "
+    "This wrinkle moves the laminate's load path, through its whole "
+    "thickness or at one face (load-path eccentricity e/t at or above "
     f"{ECCENTRICITY_REGIME_THRESHOLD:.2f}), so the section bends as well "
     "as kinks. The analytical knockdown is therefore the lower of the "
     "kink-band knockdown and an eccentric-column bending bound, "
-    "(t_c/t_0) / (1 + 6 e/t_c). On the measured whole-thickness waves in "
-    "this regime the bound brought the worst unsafe miss from +52% to "
-    "+15%, so it is a screening bound, not a validated allowable: check "
+    "(t_c/t_0) / (1 + 6 e/t_c). On the 10 measured cases in this regime "
+    "where the bound governed, the prediction ranged from 23% conservative "
+    "to 20% unsafe; the kink-band knockdown alone was 13% to 119% unsafe "
+    "on them. It is a screening bound, not a validated allowable: check "
     "it against FE on the measured wrinkle profile (issue #452)."
 )
 
 
-#: Warning for a whole-thickness wave BELOW the flag threshold whose
-#: knockdown is nevertheless set by the eccentric-column bound (issue
-#: #565): a long, shallow wave, whose kink-band knockdown is mild. No
-#: measured case is of this kind, so the reader is told so.
+#: Warning for a wrinkle BELOW the flag threshold whose knockdown is
+#: nevertheless set by the eccentric-column bound (issue #565): a small
+#: bump at one face, or a long, shallow wave, whose kink-band knockdown is
+#: mild.
 BENDING_BOUND_BELOW_FLAG_CAVEAT = (
-    "This wrinkle moves the laminate's load path through its whole "
-    "thickness, and the eccentric-column bending bound, (t_c/t_0) / "
-    "(1 + 6 e/t_c), is lower than the kink-band knockdown, so the bound "
-    "sets the analytical knockdown although the load-path eccentricity "
-    f"e/t is below {ECCENTRICITY_REGIME_THRESHOLD:.2f}. This happens on "
-    "long, shallow waves. No measured case is of this kind: on every "
-    "whole-thickness wave below that eccentricity in the validation set "
-    "the kink-band knockdown was the lower of the two. Treat the result "
-    "as an unvalidated screening value and check it against FE on the "
-    "measured wrinkle profile (issue #565)."
+    "This wrinkle moves the laminate's load path, and the eccentric-column "
+    "bending bound, (t_c/t_0) / (1 + 6 e/t_c), is lower than the kink-band "
+    "knockdown, so the bound sets the analytical knockdown although the "
+    "load-path eccentricity e/t is below "
+    f"{ECCENTRICITY_REGIME_THRESHOLD:.2f}. On the 26 measured cases of this "
+    "kind, 24 of them small wrinkles over a rod and none a whole-thickness "
+    "wave, the prediction ranged from 13% conservative to 53% unsafe, and "
+    "it was more than 20% unsafe on 9. Treat the result as a screening "
+    "value and check it against FE on the measured wrinkle profile (issue "
+    "#565)."
 )
 
 
-#: Which morphology to pick for a one-sided surface trough (issue #461).
+#: Which morphology to pick for a one-sided wrinkle (issue #461).
 #: The load-path eccentricity measures the modelled geometry, and
 #: ``graded`` (decay floor 0) models flat outer surfaces, so it cannot
-#: see a trough. Shown where the morphology is chosen (the app's
+#: see one. Shown where the morphology is chosen (the app's
 #: morphology selector and the CLI's ``--morphology`` help), so they
 #: cannot disagree. Plain text with no ``%``, because argparse
 #: %-formats help strings.
 ONE_SIDED_TROUGH_ADVICE = (
-    "Model a one-sided surface trough (one outer surface follows the "
-    "wrinkle, the other is flat on the tool) as 'tool_flat', pinning only "
-    "the tool face (surface_pocket_side 'top' or 'bottom', not 'both'). "
+    "Model a one-sided wrinkle (one outer surface follows it, the other is "
+    "flat) as 'dent', 'hump' or 'rod' for the closed-form knockdown, which "
+    "then includes the bending of the section. For the finite-element model "
+    "use 'tool_flat', pinning only the tool face (surface_pocket_side 'top' "
+    "or 'bottom', not 'both'). "
     "Do not model it as 'graded'. 'graded' with decay floor 0 keeps both "
     "outer surfaces flat, which is an embedded wrinkle. The load-path "
     "eccentricity check then sees no offset, so a trough deep enough to "
@@ -157,7 +167,8 @@ def bending_caveat(
     """The bending warning that goes with a result, or ``None``.
 
     For a bending-dominated result: :data:`BENDING_BOUND_CAVEAT` when the
-    eccentric-column bound was compared (a whole-thickness wave),
+    eccentric-column bound was compared (a whole-thickness wave, a rod, a
+    dent or a hump),
     :data:`BENDING_REGIME_CAVEAT` when the bound does not cover it. Below
     the flag threshold: :data:`BENDING_BOUND_BELOW_FLAG_CAVEAT` when
     *governing_bound* is ``"bending"`` (the bound set the knockdown all
@@ -265,6 +276,78 @@ def bending_knockdown(ecc: LoadPathEccentricity) -> float:
     if t_0 <= 0.0 or t_c <= 0.0:
         return 1.0
     return (t_c / t_0) / (1.0 + 6.0 * float(ecc.e_mm) / t_c)
+
+
+def single_bump_section(
+    shape: str,
+    amplitude: float,
+    thickness: float,
+    kept: float = 0.0,
+    wrinkled_face: str = "top",
+) -> LoadPathEccentricity:
+    """The section at the middle of a single bump, from its size alone.
+
+    For the shapes of
+    :data:`~wrinklefe.core.morphology.SINGLE_BUMP_SHAPES`, which have no
+    mesh geometry to measure. With ``h`` the full height of the bump,
+    ``t_0`` the laminate thickness and ``f`` the fraction of ``h`` the far
+    face moves by, the plies at the crest occupy a thickness ``t_c`` whose
+    middle is ``e`` away from the middle of the flat laminate:
+
+    ========  =====================  ===================
+    shape     ``t_c``                ``e``
+    ========  =====================  ===================
+    rod       ``t_0 - (1 - f) h``    ``(1 + f) h / 2``
+    dent      ``t_0 - h``            ``h / 2``
+    hump      ``t_0 + h``            ``h / 2``
+    ========  =====================  ===================
+
+    The resin pocket beside a rod is not counted as section. The plies'
+    different moduli are not either: this is the middle of the section and
+    not its stiffness-weighted centroid.
+
+    Parameters
+    ----------
+    shape : str
+        ``'rod'``, ``'dent'`` or ``'hump'``.
+    amplitude : float
+        Full height ``h`` of the bump (mm).
+    thickness : float
+        Laminate thickness ``t_0`` (mm).
+    kept : float
+        ``f``, for a rod (``AnalysisConfig.decay_floor``). It must be 0
+        for the other two.
+    wrinkled_face : str
+        ``'top'`` or ``'bottom'``: the face with the bump.
+
+    Returns
+    -------
+    LoadPathEccentricity
+        ``x_mm`` is 0, the middle of the bump.
+    """
+    h, t_0, f = float(amplitude), float(thickness), float(kept)
+    if shape not in SINGLE_BUMP_SHAPES:
+        raise ValueError(
+            f"single_bump_section: shape must be one of "
+            f"{list(SINGLE_BUMP_SHAPES)}, got {shape!r}"
+        )
+    if shape != "rod" and f != 0.0:
+        raise ValueError(
+            f"single_bump_section: the far face of a {shape} is flat, so "
+            f"'kept' must be 0, got {kept}"
+        )
+    t_c = t_0 + h if shape == "hump" else t_0 - (1.0 - f) * h
+    e = (1.0 + f) * h / 2.0
+    near, far = h, f * h
+    return LoadPathEccentricity(
+        e_mm=e,
+        ratio=e / t_0 if t_0 > 0.0 else 0.0,
+        thickness_mm=t_0,
+        x_mm=0.0,
+        section_thickness_mm=t_c,
+        top_surface_offset_mm=near if wrinkled_face == "top" else far,
+        bottom_surface_offset_mm=far if wrinkled_face == "top" else near,
+    )
 
 
 def _axial_modulus(material, angle_deg: float) -> float:

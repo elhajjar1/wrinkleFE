@@ -153,7 +153,7 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
         "configuration": {
             "amplitude_mm": cfg.amplitude,
             "wavelength_mm": cfg.wavelength,
-            "width_mm": cfg.width,
+            "width_mm": cfg.envelope_width,
             "morphology": cfg.morphology,
             "loading": cfg.loading,
             "material": cfg.material.name if cfg.material else None,
@@ -813,8 +813,9 @@ def build_analysis_summary(
     if engineering.get("bending_bound_applied"):
         governing = engineering.get("governing_bound")
         criteria.append(
-            "Eccentric-column bending bound for a whole-thickness wave, "
-            "(t_c/t_0) / (1 + 6 e/t_c); the analytical knockdown is the "
+            "Eccentric-column bending bound for a wrinkle that moves the "
+            "load path, (t_c/t_0) / (1 + 6 e/t_c); the analytical knockdown "
+            "is the "
             "lower of it and the kink-band knockdown (issues #452, #565)"
             + (f" — governing: {governing}." if governing else ".")
         )

@@ -23,6 +23,7 @@ from wrinklefe.core.laminate import LoadState
 from wrinklefe.core.layup import validate_ply_angle
 from wrinklefe.core.material import OrthotropicMaterial
 from wrinklefe.core.morphology import (
+    CLOSED_FORM_SHAPES,
     MORPHOLOGY_PHASES,
     SINGLE_WRINKLE_MODES,
     tool_flat_amplitude_bounds,
@@ -140,6 +141,25 @@ def _reject_fe_only_under_analytical(cfg: AnalysisConfig, *, where: str) -> None
     )
 
 
+def _reject_closed_form_shape_on_fe(cfg: AnalysisConfig) -> None:
+    """Raise if the FE path is asked for a shape that has no mesh geometry.
+
+    Not a check of the configuration itself: ``AnalysisConfig(morphology=
+    "dent")`` followed by ``run(analytical_only=True)`` is valid. ``run``
+    and everything that builds the wrinkle's geometry call it.
+    """
+    if cfg.morphology not in CLOSED_FORM_SHAPES:
+        return
+    raise ValueError(
+        f"morphology={cfg.morphology!r} has a closed-form knockdown only: "
+        "the finite-element mesh has no geometry for it. Use "
+        "run(analytical_only=True) or "
+        "AnalysisConfig(analytical_only=True). For a finite-element run of "
+        "a one-sided wrinkle choose 'tool_flat', which is a different "
+        "geometry."
+    )
+
+
 def _validate_laminate(cfg: AnalysisConfig) -> None:
     """Material cards and ply angles."""
     # ``angles`` is filled in __post_init__ before _validate runs.
@@ -232,6 +252,7 @@ def _validate_wrinkle_geometry(cfg: AnalysisConfig) -> None:
     # the from_morphology_name fallback both require a known name).
     valid_morphologies = sorted(
         set(MORPHOLOGY_PHASES) | set(SINGLE_WRINKLE_MODES)
+        | set(CLOSED_FORM_SHAPES)
     )
     if (
         not isinstance(cfg.morphology, str)
@@ -348,6 +369,85 @@ def _validate_wrinkle_geometry(cfg: AnalysisConfig) -> None:
                 f"{cfg.transverse_mode!r} is not yet supported together "
                 "with enable_czm=True. Disable CZM or use "
                 "transverse_mode='uniform'."
+            )
+
+
+def _validate_closed_form_shape(cfg: AnalysisConfig) -> None:
+    """The shapes with a closed form only (rod, dent, hump, strip): the face
+    they are on, the depth of a strip, and what they do not combine with."""
+    assert cfg.angles is not None  # set by __post_init__
+    shape = cfg.morphology.lower().strip()
+    if cfg.wrinkled_face not in ("top", "bottom"):
+        raise ValueError(
+            f"AnalysisConfig.wrinkled_face must be one of "
+            f"['top', 'bottom'], got {cfg.wrinkled_face!r}"
+        )
+    plies_above = cfg.strip_plies_above
+    if shape != "strip" and plies_above is not None:
+        raise ValueError(
+            f"AnalysisConfig.strip_plies_above={plies_above!r} is for "
+            f"morphology='strip' only, got morphology={shape!r}"
+        )
+    if shape not in CLOSED_FORM_SHAPES:
+        return
+
+    # --- What these shapes do not combine with --------------------
+    if cfg.wrinkles is not None:
+        raise ValueError(
+            f"AnalysisConfig: morphology={shape!r} is one wrinkle described "
+            "by amplitude and wavelength; it is not combinable with a "
+            "'wrinkles' list."
+        )
+    if cfg.penetration_gate is not None:
+        raise ValueError(
+            f"AnalysisConfig: morphology={shape!r} is not combinable with "
+            "penetration_gate, whose penetration D/T was fitted to the half "
+            "height of a wave, not to the height of a bump."
+        )
+    if float(cfg.wrinkle_z_position) != 0.5:
+        raise ValueError(
+            f"AnalysisConfig.wrinkle_z_position={cfg.wrinkle_z_position} is "
+            f"not used for morphology={shape!r}: "
+            + ("strip_plies_above and wrinkled_face place the strip."
+               if shape == "strip" else "wrinkled_face places the wrinkle.")
+        )
+
+    n_plies = len(cfg.angles)
+    if shape == "strip":
+        if cfg.loading.lower().strip() != "tension":
+            raise ValueError(
+                "AnalysisConfig: morphology='strip' has a tension knockdown "
+                f"only, got loading={cfg.loading!r}. There is no rule and no "
+                "test for plies over an internal strip in compression."
+            )
+        if (
+            not isinstance(plies_above, int)
+            or isinstance(plies_above, bool)
+            or not 1 <= plies_above <= n_plies - 1
+        ):
+            raise ValueError(
+                "AnalysisConfig.strip_plies_above must be an int in "
+                f"[1, {n_plies - 1}] for morphology='strip' (the plies "
+                f"between the strip and the {cfg.wrinkled_face} face), "
+                f"got {plies_above!r}"
+            )
+        return
+
+    if shape != "rod" and cfg.decay_floor != 0.0:
+        raise ValueError(
+            f"AnalysisConfig.decay_floor must be 0 for morphology="
+            f"{shape!r}, whose far face is flat, got {cfg.decay_floor}"
+        )
+    if shape != "hump":
+        # Nothing would be left of the section, and the bending bound
+        # divides by it.
+        thickness = n_plies * cfg.ply_thickness
+        lost = (1.0 - cfg.decay_floor) * cfg.amplitude
+        if lost >= thickness:
+            raise ValueError(
+                f"AnalysisConfig.amplitude={cfg.amplitude} leaves no section "
+                f"under the {shape}: it takes {lost:.6g} mm of a laminate "
+                f"{thickness:.6g} mm thick"
             )
 
 
@@ -1184,6 +1284,7 @@ def validate_config(cfg: AnalysisConfig) -> None:
     _validate_laminate(cfg)
     _validate_wrinkle_geometry(cfg)
     _validate_loading(cfg)
+    _validate_closed_form_shape(cfg)
     _validate_placement(cfg)
     _validate_mesh_and_solver(cfg)
     _validate_analytical_model(cfg)
