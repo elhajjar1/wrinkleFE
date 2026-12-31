@@ -561,10 +561,10 @@ NO_ZERO_PLY_BASIS = "no 0-degree ply"
 #: Attached to the closed-form knockdown of a wrinkle in such a layup.
 NO_ZERO_PLY_CAVEAT = (
     "This layup has no 0-degree ply. The closed-form strength models only "
-    "weigh what a wrinkle costs the 0-degree plies, so they give no "
-    "strength loss for this layup however severe the wrinkle. That is not "
-    "a prediction: do not use the knockdown. Run the finite elements, or "
-    "test the laminate."
+    "weigh what a wrinkle costs the 0-degree plies, so for this layup only "
+    "the bending of a whole-thickness wave in compression can lower the "
+    "knockdown, however severe the wrinkle. That is not a prediction: do "
+    "not use the knockdown. Run the finite elements, or test the laminate."
 )
 
 #: Printed under an MPa strength that is not the laminate's.

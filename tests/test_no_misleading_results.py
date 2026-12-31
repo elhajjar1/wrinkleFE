@@ -82,6 +82,39 @@ def test_a_layup_without_a_0_degree_ply_is_out_of_scope(angles, fields, caplog):
     assert "Predicted strength: none" in text
 
 
+def test_the_layup_caveat_allows_for_the_bending_bound():
+    """It said "no strength loss" beside a knockdown of 0.25."""
+    result = _closed_form(angles=[45.0, -45.0, -45.0, 45.0], amplitude=0.6,
+                          wavelength=10.0, morphology="uniform")
+    assert result.governing_bound == "bending"
+    assert result.analytical_knockdown < 0.3
+    assert result.layup_out_of_scope
+    assert "bending of a whole-thickness wave" in result.layup_scope_caveat
+    assert "no strength loss" not in result.layup_scope_caveat
+
+
+def test_tables_do_not_apply_the_knockdown_of_an_uncovered_layup(
+    tmp_path, capsys,
+):
+    """The note under the table told the reader to apply the knockdown."""
+    from wrinklefe.cli import main
+    from wrinklefe.stochastic import probabilistic_analysis
+
+    config = AnalysisConfig(angles=[45.0, -45.0, -45.0, 45.0],
+                            analytical_only=True)
+    path = tmp_path / "case.json"
+    config.save(path)
+    main(["compare", "--config", str(path), "--analytical-only"])
+    printed = " ".join(capsys.readouterr().out.split())
+    assert "do not use the knockdown" in printed
+    assert "Apply the knockdown" not in printed
+
+    summary = probabilistic_analysis(
+        config, {"amplitude": ("uniform", 0.1, 0.2)}, n_samples=4).summary()
+    assert "none (no 0-degree ply)" in summary
+    assert "0-deg ply [MPa]" not in summary
+
+
 def test_the_layup_scope_flag_is_only_for_a_wrinkle_the_models_miss():
     """Not for a flat laminate, a layup with 0-degree plies, or a gate."""
     from wrinklefe.core.penetration_gate import GATE_LI2025_VACBAG

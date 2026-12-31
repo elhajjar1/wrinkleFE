@@ -1019,6 +1019,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             and strength_basis(cfg.angles) == NO_ZERO_PLY_BASIS
         )
         if results.layup_out_of_scope:
+            # WARNING, like the graded floor: the knockdown is no prediction.
             results.layup_scope_caveat = NO_ZERO_PLY_CAVEAT
             logger.warning("%s", NO_ZERO_PLY_CAVEAT)
         # INFO, not WARNING, for the reason _compute_eccentricity gives.

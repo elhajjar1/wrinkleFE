@@ -1608,7 +1608,7 @@ def _render_sidebar() -> SidebarInputs:
                     "- *uniform*: full amplitude on *every* ply (no decay). M_f = 1.0 "
                     "but unlike *stack* the outer-surface plies are also displaced.\n"
                     "- *graded*: linear decay from wrinkle core to surfaces, controlled "
-                    "by the **Decay floor** slider (0 = full decay, 1 = uniform).\n"
+                    "by the **Decay floor** slider (0 = full decay, 1 = none).\n"
                     "- *tool_flat*: full-amplitude core with the outer face(s) pinned "
                     "exactly flat over a short transition, cured against rigid tooling "
                     "/ a caul sheet. Shares *uniform*'s M_f = 1.0 and analytical "
@@ -3863,11 +3863,11 @@ def _render_morphology_comparison(
             {
                 "morphology": r["morphology"],
                 "knockdown": round(r["knockdown"], 4),
-                (
+                **({
                     "strength (MPa)"
                     if r.get("strength_basis", "laminate") == "laminate"
-                    else "0° ply strength (MPa)"
-                ): round(r["strength_MPa"], 1),
+                    else "0° ply strength (MPa)": round(r["strength_MPa"], 1),
+                } if r.get("strength_basis") != NO_ZERO_PLY_BASIS else {}),
                 "θ_max (deg)": round(r["max_angle_deg"], 2),
                 "morphology factor": round(r["morphology_factor"], 4),
                 "damage index D": round(r["damage_index"], 4),
@@ -3915,6 +3915,11 @@ def _warn_about_limit(result: CriticalValueResult) -> None:
             else "Bending bound governs at this limit"
         )
         st.warning(f"**{_limit_label}:** {_limit_caveat}")
+    if limit.layup_scope_caveat:
+        st.warning(
+            "**Layup outside the scope of the closed-form models:** "
+            f"{limit.layup_scope_caveat}"
+        )
     graded = limit.graded_warning()
     if graded:
         st.warning(
@@ -4856,7 +4861,7 @@ def _render_before_after(r: dict) -> None:
     stiffness_loss = card["stiffness_loss_pct"]
 
     if card["strength_basis"] == NO_ZERO_PLY_BASIS:
-        return  # it would say that the wrinkle costs no strength
+        return  # it would compare strengths of a ply the layup does not have
     st.subheader("Before / after this wrinkle")
     strength_label = (
         "Strength" if card["strength_basis"] == "laminate"

@@ -71,6 +71,7 @@ from scipy import stats
 from scipy.stats import qmc
 
 from wrinklefe.analysis import (
+    NO_ZERO_PLY_BASIS,
     AnalysisConfig,
     AnalysisResults,
     WrinkleAnalysis,
@@ -230,11 +231,16 @@ class ProbabilisticResults:
             f"{'analytical' if self.analytical_only else _WITH_FE}",
             "  Sampled inputs:",
         ]
-        label = (
-            "Strength [MPa]:"
-            if strength_basis(self.base_config.angles) == "laminate"
-            else "0-deg ply [MPa]:"
-        )
+        basis = strength_basis(self.base_config.angles)
+        label = "Strength [MPa]:" if basis == "laminate" else "0-deg ply [MPa]:"
+        strength = [
+            f"  {label:<20}mean={self.strength_mean:.1f}  "
+            f"std={self.strength_std:.1f}",
+            f"    percentiles       P5={s_p[0]:.1f}  P50={s_p[1]:.1f}  "
+            f"P95={s_p[2]:.1f}",
+        ] if basis != NO_ZERO_PLY_BASIS else [
+            "  Strength [MPa]:     none (no 0-degree ply)",
+        ]
         for name, arr in self.input_samples.items():
             lines.append(
                 f"    {name:<18} mean={np.mean(arr):.4g}  "
@@ -247,10 +253,7 @@ class ProbabilisticResults:
             f"std={self.knockdown_std:.4f}",
             f"    percentiles       P5={kd_p[0]:.4f}  P50={kd_p[1]:.4f}  "
             f"P95={kd_p[2]:.4f}",
-            f"  {label:<20}mean={self.strength_mean:.1f}  "
-            f"std={self.strength_std:.1f}",
-            f"    percentiles       P5={s_p[0]:.1f}  P50={s_p[1]:.1f}  "
-            f"P95={s_p[2]:.1f}",
+            *strength,
             "",
             "  NOTE: percentiles above are model-INPUT-propagation",
             "  statistics (the deterministic model driven by sampled",

@@ -39,7 +39,9 @@ quasi-isotropic laminate is far below `Xc`.
 
 **A layup without a 0° ply is outside the closed-form models** (a ±45 shear
 web, for example). They weigh only what a wrinkle costs the 0° plies, so
-such a layup reads 1.000 for any wrinkle. That is not a prediction:
+such a layup reads 1.000 for any wrinkle, or the bending bound of a
+whole-thickness wave if that is lower. Either way the misalignment of its
+plies is left out, so the number is not a prediction:
 `layup_out_of_scope` is set, `layup_scope_caveat` carries the warning, and
 `analytical_strength_basis` is `"no 0-degree ply"` because the MPa value
 then describes no ply of the laminate (issue #573). Run the finite elements,
