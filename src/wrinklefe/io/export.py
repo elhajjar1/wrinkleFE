@@ -1255,6 +1255,8 @@ def _summary_lines(summary: dict) -> list[str | _UserLine]:
     lines.append(
         f"- Predicted strength: {_fmt(ea['predicted_strength_MPa'])} MPa"
         if ea.get("predicted_strength_basis", "laminate") == "laminate"
+        else "- Predicted strength: none (the layup has no 0° ply)"
+        if ea["predicted_strength_basis"] == "no 0-degree ply"
         else f"- 0° ply strength: {_fmt(ea['predicted_strength_MPa'])} MPa "
         "(not the laminate's: apply the knockdown to the laminate's own "
         "pristine strength)"

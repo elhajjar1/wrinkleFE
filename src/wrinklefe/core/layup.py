@@ -45,6 +45,16 @@ def check_ply_count(n_plies: int) -> None:
             f"Layup has more than {MAX_PLIES} plies, the most supported here."
         )
 
+
+def _repeat_count(count: str | None, where: str) -> int:
+    """The repeat count of a ply or sublaminate; 1 when none is written."""
+    repeat = int(count) if count else 1
+    if repeat < 1:
+        raise ValueError(f"Repeat count must be at least 1, got 0 in {where!r}.")
+    check_ply_count(repeat)
+    return repeat
+
+
 _CANONICAL_RANGE_MSG = (
     "Ply angle {angle:g}° is outside the canonical fibre-angle range [-90, 90]."
 )
@@ -122,8 +132,7 @@ def _expand_ply_token(token: str) -> list[float]:
     if not m:
         raise ValueError(f"Could not parse ply token: {token!r}")
     angle_str = m.group("angle")
-    rep = int(m.group("rep")) if m.group("rep") else 1
-    check_ply_count(rep)
+    rep = _repeat_count(m.group("rep"), token)
 
     # Leading-zero integer tokens (02, 045) are never an angle — almost
     # always a bare-digit repeat the user meant to write as `0_n`.
@@ -177,7 +186,7 @@ def _parse_contracted_layup(s: str) -> list[float]:
         check_ply_count(len(plies))
     if not plies:
         raise ValueError("Contracted layup contains no plies.")
-    repeat = int(m.group("rep")) if m.group("rep") else 1
+    repeat = _repeat_count(m.group("rep"), s)
     check_ply_count(len(plies) * repeat * (2 if m.group("sym") else 1))
     plies = plies * repeat
     if m.group("sym"):

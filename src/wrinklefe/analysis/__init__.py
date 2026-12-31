@@ -54,6 +54,8 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
     _UD_BLEND_END,
     _UD_BLEND_START,
     _UD_DOMINATED_FRACTION,
+    NO_ZERO_PLY_BASIS,
+    NO_ZERO_PLY_CAVEAT,
     ONSET_ESTIMATE_CAVEAT,
     PLY_STRENGTH_NOTE,
     _check_closed_form_angles,

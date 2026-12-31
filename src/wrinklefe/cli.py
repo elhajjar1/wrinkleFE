@@ -134,11 +134,19 @@ def _resolve_version() -> str:
 
 def _print_strength_note(config: AnalysisConfig) -> None:
     """Say what a table's MPa column is, unless it is the laminate's."""
-    from wrinklefe.analysis import PLY_STRENGTH_NOTE, strength_basis
+    from wrinklefe.analysis import (
+        NO_ZERO_PLY_BASIS,
+        NO_ZERO_PLY_CAVEAT,
+        PLY_STRENGTH_NOTE,
+        strength_basis,
+    )
 
-    if strength_basis(config.angles) != "laminate":
+    basis = strength_basis(config.angles)
+    if basis != "laminate":
+        # The note says to apply the knockdown, the caveat not to use it.
+        outside = basis == NO_ZERO_PLY_BASIS and config.penetration_gate is None
         print(textwrap.fill(
-            PLY_STRENGTH_NOTE, width=72,
+            NO_ZERO_PLY_CAVEAT if outside else PLY_STRENGTH_NOTE, width=72,
             initial_indent="  ", subsequent_indent="  ",
         ))
 
@@ -2513,6 +2521,8 @@ def _print_critical_banner(result, config) -> None:
             f"  Criterion satisfied: {result.objective_name} "
             f"{result.achieved_objective:.6f} >= {result.target:.6f}"
         )
+        if result.message:
+            print(f"  Note: {result.message}")
         if result.target_is_strength and result.pristine_reference_MPa:
             print(
                 f"  Equivalent knockdown target: "

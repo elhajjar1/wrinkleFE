@@ -207,6 +207,53 @@ def test_the_strength_metric_says_whose_it_is(layup, label):
     assert label in {m.label for m in at.metric}
 
 
+@pytest.mark.parametrize("layup, morphology, nz_per_ply, inverts", [
+    ("[0/45/-45/90]_3s", "stack", 4, False),
+    ("[0/90]s", "graded", 1, True),
+])
+def test_the_mesh_warning_is_about_this_laminate(
+    layup, morphology, nz_per_ply, inverts,
+):
+    """Issue #598: it was the other way round, for any number of plies."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup(layup), morphology=morphology, nx=12, ny=2,
+        nz_per_ply=nz_per_ply))
+    assert inverts is any("mesh will invert" in e.value for e in at.error)
+    run = next(b for b in at.button if "Run analysis" in b.label)
+    assert run.disabled is inverts
+
+
+def test_a_layup_without_a_0_degree_ply_shows_the_scope_warning():
+    """Issue #573: it read "costs you 0 % of strength" and 1200 MPa."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup("[90]_8"), amplitude=0.6, wavelength=10.0,
+        width=8.0, analytical_only=True))
+    next(b for b in at.button if "Run analysis" in b.label).click()
+    at.run()
+    assert not at.exception
+    assert any("Layup outside the scope" in w.value for w in at.warning)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Predicted strength"] == "none"
+    assert "0° ply strength" not in metrics
+    assert not any("costs you" in c.value for c in at.caption)
+
+
+def test_the_comparison_and_the_limit_of_such_a_layup_say_so_too():
+    """The table had a 0-degree ply strength, the limit had no warning."""
+    at = _open(AnalysisConfig(
+        angles=parse_layup("[45/-45]_2s"), morphology="uniform",
+        amplitude=0.3, wavelength=10.0, width=8.0, analytical_only=True))
+    for label in ("Compare morphologies", "Find acceptable limit"):
+        next(b for b in at.button if b.label == label).click()
+        at.run()
+        assert not at.exception
+    assert at.session_state["goalseek_result"].status == "converged"
+    scope = [w for w in at.warning if "Layup outside the scope" in w.value]
+    assert len(scope) == 2
+    table = next(d.value for d in at.dataframe if "knockdown" in d.value)
+    assert not any("strength" in column for column in table.columns)
+
+
 def test_a_structured_export_of_any_configuration():
     """It crashed after the run for a gate, wrinkles or a load state."""
     from wrinklefe.core.penetration_gate import GATE_LI2024_MOULDED

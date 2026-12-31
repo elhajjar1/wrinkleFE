@@ -1546,6 +1546,18 @@ def test_critical_converged_run_prints_the_criterion_line(capsys):
     assert "Strength (MPa)" not in out
 
 
+def test_critical_prints_the_note_of_a_limit_at_a_step(capsys):
+    """Issue #566: a converged limit can carry a message."""
+    note = "'knockdown' is discontinuous here"
+    with patch(
+        "wrinklefe.goalseek.find_critical_value",
+        new=lambda *args, **kwargs: _fake_critical_result(message=note),
+    ), pytest.raises(SystemExit) as excinfo:
+        cli_main(["critical", "--target-knockdown", "0.85"])
+    assert excinfo.value.code == 0
+    assert f"Note: {note}" in capsys.readouterr().out
+
+
 def test_critical_strength_target_shows_the_mpa_column(capsys):
     """Unidirectional, where the MPa value is the laminate's strength."""
     with pytest.raises(SystemExit) as excinfo:

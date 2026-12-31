@@ -246,7 +246,8 @@ class AnalysisConfig:
           (including the outer surfaces) carries the full profile.
         - ``'graded'`` — one wrinkle, linear decay from mid-ply to the
           surfaces with the ``decay_floor`` knob (0 = full decay to
-          zero, 1 = same as ``'uniform'``).
+          zero, 1 = the shape of ``'uniform'``, but not its compression
+          knockdown).
         - ``'tool_flat'`` — one wrinkle, full amplitude in the core and
           a linear ramp over ``surface_transition_plies`` plies to an
           exactly flat face on ``surface_pocket_side`` (cured against
