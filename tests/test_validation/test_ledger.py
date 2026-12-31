@@ -232,8 +232,24 @@ def test_dataset_c_tension_follows_the_paper():
     assert [case["case"] for case, _, _ in points] == ["C-TENS-2", "C-TENS-3"]
     assert [kd for _, kd, _ in points] == pytest.approx(
         [529.6 / 750.0, 379.6 / 750.0])
-    for case, _, cfg in points:
+    # The cap just below the full-angle ultimate sets both estimates; the
+    # mode I energy criterion alone is higher (VALIDATION.md, Dataset C).
+    for (case, _, cfg), capped, energy in zip(
+            points, (0.669, 0.593), (0.752, 0.654), strict=True):
         assert 2.0 * cfg.amplitude == case["amplitude_p2p_mm"]
+        result = WrinkleAnalysis(cfg).run()
+        mechanisms = result.tension_mechanisms
+        assert result.analytical_onset_knockdown == pytest.approx(
+            0.999 * mechanisms["kd_lam"], rel=1e-9)
+        assert result.analytical_onset_knockdown == pytest.approx(
+            capped, abs=5e-4)
+        block = 4 * cfg.ply_thickness  # the 0-degree plies at mid-thickness
+        sigma33 = (cfg.material.Xt * block * cfg.amplitude
+                   * (2.0 * math.pi / cfg.wavelength) ** 2)
+        factor = 1.0 / math.sqrt(sigma33 ** 2 * math.pi * block
+                                 / (2.0 * cfg.material.E3 * cfg.material.GIc))
+        f_0 = mechanisms["f_0"]
+        assert f_0 * factor + 1.0 - f_0 == pytest.approx(energy, abs=5e-4)
 
 
 def _rod_and_strip_wrinkles() -> list[tuple[str, float, float]]:

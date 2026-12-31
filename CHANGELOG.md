@@ -615,8 +615,9 @@ version produced a given file.
   The second figure (first-ply FE and the onset estimates) has 15 of 30 points
   within ±20 % (14 of 31), with two onset points of Dataset C in place of
   three. The analytical onset estimate is −5.2 and +17.1 % on them (−22.5 to
-  +1.9 % on the three), and the first-ply FE, which is not in the figure for
-  them, +3.9 and +22.5 % (−23 to +1 %).
+  +1.9 % on the three). Its cap just below the ultimate sets both, so they do
+  not test the energy criterion behind it. The first-ply FE, which is not in
+  the figure for them, is at +3.9 and +22.5 % (−23 to +1 %).
 - **Validation margins.** Multidirectional compression in the bending regime
   now has one, **0.718** (n = 35; it had 8 cases and none), and
   multidirectional compression that does not bend **no longer has one** (7

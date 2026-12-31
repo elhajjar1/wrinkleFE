@@ -133,7 +133,12 @@ def c_onset_points() -> list[tuple[dict, float, AnalysisConfig]]:
 
 
 def dataset_C_onset():
-    """Mukhopadhyay (2015) delamination onset -- mode I energy criterion."""
+    """Mukhopadhyay (2015) delamination onset -- the analytical estimate.
+
+    It is the lower of a mode I energy criterion and a cap just below the
+    ultimate of a laminate whose 0-degree plies all have the peak angle. The
+    cap sets both points, so they do not test the energy criterion.
+    """
     return [(kd, float(WrinkleAnalysis(cfg).run()
                        .analytical_onset_knockdown))
             for _case, kd, cfg in c_onset_points()]

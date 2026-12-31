@@ -217,10 +217,16 @@ Current sources:
     pristine). Level 1 had none before it failed. They are not in the ledger
     (issue #463) and are plotted in the second figure, on the sizes of the
     same coupons: analytical onset estimate −5.2 / +17.1%, first-ply FE +3.9 /
-    +22.5%. The record had three onset points before, 0.70, 0.67 and 0.51 at
-    amplitudes of 0.372, 0.492 and 0.570 mm. The first and the last are close
-    to the paper's two values. The paper reports no test value near 0.67, so
-    that point is dropped.
+    +22.5%.
+    - *The two points do not test the energy criterion.* The estimate is the
+      lower of a mode I energy criterion and a cap, 0.999 of the ultimate of a
+      laminate whose 0° plies all have the peak angle. The cap sets both
+      (0.669 and 0.593). The criterion alone gives 0.752 and 0.654, +6.5 /
+      +29.2%.
+    - *What this replaces.* Three onset points, 0.70, 0.67 and 0.51, at
+      amplitudes of 0.372, 0.492 and 0.570 mm. The first and the last are
+      close to the paper's two values. The paper reports no test value near
+      0.67, so that point is dropped.
 - **Dataset D — Wang, Zhu, Li, Zhou & Yi (2021)**, *Polymers*
   13(19):3204, DOI 10.3390/polym13193204 — two surface **humps** and two
   surface **dents** (the paper's convex and concave wrinkles) of 10% and 20%

@@ -862,8 +862,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         # the criterion gives λ_onset > 1, no onset before fibre fracture,
         # for Mukhopadhyay's middle level (C-TENS-2 of the ledger), whose
         # coupons delaminated at 0.71 of the pristine strength.  With
-        # a = t_eff it gives 0.59 and 0.43 for the two levels that
-        # delaminated and more than 1 for the mildest, which did not.
+        # a = t_eff it gives λ_onset = 0.59 and 0.42 for the two levels
+        # that delaminated and more than 1 for the mildest, which did
+        # not.  At the laminate level these are 0.75 and 0.65; the cap
+        # below is lower (0.67 and 0.59) and is what is reported.
         #
         # The gate still asks for both GIc and GIIc, so an onset is
         # reported for exactly the materials it was reported for before.
