@@ -1290,12 +1290,12 @@ prediction the package reports by default against each case's
 ultimate strength, one point per case (Datasets A–F and H–M), with
 each dataset predicted by the model that physically applies to it
 (Budiansky–Fleck / two-mechanism for the multidirectional cases,
-the penetration gate for the UD glass cases E/F). 61 of its 74 cases
-fall inside the band and none is more than 20% unsafe. The 13 outside
+the penetration gate for the UD glass cases E/F). 59 of its 74 cases
+fall inside the band and none is more than 20% unsafe. The 15 outside
 it are all conservative: five of Dataset H's one-sided troughs (−22%
 to −71%), four kink-band predictions on UD carbon (Datasets J and K,
 −22% to −23%, with the UD strain budget read from the material card,
-issue #451), three Dataset M tension coupons (−22% to −23%) and one of
+issue #451), five Dataset M tension coupons (−22% to −33%) and one of
 Wang's wrinkles (−27%).
 
 The second figure, `validation/fig_fe_onset_parity.png`, holds the
@@ -1537,9 +1537,12 @@ For the `graded` morphology the knockdown is averaged over the wrinkle
 profile in both the longitudinal (`x`) and through-thickness (`z`)
 directions. The **compression** path weights each ply by a Gaussian
 through-thickness envelope centred at `wrinkle_z_position` (decay scale
-`max(λ/2, A)`); the **tension** path uses an analogous linear taper,
+`max(λ/2, A)`); the **tension** path uses a linear taper instead,
 applied to each ply's angle and to its amplitude (so its curvature and
-interlaminar stress) alike. In
+interlaminar stress) alike. It reaches zero at the laminate surfaces,
+so an outer ply keeps 1/n of the wrinkle (issue #567; until then it was
+zero at the centres of the outer plies, and a laminate with its 0°
+plies at the surfaces reported no tension loss). In
 both, `decay_floor` sets the surface-ply amplitude: `0` is a fully
 embedded wrinkle that fades to flat at the surfaces, `1` collapses to
 `uniform`.

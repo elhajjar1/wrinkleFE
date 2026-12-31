@@ -405,7 +405,18 @@ class _AnalyticalPathMixin(_AnalysisPart):
                 # is at least the legacy support).
                 t_ply = cfg.ply_thickness
                 p_support_decay = decay_scale_eff / max(t_ply, 1e-12)
-                p_support_legacy = (n_plies - 1) / 2.0
+                # Issue #567: the half-thickness support is n / 2 plies,
+                # so a mid-plane taper reaches zero at the laminate
+                # surfaces and an outer ply, evaluated at its centre
+                # half a ply inside, keeps 1/n of the angle and
+                # amplitude. It was (n - 1) / 2, zero at those centres:
+                # a laminate whose only 0-deg plies are the outer ones
+                # reported no strength loss at any amplitude. The 1/n is
+                # geometric, not fitted, and no test isolates a surface
+                # ply: on the one dataset with outer 0-deg plies
+                # (Dataset M) it lowers every prediction
+                # (multidirectional mean error -4.9 % to -10.4 %).
+                p_support_legacy = n_plies / 2.0
                 p_norm = max(min(p_support_decay, p_support_legacy), 1e-12)
                 kd_0_sum = 0.0
                 for p in zero_positions:

@@ -12,16 +12,17 @@ issue #N").
 - The ledger holds Datasets A–D and F–M: 16 ledger datasets, 85 cases.
   Dataset E is scored by the validation scripts only.
 - Headline parity figure (the analytical prediction against the ultimate
-  strength): 61 of 74 cases within ±20%, none more than 20% unsafe, and
-  all 13 outside the band conservative. Second figure (first-ply FE and
+  strength): 59 of 74 cases within ±20%, none more than 20% unsafe, and
+  all 15 outside the band conservative (61 and 13 before issue #567).
+  Second figure (first-ply FE and
   onset estimates): 19 of 31 inside. With Mukhopadhyay's three
-  analytical onset estimates added to the headline cases, 62 of 77
+  analytical onset estimates added to the headline cases, 60 of 77
   analytical cases are inside. The quarantined Dataset L is in none of
   these counts. See "Consolidated parity chart".
 - Validation margins are fitted for three regimes: UD kink-band
   compression, not bending-dominated (1.00, n = 14); multidirectional
   kink-band compression, not bending-dominated (1.00, n = 17); and
-  multidirectional two-mechanism tension (0.896, n = 20). The other
+  multidirectional two-mechanism tension (0.908, n = 20). The other
   regimes have too few cases. See "Regime-conditional validation
   margins".
 
@@ -106,7 +107,8 @@ prediction moved; only the table changed:
   evidence; 7 of the 8 are unsafe (ratio 0.869 to 0.990).
 - Multidirectional tension: 10 → 20 cases (Elhajjar 7, Mukhopadhyay's
   ultimate 3). The margin moves from 0.881 to 0.896; M-MD-2 (0.876) is
-  still the one case below it.
+  still the one case below it. (Since issue #567 lowered the `graded`
+  tension predictions: margin 0.908, M-MD-2 at 0.902.)
 
 Most of the new cases rest on assumed wavelengths (Elhajjar's and
 Mukhopadhyay's amplitude-scaled rules, Wang's fixed 24 mm), and
@@ -169,7 +171,11 @@ Current sources:
   `graded` recipe of `validation/plot_all_validation.py` with an assumed
   wavelength max(22 A, 10 mm). The three delamination-onset points are
   not in the ledger: the analytical onset estimate is unvalidated (issue
-  #463).
+  #463). The tension ultimates read −7.3%, −16.3% and −14.4% (pins
+  0.8714, 0.6946, 0.6589). Issue #567 moved them from −7.1%, −15.8% and
+  −13.8% (0.8734, 0.6992, 0.6635). No 0° ply is at a surface there
+  (the nearest are plies 7 and 8 of 48), so the only effect is the
+  slightly wider taper: each 0° ply gains up to 0.016 of the peak angle.
 - **Dataset D — Wang, Zhu, Li, Zhou & Yi (2021)**, *Polymers*
   13(19):3204, DOI 10.3390/polym13193204 — concave and convex dual
   wrinkles in compression, two amplitudes each (4 cases), λ = 24 mm, on
@@ -316,7 +322,8 @@ Current sources:
       0.032); the multidirectional budget (0.066) is the same on both.
     - Analytical cases within ±20%: 64 → 62 of 77; parity chart
       79 → 77 of 105, before the chart was split (61 of 74 on the
-      headline figure; see "Consolidated parity chart"). H-UD-10,
+      headline figure then, 59 since issue #567; see "Consolidated
+      parity chart"). H-UD-10,
       H-UD-20 and H-MD-10 leave the band on
       the conservative side, and H-MD-30 enters it. Dataset H's three
       unsafe misses outside the band (+25.9%, +55.6%, +115.2%) are
@@ -588,7 +595,7 @@ Current sources:
       `tool_flat` is not the better choice: on the analytical path it
       puts every ply at the peak angle (it equals `uniform` there),
       which these coupons do not have, and it is 32% to 78% conservative
-      on them, against −23% to +18% for `graded`.
+      on them, against −33% to +11% for `graded`.
     - FE (issue #469; each case's `fe_recipe` in the ledger):
       `tool_flat` with the bottom face, the rod side, pinned flat and its
       surface resin pocket; the shortest ramp that keeps the squeezed
@@ -629,9 +636,12 @@ Current sources:
     the wrinkled coupon's nominal stress at first ply failure. Specimen
     12 was preloaded to 600 MPa before its DIC test and is left out of
     the onset score.
-  - **Analytical (two-mechanism) against the ultimate (after issue
-    #454):** multidirectional signed mean −4.9%, −21.9% to +14.2%,
-    unsafe on 3 of 9; UD −2.8%, −22.7% to +17.6%, unsafe on 2 of 4.
+  - **Analytical (two-mechanism) against the ultimate (after issues
+    #454 and #567):** multidirectional signed mean −10.4%, −31.4% to
+    +10.9%, unsafe on 2 of 9, 6 of 9 within 20%; UD −15.1%, −32.7% to
+    +3.1%, unsafe on 2 of 4, 2 of 4 within 20%. After #454 alone:
+    multidirectional −4.9%, −21.9% to +14.2%, unsafe on 3 of 9; UD
+    −2.8%, −22.7% to +17.6%, unsafe on 2 of 4.
     These wrinkles are steep (22–36°), steeper than any other tension
     dataset here.
   - **Re-pin for issue #454 (all 13 cases drift; nothing else in the
@@ -679,6 +689,48 @@ Current sources:
       only on the non-graded UD path, so it never moved Dataset M's
       floor. Tension no longer reads the kink-band value at all, so no
       compression recalibration can move a tension result.
+  - **Re-pin for issue #567 (all 13 cases drift, with Mukhopadhyay's
+    three tension ultimates; nothing else in the ledger moves).**
+
+    | Cases | Pinned before | Pinned after | Error before → after |
+    |---|---|---|---|
+    | M-MD-1, -2 (30°) | 0.6185 | 0.6008 | +9.2 / +14.2% → +6.1 / +10.9% |
+    | M-MD-3 to -5 (23°) | 0.6559 | 0.6431 | −15.9 / −5.2 / −0.4% → −17.6 / −7.0 / −2.4% |
+    | M-MD-6, -7 (~36°) | 0.5986 | 0.5254 | −13.7 / −21.9% → −24.2 / −31.4% |
+    | M-MD-8, -9 (~34°) | 0.6033 | 0.5487 | −13.7 / +3.2% → −21.5 / −6.2% |
+    | M-UD-10, -11 (~27°) | 0.4205 | 0.3660 | −22.7 / −22.3% → −32.7 / −32.4% |
+    | M-UD-12, -13 (~22°) | 0.4747 | 0.4162 | +16.1 / +17.6% → +1.8 / +3.1% |
+
+    - *Why every value moved.* Both layups have 0° plies at the
+      surfaces. The `graded` tension taper was zero at the centres of
+      the outer plies, so those plies were scored as flat
+      (`KD_0` = 1). The taper now reaches zero at the laminate
+      surfaces and an outer ply keeps 1/16 of the angle and amplitude.
+    - *What the surface plies do with it.* The out-of-plane mechanism
+      governs them. On M-MD-6, -7 and all four UD coupons 1/16 of the
+      amplitude already exceeds the interface strength
+      (σ₃₃ / Yt = 1.5, 6.4 and 3.2), so the surface ply goes straight
+      to the bounded value 0.707; on M-MD-8, -9 it reaches 0.786
+      (σ₃₃ / Yt = 0.79), and on M-MD-1 to -5, with wavelengths near
+      9 mm, 0.944 to 0.970. The surface plies carry 56% to 95% of each
+      move; the rest is the inner plies, whose taper factor rises by
+      0.004 to 0.05. `docs/theory.md`, section 3, has the table.
+    - *Issue #454 is not undone.* Its four corrections are unchanged
+      and no ply falls below the bounded value through the
+      out-of-plane term. But the agreement they produced on these
+      coupons was in-sample, and this change was not fitted to them.
+      Every prediction is lower: the unsafe errors shrink (worst
+      +17.6% → +10.9%) and the conservative ones grow. Two more
+      coupons are more than 20% conservative (M-MD-6 and M-MD-8; five
+      of the 13 in all) and M-MD-7 goes from −21.9% to −31.4%. The
+      mean absolute error rises from 10.8% to 14.1% on the
+      multidirectional half and falls from 19.7% to 17.5% on the UD
+      half.
+    - *Elsewhere.* Mukhopadhyay's three tension ultimates move by
+      0.2% to 0.7% (−12.2% to −12.7% mean). Elhajjar B (`uniform`),
+      Calvo I (multi-wrinkle, scored at the peak angle) and every
+      compression case are bit-for-bit unchanged. The tension
+      multidirectional margin goes from 0.896 to 0.908.
   - **First-ply FE against the onset:** unsafe on 10 of 12 scored
     coupons, from −31.7% to +223.9%, median +42.5% (mean +52.1%). With the
     version 1.5 criterion it was also unsafe on 10 of 12, from −10.2% to
@@ -1353,8 +1405,9 @@ Running the script prints both scorecards; headline entries are **E:
 2.8 % MAE, 9/9**, **F: 5.0 % MAE, 6/6** and **I (analytical): 8.4 %,
 1/1** (within ±20 %), and in the second figure **H-MD (FE): 10.4 % MAE,
 3/3**, **J (FE): 8.9 % / 18.2 % MAE, 3/4** and **K (FE): 15.1 % MAE,
-5/5**. Overall, **61 of the 74** headline cases sit inside the corridor
-and none is more than 20 % unsafe; the 13 outside are all conservative.
+5/5**. Overall, **59 of the 74** headline cases sit inside the corridor
+and none is more than 20 % unsafe; the 15 outside are all conservative
+(61 and 13 before issue #567).
 The second figure has **14 of 31** inside (19 with the version 1.5
 criterion); its 8 points more than 20 %
 unsafe are all Dataset M's first-ply FE onset estimates, and
@@ -1366,8 +1419,9 @@ to its one-sided `tool_flat` trough). Neither count includes the
 quarantined
 Dataset L (hollow markers; issue #445). On its own, L lands 3 of 18
 analytical and 10 of 18 FE points inside: the kink-band is conservative
-on all 18 (mean −32%), and the FE on 15 (mean −19%, worst +11%). Dataset M lands 10 of 13 analytical points inside (the other
-three conservative, −22% to −23%; 7 of 13 before issue #454, the rest
+on all 18 (mean −32%), and the FE on 15 (mean −19%, worst +11%). Dataset M lands 8 of 13 analytical points inside (the other
+five conservative, −22% to −33%; 10 of 13 before issue #567, the other
+three at −22% to −23%; 7 of 13 before issue #454, the rest
 unsafe at +20% to +39%) and 2 of 12 FE onset points (3 of the other 10
 unsafe).
 

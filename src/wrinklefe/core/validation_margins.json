@@ -464,62 +464,62 @@
         {
           "case": "M-MD-1",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 0.9157
+          "ratio": 0.9427
         },
         {
           "case": "M-MD-2",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 0.8758
+          "ratio": 0.9016
         },
         {
           "case": "M-MD-3",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.1892
+          "ratio": 1.2129
         },
         {
           "case": "M-MD-4",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.0544
+          "ratio": 1.0755
         },
         {
           "case": "M-MD-5",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.0044
+          "ratio": 1.0245
         },
         {
           "case": "M-MD-6",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.1585
+          "ratio": 1.3201
         },
         {
           "case": "M-MD-7",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.2798
+          "ratio": 1.4583
         },
         {
           "case": "M-MD-8",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 1.1591
+          "ratio": 1.2745
         },
         {
           "case": "M-MD-9",
           "dataset": "elhajjar_shams_2016_md_cfrp_tension",
-          "ratio": 0.9692
+          "ratio": 1.0656
         },
         {
           "case": "C-TENS-1",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.0762
+          "ratio": 1.0788
         },
         {
           "case": "C-TENS-2",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.1871
+          "ratio": 1.1949
         },
         {
           "case": "C-TENS-3",
           "dataset": "mukhopadhyay_2015_md_im7_tension",
-          "ratio": 1.1604
+          "ratio": 1.1687
         }
       ],
       "datasets": [
@@ -530,27 +530,27 @@
       ],
       "laminate": "md",
       "loading": "tension",
-      "margin_factor": 0.8956,
-      "min_ratio": 0.8758,
+      "margin_factor": 0.9081,
+      "min_ratio": 0.9016,
       "mixture": {
         "means": [
-          -0.0208,
-          0.1527
+          -0.0102,
+          0.16
         ],
         "sds": [
-          0.066,
-          0.05
+          0.0664,
+          0.1116
         ],
         "weights": [
-          0.5711,
-          0.4289
+          0.4532,
+          0.5468
         ]
       },
       "n": 20,
       "n_below_margin": 1,
-      "normal_ratio_quantile": 0.8845,
+      "normal_ratio_quantile": 0.8777,
       "path": "two_mechanism",
-      "ratio_quantile": 0.8956,
+      "ratio_quantile": 0.9081,
       "status": "fitted"
     },
     "two_mechanism/tension/ud/non-bending": {
@@ -559,22 +559,22 @@
         {
           "case": "M-UD-10",
           "dataset": "elhajjar_shams_2016_ud_cfrp_tension",
-          "ratio": 1.2941
+          "ratio": 1.4868
         },
         {
           "case": "M-UD-11",
           "dataset": "elhajjar_shams_2016_ud_cfrp_tension",
-          "ratio": 1.2876
+          "ratio": 1.4794
         },
         {
           "case": "M-UD-12",
           "dataset": "elhajjar_shams_2016_ud_cfrp_tension",
-          "ratio": 0.8613
+          "ratio": 0.9825
         },
         {
           "case": "M-UD-13",
           "dataset": "elhajjar_shams_2016_ud_cfrp_tension",
-          "ratio": 0.8502
+          "ratio": 0.9698
         }
       ],
       "datasets": [
@@ -583,7 +583,7 @@
       "laminate": "ud",
       "loading": "tension",
       "margin_factor": null,
-      "min_ratio": 0.8502,
+      "min_ratio": 0.9698,
       "mixture": null,
       "n": 4,
       "n_below_margin": null,
