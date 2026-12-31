@@ -455,6 +455,99 @@ def test_an_undefined_fe_retention_is_not_reported_as_a_number():
     assert _fe_cells(result).split() == ["n/a", "n/a"]
 
 
+@pytest.mark.parametrize("argv", [
+    ["analyze", "--output-json"],
+    ["analyze", "--output-csv"],
+    ["analyze", "--save-results"],
+    ["analyze", "--save-config"],
+    ["compare", "--output-csv"],
+    ["sweep", "--parameter", "amplitude", "--min", "0.1", "--max", "0.2",
+     "--output-json"],
+    ["stochastic", "--distribution", "amplitude:normal:0.4:0.05",
+     "--output-csv"],
+    ["converge", "--save-plot"],
+    ["critical", "--target-knockdown", "0.85", "--save-plot"],
+])
+def test_an_unusable_output_path_stops_before_the_solve(
+    tmp_path, capsys, argv
+):
+    """#582: a directory given as a file was found out after the solve."""
+    a_file = tmp_path / "file.txt"
+    a_file.write_text("")
+    for path, why in ((tmp_path, "it is a directory"),
+                      (a_file / "out", "is not a directory")):
+        with patch("wrinklefe.analysis.WrinkleAnalysis.run") as run:
+            with pytest.raises(SystemExit) as exc:
+                cli_main([*argv, str(path)])
+        assert exc.value.code == 2
+        run.assert_not_called()
+        err = capsys.readouterr().err
+        assert f"error: cannot write {argv[-1]}" in err and why in err
+
+
+def test_analyze_writes_the_other_exports_when_one_fails(tmp_path, capsys):
+    """#582: a failed archive lost the JSON and CSV of the same run."""
+    json_path, csv_path = tmp_path / "run.json", tmp_path / "run.csv"
+    with patch("wrinklefe.io.archive.save_results",
+               side_effect=OSError("No space left on device")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                "analyze", "--analytical-only",
+                "--save-results", str(tmp_path / "run.wfr"),
+                "--output-json", str(json_path), "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert json_path.exists() and csv_path.exists()
+    assert "could not write --save-results: No space left" in (
+        capsys.readouterr().err
+    )
+
+
+@pytest.mark.parametrize("argv", [
+    ["sweep", "--parameter", "amplitude",
+     "--min", "0.1", "--max", "0.2", "--steps", "2"],
+    ["stochastic", "--distribution", "amplitude:normal:0.4:0.05",
+     "--n-samples", "4", "--seed", "1"],
+    ["critical", "--target-knockdown", "0.85"],
+])
+def test_a_batch_writes_the_csv_when_the_json_fails(tmp_path, capsys, argv):
+    """#582: the CSV was lost with the JSON written before it."""
+    csv_path = tmp_path / "run.csv"
+    with patch("json.dumps", side_effect=OSError("No space left on device")):
+        with pytest.raises(SystemExit) as exc:
+            cli_main([
+                *argv, "--output-json", str(tmp_path / "run.json"),
+                "--output-csv", str(csv_path),
+            ])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --output-json: No space left" in (
+        capsys.readouterr().err
+    )
+
+
+def test_a_plot_creates_its_folder_and_a_failed_one_is_a_message(
+    tmp_path, monkeypatch, capsys
+):
+    """#582: --save-plot needed an existing folder, unlike the other
+    exports, and an unknown format gave a traceback."""
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    argv = ["critical", "--target-knockdown", "0.85", "--save-plot"]
+    plot = tmp_path / "new" / "scan.png"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([*argv, str(plot)])
+    assert exc.value.code == 0
+    assert plot.exists()
+
+    csv_path = tmp_path / "scan.csv"
+    with pytest.raises(SystemExit) as exc:
+        cli_main([*argv, str(tmp_path / "scan.nosuchformat"),
+                  "--output-csv", str(csv_path)])
+    assert exc.value.code == 1
+    assert csv_path.exists()
+    assert "could not write --save-plot" in capsys.readouterr().err
+
+
 def test_output_json_legacy_layout_is_announced_as_deprecated(
     tmp_path, capsys
 ):
@@ -1848,6 +1941,15 @@ def test_converge_prints_the_study_summary(capsys):
     with patcher:
         cli_main(["converge"])
     assert "<stubbed convergence summary>" in capsys.readouterr().out
+
+
+def test_converge_reports_an_invalid_configuration(capsys):
+    """#582: a strain against --loading gave a traceback here and a message
+    on the other subcommands."""
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["converge", "--strain", "0.01", "--levels", "2"])
+    assert exc.value.code == 2
+    assert "error: invalid configuration:" in capsys.readouterr().err
 
 
 def test_converge_save_plot_writes_the_file(tmp_path, monkeypatch, capsys):
