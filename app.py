@@ -2235,7 +2235,12 @@ def _render_sidebar() -> SidebarInputs:
             transverse_width = (
                 float(transverse_width_ui) if transverse_width_ui > 0 else None
             )
-            if _transverse_ui_active:
+            if _transverse_ui_active and morphology in CLOSED_FORM_SHAPES:
+                st.caption(
+                    "Through-width variation is not used for a "
+                    f"*{morphology}*, which has no FE model."
+                )
+            elif _transverse_ui_active:
                 st.caption(
                     f"Through-width variation active (mode = {transverse_mode}) — "
                     "forces the full FE path. The cross-section preview is an "
@@ -2534,6 +2539,9 @@ def _render_sidebar() -> SidebarInputs:
                         ),
                     )
                     st.caption(
+                        f"Cohesive zones are not used for a *{morphology}*, "
+                        "which has no FE model."
+                        if morphology in CLOSED_FORM_SHAPES else
                         ":hourglass_flowing_sand: CZM run time is typically "
                         "5–20x the linear FE path. Use a small mesh "
                         "(nx ≤ 8) for first explorations."
@@ -2598,7 +2606,7 @@ def _render_sidebar() -> SidebarInputs:
         _transverse_active = transverse_mode != "uniform"
         _transverse_incompatible = _transverse_active and bool(enable_czm)
         _transverse_threaded = _transverse_active and not _transverse_incompatible
-        if _transverse_incompatible:
+        if _transverse_incompatible and morphology not in CLOSED_FORM_SHAPES:
             st.warning(
                 "Through-width transverse modes are FE-only and cannot combine "
                 "with Cohesive Zone Modeling (rejected at config construction). "
@@ -2766,6 +2774,11 @@ def _render_sidebar() -> SidebarInputs:
                     "path**: about 25 forward solves — minutes, not seconds. "
                     "Turn the FE-only feature off for a sub-second analytical "
                     "search."
+                )
+            elif morphology in CLOSED_FORM_SHAPES:
+                st.caption(
+                    "About 25 evaluations of the closed form — well under a "
+                    "second."
                 )
             else:
                 st.caption(

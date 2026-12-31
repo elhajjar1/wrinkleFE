@@ -126,15 +126,36 @@ def test_a_strip_in_compression_is_named_and_refused():
     assert any("tension knockdown only" in e.value for e in at.error)
 
 
-def test_features_of_the_fe_model_do_not_travel_with_a_shape():
+@pytest.mark.parametrize("czm, transverse", [
+    (True, "uniform"), (False, "gaussian_decay"), (True, "gaussian_decay"),
+])
+def test_features_of_the_fe_model_do_not_travel_with_a_shape(czm, transverse):
+    """Nor does the page say that they start an FE solve."""
     at = _open(_config("dent"))
-    at.checkbox(key="sb_enable_czm").set_value(True)
-    at.selectbox(key="sb_transverse_mode").set_value("uniform")
+    at.checkbox(key="sb_enable_czm").set_value(czm)
+    at.selectbox(key="sb_transverse_mode").set_value(transverse)
     _run(at)
-    assert "No FE solve is run for it" in _captions(at)
+    said = _captions(at) + " ".join(w.value for w in at.warning)
+    assert "No FE solve is run for it" in said
+    for wrong in ("forces the full FE path", "switches the search to",
+                  "full FE path", "cannot combine", "FE solve on"):
+        assert wrong not in said, wrong
     _click(at, "Run analysis")
     payload = dict(at.session_state["cfg_payload"])
-    assert "enable_czm" not in payload and payload["analytical_only"] is True
+    assert payload["analytical_only"] is True
+    assert not {"enable_czm", "transverse_mode"} & set(payload)
+    assert at.session_state["results"]["analytical_knockdown"] == (
+        pytest.approx(0.675))
+
+
+def test_the_transverse_mode_still_forces_the_fe_path_of_a_wave():
+    at = _open(_config("dent"))
+    at.selectbox(key="sb_morphology").set_value("uniform")
+    at.selectbox(key="sb_transverse_mode").set_value("gaussian_decay")
+    _run(at)
+    said = _captions(at) + " ".join(w.value for w in at.warning)
+    assert "forces the full FE path" in said
+    assert "runs on the **full FE path**" in said
 
 
 def test_the_settings_of_the_other_morphologies_are_kept():

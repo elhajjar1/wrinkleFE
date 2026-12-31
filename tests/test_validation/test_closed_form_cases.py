@@ -145,3 +145,17 @@ def test_a_twenty_percent_dent_is_flagged():
             res = _predict(case)
             assert res.load_path_eccentricity_ratio == pytest.approx(0.10)
             assert res.bending_dominated
+
+
+@pytest.mark.parametrize("plies, ply_thickness", [
+    (20, 0.2), (8, 0.183), (24, 0.131)])
+def test_rounding_does_not_decide_the_flag(plies, ply_thickness):
+    """On these laminates the ply thicknesses add up to slightly more than
+    their product, which puts the ratio a rounding error below 0.10."""
+    res = WrinkleAnalysis(AnalysisConfig(
+        morphology="dent", amplitude=0.2 * plies * ply_thickness,
+        wavelength=11.0, angles=[0.0] * plies, ply_thickness=ply_thickness,
+        analytical_only=True)).run()
+    ratio = res.load_path_eccentricity_ratio
+    assert ratio is not None and 0.10 - 1e-12 < ratio < 0.10
+    assert res.bending_dominated
