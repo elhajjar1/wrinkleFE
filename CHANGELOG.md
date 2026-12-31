@@ -104,6 +104,11 @@ wrong and have been replaced.
   the evidence in the results guide.
 
 ### Changed
+- The validation margin is described as what it is, a record of how far the
+  predictions missed on the validation cases. The guide, the NCR summary and the
+  results JSON no longer present it as a factor to apply: it is not a correction
+  and not a design margin. Its values, the JSON keys and every prediction are
+  unchanged.
 - **The validation data of eight datasets were read again from their sources
   and replaced (A to D, H, I, J and M).** Two of them, A and B (Elhajjar
   2025), were wrong: their 13 compression and 7 tension strengths did not

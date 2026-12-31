@@ -1124,7 +1124,9 @@ factor that would have kept 95% of the validation cases in the
 analytical knockdown's regime conservative: the same model path, load,
 laminate type and bending regime. With it come the regime and the
 number of cases behind it, or "insufficient evidence" below 10 cases.
-It is reporting only; see `docs/interpreting_results.md`.
+It is reporting only: a record of how far the predictions missed, not a
+correction to apply and not a design margin. See
+`docs/interpreting_results.md`.
 
 The Streamlit web app exposes the same exports as **Download results as
 JSON** and **Download per-ply results as CSV** buttons on the Export

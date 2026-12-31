@@ -370,7 +370,7 @@ number**: the scope is derived from
 by a new route brings that route into scope when it is added (issue
 #445).
 
-### `validation_margin` — how far to discount the knockdown, by regime
+### `validation_margin` — how far the predictions missed, by regime
 
 The results JSON (`validation_margin` block, since schema 1.6) and the NCR
 summary (all three formats) report, next to `analytical_knockdown`, the
@@ -379,15 +379,20 @@ the number of validation cases behind it (issue #455). Reporting only:
 no knockdown changes, and the severity banding still reads the
 unmargined value.
 
-**Definition.** The margin *m* is the factor to multiply the predicted
-knockdown by so that 95% of the validation cases in the same regime
-would have been conservative:
+**It is a record of past misses, not a correction.** The margin describes
+how one sample of tests, from a few laboratories, was missed, and it changes
+with the datasets in that sample. Do not use it to correct a prediction or
+to set a design margin. Confirm a critical wrinkle by a test or a detailed
+analysis.
+
+**Definition.** The margin *m* is the factor that would have made 95% of
+the validation cases in the same regime conservative:
 
 > measured knockdown ≥ *m* × predicted knockdown, for 95% of the regime's cases.
 
 So *m* is the 5% quantile of measured / predicted, capped at 1 (a
-margin never raises a knockdown). The report gives the margined
-knockdown *m* × `analytical_knockdown` alongside.
+margin never raises a knockdown). The report also prints
+*m* × `analytical_knockdown`, for reference only.
 
 **Regimes.** Four things decide how far a prediction can be trusted, so
 each cell of their product is a regime:
@@ -454,7 +459,8 @@ non-quarantined ledger cases only):
 Reading it:
 
 - **Multidirectional compression in the bending regime has a margin of
-  0.718**, so a predicted 0.60 is carried as 0.43. Its 35 cases are 28 of
+  0.718**: in this sample 5% of the measured knockdowns were below about
+  0.72 of the prediction. Its 35 cases are 28 of
   the 30 rod-made coupons, the dents of Shi and Wang, Wang's deeper hump
   and Thor's long wave. 25 of them are predicted above the measurement.
   The low tail is the weak group of shallow rod-made wrinkles described
@@ -853,8 +859,8 @@ for (`czm_n_load_increments`, `czm_newton_tol`, the applied strain).
   numbers to check the mechanism and the load redistribution.
 - **A compression result the bending bound sets** (`governing_bound` is
   `"bending"`) — a screening number: on the measured cases it ran from −23%
-  to +53%. Carry it with the margin of its regime, and check it against FE
-  on the measured wrinkle profile. A one-sided wrinkle gets the bound only
+  to +53%. Check it against a test, or against FE on the measured wrinkle
+  profile. A one-sided wrinkle gets the bound only
   when it is modelled as `rod`, `dent` or `hump`; as `graded` it reads
   e/t ≈ 0, and as `tool_flat` it is flagged but not bounded (see "Which
   shape" above).

@@ -1097,8 +1097,9 @@ def _margin_lines(block: dict | None) -> list[str]:
             head = (
                 f"- Validation margin: **{_fmt(factor)}** (fitted so "
                 f"{block['coverage']:.0%} of the regime's {n} validation "
-                f"cases are conservative)  ·  margined knockdown "
-                f"**{_fmt(block.get('margined_knockdown'))}**"
+                f"cases are conservative)  ·  knockdown times that factor "
+                f"**{_fmt(block.get('margined_knockdown'))}**, for "
+                f"reference only"
             )
     else:
         head = (

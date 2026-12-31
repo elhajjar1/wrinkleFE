@@ -163,8 +163,10 @@ sorted residuals into two contiguous groups of at least two, and the fit
 with the highest likelihood is kept, so the same residuals always give the
 same margin.
 
-The margin of a regime is a factor on the knockdown for that model,
-loading and laminate class (layup), never above 1. The factors themselves
+The margin of a regime describes how far the predictions of that model,
+loading and laminate class (layup) missed on the validation cases, as a
+factor that is never above 1. It is not a correction to apply to a
+prediction and not a design margin. The factors themselves
 are fitted, not fixed: `python scripts/fit_margins.py` refits them from the
 non-quarantined cases of the validation ledger, and the current table is in
 [Interpreting results](interpreting_results.md), section

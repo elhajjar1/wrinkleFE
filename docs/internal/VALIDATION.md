@@ -85,7 +85,8 @@ ledger. Li (2026) case data are not in the repository.
 The NCR summary and the results JSON report a validation margin with
 every analytical knockdown. That is the factor that would have kept 95%
 of the knockdown's regime conservative, and "insufficient evidence"
-below 10 cases. The definition, method and current table are in
+below 10 cases. It records past misses; it is neither a correction to
+apply to a prediction nor a design margin. The definition, method and current table are in
 [Interpreting results](../interpreting_results.md), "`validation_margin`".
 
 The margins are fitted from this ledger's non-quarantined residuals

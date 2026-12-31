@@ -147,10 +147,11 @@ TABLE_FORMAT_VERSION = 1
 #: One-paragraph definition carried wherever a margin is reported, so the
 #: NCR summary and the results JSON cannot disagree.
 MARGIN_DEFINITION = (
-    "The validation margin is the factor to multiply the predicted "
-    f"knockdown by so that {COVERAGE:.0%} of the validation cases in the "
-    "same regime (model path, load, laminate type, bending regime) would "
-    f"have been conservative. It is the {1.0 - COVERAGE:.0%} quantile of "
+    "The validation margin is the factor that would have made "
+    f"{COVERAGE:.0%} of the validation cases in the same regime (model "
+    "path, load, laminate type, bending regime) conservative. It records "
+    "how far past predictions missed; it is not a correction to apply and "
+    f"not a design margin. It is the {1.0 - COVERAGE:.0%} quantile of "
     "measured / predicted knockdown from a two-component Gaussian-mixture "
     "(fat-tail) fit to the regime's residuals, capped at 1. It is a point "
     "estimate from a few published studies, not an A- or B-basis value, "
@@ -610,8 +611,8 @@ class ValidationMargin:
     status : str
         ``"fitted"`` or ``"insufficient_evidence"``.
     margin_factor : float or None
-        Factor to multiply the predicted knockdown by (``<= 1``); ``None``
-        for insufficient evidence.
+        Factor that would have made the covered share of the regime's
+        cases conservative (``<= 1``); ``None`` for insufficient evidence.
     ratio_quantile : float or None
         The fitted ``1 - coverage`` quantile of ``measured / predicted``
         before the cap at 1.
