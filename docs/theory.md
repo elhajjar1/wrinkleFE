@@ -645,11 +645,12 @@ hexahedral mesh to the wrinkle profile and assigns each element its local
 fibre-misalignment angle, then solves the linear (or, for damage,
 load-stepped) system and evaluates ply failure.
 
-- **Elements.** 8-node hexahedra (`elements/hex8.py`) with an
-  incompatible-modes variant (`elements/hex8i.py`) for improved bending
-  response, $2\times2\times2$ Gauss integration (`elements/gauss.py`).
+- **Elements.** 8-node hexahedra (`elements/hex8.py`) with
+  $2\times2\times2$ Gauss integration (`elements/gauss.py`).
   `hex8.py` also supplies the per-element geometric stiffness
-  $K_\text{geo}$ used by the buckling route.
+  $K_\text{geo}$ used by the buckling route. An incompatible-modes
+  variant with a better bending response (`elements/hex8i.py`) exists as
+  a standalone class: no solver or analysis option uses it.
 - **Ply failure — LaRC05.** The default FE criterion
   (`failure/larc05.py`) is the Pinho/Camanho 3-D criterion: fibre tension,
   fibre **kinking** under compression, in-situ matrix strengths, and a

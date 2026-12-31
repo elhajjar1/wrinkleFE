@@ -1,10 +1,10 @@
 wrinklefe.elements
 ==================
 
-The element library the solver assembles: the 8-node hexahedron and its
-incompatible-mode variant for the plies, the 8-node zero-thickness
-cohesive element for the interfaces, and the Gauss quadrature rules they
-integrate with.
+The element library: the 8-node hexahedron the solver assembles for the
+plies, its incompatible-mode variant (a standalone class no solver uses),
+the 8-node zero-thickness cohesive element for the interfaces, and the
+Gauss quadrature rules they integrate with.
 
 Hexahedral elements
 -------------------

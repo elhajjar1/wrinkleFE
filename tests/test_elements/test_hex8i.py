@@ -9,9 +9,12 @@ import warnings
 import numpy as np
 import pytest
 
+from wrinklefe.core.laminate import Laminate
 from wrinklefe.core.material import OrthotropicMaterial
+from wrinklefe.core.mesh import WrinkleMesh
 from wrinklefe.elements.hex8 import Hex8Element
 from wrinklefe.elements.hex8i import Hex8IElement
+from wrinklefe.solver.static import StaticSolver
 
 # ======================================================================
 # Fixtures
@@ -297,3 +300,40 @@ class TestClassAttributes:
     def test_n_internal_dof(self):
         """N_INTERNAL_DOF is 9 (3 modes x 3 displacement components)."""
         assert Hex8IElement.N_INTERNAL_DOF == 9
+
+
+# ======================================================================
+# What the docstring says about the class
+# ======================================================================
+
+class TestDocstring:
+    """It gave the ply angle in radians; the element takes degrees, and a
+    45 degree ply entered as pi/4 came out three times too stiff."""
+
+    def test_ply_angle_is_in_degrees(self, unit_cube_nodes, x850_material):
+        c = {
+            cls: cls(unit_cube_nodes, x850_material, ply_angle=45.0)
+            .rotated_stiffness(0.0, 0.0, 0.0)
+            for cls in (Hex8Element, Hex8IElement)
+        }
+        np.testing.assert_allclose(c[Hex8IElement], c[Hex8Element])
+        # A 45 degree ply is as stiff along x as along y.
+        assert c[Hex8IElement][0, 0] == pytest.approx(c[Hex8IElement][1, 1])
+
+        doc = Hex8IElement.__doc__ or ""
+        entry = doc[doc.index("ply_angle :"):doc.index("wrinkle_angles :")]
+        assert "**degrees**" in entry
+        assert "radians" not in entry
+
+    def test_no_solver_takes_it(self, x850_material):
+        """If this fails the element has been wired in: say so in the
+        docstring, the theory page and the architecture page."""
+        assert "no solver or analysis option uses it" in " ".join(
+            (Hex8IElement.__doc__ or "").split()
+        )
+        laminate = Laminate.from_angles([0.0, 90.0], x850_material, 0.183)
+        mesh = WrinkleMesh(
+            laminate, None, Lx=2.0, Ly=1.0, nx=2, ny=1, nz_per_ply=1
+        ).generate()
+        with pytest.raises(ValueError, match="Unsupported element type"):
+            StaticSolver(mesh, laminate, element_type="hex8i")

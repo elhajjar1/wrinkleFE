@@ -120,7 +120,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `core/margins.py` | `regime_for`, `build_margin_table`, `lookup_margin`, `margin_for_results` -- regime-conditional validation margins (issue #455), read from the generated package data `core/validation_margins.json` |
 | `core/fit.py` | `fit_profile`, `rank_families`, `load_trace` -- least-squares fit of a wrinkle profile family to a measured trace |
 | `elements/hex8.py` | Standard 8-node hexahedral element stiffness, B-matrix, and `geometric_stiffness_matrix` (initial-stress K_geo) |
-| `elements/hex8i.py` | Incompatible-modes hex element (improved bending) |
+| `elements/hex8i.py` | `Hex8IElement` -- incompatible-modes hex element (improved bending). Standalone: no solver uses it |
 | `elements/gauss.py` | Gauss quadrature points and weights (1D/3D) |
 | `elements/cohesive8.py` | 8-node zero-thickness cohesive interface element with the bilinear traction-separation law and Benzeggagh-Kenane mode mixity |
 | `solver/static.py` | `StaticSolver` -- direct or iterative linear solve |
