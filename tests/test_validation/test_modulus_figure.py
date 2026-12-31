@@ -97,7 +97,6 @@ class TestNothingIsHidden:
         pmv.main(out)
         assert out.stat().st_size > 10_000
 
-
     def test_no_point_lies_outside_the_axes(self):
         """The measured values (the predictions, in the slow test)."""
         low, high = pmv.KD_LIMITS

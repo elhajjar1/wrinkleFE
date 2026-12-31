@@ -837,21 +837,21 @@ the README equal to what the driver produces.
 
 Stiffness is more wrinkle-tolerant than strength: the steepest wrinkle of F
 left 0.81 of the modulus and 0.47 of the strength. Both predictors of the
-table mostly give too little loss of stiffness. The measured
-modulus knockdown is 0.81–0.98 on F and 0.76–0.97 on E. The driver's
-analytical estimate misses it by −4.2% to +6.5% on F and by −2.1% to +24.0%
-on E, the FE by −0.1% to +16.5% and by +0.9% to +29.1%. Both are furthest off
-on the lowest value, E's 6.3-s-5: 0.94 and 0.98 against 0.76. The analytical
-CLT tracks the angle, amplitude/penetration and through-thickness-position
-axes; the homogenised-continuum FE is flatter on the amplitude/position axes,
+table mostly give too little loss of stiffness. The measured modulus
+knockdown is 0.81–0.98 on F and 0.76–0.97 on E. The driver's analytical
+estimate misses it by −4.2% to +6.5% on F and by −2.1% to +24.0% on E, the
+FE by −0.1% to +16.5% and by +0.9% to +29.1%. Both are furthest off on the
+lowest value, E's 6.3-s-5: 0.94 and 0.98 against 0.76. The analytical CLT
+tracks the angle, amplitude/penetration and through-thickness-position axes;
+the homogenised-continuum FE is flatter on the amplitude/position axes,
 consistent with the strength findings.
 
 **No carbon laminate is among these measured moduli, and on the carbon ones
 the ledger has, the shipped closed form is over 40% too high on the severe
-wave in compression.** The modulus validation above is UD S-glass from one group, and E is
-indicative: its reference is the card's 58 GPa, not a tested pristine
-laminate. Datasets I and J report moduli of carbon laminates, which the
-ledger stores as `measured_kd_modulus` and `validate_modulus.py` does not
+wave in compression.** The modulus validation above is UD S-glass from one
+group, and E is indicative: its reference is the card's 58 GPa, not a tested
+pristine laminate. Datasets I and J report moduli of carbon laminates, which
+the ledger stores as `measured_kd_modulus` and `validate_modulus.py` does not
 score:
 
 | Case | Measured | Shipped `analytical_modulus_knockdown` | Error |
@@ -982,7 +982,9 @@ papers' 1216 MPa (December 2026) the adopted variant's E figure is
 - `AnalysisResults.gamma_Y_eff` reports the budget the path used.
 
 **Re-pinned baselines: 19 ledger cases, all from this change.** Every
-moved case is UD-dominated and on the peak-angle path.
+moved case is UD-dominated and on the peak-angle path. They were 20 at the
+time: the other was HD-uniform, without a measured strength, of a dataset
+since left out ("Hsiao & Daniel (1996), formerly Dataset G").
 
 | Cases | Budget before → after | Signed mean error before → after | Unsafe | Range after |
 |---|---|---|---|---|
@@ -1647,7 +1649,7 @@ Technology 56(5):581–593. DOI 10.1016/0266-3538(96)00045-0.
     1110 MPa of 1682.
 - **Why**: the laminates are very thick, 9 and 19 mm, in a study of 1996.
   Compression tests of laminates that thick are not common practice. Those
-  that remain are 2.4 to 8.4 mm thick.
+  that remain are 2.4 to 8.4 mm thick, the thickest in Dataset E.
 - **The decision was made after the results were known.** They were:
 
   | Quantity | Measured | Closed form | Error |
