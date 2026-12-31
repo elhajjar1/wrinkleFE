@@ -498,7 +498,7 @@ measured coupon modulus:
 
 | Attribute | Source | What it is |
 |-----------|--------|------------|
-| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Averaged over the model length `domain_length`, which is its gauge length: around one wrinkle it tends to 1 as the model grows. Available on the analytical path (no mesh needed). |
+| `analytical_modulus_knockdown` | closed form | CLT membrane series-average of the off-axis lamina modulus over the wrinkle profile, `E_x / E_x0`. Loading-independent. Averaged over the model length `domain_length`, which is its gauge length: around one wrinkle it tends to 1 as the model grows. Available on the analytical path (no mesh needed). For `rod`, `dent`, `hump` and `strip` it counts the angle of the plies and not the thinner or thicker section, so a dent and a hump of the same height get the same value, and no test has measured it for these shapes. |
 | `modulus_retention` | FE, local proxy | `E_eff = <σ₁₁> / ε_applied` from the mean *element-frame* fibre-direction stress, wrinkled vs pristine. |
 | `modulus_retention_global` | FE, global reaction | `E_eff = σ_nominal / ε_applied` with `σ_nominal = R / A` — the total axial reaction on the loaded face over the cross-section — wrinkled vs pristine. |
 

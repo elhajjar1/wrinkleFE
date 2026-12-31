@@ -34,6 +34,7 @@ from wrinklefe.core.eccentricity import (
 )
 from wrinklefe.core.layup import parse_layup, to_contracted_layup
 from wrinklefe.core.margins import MARGIN_DEFINITION, lookup_margin, regime_for
+from wrinklefe.core.morphology import CLOSED_FORM_SHAPES
 from wrinklefe.core.process import parse_process, process_scope_caveat
 from wrinklefe.io._analysis_inputs import describe_inputs
 
@@ -144,6 +145,9 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
     written in full.
     """
     cfg = results.config
+    # What a rod, a dent, a hump and a strip need to be run again. The
+    # layout of the other morphologies stays as it was.
+    shape = cfg.morphology in CLOSED_FORM_SHAPES
     data: dict = {
         # Real installed version, not a literal (issue #261). Retained
         # as a top-level key for backward compatibility; the full
@@ -167,6 +171,13 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
                 None if cfg.wrinkles is None
                 else [asdict(spec) for spec in cfg.wrinkles]
             ),
+            **(
+                {
+                    "wrinkled_face": cfg.wrinkled_face,
+                    "strip_plies_above": cfg.strip_plies_above,
+                    "decay_floor": cfg.decay_floor,
+                } if shape else {}
+            ),
         },
         "analytical_predictions": {
             "morphology_factor": float(results.morphology_factor),
@@ -181,6 +192,7 @@ def _legacy_results_dict(results: AnalysisResults) -> dict:
             ),
             "analytical_strength_MPa": float(results.analytical_strength_MPa),
             "analytical_strength_basis": results.analytical_strength_basis,
+            **({"governing_bound": results.governing_bound} if shape else {}),
         },
     }
 

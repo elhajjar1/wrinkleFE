@@ -744,6 +744,11 @@ class AnalysisResults:
             f"    Combined knockdown:     {self.analytical_knockdown:.4f}",
             f"    Modulus knockdown:      {self.analytical_modulus_knockdown:.4f}",
             *(
+                ["      (from the ply angles, not the changed section; "
+                 "untested for this shape)"]
+                if cfg.morphology in CLOSED_FORM_SHAPES else []
+            ),
+            *(
                 [f"    Predicted strength:     "
                  f"{self.analytical_strength_MPa:.1f} MPa"]
                 if self.analytical_strength_basis == "laminate" else

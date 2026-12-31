@@ -117,6 +117,17 @@ def test_no_eccentricity_is_shown_for_a_strip():
     assert "Load-path eccentricity" in _captions(at)
 
 
+def test_the_modulus_caption_states_its_limit():
+    at = _click(_open(_config("hump")), "Run analysis")
+    assert "does not count the changed thickness" in _captions(at)
+    at.selectbox(key="sb_morphology").set_value("uniform")
+    at.checkbox(key="sb_analytical_only").set_value(True)
+    _run(at)
+    _click(at, "Run analysis")
+    assert "**stiffness** knockdown" in _captions(at)
+    assert "does not count the changed thickness" not in _captions(at)
+
+
 def test_a_strip_in_compression_is_named_and_refused():
     at = _open(_config("strip"))
     at.radio(key="sb_loading").set_value("compression")

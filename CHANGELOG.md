@@ -38,6 +38,12 @@ version produced a given file.
     stops there.
   - The damage index *D* takes half the height of a bump, so that it is the
     same for a wave of the same height and slope.
+  - Their modulus knockdown follows from the ply angles alone. It does not
+    count the thinner or thicker section and has not been compared with a
+    test; the summary and the app say so.
+  - The legacy results JSON, still the default of the command line, carries
+    their `wrinkled_face`, `strip_plies_above`, `decay_floor` and
+    `governing_bound`. Its layout does not change for the others.
   - No load-path eccentricity is computed for a `strip`: it is `None`
     (`null` in the results JSON) and not 0.
   - A setting that the morphology would ignore is refused:

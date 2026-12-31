@@ -683,7 +683,7 @@ def test_the_warnings_of_a_dent():
         assert f"'{shape}'" in ONE_SIDED_TROUGH_ADVICE
 
 
-def test_the_exports_carry_the_shape(tmp_path):
+def test_the_structured_export_carries_the_shape():
     result = _run("rod", decay_floor=0.25, wrinkled_face="bottom")
     data = results_to_dict(result)
     assert data["config"]["morphology"] == "rod"
@@ -691,10 +691,49 @@ def test_the_exports_carry_the_shape(tmp_path):
     assert data["analytical"]["bending_bound_applied"] is True
     assert data["analytical"]["governing_bound"] == "bending"
     json.dumps(data)
+
+
+@pytest.mark.parametrize("shape, overrides", [
+    ("rod", {"decay_floor": 0.25, "wrinkled_face": "bottom"}),
+    ("dent", {}),
+    ("strip", {"strip_plies_above": 12, "decay_floor": 0.8}),
+])
+def test_the_legacy_export_can_be_run_again(shape, overrides, tmp_path):
+    """It is still the default of the command line. Two strips at different
+    depths used to be written with the same configuration."""
+    result = _run(shape, **overrides)
     path = tmp_path / "legacy.json"
     export_legacy_json(result, path)
+    data = json.loads(path.read_text())
+    config = data["configuration"]
     # The envelope the knockdown used, not the unused width.
-    assert json.loads(path.read_text())["configuration"]["width_mm"] == 5.0
+    assert config["width_mm"] == result.config.envelope_width
+    again = _run(
+        config["morphology"], amplitude=config["amplitude_mm"],
+        wavelength=config["wavelength_mm"], loading=config["loading"],
+        decay_floor=config["decay_floor"],
+        wrinkled_face=config["wrinkled_face"],
+        strip_plies_above=config["strip_plies_above"])
+    predictions = data["analytical_predictions"]
+    assert again.analytical_knockdown == predictions["analytical_knockdown"]
+    assert predictions["governing_bound"] == result.governing_bound
+
+
+def test_the_legacy_export_of_a_wave_is_unchanged(tmp_path):
+    path = tmp_path / "legacy.json"
+    export_legacy_json(_run("uniform"), path)
+    data = json.loads(path.read_text())
+    assert not {"decay_floor", "wrinkled_face", "strip_plies_above"} & set(
+        data["configuration"])
+    assert "governing_bound" not in data["analytical_predictions"]
+
+
+@pytest.mark.parametrize("shape", CLOSED_FORM_SHAPES)
+def test_the_summary_says_what_the_modulus_leaves_out(shape):
+    """The same number for a dent and a hump, of a thinner and a thicker
+    section."""
+    assert "not the changed section" in _run(shape).summary()
+    assert "not the changed section" not in _run("uniform").summary()
 
 
 def test_the_ncr_settings_of_the_shapes():

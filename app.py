@@ -5537,8 +5537,14 @@ def _render_analytical_predictions(r: dict) -> None:
         st.caption(
             f"Analytical **stiffness** knockdown (axial modulus E₁): "
             f"**{_mod_kd:.3f}** — closed-form CLT estimate for this "
-            "unidirectional wrinkle (no FE solve). Stiffness is far "
-            "more wrinkle-tolerant than strength."
+            "wrinkle (no FE solve). Stiffness is far more wrinkle-tolerant "
+            "than strength."
+            + (
+                " It follows from the ply angles and does not count the "
+                "changed thickness of the section; no test has checked it "
+                "for this shape."
+                if _run_cfg.get("morphology") in CLOSED_FORM_SHAPES else ""
+            )
         )
 
     d1, d2, d3 = st.columns(3)
