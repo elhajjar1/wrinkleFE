@@ -57,6 +57,7 @@ _ADDED_SINCE = """
     _peak_angle_gamma_Y NO_ZERO_PLY_BASIS NO_ZERO_PLY_CAVEAT
     _zero_ply_stiffness_share _N_STRENGTH_PTS
     _reject_closed_form_shape_on_fe _shape_geometry_lines
+    _SIGMA33_RATIO_LIMIT
 """.split()
 
 #: The configuration's checks, one function per concern since the

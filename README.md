@@ -1301,8 +1301,7 @@ acceptance criteria are pinned as permanent regression tests in
 
 ### Quantitative validation against experiment
 
-Comparison of the analytical predictions against published experimental
-data is documented in the accompanying paper:
+The coupon data of Datasets A and B are from:
 
 - Elhajjar, R. (2025). *Fat-tailed failure strength distributions and
   manufacturing defects in advanced composites.* Scientific Reports,
@@ -1360,7 +1359,7 @@ kink-band is conservative on all 18 cases, and the FE runs from −48% to
 +11%.
 
 > **FE strength is indicative, not an allowable.** The analytical
-> knockdown (the penetration gate for UD) is the validated strength path.
+> knockdown is the recommended strength path.
 > The FE strength outputs — `retention_factors` and
 > `progressive_knockdown` — have been checked against published tests,
 > and how good they are depends on the laminate and the loading. On

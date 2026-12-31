@@ -1001,11 +1001,11 @@ One dataset, three cases per layup, with buckling participation in the
 (2016): T700GC/2510 tension coupons with a measured damage onset, the
 DIC limit point (interlaminar damage, no load drop). No pristine onset is
 reported, so the FE is compared in absolute stress: the wrinkled coupon's
-nominal stress at first ply failure. The FE geometry follows the coupons
-(issue #469): flat on the rod side, with the waviness sharpest next to it
-and decaying to a gentle bump, a quarter of the wrinkle height, on the
-far face (`tool_flat` pinned at the bottom with
-`tool_flat_free_face_fraction=0.25`).
+nominal stress at first ply failure. The FE geometry follows the coupons as
+their author described them in October 2026 (issue #469): flat on the rod
+side, with the waviness sharpest next to it and decaying to a gentle bump, a
+quarter of the wrinkle height, on the far face (`tool_flat` pinned at the
+bottom with `tool_flat_free_face_fraction=0.25`).
 
 | Case | Layup, wrinkle | FE onset (MPa) | Measured (MPa) | Error |
 |---|---|---|---|---|
@@ -1047,9 +1047,8 @@ Up to version 1.6 the crack band did not follow its own law. Damage was
 driven by the stress of the softened element, which stops growing, so a
 bar in compression carried its full strength for ever, and the fracture
 energy fitted then (3 N/mm) described something else.
-The analytical knockdown (the penetration gate for UD) is the validated
-strength path; carry the usual design margin on it, and more for severe
-wrinkles.
+The analytical knockdown is the recommended strength path; carry the usual
+design margin on it, and more for severe wrinkles.
 
 ### Size-aware FE candidates, embedded flat-surface wrinkles (issue #453)
 

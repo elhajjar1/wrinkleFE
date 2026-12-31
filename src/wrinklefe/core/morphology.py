@@ -2,8 +2,8 @@
 
 This module implements the wrinkle morphology configuration system for
 composite laminates with fiber waviness defects. It manages multi-wrinkle
-setups and computes morphology factors based on the physics-based model
-from wavy plate theory.
+setups and computes morphology factors, whose form is attributed to wavy
+plate theory (no derivation or fit is documented).
 
 The morphology factor M_f quantifies how the relative phase offset between
 adjacent wrinkles amplifies or attenuates compression strength knockdown.
@@ -21,8 +21,6 @@ References
 - Jin, L. et al. (2026). Interlaminar damage analysis of dual-wrinkled
   composite laminates under multidirectional static loading. Thin-Walled
   Structures, 219, 114237.
-- Elhajjar, R. (2025). Fat-tailed failure strength distributions and
-  manufacturing defects in advanced composites. Scientific Reports, 15, 25977.
 - Budiansky, B. & Fleck, N.A. (1993). Compressive failure of fibre
   composites. J. Mech. Phys. Solids, 41(1), 183-211.
 - Timoshenko, S. & Woinowsky-Krieger, S. (1959). Theory of Plates and Shells.
@@ -59,7 +57,7 @@ SINGLE_WRINKLE_MODES = {"uniform", "graded", "tool_flat"}
 - ``'concave'``: phi = -pi/2 -- interface pinches inward (worst under compression).
 
 These values correspond to the morphology classifications in Jin et al. (2026)
-Table 3 and the analytical model in Elhajjar (2025) Eq. 8.
+Table 3.
 """
 
 #: Wrinkles that are one bump at one face of the laminate. Their
@@ -478,8 +476,8 @@ class WrinkleConfiguration:
       ``free_face_fraction < 1`` lets the core decay toward the free face
       instead (issue #469).
 
-    The aggregate morphology factor for N wrinkles uses the geometric-mean
-    normalisation from the N-wrinkle extension (Eq. 12)::
+    The aggregate morphology factor for N wrinkles is the geometric mean of
+    the factors of the adjacent pairs::
 
         M_f_agg = (prod_{i=1}^{N-1} M_f(phi_i))^{1/(N-1)}
 
@@ -577,7 +575,6 @@ class WrinkleConfiguration:
     References
     ----------
     - Jin et al. (2026), Thin-Walled Structures 219:114237, Eq. 2-6.
-    - Elhajjar (2025), Scientific Reports 15:25977, Eq. 7-12.
     """
 
     _VALID_AMPLITUDE_PROFILES = ("constant", "gaussian", "linear")
@@ -736,7 +733,7 @@ class WrinkleConfiguration:
 
     @staticmethod
     def morphology_factor_analytical(phi: float, loading: str = "compression") -> float:
-        """Physics-based morphology factor from wavy plate theory.
+        """Morphology factor of two adjacent wrinkles.
 
         Computes the morphology factor M_f that modifies the effective fiber
         misalignment angle based on the relative phase between adjacent
@@ -762,7 +759,8 @@ class WrinkleConfiguration:
 
         Notes
         -----
-        The morphology factor is defined as (Elhajjar, 2025, Eq. 8):
+        The morphology factor is defined as (no derivation or fit is
+        documented):
 
         .. math::
 
@@ -787,8 +785,9 @@ class WrinkleConfiguration:
         - phi = pi/2 : Convex (bulges outward), M_f < 1 (BEST for compression)
         - phi = -pi/2 : Concave (pinches inward), M_f > 1 (WORST for compression)
 
-        The model derives from curved-beam interaction mechanics under axial
-        load (Timoshenko & Gere, 1961) applied to the wavy plate interface.
+        The form has been attributed to curved-beam interaction mechanics
+        under axial load (Timoshenko & Gere, 1961) applied to the wavy plate
+        interface.
         """
         if loading not in _LOADING_PARAMS:
             raise ValueError(
@@ -826,7 +825,7 @@ class WrinkleConfiguration:
         The curvature correlation quantifies the degree to which adjacent ply
         curvatures reinforce or cancel. It enters the interface normal stress
         calculation in the wavy plate theory framework (Timoshenko &
-        Woinowsky-Krieger, 1959, adapted in Elhajjar, 2025, Eq. 6).
+        Woinowsky-Krieger, 1959).
         """
         return float(np.cos(phi))
 
@@ -885,8 +884,7 @@ class WrinkleConfiguration:
 
         For N wrinkles there are N-1 pairwise interactions. The aggregate
         factor uses a geometric-mean normalisation so that the result is
-        independent of the number of wrinkle pairs (Eq. 12 from the
-        N-wrinkle extension):
+        independent of the number of wrinkle pairs:
 
         .. math::
 

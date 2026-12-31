@@ -314,7 +314,7 @@ def fe_larc05_calvo_section() -> None:
 #: squeezed trough-side elements within the package's inversion bound, and
 #: a core decaying to a quarter of the wrinkle height at the far face, so
 #: the waviness is sharpest next to the rod and a gentle bump remains on the
-#: other face, as on the coupons.
+#: other face, as the coupons were described (the bump was not measured).
 _M_FE_MESH = dict(nx=48, ny=4, nz_per_ply=1, enable_surface_resin_pockets=True)
 
 

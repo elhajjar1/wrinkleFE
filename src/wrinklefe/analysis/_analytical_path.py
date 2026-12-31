@@ -65,11 +65,16 @@ logger = logging.getLogger("wrinklefe.analysis")
 
 #: Reference mode II fracture toughness (N/mm) in the in-situ shear
 #: strength of the tension model, ``S12_is = sqrt(8 G12 G / (pi t))``
-#: (Camanho et al. 2006). One value for every material, of the order of
-#: the mode II toughness of carbon/epoxy prepregs; it is not read from the
-#: material card. Listed with the other model parameters in
+#: (Camanho et al. 2006). The value is assumed. It is one for every
+#: material, because measured values scatter widely, and is not read from
+#: the material card. Listed with the other model parameters in
 #: ``docs/model_parameters.md``.
 _GIIC_REF = 1.0
+
+#: Upper limit of the interlaminar tension over the transverse strength,
+#: ``sigma_33 / Yt``, in the out-of-plane mechanism of the tension model.
+#: Assumed: a delaminated ply can still carry load in its plane.
+_SIGMA33_RATIO_LIMIT = 1.0
 
 
 class _AnalyticalPathMixin(_AnalysisPart):
@@ -827,7 +832,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
             # (FI <= 1) nothing
             # changes. The unbounded σ₃₃ still drives the onset
             # criterion below.
-            FI_s33 = min(sigma33 / Yt, 1.0) ** 2
+            FI_s33 = min(sigma33 / Yt, _SIGMA33_RATIO_LIMIT) ** 2
 
             kd_oop = 1.0 / np.sqrt(1.0 + FI_s33)
 

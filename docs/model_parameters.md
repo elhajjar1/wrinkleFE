@@ -26,6 +26,7 @@ should be treated as a default, not a property of composites in general.
 | Morphology-factor asymmetry, tension (reported angle and damage index only) | | 0.033 | `wrinklefe.core.morphology._LOADING_PARAMS["tension"]["alpha_asym"]` | as above | not known |
 | Morphology-factor offset, tension (reported angle and damage index only) | | 0.183 | `wrinklefe.core.morphology._LOADING_PARAMS["tension"]["alpha_offset"]` | as above | not known |
 | Plies in the linear transition of a tool-flat wrinkle (default) | | 2 | `wrinklefe.analysis.AnalysisConfig().surface_transition_plies` | modelling choice | no |
+| Envelope of an embedded wrinkle or a wave (default) | $w$ | 12 mm | `wrinklefe.analysis.AnalysisConfig().width` | an input with a fixed default, which does not follow the wavelength; no validation case uses the default (see "Constants of the validation data") | no |
 
 In compression the morphology factor is $M_f = \exp(-\alpha \sin\varphi)$,
 with $\varphi$ the phase offset between two wrinkles: 1 for stack, 0.75 for
@@ -60,13 +61,13 @@ version 1.0 and $b$ from May 2026, when it lowered the mean absolute error
 on Dataset C's three compression strengths from 0.241 to 0.224 and raised
 those on Datasets A and D by 0.004 and 0.017. The strengths of Dataset A
 they were compared with then are not the 30 coupon strengths in the ledger
-now: they were midpoints of groups of points that did not match the source's
-figure. The geometry of all three datasets, and the stiffness of a ±45° ply,
-have been corrected since. The constants were **not** set again. On the
-corrected data a change of any one of them by 25% leaves the number of
-compression cases within ±20% at 37 of 52 and moves the mean error by at
-most 0.7 points, because the bending bound, which has no constant, governs
-36 of them.
+now: they were recorded as midpoints of groups of points, do not match the
+source's figure, and their origin is not established. The geometry of all
+three datasets, and the stiffness of a ±45° ply, have been corrected since.
+The constants were **not** set again. On the corrected data a change of any
+one of them by 25% leaves the number of compression cases within ±20% at 37
+of 52 and moves the mean error by at most 0.7 points, because the bending
+bound, which has no constant, governs 36 of them.
 
 For unidirectional and near-unidirectional laminates (from 87.5% 0°
 plies) on the peak-angle path the critical shear strain is read from the
@@ -84,6 +85,7 @@ validation case keeps its value and nothing tests the values in between.
 |---|---|---|---|---|---|
 | Load-path eccentricity above which a result is flagged bending-dominated | $e/t_0$ | 0.1 | `wrinklefe.core.eccentricity.ECCENTRICITY_REGIME_THRESHOLD` | chosen in the study of issue #439, where the kink band alone began to miss by more than 15% on the unsafe side (on the values Dataset A had then); a reporting flag that changes no knockdown | no |
 | Surface displacement, as a share of $e$, that makes a wave whole-thickness | | 0.5 | `wrinklefe.core.eccentricity.WHOLE_THICKNESS_SURFACE_FRACTION` | modelling choice | no |
+| Height of a hump, as a share of the thickness, above which its bound is held at 0.75 | $h/t_0$ | 0.5 | `wrinklefe.core.eccentricity.HUMP_BOUND_HEIGHT` | the height at which $(1+h/t_0)^2/(1+4h/t_0)$ is lowest | no |
 
 The bound $\mathrm{KD}_\text{bend} = (t_c/t_0)/(1 + 6e/t_c)$ has no fitted
 constant: the 6 is the section modulus of a rectangular section,
@@ -96,7 +98,8 @@ a hump.
 
 | Parameter | Symbol | Value | Code | Set on, or source | Material-specific |
 |---|---|---|---|---|---|
-| Reference mode II fracture toughness in the in-situ shear strength | $G_\text{II}^\text{ref}$ | 1.0 N/mm | `wrinklefe.analysis._GIIC_REF` | of the order of carbon/epoxy prepregs; one value for every material | yes |
+| Reference mode II fracture toughness in the in-situ shear strength | $G_\text{II}^\text{ref}$ | 1.0 N/mm | `wrinklefe.analysis._GIIC_REF` | assumed; one value for every material, because measured values scatter widely | yes |
+| Upper limit of the ratio of interlaminar tension to transverse strength in the out-of-plane mechanism | $\sigma_{33}/Y_t$ | 1 | `wrinklefe.analysis._SIGMA33_RATIO_LIMIT` | assumed: a delaminated ply can still carry load in its plane | no |
 
 The in-situ transverse strength $Y_t^\text{is} = 1.12\sqrt{2}\,Y_t$ is the
 thin-ply value of Pinho et al. (2005) and has no fitted constant.
@@ -109,6 +112,11 @@ puts 44 within but makes 17 predictions unsafe instead of 13. Neither change
 makes any prediction more than 20% unsafe. The unidirectional coupons do
 not respond: their thick 0° block takes the lamina strength $S_{12}$, which
 bounds the in-situ value from below.
+
+**What the cap on $\sigma_{33}/Y_t$ is worth.** It holds the out-of-plane
+knockdown of a 0° ply at $1/\sqrt{2}$ or above. Without it 18 instead of 42
+of the 48 pooled tension cases lie within ±20%. The other 30 are all
+predicted too low, by up to 79%.
 
 ## Unidirectional penetration-depth model
 
@@ -196,6 +204,12 @@ test recomputes both. The package does not use this relation:
 `wrinklefe.analysis.estimate_wavelength_from_amplitude` holds an older rule
 that rests on no recorded measurement. A length is an input you should
 measure.
+
+The envelopes of the pooled cases are assumed: 0.75 wavelengths for the
+embedded wrinkles (Dataset C) and one wavelength for the waves through the
+whole thickness (Datasets J and K), whose knockdown does not depend on it.
+The envelope is set by the user (`width`), and the knockdown of an embedded
+wrinkle in compression depends on it.
 
 ## Scope of the data
 

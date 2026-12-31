@@ -165,9 +165,9 @@ Current sources:
     so it is extrapolated there. For the one wrinkle of the paper with a
     marked angle it gives 33° against 30°.
     `tests/test_validation/test_ledger.py` recomputes the fit.
-  - **Shape:** `rod`, with the far face flat. The press left that face nearly
-    flat (the author, December 2026); the height of any bulge was not
-    measured. If it kept a tenth of the wrinkle height, 23 instead of 38 of
+  - **Shape:** `rod`, with the far face flat. It is assumed nearly flat,
+    because the laminates were cured in a press; the height of any bulge was
+    not measured. If it kept a tenth of the wrinkle height, 23 instead of 38 of
     the 43 rod-made tension coupons (B and M) would be within 20%.
   - **Compression:** mean +13.1%, −13.0% to +53.3%, 21 of 30 within 20%, 9
     more than 20% unsafe. The bending bound sets 28. The four deepest
@@ -272,12 +272,24 @@ Current sources:
   short-beam shear but gives the *designed* insert height Aw (E's A1 is
   about 59 to 71 % of it), and its "maximum wrinkle angle" is the chord
   angle atan(2 Aw/Lw), which is smaller than the slope of the same cosine,
-  atan(π Aw/Lw). Convert both before comparing the two.
+  atan(π Aw/Lw). Convert both before comparing the two. *Envelope*: the
+  recorded scores of Datasets E, F and L take an envelope as long as the
+  wavelength and enter the L-WL and L-WR wrinkles as whole-thickness waves.
+  On the default kink-band model 12 of their 33 laminates are then within
+  20% and none is more than 20% unsafe. With an envelope of 0.75
+  wavelengths for the embedded wrinkles, as for Dataset C, and the L-WL
+  wrinkles as humps (L-WR unchanged), 15 of the 33 are within 20% and five
+  are more than 20% unsafe. Of E's own nine, 6 instead of 9 are within 20%
+  and three are more than 20% unsafe (−2% to +35% instead of −18% to +7%);
+  one of the three passes the limit by less than 0.1 points.
 - **Dataset F — Li, Li, Ge & Liang (2025)**, *Polymer Composites*
   46:15176–15187 — UD glass/epoxy single-wrinkle compression, 6 cases
   (incl. the near-surface position case S-A-2), **vacuum-bag**
   realization with a measured pristine of 335.5 MPa (material card
-  `AC318_S6C10_vacbag`, measured Xc = 335.5, E1 = 50.8 GPa).
+  `AC318_S6C10_vacbag`, measured Xc = 335.5, E1 = 50.8 GPa). With an
+  envelope of 0.75 wavelengths in place of one the kink-band model reads
+  −28% to −59% instead of −48% to −69%, still with none of the 6 within
+  20%: see "Envelope" under Dataset E.
 - **Dataset G — Hsiao & Daniel (1996)**, *Composites Science and
   Technology* 56(5):581–593 — UD **carbon**/epoxy (IM6G/3501-6, material
   card `IM6G_3501_6`) periodic waviness under compression, with measured
@@ -531,6 +543,10 @@ Current sources:
     −31.7%. WM (`graded`) −7% to −34%. WL and WR (`uniform`) −23% to
     −48%, with the UD budget S12/Xc = 0.094 from the card's measured
     S12 and Xc (issue #451; −68% to −79% with the layup model's 0.032).
+    With an envelope of 0.75 wavelengths for WM and WL as `hump` (the full
+    height 2A, the same peak angle) 9 of the 18 are within 20% instead of 3,
+    and L-WL-2-2 and L-WL-2-3 read +26% and +32%, on the unsafe side: see
+    "Envelope" under Dataset E.
   - **First-ply FE** (nx = 48) depends on position:
     - WM: −22% to +11% (+22% to +100% with the version 1.5 criterion).
     - WL: −27% to −5%.
@@ -565,12 +581,14 @@ Current sources:
     rod and gets gentler through the thickness. The rod-side face is
     flat, with resin filling where the rod sat. The rod locally thickens
     the laminate, so the opposite face carries a gentle bump that slopes
-    down on each side of the wrinkle centreline (the author, October
-    2026; until then this record said both faces were flat). The DIC
-    filmed the bumped back face on seven coupons and the flat,
-    resin-pocket front face on six (MD-3, MD-4, MD-7, MD-9, UD-10,
-    UD-13), as the 2016 paper's per-specimen notes record; each case
-    note in the ledger names its face. Heights A = 0.3–0.8 mm
+    down on each side of the wrinkle centreline. This is the author's
+    description of October 2026 (until then this record said both faces
+    were flat), and the FE recipe uses it. The height of the bump was not
+    measured. The closed form now assumes a nearly flat face, because the
+    laminates were cured in a press. The DIC filmed that back face on seven
+    coupons and the flat, resin-pocket front face on six (MD-3, MD-4, MD-7,
+    MD-9, UD-10, UD-13), as the 2016 paper's per-specimen notes record; each
+    case note in the ledger names its face. Heights A = 0.3–0.8 mm
     (multidirectional, four sizes) and 0.28–0.35 mm (UD, two sizes),
     lengths L = 1.3–4.6 mm.
   - **Recipe.**
@@ -591,7 +609,8 @@ Current sources:
       core that decays from full height at the end of the ramp to a
       quarter of it at the far face (`tool_flat_free_face_fraction =
       0.25`). The waviness is then sharpest next to the flat, rod-side
-      face and leaves a gentle bump on the other, as on the coupons.
+      face and leaves a gentle bump on the other, as the author described
+      the coupons in October 2026.
       - The far-face bump was not measured. The 0.25 was chosen from the
         geometry before any case was scored: it gives a far-face slope of
         5–9° against 20–33° next to the rod. 0 and 0.5 bracket it
@@ -1108,7 +1127,8 @@ it, so the gaps are recorded as well. Few sources report quality:
 | L Krishnappa & Gururaja (2024) | 0.46 | 4.2% | ASTM D6641 | **no** (15% bending, limit 10%) | 0.44% |
 | M Elhajjar & Shams (2016) | — | — | ASTM D3039 (wrinkled coupons untabbed) | — | — |
 | A/B Elhajjar (2025) | 0.544 (prepreg, as reported) | pristine below 2% | ASTM D6641 / D3039 | — | — |
-| C, G, J | — | — | — | — | — |
+| J Thor et al. (2021) | 0.613 | — | ASTM D6641 / D3039 | — | — |
+| C, G | — | — | — | — | — |
 
 Only Datasets A/B and the quarantined one report porosity, and only the
 quarantined one a failed validity check.

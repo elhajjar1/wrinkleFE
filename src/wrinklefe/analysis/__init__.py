@@ -80,6 +80,7 @@ from wrinklefe.analysis._analytical import (  # noqa: F401
 )
 from wrinklefe.analysis._analytical_path import (  # noqa: F401
     _GIIC_REF,
+    _SIGMA33_RATIO_LIMIT,
     _AnalyticalPathMixin,
 )
 from wrinklefe.analysis._common import (  # noqa: F401

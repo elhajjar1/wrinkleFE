@@ -349,9 +349,10 @@ version produced a given file.
   different governing bound for waves that reach the ends of the model.**
   The window by itself changes no analysis at the default length and no
   validation case: every recipe on these paths runs at three wavelengths. Three
-  wavelengths is that default and not a fitted value; no other window has
-  been compared with a measurement. `analytical_modulus_knockdown` still
-  follows `domain_length`, which is its gauge length.
+  wavelengths is that default and not a fitted value; windows of 2 and 5
+  wavelengths give 80 and 78 of the 100 pooled cases within 20 %, against 79.
+  `analytical_modulus_knockdown` still follows `domain_length`, which is its
+  gauge length.
 - **The kink-band strain budget no longer steps with the layup (#569).**
   Two switches are replaced by one linear blend on the share of 0° plies,
   from 40% to 87.5%. The block penalty was skipped for pure UD only, so on
@@ -513,6 +514,9 @@ version produced a given file.
   goes from 10.5 % to 10.4 % (#594).
 - Loading a configuration with a wrong value for a material or a gate quotes
   a short form of the value, not all of it.
+- The README said that Elhajjar (2025) compares the predictions with tests,
+  and the API reference cited equations of that paper for the morphology
+  factor. The paper reports coupon tests and has neither. No number changes.
 
 ### Numerical results
 - **Closed-form knockdowns change: those of multidirectional laminates rise,

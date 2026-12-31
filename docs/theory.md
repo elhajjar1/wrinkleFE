@@ -348,10 +348,10 @@ itself, so the retention of the same wrinkle in `[0]_16` read 0.44 in a
 32 mm model and 0.93 in a 300 mm one; it is now 0.56 in both. Three
 wavelengths is not a fitted value. It is the default model length, with
 which the strain budget of §2.2 was set and at which every compression
-validation case on this path is run, so it is the only window that has
-been compared with measurements. A model shorter than the window
-does not shorten it: the closed form describes the wrinkle as specified,
-not the part of it the model holds. `domain_length`
+validation case on this path is run, and windows of 2 and 5 wavelengths
+give 80 and 78 of the 100 pooled cases within ±20%, against 79. A model
+shorter than the window does not shorten it: the closed form describes the
+wrinkle as specified, not the part of it the model holds. `domain_length`
 still sets the FE mesh and the gauge length of the modulus knockdown
 (§5), which is a gauge-length effect and does tend to 1 as the model
 grows.
