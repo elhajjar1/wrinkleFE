@@ -412,7 +412,7 @@ def test_the_usage_log_holds_no_email(monkeypatch):
 
     assert [tab.title for tab in book.tabs] == ["Sheet1"]
     signup, run = book.tabs[0].rows
-    # The third column is the "email" column of sheets made before 1.5.1.
+    # The third column is the "email" column of sheets made before 22 December 2026.
     assert signup[2] == "" and run[2] == ""
     assert signup[3] == ""
     assert run[3]

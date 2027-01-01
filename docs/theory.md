@@ -198,7 +198,7 @@ This is Budiansky–Fleck with an intrinsic misalignment $\phi_0$:
 $\sigma_c = \tau_Y/(\gamma_Y + \phi_0 + \theta)$, and at $\theta = 0$ it
 must give the pristine $X_c$, so $\gamma_Y + \phi_0 = \tau_Y/X_c \approx
 S_{12}/X_c$. LaRC05 anchors its intrinsic misalignment to $X_c$ and
-$S_{12}$ the same way. The validation cards give $g$ = 0.043–0.107,
+$S_{12}$ the same way. The validation cards give $g$ = 0.069–0.107,
 against the confinement model's 0.032 for pure UD and its 0.016 floor
 (where a near-UD laminate with a few 90° plies lands). The confinement
 model left whole-thickness UD carbon waves 58–78% conservative (Thor,
@@ -207,14 +207,12 @@ validation layup has at most 40% 0° plies, so its result is unchanged.
 
 The profile-averaged path (§2.4: `graded`, `rod`, `dent` and `hump`) keeps
 $\gamma_{Y,\text{eff}}$ even for UD, because the average already raises
-the knockdown. With $g$ there Hsiao & Daniel's graded specimen would read
-−37% instead of −46%, but the kink-band value of Shi's shallowest UD dent
-+19% instead of +1%.
-The UD carbon cases on this path are Hsiao & Daniel (−46%), Shi's three
-dents (the kink band sets the 10% one, +1%; the bending bound of §2.5 the
-other two, −7% and −23%) and the quarantined Krishnappa mid-plane strips
-(−7% to −34%). The reported `gamma_Y_eff` is the budget the path actually
-used.
+the knockdown. With $g$ there the kink-band value of Shi's shallowest UD
+dent would read +19% instead of +1%.
+The UD carbon cases on this path are Shi's three dents (the kink band sets
+the 10% one, +1%; the bending bound of §2.5 the other two, −7% and −23%)
+and the quarantined Krishnappa mid-plane strips (−7% to −34%). The reported
+`gamma_Y_eff` is the budget the path actually used.
 
 **Between multidirectional and UD: a blend (issue #569).** The two
 rules above used to meet at two switches. The block penalty was skipped
@@ -335,18 +333,15 @@ usually leaves most plies near the full angle. The same holds for the
 surface shapes. The weight in compression is therefore part of the
 averaging model and not a statement about the shape: with
 $\sigma = \lambda/2$, 79% of the misalignment is still counted at the flat
-face of the dents of Datasets D and H, 92% at the flat faces of
-Dataset C, and 82% at those of Hsiao & Daniel's graded specimen, whose
-waviness falls linearly to zero there.
+face of the dents of Datasets D and H, and 92% at the flat faces of
+Dataset C.
 
 **A wave that repeats along the part** has no envelope: give `width` many
-wavelengths. The average then has no straight part, and it reads low. On the
-one such specimen with a strength, Hsiao & Daniel's, it gives 0.356 against
-the measured 0.660 (−46%). An envelope of one wavelength gives 0.512 (−22%)
-and one of 0.75 wavelengths 0.597 (−10%), but these describe a single wrinkle
-between straight fibres, which that specimen is not. The slow fade through
-the thickness adds to the miss: with the specimen's linear one the same
-average gives 0.539 (−18%).
+wavelengths. The average then has no straight part, so it is lower than for a
+single wrinkle of the same size. No validation case is of this kind. On the
+one strength it was compared with, of a specimen since left out of the
+validation data, it is 46% too low ([Validation](validation.md), "Hsiao &
+Daniel (1996), formerly Dataset G").
 
 **The averaging window (issue #564).** The longitudinal average depends
 on the length it is taken over: the straight part of a longer window
@@ -783,11 +778,13 @@ load-stepped) system and evaluates ply failure.
   modulus: around one local wrinkle it tends to 1 as the model grows
   (0.91 at three wavelengths, 0.98 at 300 mm for the default wrinkle in
   `[0]_16`), as a longer extensometer would read. The strength average
-  of §2.4 does not follow `domain_length`. Both are validated against
-  the UD modulus datasets (Li 2025, Hsiao & Daniel 1996) by
-  `validation/validate_modulus.py` — see the
-  [validation page](validation.md). Stiffness is consistently far more
-  wrinkle-tolerant than strength.
+  of §2.4 does not follow `domain_length`. On the measured moduli of one
+  UD S-glass set (Li 2025) the mean absolute error is 7.1% for the FE and
+  7.5% for the closed form. No carbon laminate is in that comparison
+  (`validation/validate_modulus.py`); on Thor's carbon coupons the closed
+  form is 42% and 45% too high on the long wave. See the
+  [validation page](validation.md). Stiffness is more wrinkle-tolerant
+  than strength.
 
 ### 5.1 Cohesive-zone delamination (CZM)
 

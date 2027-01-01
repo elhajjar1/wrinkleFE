@@ -318,11 +318,6 @@
       "bending_dominated": false,
       "cases": [
         {
-          "case": "HD-graded",
-          "dataset": "hsiao_daniel_1996_ud_carbon",
-          "ratio": 1.8529
-        },
-        {
           "case": "S-A-2",
           "dataset": "li_2025_multi_wrinkle_compression",
           "ratio": 3.1842
@@ -389,7 +384,6 @@
         }
       ],
       "datasets": [
-        "hsiao_daniel_1996_ud_carbon",
         "li_2025_multi_wrinkle_compression",
         "pilato_2022_ud_industrial_compression",
         "shi_2025_ud_cfrp_compression",
@@ -402,22 +396,22 @@
       "mixture": {
         "means": [
           0.2338,
-          0.7093
+          0.7273
         ],
         "sds": [
           0.05,
-          0.3602
+          0.3799
         ],
         "weights": [
-          0.3851,
-          0.6149
+          0.4216,
+          0.5784
         ]
       },
-      "n": 14,
+      "n": 13,
       "n_below_margin": 1,
-      "normal_ratio_quantile": 0.9068,
+      "normal_ratio_quantile": 0.8792,
       "path": "kink_band",
-      "ratio_quantile": 1.1552,
+      "ratio_quantile": 1.1531,
       "status": "fitted"
     },
     "penetration_gate/compression/ud/non-bending": {

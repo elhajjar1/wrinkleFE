@@ -164,18 +164,18 @@ The sheet gets one row per event with columns
 | `compare_morphologies` | a morphology comparison finishes | `props` → morphologies, loading, … |
 
 **The app collects no email.** The `email` column is always blank; it is
-kept so that sheets made before 1.5.1 still line up. The `signup` row has no
+kept so that sheets made before 22 December 2026 still line up. The `signup` row has no
 `session_id`, so it does not lead to that visitor's runs.
 
-Versions up to 1.7 offered an optional email box on the entry screen. If your
-sheet was used with one of them, it may still hold addresses, which the app
+Until 30 December 2026 the app offered an optional email box on the entry
+screen. If your
+sheet was used before that date, it may still hold addresses, which the app
 no longer reads or writes:
 
-- **Sheets made before 1.5.1:** the `signup` rows hold the email and the
+- **Sheets made before 22 December 2026:** the `signup` rows hold the email and the
   session id together, in the `email` and `session_id` columns.
-- **Sheets made by 1.5.1 to 1.7:** the addresses are on a second tab named
-  `emails`, with a `date_utc` column beside them in the earlier of those
-  versions.
+- **Sheets made after that:** the addresses are on a second tab named
+  `emails`, with a `date_utc` column beside them until 24 December.
 
 Delete those cells, or the `emails` tab, unless you have a reason to keep the
 addresses and the people who gave them know that you do. (The spreadsheet's

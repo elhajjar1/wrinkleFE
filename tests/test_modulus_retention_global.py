@@ -36,7 +36,7 @@ ML = MaterialLibrary()
 # A through-thickness ("uniform") UD wrinkle: the wrinkle penetrates the
 # full laminate so the coupon's global axial stiffness genuinely drops,
 # making the local-vs-global gap robust and sign-stable.  Carbon/epoxy
-# IM6G/3501-6 (dataset G) at a single localized wavelength.
+# IM6G/3501-6 at a single localized wavelength.
 _MAT = "IM6G_3501_6"
 _NX, _NY, _NZ = 24, 2, 2
 

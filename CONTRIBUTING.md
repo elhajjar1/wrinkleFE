@@ -341,10 +341,14 @@ credentials and nothing is uploaded from a laptop.
 
 ### Cutting a release
 
-1. **Bump the version in both places, in one commit.**
+1. **Bump the version everywhere it is written, in one commit.**
    - `pyproject.toml` → `[project].version`
    - `CITATION.cff` → `version:` **and** `date-released:` (the date of
      *this* release, ISO `YYYY-MM-DD`)
+   - `src/wrinklefe/__init__.py` → the fallback `__version__`
+   - `README.md` → the plain-text citation and the BibTeX entry (no test
+     checks these two)
+   - `tests/test_version.py` → `test_version_is_the_current_release`
 
    `tests/test_version.py` fails CI if these disagree with each other or
    with `wrinklefe.__version__`, so a forgotten file is caught before it

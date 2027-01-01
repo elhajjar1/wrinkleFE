@@ -14,9 +14,13 @@ version produced a given file.
 
 ## [Unreleased]
 
-The first release since 1.5.0. Versions 1.5.1, 1.6.0 and 1.7.0 were
-prepared but not published; their changes, listed below under those
-numbers, are part of this one.
+## [1.6.0] - 2026-12-31
+
+The first release since 1.5.0. Between 22 and 31 December 2026 the `main`
+branch carried the version numbers 1.5.1, 1.6.0 and 1.7.0. None of them was
+published. Their changes are part of this release and stand at the end of this
+entry, under "Earlier steps". A copy installed from `main` in that time may
+report one of these numbers, 1.7.0 included, and is older than this release.
 
 **Coming from 1.5.0, recalculate every strength, closed form and finite
 element.** Two formulas of the closed form were wrong (the stiffness of a
@@ -74,7 +78,7 @@ wrong and have been replaced.
 - Material card `T800_WANG2021`, the T800/epoxy ply of Wang et al. (2021).
 - `tests/test_validation/closed_form_cases.json`: 100 measured coupons typed
   in as a user would enter them, with their pinned predictions.
-- The validation ledger holds 126 cases in 17 datasets (85 in 16), and says
+- The validation ledger holds 124 cases in 16 datasets (85 in 16), and says
   for each measured value from which table, figure or text it was read and
   how.
 - Three-point bending for library users:
@@ -136,30 +140,6 @@ wrong and have been replaced.
     record plotted three points, 0.70, 0.67 and 0.51, on other sizes. The
     middle one is in no table of the paper and is dropped.
   - The compression cases of the dataset do not change with this.
-- **Dataset G (Hsiao & Daniel 1996) is read from the paper, and its wave has
-  no envelope.** Both specimens carry a wave that repeats along their length.
-  The record gave them the envelope of a single wrinkle, one wavelength, and
-  said that the geometry had not been checked against the source.
-  - *Strength.* The closed form is **46 % too low** on the graded specimen,
-    0.356 against 0.660, because the wave repeats and no part of the length
-    it is averaged over is straight. With the envelope of a single wrinkle it
-    read 0.512 (−22 %), and 0.75 wavelengths would give 0.597 (−10 %): closer,
-    but for a specimen that was not tested. The slow fade of `graded` through
-    the thickness adds to the miss: with the paper's linear fall to zero at
-    the faces the average gives 0.539 (−18 %).
-  - *Modulus.* The shipped `analytical_modulus_knockdown` reads 0.560 on the
-    uniform specimen (0.745 before; measured 0.571) and 0.862 on the graded
-    one (0.936 before; measured 0.941). `validation/validate_modulus.py`
-    treated the waves as repeating already, so its numbers do not change. Its
-    figure is redrawn, with no visible difference.
-  - *Record.* 150 and 72 plies in place of 20 and 24 thicker layers, fibre
-    volume fraction 0.66, the autoclave cure of the uniform specimen and the
-    three-step cure of the graded one, the test fixture, the failure mode and
-    the source of each value. The measured knockdowns do not change. The
-    recorded manufacturing route of the dataset is "autoclave", which was
-    in the validated scope already.
-  - The dataset is not in the parity counts. The graded specimen would make
-    them 94 of 116 and 79 of 101.
 - `scripts/validate.py` has an `fe_recipe` for a dataset or a case, where the
   finite elements need another geometry than the closed form, and `stations`
   for a coupon with strips at several depths. `validation/plot_all_validation.py`
@@ -644,7 +624,7 @@ wrong and have been replaced.
   and the lengths of 60 of the wrinkles were chosen with the strengths known.
   No constant was fitted. The table lists every ledger case that moved. Its
   values before already include the change of issue #567 ("Fixed" above).
-  Versions 1.5.0 to 1.7.0 gave 0.873, 0.699 and 0.664 on C in tension and
+  Version 1.5.0 gave 0.873, 0.699 and 0.664 on C in tension and
   0.619, 0.656, 0.599, 0.603, 0.421 and 0.475 on the six groups of M, in the
   order of the rows; the default `graded` wrinkle in tension gave 0.9911.
   Corrections and data together, as predicted knockdown and error against the
@@ -670,12 +650,11 @@ wrong and have been replaced.
   | M-UD-10, -11 | 0.366 → 0.559 | −32.7, −32.4 % → +2.7, +3.2 % |
   | M-UD-12, -13 | 0.416 → 0.417 | +1.8, +3.1 % → +2.1, +3.4 % |
   | F (S-M-1 to -5, S-A-2), L-WM (6), kink band | down by 0.0005 to 0.0007 | within 0.2 points |
-  | G graded (no envelope; not in the counts) | 0.513 → 0.356 | −22.3 % → −46.0 % |
 
-  Unchanged: J-UD-1 and -2, K, L-WL, L-WR, G uniform, and every gate value.
-  The modulus knockdowns of C, D, G, H, J and M follow their new sizes and
-  shapes. Of the two with a measured modulus, J's do not move and G's do
-  ("Changed" above).
+  Unchanged: J-UD-1 and -2, K, L-WL, L-WR, and every gate value.
+  The modulus knockdowns of C, D, H and M follow their new sizes and shapes.
+  Those of J, the only one of these datasets with a measured modulus, do not
+  move.
 
   The second figure (first-ply FE and the onset estimates) has 15 of 30 points
   within ±20 % (14 of 31), with two onset points of Dataset C in place of
@@ -689,7 +668,7 @@ wrong and have been replaced.
   cases; it was 1.00 on 17, eight of them withdrawn values). An NCR summary of
   such a wrinkle therefore reads "insufficient evidence" where it read "1.00".
   Tension, multidirectional: 0.908 → 0.915 (n = 43). Unidirectional
-  compression stays at 1.00.
+  compression stays at 1.00 (n = 13, one fewer: see "Removed").
 - **Finite-element validation.** Datasets C and J were solved again on their
   corrected sizes: first-ply retention −3.6, +5.3 and +1.3 % on C in
   compression (−4.5 to −2.8 %), −11.9 to −19.8 % on C in tension (−25 % on
@@ -708,6 +687,28 @@ wrong and have been replaced.
   every validation case are unchanged (#595).
 
 ### Removed
+- **Dataset G (Hsiao & Daniel 1996) is no longer validation data, for strength
+  or for stiffness.** Its laminates are very thick, 9 and 19 mm (72 and 150
+  plies), in a study of 1996, and compression tests of laminates that thick
+  are not common practice.
+  - **This was decided after its results were known.** The closed form was
+    46 % too low on its one strength (0.356 against 0.660) and close on its
+    two moduli: 0.560 against 0.571 and, with the linear fade through the
+    thickness that its authors describe, 0.946 against 0.941. With the fade
+    the package uses the second reads 0.862.
+  - The −22 % that earlier versions gave for the strength came from the
+    envelope of a single wrinkle, where the specimen's wave repeats along its
+    length.
+  - No prediction and no parity count changes: the strength was in none. With
+    it they would be 94 of 116 and 79 of 101.
+  - `validation/validate_modulus.py` and its figure score Datasets E and F
+    only, so **no carbon laminate is left among their measured moduli**. On
+    the S-glass ones that remain the script's closed form misses by 3.9 %
+    (F) and 7.7 % (E) on average and the FE by 7.1 % and 10.4 %. The record
+    now also gives the error of `analytical_modulus_knockdown` on Thor's
+    carbon coupons (Dataset J): 42 % and 45 % too high on the long wave.
+  - The material card `IM6G_3501_6` stays, and the letter G is not given to
+    another dataset. The record is in `docs/internal/VALIDATION.md`.
 - The draft JOSS paper under `paper/` (text, references and figure). A new
   draft will replace it. The workflow that builds its PDF stays and skips
   while there is no paper.
@@ -724,18 +725,17 @@ wrong and have been replaced.
   nothing, and the notice used to say that it did.
 - The `signup` row of the usage log no longer carries the session id.
 
-## [1.7.0] - 2026-12-23
+### Earlier steps
 
-*Not published; released as part of the version above.*
+These changes were made first. Where a step quotes a validation score, the
+sections above replace it.
 
-This entry compares version 1.7.0 with 1.5.0. It includes the changes of
-versions 1.5.1 and 1.6.0, listed below under those numbers.
+#### Third step: load factors, cohesive energy and crack band (1.7.0 on `main`)
 
 **Coming from 1.5.0, recalculate every finite-element strength.** Most
-fall, some by half. The closed-form knockdowns of the validation set are
-unchanged. Repeat closed-form runs only if they used `solver="iterative"`
-or several wrinkles in tension. Some inputs that used to give a wrong
-number now stop with a message (see 1.5.1).
+fall, some by half. This step left the closed-form knockdowns of the
+validation set unchanged; the sections above change them. Some inputs that
+used to give a wrong number now stop with a message (see the first step).
 
 Against measured strength, FE retention is within 20 % on 23 of the 25
 multidirectional compression coupons of five studies and up to 54 % unsafe
@@ -743,7 +743,8 @@ on the other two, and conservative on all 25 unidirectional ones, by 11 %
 to 66 %. In tension it does not predict damage onset: -32 % to +224 % on 12
 coupons, unsafe on 10.
 
-### Fixed
+**Fixed**
+
 - Load factors — **one definition everywhere.** A run with a `load_state`
   reported two different first-failure factors, up to a third apart:
   `load_state_factor` was taken from the most loaded integration point, the
@@ -757,7 +758,7 @@ coupons, unsafe on 10.
   undefined.
 - Resin pockets and `enable_vf_gradient` — **an element keeps the strength
   its ply has in the laminate, less its share of pocket resin.** Since
-  1.6.0 any element with a trace of resin, or with a material adjusted for
+  the second step any element with a trace of resin, or with a material adjusted for
   its fibre volume, was treated as a ply that nothing constrains.
 - Cohesive zones — **the reported dissipated energy is the area under the
   traction law.** It was `GIc x area x damage`, up to hundreds of times too
@@ -820,7 +821,8 @@ coupons, unsafe on 10.
 - `find_critical_value` accepts `wavelength=16` and NumPy numbers for fields
   that take any number.
 
-### Numerical results
+**Numerical results**
+
 - `load_state_factor`, its pristine value and its knockdown change for
   every run with a `load_state`.
 - First-ply load factors and FE strength retention change for runs with a
@@ -842,13 +844,11 @@ coupons, unsafe on 10.
   interface has not failed completely. Damage, stresses and loads do not
   change.
 
-## [1.6.0] - 2026-12-22
-
-*Not published; released as part of the version after 1.7.0.*
+#### Second step: the finite-element strength path (1.6.0 on `main`)
 
 The finite-element strength path, corrected. **FE strength numbers from
-earlier versions should be recalculated**; most fall, some by half. The
-closed-form knockdowns of the validation set are unchanged.
+earlier versions should be recalculated**; most fall, some by half. This step
+left the closed-form knockdowns of the validation set unchanged.
 
 Against measured strength, on the 25 multidirectional compression coupons
 of five studies, FE retention is now within 20 % on 22 (11 with the
@@ -857,7 +857,8 @@ earlier ply strengths on the corrected mesh) and more than 20 % unsafe on
 unidirectional compression it is conservative on all 25 coupons, by 11 %
 to 66 %, where it had been unsafe on the most severe wrinkles.
 
-### Fixed
+**Fixed**
+
 - LaRC05 — **each ply gets the strength its place in the laminate gives
   it.** Every ply was treated as thin, embedded between stiff plies, and
   0.183 mm thick, which raises its transverse and shear strength (for
@@ -886,7 +887,8 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
   was interpolated between load increments as if the failure index were
   linear in the load, which misses by several per cent when it curves.
 
-### Changed
+**Changed**
+
 - **The default FE mesh is 36 elements along the length and 4 across**
   (12 and 6 before), in `AnalysisConfig`, the command line and the app.
   With 12, the strength retention of a graded wrinkle in a unidirectional
@@ -896,13 +898,15 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
   in 2.0. Pass `ply_position` (`"embedded"`, `"outer"` or
   `"unidirectional"`) instead; the laminate analyses set it themselves.
 
-### Added
+**Added**
+
 - A warning when the elements are longer than the laminate is thick, which
   makes a wrinkled part too stiff in bending. It names the `nx` to use.
 - `Laminate.in_situ_contexts()`, `MeshData.gauge_elements()` and
   `MeshData.loaded_face_area()`.
 
-### Numerical results
+**Numerical results**
+
 - FE strength retention, first-ply load factors, failure indices and
   progressive-damage strengths change for nearly every laminate.
 - First-ply failure of the flat laminate by lamination theory
@@ -919,12 +923,10 @@ to 66 %, where it had been unsafe on the most severe wrinkles.
 - FE guidance, the app and NCR warnings, and the validation tables and
   figures are rewritten to the new figures.
 
-## [1.5.1] - 2026-12-22
+#### First step: wrong or misleading numbers without a message (1.5.1 on `main`)
 
-*Not published; released as part of the version after 1.7.0.*
-
-Fixes from an audit of the code. The closed-form knockdowns of the
-validation set are unchanged. Some inputs that used to return a wrong or
+Fixes from an audit of the code. This step left the closed-form
+knockdowns of the validation set unchanged. Some inputs that used to return a wrong or
 misleading number now **stop with a message**, listed under Changed:
 wrinkled layups with plies away from 0, ±45 and 90 degrees, strength
 targets in MPa for layups that are not unidirectional, and custom
@@ -932,7 +934,8 @@ materials with misspelt or missing properties. If you used
 `solver="iterative"`, multiple wrinkles in tension, or a load factor from
 a cohesive-zone run that stopped early, repeat those runs.
 
-### Changed
+**Changed**
+
 - Closed-form models — **a layup with plies away from 0, ±45 and 90
   degrees is refused.** Such plies were left out of the load-share factor
   `f_0` without a message, so `[5/90/90/5]` reported no strength loss
@@ -963,7 +966,8 @@ a cohesive-zone run that stopped early, repeat those runs.
   acceptance limit against the wrong strength. The number itself has not
   changed.
 
-### Fixed
+**Fixed**
+
 - Iterative solver — **`solver="iterative"` returned wrong results without
   a warning.** Prescribed displacements were imposed with a penalty that
   dominated the convergence test, so conjugate gradient stopped far from
@@ -1044,7 +1048,8 @@ a cohesive-zone run that stopped early, repeat those runs.
   strength was then not `tau_max`.
 - `scripts/validate.py` fails when a prediction is NaN; it passed.
 
-### Tests
+**Tests**
+
 - **Five cohesive-zone tests that could not fail now can.** They were
   marked as expected failures as a whole, so a crash counted as a pass,
   and one had been crashing: `test_enf_monotonic.py` stopped in the solver
@@ -1063,14 +1068,16 @@ a cohesive-zone run that stopped early, repeat those runs.
   shear stiffness and the severity index. An audit had planted bugs there
   that no test caught.
 
-### Privacy
+**Privacy**
+
 - App — **an email left at the entry page is no longer stored next to the
   analyses.** The notice called the usage log anonymous, but the row with
   the email carried the same session id as that visitor's runs. Emails now
   go to a separate tab with the date only, and usage rows carry none. See
   `docs/internal/DEPLOYMENT_STREAMLIT.md` for clearing older sheets.
 
-### Numerical results
+**Numerical results**
+
 - No validation-ledger prediction changes (85 cases, compared at full
   precision). The direct solver's results move by at most 0.006 % in the
   retentions and load factors of eight cases checked. The other changes above affect `solver="iterative"` runs, tension
@@ -5151,10 +5158,8 @@ cohesive-zone delamination; five wrinkle morphologies; the material
 library; JSON/CSV/Abaqus/VTK export; a command-line interface; and the
 Streamlit web application.
 
-[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.5.0...HEAD
-[1.7.0]: https://github.com/elhajjar1/wrinkleFE/tree/50962bf93d14aa164001e33106b40fae9d1f1c1e
-[1.6.0]: https://github.com/elhajjar1/wrinkleFE/tree/c48f9873b28a4b9c41e6fd914d31e7f8c5f4d614
-[1.5.1]: https://github.com/elhajjar1/wrinkleFE/tree/6c457277301d823deb6e0329e580a1b8eab9f6f7
+[Unreleased]: https://github.com/elhajjar1/wrinkleFE/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.6.0
 [1.5.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.5.0
 [1.4.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.4.0
 [1.2.0]: https://github.com/elhajjar1/wrinkleFE/releases/tag/v1.2.0

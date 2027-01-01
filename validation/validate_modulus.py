@@ -3,7 +3,8 @@
 
 Compares two WrinkleFE predictors of the **axial Young's modulus** knockdown
 (``E_x,wrinkled / E_x,pristine``) against the measured modulus knockdown in the
-validation database, for every UD dataset that reports a modulus:
+validation database, for the two datasets with one embedded wrinkle in a UD
+laminate that report a modulus:
 
 * **Analytical (CLT series-average).** This driver's OWN estimate, not the
   package's.  ``modulus_retention`` is FE-derived and is 1.0 on an
@@ -12,10 +13,7 @@ validation database, for every UD dataset that reports a modulus:
   ``AnalysisResults.analytical_modulus_knockdown`` (#324), and this driver
   does **not** call it.  The two disagree materially: on Dataset F they
   differ by up to 12 percentage points per case, mean abs error 3.9 % here
-  against 7.5 % for the shipped one; on Dataset G it is 1.2 % against 5.1 %,
-  because this driver lets the graded specimen's waviness fall linearly to
-  zero at the faces, as the paper gives it, and the shipped Gaussian fade
-  leaves 82 % of it there.  Quote the right one.  It computes a
+  against 7.5 % for the shipped one.  Quote the right one.  It computes a
   closed-form Classical-Lamination-Theory estimate from the same
   primitives: the local fibre angle ``theta(x, z)`` from the wrinkle slope and
   the through-thickness decay, the off-axis lamina axial modulus ``Ex(theta)``,
@@ -29,7 +27,11 @@ validation database, for every UD dataset that reports a modulus:
 Datasets:
   F  Li et al. (2025)      AC318 S-glass/epoxy (vac-bag)   measured KD_modulus
   E  Li, X. et al. (2024)  AC318 S-glass/epoxy (moulded)   indicative (E_Test/58 GPa)
-  G  Hsiao & Daniel (1996) IM6G/3501-6 carbon/epoxy        measured (uniform + graded)
+
+Both are S-glass: no carbon laminate is scored here.  The measured moduli of
+Dataset J (Thor 2021, carbon) are in the ledger as ``measured_kd_modulus``;
+``docs/internal/VALIDATION.md`` ("Stiffness / modulus validation") compares
+them with the shipped predictor.
 
 Usage::
 
@@ -82,52 +84,26 @@ E_CASES = [
 ]
 E_MAT, E_TPLY, E_E1_CARD = "AC318_S6C10", 0.42, 58.0
 
-# --- Dataset G (Hsiao & Daniel 1996) periodic-RVE; measured ------------
-# The wave repeats along both specimens (Sec. 2.1 and Fig. 5), so one
-# period is modelled, without an envelope to speak of. The specimens have
-# 150 plies (19 mm) and 72 plies (72 x 19/150 = 9.12 mm). They are modelled
-# with fewer, thicker layers of the same total thickness, to keep the mesh
-# small: every layer is at 0 degrees, and the closed-form estimate moves by
-# less than 0.0001. The ledger's recipe has the plies one for one.
-# (case, morphology, A, L, n_layers, t_layer, KD_mod_exp)
-G_CASES = [
-    ("HD-uniform", "uniform", 1.19, 27.9, 20, 0.95, 0.571),
-    ("HD-graded",  "graded",  0.29, 14.5, 24, 0.38, 0.941),
-]
-G_MAT = "IM6G_3501_6"
-
 
 def analytical_modulus_kd(mat: OrthotropicMaterial, *, amplitude, wavelength,
-                          n_plies, t_ply, z_frac=0.5, morphology="graded",
-                          decay="gaussian", periodic=False, nxs=600):
+                          n_plies, t_ply, z_frac=0.5, nxs=600):
     """CLT series-average axial-modulus knockdown ``E_eff / E1``.
 
-    ``morphology='uniform'`` applies the full amplitude through the thickness
-    (no decay). ``'graded'`` tapers the amplitude through the thickness with
-    either WrinkleFE's Gaussian decay ``decay='gaussian'`` (σ = max(λ/2, A),
-    the package's ``graded`` morphology default — used for the Li machined-
-    insert wrinkles) or a linear taper ``decay='linear'`` (the profile stated
-    by Hsiao & Daniel 1996 for their graded specimen). ``periodic=True``
-    represents a periodic-in-x RVE (one wavelength, wide envelope) rather than
-    a single localized wrinkle.
+    One localized wrinkle whose amplitude fades through the thickness with
+    WrinkleFE's Gaussian decay (σ = max(λ/2, A), the package's ``graded``
+    morphology default), as for the Li machined-insert wrinkles.
     """
     E1, E2, G12, nu12 = mat.E1, mat.E2, mat.G12, mat.nu12
     T = n_plies * t_ply
-    Lx = wavelength if periodic else max(3.0 * wavelength, 10.0)
-    width = 8.0 * wavelength if periodic else wavelength / 2.0
+    Lx = max(3.0 * wavelength, 10.0)
     prof = GaussianSinusoidal(amplitude=amplitude, wavelength=wavelength,
-                              width=width, center=Lx / 2.0)
+                              width=wavelength / 2.0, center=Lx / 2.0)
     x = np.linspace(0.0, Lx, nxs)
     dzdx = np.asarray(prof.slope(x))
     z_p = -T / 2.0 + (np.arange(n_plies) + 0.5) * t_ply
     z_c = (z_frac - 0.5) * T
-    if morphology == "uniform":
-        phi = np.ones(n_plies)
-    elif decay == "linear":  # linear taper, 1 at the wrinkle plane -> 0 at surfaces
-        phi = np.clip(1.0 - np.abs(z_p - z_c) / (T / 2.0), 0.0, 1.0)
-    else:  # WrinkleFE 'graded' default: Gaussian through-thickness decay
-        sigma = max(wavelength / 2.0, amplitude)
-        phi = np.exp(-((z_p - z_c) ** 2) / (2.0 * sigma ** 2))
+    sigma = max(wavelength / 2.0, amplitude)
+    phi = np.exp(-((z_p - z_c) ** 2) / (2.0 * sigma ** 2))
     theta = np.arctan(np.outer(dzdx, phi))
     c, s = np.cos(theta), np.sin(theta)
     inv_Ex = (c**4) / E1 + (1.0 / G12 - 2.0 * nu12 / E1) * (c**2) * (s**2) \
@@ -137,17 +113,15 @@ def analytical_modulus_kd(mat: OrthotropicMaterial, *, amplitude, wavelength,
     return float(E_eff / E1)
 
 
-def fe_modulus_kd(mat, *, amplitude, wavelength, n_plies, t_ply, z_frac=0.5,
-                  morphology="graded", periodic=False):
+def fe_modulus_kd(mat, *, amplitude, wavelength, n_plies, t_ply, z_frac=0.5):
     """FE ``modulus_retention`` from the linear static solve."""
     L = wavelength
-    Lx = L if periodic else max(3.0 * L, 10.0)
-    width = 8.0 * L if periodic else L / 2.0
     cfg = AnalysisConfig(
-        amplitude=amplitude, wavelength=L, width=width,
-        morphology=morphology, loading="compression",
+        amplitude=amplitude, wavelength=L, width=L / 2.0,
+        morphology="graded", loading="compression",
         material=mat, angles=[0.0] * n_plies, ply_thickness=t_ply,
-        nx=NX, ny=NY, nz_per_ply=NZ, domain_length=Lx, domain_width=10.0,
+        nx=NX, ny=NY, nz_per_ply=NZ, domain_length=max(3.0 * L, 10.0),
+        domain_width=10.0,
         applied_strain=-0.01, wrinkle_z_position=z_frac,
     )
     return float(WrinkleAnalysis(cfg).run().modulus_retention)
@@ -207,18 +181,6 @@ def main(argv=None) -> int:
         kd_fe = fe_modulus_kd(mate, amplitude=A, wavelength=L, n_plies=npl,
                               t_ply=E_TPLY)
         rows.append(_row("E", cid, a, kd_exp, kd_an, kd_fe, "indicative/58GPa"))
-
-    matg = ML.get(G_MAT)
-    print("=== Dataset G (Hsiao & Daniel 1996) — measured, periodic RVE ===")
-    for cid, morph, A, L, npl, tp, kd_exp in G_CASES:
-        alpha = np.degrees(np.arctan(2 * np.pi * A / L))
-        kd_an = analytical_modulus_kd(
-            matg, amplitude=A, wavelength=L, n_plies=npl, t_ply=tp,
-            morphology=morph, periodic=True,
-            decay=("linear" if morph == "graded" else "gaussian"))
-        kd_fe = fe_modulus_kd(matg, amplitude=A, wavelength=L, n_plies=npl,
-                              t_ply=tp, morphology=morph, periodic=True)
-        rows.append(_row("G", cid, alpha, kd_exp, kd_an, kd_fe, "measured"))
 
     for ds, (mae_an, mae_fe) in mean_abs_errors(rows).items():
         print(f"Dataset {ds}: analytical MAE {mae_an:.1f}%  |  FE MAE {mae_fe:.1f}%")

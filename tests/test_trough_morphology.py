@@ -229,8 +229,8 @@ def test_other_morphologies_for_the_same_trough(label, overrides, flagged,
 
 def _embedded_ledger_cases():
     """Every ledger compression case modelled as an embedded wrinkle:
-    ``graded``, both outer surfaces flat (Hsiao & Daniel's graded coupon,
-    Li 2025, Krishnappa's mid-plane WM strips), all UD.
+    ``graded``, both outer surfaces flat (Li 2025 and Krishnappa's
+    mid-plane WM strips), all UD.
 
     Dataset C is multidirectional and
     :func:`test_embedded_head_to_head_wrinkles_are_not_flagged` checks it
@@ -251,12 +251,11 @@ _EMBEDDED_LEDGER = _embedded_ledger_cases()
 
 def test_the_embedded_ledger_set_is_the_documented_one():
     names = {f"{p}:{c}" for p, c in _EMBEDDED_LEDGER}
-    assert "hsiao:HD-graded" in names
     assert {f"li:{c}" for c in ("S-M-1", "S-M-2", "S-M-3", "S-M-4",
                                 "S-M-5", "S-A-2")} <= names
     assert {f"krishnappa:L-WM-{w}-{n}" for w in (2, 4)
             for n in (1, 2, 3)} <= names
-    assert len(names) == 13
+    assert len(names) == 12
 
 
 @pytest.mark.parametrize(("prefix", "case"), _EMBEDDED_LEDGER)

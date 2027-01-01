@@ -414,7 +414,7 @@ class _Decoder:
                 if "inner" not in node:
                     raise ArchiveFormatError(
                         "this archive holds a through-width wrinkle and was "
-                        "written before 1.5.1, which did not store its "
+                        "written before 1.6.0, which did not store its "
                         "profile. Run the analysis again from its settings."
                     )
                 params["profile"] = self.decode(node["inner"], f"{path}.inner")

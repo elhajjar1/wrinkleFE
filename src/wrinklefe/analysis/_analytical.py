@@ -388,8 +388,8 @@ def _ud_kink_strain_budget(material: OrthotropicMaterial) -> float:
     -- the existing law ``1 / (1 + theta / gamma_Y)`` with the strain
     budget read from the material card instead of fitted. The same
     anchoring (``S12`` against ``Xc``) sets LaRC05's intrinsic
-    misalignment. The cards in the validation set give 0.043 (IM6G/
-    3501-6) to 0.107 (T700GC/2510), against the layup model's 0.032 for
+    misalignment. The cards in the validation set give 0.069 (T800 of
+    Wang 2021) to 0.107 (T700GC/2510), against the layup model's 0.032 for
     UD and its 0.016 floor. Independent check: re-fitting the
     penetration gate's ``gamma_Y`` to one wrinkled test at a time
     (``validation/gate_transfer_study.py``) gives 0.041-0.066 on Thor

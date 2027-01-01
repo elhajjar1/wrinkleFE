@@ -67,9 +67,9 @@ def case_configs(dataset: dict, case: dict, *, with_gate: bool = False,
     (:func:`governing_result`).
 
     Recipe fields default to the dataset level, but a case may override
-    any of them (Dataset G's uniform and graded specimens differ in
-    morphology and layup). ``fe=True`` builds the
-    configuration the finite-element scoring runs (:func:`_recipe`).
+    any of them (Dataset D's humps and dents differ in morphology).
+    ``fe=True`` builds the configuration the finite-element scoring runs
+    (:func:`_recipe`).
 
     With ``with_gate=True`` (and the dataset naming a ``penetration_gate``
     preset), the config also carries the calibrated penetration gate and
