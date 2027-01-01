@@ -383,7 +383,7 @@ The attachment closes with the language every WrinkleFE summary carries:
 The summary deliberately carries no NCR number, part/serial, work order
 or MRB sign-off: that paperwork lives on the NCR this is attached to.
 `fmt="json"` writes the structured form and `fmt="pdf"` a paginated PDF;
-the Streamlit app exposes the same generator under its summary tab.
+the Streamlit app exposes the same generator on its **Export** tab.
 
 ## Where to go next
 

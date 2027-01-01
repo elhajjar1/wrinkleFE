@@ -1784,10 +1784,9 @@ def _render_sidebar() -> SidebarInputs:
                 key="sb_width",
                 help=(
                     "Envelope decay length w [mm] about the centre x₀: "
-                    "Gaussian 1/e scale in exp(−(x−x₀)²/w²) (also the "
-                    "transverse y-extent in 3-D dual-wrinkle / graded "
-                    "modes). Smaller w localises the wrinkle to a few "
-                    "wavelengths near x₀. Must be > 0."
+                    "Gaussian 1/e scale in exp(−(x−x₀)²/w²). Smaller w "
+                    "localises the wrinkle to a few wavelengths near x₀. "
+                    "Must be > 0."
                 ),
             )
         else:
@@ -2076,7 +2075,7 @@ def _render_sidebar() -> SidebarInputs:
                             "morphologies (stack/convex/concave, or graded with "
                             "decay floor 0). Their linear through-thickness decay "
                             "spreads the wave across every ply, so the trough gap "
-                            "is only ~0.25 ply thickness — the pockets are "
+                            "is only ~0.06 ply thickness at the defaults — the pockets are "
                             "inherently small and barely move the result. For "
                             "*significant* pockets choose the **tool_flat** "
                             "morphology above, where they are the defining "
@@ -5314,8 +5313,9 @@ def _wrinkle_cost(
         return f"{cost}. This shape has no FE model."
     if stiffness_loss is None:
         return (
-            f"{cost}. Untick *Analytical only* in the sidebar's *Advanced* "
-            "expander to also see the stiffness drop."
+            f"{cost}. To also see the stiffness drop, switch on *Expert "
+            "mode* and run with *Analytical only* unticked in the sidebar's "
+            "*Advanced* expander."
         )
     change = f"**{abs(stiffness_loss):.1f} %**"
     return (
@@ -5346,8 +5346,9 @@ def _render_no_results() -> None:
         "- Per-ply failure indices and the controlling ply"
     )
     st.caption(
-        "Tip: tick **Analytical only** inside the *Advanced — mesh & "
-        "solver* expander for a fast estimate that skips the FE solve. "
+        "Tip: with **Expert mode** off a run is a fast analytical "
+        "estimate. Switch it on for the FE solve, and tick **Analytical "
+        "only** inside the *Advanced — mesh & solver* expander to skip it. "
         "Open the **What do these terms mean?** expander at the bottom "
         "of the sidebar if any term is unfamiliar."
     )
@@ -5503,7 +5504,8 @@ def _render_analytical_predictions(r: dict) -> None:
         "Damage index D", f"{r['damage_index']:.3f}",
         help=(
             "0-to-1 severity score. `0` = no damage; `1` = total loss "
-            "of load-carrying capacity. Above 0.5 is severe."
+            "of load-carrying capacity. The severity bands call 0.40 to "
+            "0.65 major and 0.65 or more severe."
         ),
     )
 
@@ -5559,18 +5561,19 @@ def _render_analytical_predictions(r: dict) -> None:
         "Effective fibre angle θ_eff", f"{r['effective_angle_deg']:.2f}°",
         help=(
             "Single-angle representation of the wrinkle that drives "
-            "the analytical knockdown. Roughly the peak misalignment "
-            "scaled by the wrinkle envelope."
+            "the analytical knockdown in compression: the peak "
+            "misalignment times the morphology factor M_f."
         ),
     )
     d3.metric(
         "Yield strain γ_Y eff", f"{r['gamma_Y_eff']:.4f}",
         help=(
             "Matrix shear-yield strain used by the Budiansky-Fleck "
-            "kink-band model. For a laminate with at least 87.5% 0° "
-            "plies on any morphology except graded it is the material's "
-            "S12 / Xc; between 40% and 87.5% it is interpolated, which "
-            "no test checks. Internal parameter — useful for "
+            "kink-band model. In compression, for a laminate with at "
+            "least 87.5% 0° plies on any morphology except graded, rod, "
+            "dent and hump, it is the material's S12 / Xc; between 40% "
+            "and 87.5% it is interpolated, which no test checks. "
+            "Internal parameter — useful for "
             "advanced calibration, less so for first-time interpretation."
         ),
     )
@@ -5995,9 +5998,10 @@ def _render_results(r: dict, inputs: SidebarInputs) -> None:
         )
     else:
         st.info(
-            "FE outputs are hidden because the run used **Analytical "
-            "only**. Untick that option in the sidebar's *Advanced* "
-            "panel and re-run to see modulus and strength retention."
+            "FE outputs are hidden because the run used the analytical "
+            "model only. Switch on **Expert mode**, leave **Analytical "
+            "only** unticked in the sidebar's *Advanced* panel and re-run "
+            "to see modulus and strength retention."
         )
 
     # Cohesive Zone Modeling Results — only rendered when CZM ran.

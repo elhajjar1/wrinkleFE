@@ -312,7 +312,8 @@ Three things about the result are worth knowing:
   morphology is left off, and the tab says so rather than omitting it
   silently.
 
-**Apply this amplitude (or wavelength) to the sidebar** seeds the geometry
-widget with the limit (clamped to the widget's range) so the full analysis
+**Apply this amplitude (or wavelength) to the sidebar** is disabled when the
+limit is outside the widget's range, and the page then names the range.
+Otherwise it seeds the geometry widget with the limit so the full analysis
 can be run at it. Doing so changes the inputs, so the search above is then
 correctly flagged as computed for the previous configuration.

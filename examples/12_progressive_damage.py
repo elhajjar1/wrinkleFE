@@ -1,9 +1,8 @@
 """Progressive damage: carrying a UD compression run past first-ply failure.
 
-The linear FE path reports a first-ply-failure index, and for pristine
-unidirectional compression the LaRC05 index never activates — so the
-linear route returns no usable knockdown at all for exactly the case UD
-wrinkle work cares about. ``ProgressiveDamageSolver`` fixes that: it
+The linear FE path stops at first-ply failure: it gives the load at which
+the first ply fails, as a fraction of the flat laminate's, and says nothing
+about what the coupon carries after that. ``ProgressiveDamageSolver`` does: it
 ramps the applied strain in increments, re-solves, degrades newly-failed
 elements by failure-mode family (ply discount), and reports the peak
 carried nominal stress over the history as the ultimate strength. The
@@ -92,10 +91,11 @@ print(f"{'progressive knockdown':<42}"
       f"{result.progressive_knockdown:>14.4f}")
 
 print()
-print("The first-ply-failure retention is degenerate here: a pristine UD "
-      "coupon in\ncompression never activates the linear LaRC05 index, so "
-      "the ratio it is formed\nfrom is meaningless. The progressive "
-      "knockdown is the FE number to quote for\nthis case.")
+print("The first-ply-failure retention is the load at which the first ply "
+      "fails, as a\nfraction of the flat laminate's. The progressive "
+      "knockdown is the same ratio for\nthe peak load. They are different "
+      "quantities. Both are indicative, not allowables,\nand the "
+      "progressive one is a research output.")
 print()
 print("The analytical number above is the angle-only Budiansky-Fleck "
       "knockdown, which\nis scale-invariant and does not know how deep "

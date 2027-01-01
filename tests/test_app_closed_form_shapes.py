@@ -93,7 +93,8 @@ def test_a_shape_is_loaded_shown_and_run(shape):
     assert "This shape has no FE model" in _captions(at)
     # Nothing tells the user to switch on what does not exist.
     said = _captions(at) + " ".join(i.value for i in at.info)
-    assert "Untick" not in said
+    assert "Expert mode" not in said
+    assert "Analytical only" not in said
 
 
 def test_the_dent_shows_the_bound_that_governs():

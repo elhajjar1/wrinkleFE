@@ -243,7 +243,7 @@ the docs and the dataclass cannot drift.
 |-----------|-------|---------|------------|------------|
 | `amplitude` (A) | mm | `0.366` | Half-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, with `z(x) = A·cos(2π(x − x₀)/λ)` (modulated by the envelope) and peak-to-trough height `2A`. For a measured wrinkle, `A = (z_max − z_min)/2`. For `rod`, `dent` and `hump`, the full height of the bump. | ≥ 0 (`0` = flat / no wrinkle) |
 | `wavelength` (λ) | mm | `16.0` | Spatial period of the `cos(2π(x − x₀)/λ)` carrier along the longitudinal x-direction (crest-to-crest distance). Wavenumber `k = 2π/λ`. For `rod`, `dent` and `hump`, twice the length of the bump; for `strip`, its length. | > 0 |
-| `width` (w) | mm | `12.0` | Longitudinal envelope decay length about the centre `x₀`. Exact meaning is profile-dependent: Gaussian 1/e length scale in `exp(−(x−x₀)²/w²)`, tapered flat-top extent (`\|x−x₀\| < w/2`), or triangular half-base (`\|x−x₀\| < w`). Also used as the transverse (y-direction) extent of the wrinkle in 3-D dual-wrinkle / graded mesh deformation. Not used by `rod`, `dent`, `hump` and `strip`, whose envelope is the length of the bump. | > 0 |
+| `width` (w) | mm | `12.0` | Longitudinal envelope decay length about the centre `x₀`. Exact meaning is profile-dependent: Gaussian 1/e length scale in `exp(−(x−x₀)²/w²)`, tapered flat-top extent (`\|x−x₀\| < w/2`), or triangular half-base (`\|x−x₀\| < w`). It does not limit the wrinkle across the specimen width (y): `transverse_mode` does that, or an `amplitude_profile` along y, whose decay length falls back to `w`. Not used by `rod`, `dent`, `hump` and `strip`, whose envelope is the length of the bump. | > 0 |
 | `phase` (φ) | rad | `None` | Explicit dual-wrinkle phase offset between the two wrinkle centrelines. `None` derives φ from `morphology` via `MORPHOLOGY_PHASES` (stack φ=0, convex φ=+π/2, concave φ=−π/2). A float overrides the named-morphology phase so arbitrary offsets can be swept (e.g. `0` to `π`). Ignored for single-wrinkle morphologies. | finite when set |
 | `decay_floor` | dimensionless | `0.0` | `graded`: minimum fraction of the wrinkle amplitude retained at the laminate outer surfaces (for `rod`, the fraction the far face keeps; for `strip`, the bulge of the face over the height of the strip). `0.0` = full decay to zero amplitude at the surfaces (pure graded); `1.0` = no decay: the shape of `uniform`, but not its compression knockdown, which `graded` averages over the wrinkle. Use `uniform` for a wave through the whole thickness. | in `[0, 1]` |
 | `wrinkled_face` | face | `"top"` | `rod`, `dent`, `hump`: the face the wrinkle is at. `strip`: the face the plies above the strip are counted from. The other morphologies refuse `bottom`. | one of `top`, `bottom` |
@@ -313,7 +313,7 @@ result = WrinkleAnalysis(config).run()
 print(result.summary())          # states the ΔT and its sense
 # First-ply failure of the pristine laminate at the applied strain:
 print(result.failure_report.fpf["larc05"])
-# -> fibre kinking in a 0-degree ply at a load factor of 0.66 (0.70 without ΔT)
+# -> fibre kinking in a 0-degree ply at a load factor of 0.62 (0.70 without ΔT)
 ```
 
 ```bash
@@ -487,7 +487,7 @@ fix.
 Under the smooth-decay morphologies above (`stack`/`convex`/`concave`,
 or `graded` with `decay_floor=0`) the amplitude tapers **linearly** across
 the whole thickness, so the outermost undulating ply barely moves — at the
-24-ply defaults the trough gap is only ~0.25 of a *single* ply thickness,
+24-ply defaults the trough gap is only ~0.06 of a *single* ply thickness,
 invisible in the preview and mechanically negligible. Those morphologies
 model a co-cured *gradual* wrinkle, not a tooling-dominated one.
 
@@ -495,9 +495,11 @@ model a co-cured *gradual* wrinkle, not a tooling-dominated one.
 uniform-amplitude core (like `uniform`), a short linear transition over
 `surface_transition_plies` (default 2), and an **exactly-flat pinned
 surface** on `surface_pocket_side` (`"top"`/`"bottom"`/`"both"`). The
-kinematic mismatch across the transition equals the *full* amplitude, so
-the trough pocket is ≈ `amplitude` deep (≈2.7 ply thicknesses at
-defaults) — significant and visible. Surface pockets **auto-enable** for
+wave keeps its full amplitude up to the transition, so the trough pocket is
+as deep as the deepest trough: about two thirds of `amplitude` at the default
+wavelength and width (≈1.3 ply thicknesses at the default `amplitude=0.366`,
+which needs `surface_transition_plies=3` when the top face is pinned) —
+significant and visible. Surface pockets **auto-enable** for
 `tool_flat` (they are its defining physics), and the analytical path
 takes `uniform`'s kink-band knockdown (M_f = 1.0; the pocket effect is
 FE-only) but not its eccentric-column bending bound, which applies only
@@ -579,8 +581,10 @@ print(kd)
 
 Or drive it through `AnalysisConfig.penetration_gate` so
 `analytical_knockdown` (and `analytical_strength_MPa`) come from the gate
-instead of Budiansky–Fleck (use `GATE_LI2025_VACBAG` with
-`AC318_S6C10_vacbag` for the vacuum-bag realization):
+instead of Budiansky–Fleck. With `morphology="uniform"` in compression the
+eccentric bending bound still applies, and the lower of the two is reported.
+Use `GATE_LI2025_VACBAG` with `AC318_S6C10_vacbag` for the vacuum-bag
+realization:
 
 ```python
 from wrinklefe.analysis import AnalysisConfig, WrinkleAnalysis
@@ -698,7 +702,7 @@ Distributions accept `("normal", mean, std)`, `("uniform", lo, hi)`,
 `("lognormal", mu, sigma)` or any frozen `scipy.stats` distribution; a
 fixed `seed` makes the whole analysis reproducible, and `n_workers`
 reuses the sweep process pool for FE-path sampling. 1000 analytical
-samples run in under a second for UD/gate configs (~20 s for a 24-ply
+samples run in about two seconds for UD/gate configs (~20 s for a 24-ply
 multidirectional layup, or seconds with `n_workers`).
 
 > **Not A-/B-basis values.** The reported percentiles are
@@ -804,8 +808,9 @@ full FE solve, so they take precedence over `--analytical-only` / `--no-fe`:
 ```bash
 # Two-parameter (theta, D/T) penetration gate — the best UD predictor —
 # selecting a calibrated preset (UD-scoped; not for multidirectional laminates)
-wrinklefe analyze --gate li2025-vacbag --morphology uniform \
-    --angles 0,0,0,0,0,0,0,0 --interface-1 3 --interface-2 4 --amplitude 0.5
+wrinklefe analyze --gate li2025-vacbag --material AC318_S6C10_vacbag \
+    --morphology graded --angles 0,0,0,0,0,0,0,0 \
+    --interface-1 3 --interface-2 4 --amplitude 0.5
 
 # Off-mid-plane wrinkle position (fraction of thickness, in [0, 1])
 wrinklefe analyze --morphology graded --wrinkle-z-position 0.7
@@ -1339,7 +1344,9 @@ band are conservative. The shapes, the use of the bending bound on wrinkles
 at one face and the estimated lengths of 60 of the wrinkles were chosen with
 the measured strengths known, and 73 of the 100 coupons come from one
 laboratory, so this is a benchmark in hindsight and not a blind test. No
-constant was fitted to it. The data of eight datasets, two of which were
+constant was changed for it, but three constants of the kink band had been
+chosen earlier by comparison with compression strengths of Datasets A and C
+([model parameters](docs/model_parameters.md)). The data of eight datasets, two of which were
 wrong, were replaced in December 2026; every value before and after is in
 [VALIDATION.md](docs/internal/VALIDATION.md).
 

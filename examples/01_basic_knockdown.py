@@ -5,7 +5,7 @@ Budiansky-Fleck knockdown and the 3-D FE solve with LaRC05 failure
 evaluation — and saves a knockdown summary plus a wrinkle-profile figure.
 
 Expected runtime: ~10 s (one small FE solve).
-Expected output:  printed summary (analytical knockdown ~0.67, FE
+Expected output:  printed summary (analytical knockdown ~0.62, FE
                   modulus retention and per-criterion strength retention)
                   and ``01_wrinkle_profile.png`` in the working directory.
 """

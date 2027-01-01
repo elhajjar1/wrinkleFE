@@ -31,8 +31,9 @@ should be treated as a default, not a property of composites in general.
 In compression the morphology factor is $M_f = \exp(-\alpha \sin\varphi)$,
 with $\varphi$ the phase offset between two wrinkles: 1 for stack, 0.75 for
 convex and 1.33 for concave. The tension knockdown does not read the factor.
-It acts on the dual-wrinkle options only, and
-no case of the validation ledger uses them: the four "convex" and "concave"
+It acts on the dual-wrinkle options and on a list of wrinkles with phase
+offsets (`AnalysisConfig.wrinkles`) only, and no closed-form prediction of
+the validation ledger uses either: the four "convex" and "concave"
 laminates it used to be compared with (Dataset D) are surface humps and
 dents and are now modelled as such.
 
@@ -102,7 +103,8 @@ a hump.
 | Upper limit of the ratio of interlaminar tension to transverse strength in the out-of-plane mechanism | $\sigma_{33}/Y_t$ | 1 | `wrinklefe.analysis._SIGMA33_RATIO_LIMIT` | assumed: a delaminated ply can still carry load in its plane | no |
 
 The in-situ transverse strength $Y_t^\text{is} = 1.12\sqrt{2}\,Y_t$ is the
-thin-ply value of Pinho et al. (2005) and has no fitted constant.
+thick-ply value for an embedded ply of Pinho et al. (2005) and has no fitted
+constant.
 
 **Sensitivity of the validation to $G_\text{II}^\text{ref}$.** Of the 48
 pooled tension cases (validation Datasets B, C, I, J and M) 42 are within

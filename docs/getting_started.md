@@ -73,7 +73,9 @@ print(f"knockdown = {kd_geom:.3f}")
 Li 2024/2025 UD glass/epoxy grids; `penetration_gate_kd` also takes an
 optional `z_position` (0.5 = mid-plane) for the through-thickness
 position factor. To route a full `AnalysisConfig` run through the gate,
-set `AnalysisConfig.penetration_gate = GATE_LI2025_VACBAG`. The gate is
+set `AnalysisConfig.penetration_gate = GATE_LI2025_VACBAG`. (On a
+`uniform` wave in compression the eccentric bending bound still applies, and
+the lower of the two is reported.) The gate is
 **UD-scoped** — do not apply it to multidirectional / blocked laminates
 — and the shipped presets are **material-scoped**: they were fitted to
 one glass/epoxy prepreg and do not transfer to UD carbon as shipped. On

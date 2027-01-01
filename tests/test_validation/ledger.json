@@ -2090,7 +2090,7 @@
     }
   ],
   "progressive_damage": {
-    "_comment": "Crack-band progressive-damage FE predictions, pinned so they stop drifting silently. Since the softening follows its documented law (after version 1.6) the strengths change by at most 6 % between nx = 16 and 36 at any fracture energy from 3 to 100 N/mm. Gf = 20 N/mm is a loose fit to the three coupons: the mean error is 17 to 18 % anywhere from 10 to 100. Recompute with validation/validate_li_progressive.py --with-f --crack-band --gf-f 20.",
+    "_comment": "Crack-band progressive-damage FE predictions, pinned so they stop drifting silently. Since the softening follows its documented law (from version 1.6 on) the strengths change by at most 6 % between nx = 16 and 36 at any fracture energy from 3 to 100 N/mm. Gf = 20 N/mm is a loose fit to the three coupons: the mean error is 17 to 18 % anywhere from 10 to 100. Recompute with validation/validate_li_progressive.py --with-f --crack-band --gf-f 20.",
     "dataset": "li_2025_multi_wrinkle_compression",
     "reference": "Li, Li, Ge & Liang (2025), Polymer Composites 46(16):15176-15187, DOI 10.1002/pc.30121",
     "material": "AC318_S6C10_vacbag",

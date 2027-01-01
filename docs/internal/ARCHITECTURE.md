@@ -150,7 +150,7 @@ from wrinklefe.failure.evaluator import FailureEvaluator
 | `analysis/` | Top-level orchestrator, a package imported as `wrinklefe.analysis`. `WrinkleAnalysis` (with `run`, `compare_morphologies` and `parametric_sweep`) is in `_pipeline.py` and inherits the rest of its methods from one class per concern: the cohesive path (`_czm_path.py`), failure evaluation and retention (`_evaluation.py`), meshes and material zones (`_mesh_zones.py`) and the closed-form results of a run (`_analytical_path.py`), over shared solve helpers in `_common.py`. `AnalysisConfig` is in `_config.py`, the checks it runs on itself in `_validation.py`, `WrinkleSpec` in `_wrinkle_spec.py`, `AnalysisResults` in `_results.py`, the closed-form models in `_analytical.py`, and the FE per-ply failure report in `_fe_report.py`. The submodules are private; everything is re-exported from the package |
 | `cli.py` | Entry point referenced by `[project.scripts]` (the `wrinklefe` command) |
 | `io/export.py` | Legacy JSON (deprecated since 1.3; `io/results.py` replaces it), Abaqus `.inp`, and legacy VTK export (no extra dependencies); the NCR validation summary (`build_analysis_summary`, `recommend_disposition`, `_SEVERITY_BANDS`, `export_summary`) |
-| `io/results.py` | Schema-versioned JSON (`SCHEMA_VERSION` 1.7) and per-ply CSV export, complementing `io/export.py` |
+| `io/results.py` | Schema-versioned JSON (`SCHEMA_VERSION` 2.2) and per-ply CSV export, complementing `io/export.py` |
 | `io/archive.py` | `save_results`, `load_results` -- lossless archive of a full `AnalysisResults` (`.wfr`) for reloading without re-solving |
 | `io/permalink.py` | `encode_config`, `decode_config`, `permalink_url` -- an `AnalysisConfig` encoded in a URL (the app's share links) |
 
@@ -180,8 +180,8 @@ wrinkled-mesh FE path. Each is opt-in and composes with the others through
   over the history is the ultimate strength. An optional crack-band (Bažant-Oh)
   regularization of the dominant fibre-compression mode makes it
   mesh-objective (within 6 % on the Li (2025) coupons; VALIDATION.md). This is the
-  first FE route to a UD compression knockdown, and a research output rather
-  than an allowable.
+  only FE route that carries UD compression past first-ply failure, and a
+  research output rather than an allowable.
 
 - **Penetration gate** (`core/penetration_gate.py`). The angle-only
   Budiansky-Fleck knockdown is scale-invariant and cannot reproduce the strong
@@ -261,6 +261,6 @@ gamma_Y_eff = max(0.032 + 0.050 * f_confined
                         - 0.010 * max(n_block_max - 1, 0),  0.016)
 ```
 
-where `f_confined` is the weighted confinement fraction (0 = unconfined UD, 1 = every 0-deg ply bracketed by off-axis neighbours) and `n_block_max` is the longest run of consecutive 0-deg plies. The `0.050 * f_confined` term rewards dispersion; the `0.010 * (n_block_max - 1)` **block penalty** captures that the inner 0-deg faces of a thick 0-block are bracketed by another 0-deg ply that does *not* restrain kink-band lateral expansion, so blocked 0-plies kink at a lower applied shear strain than the neighbour-counting score alone predicts. The result is floored at `0.016` (half the UD value) so a long block cannot drive `gamma_Y_eff` to zero (a degenerate Budiansky-Fleck knockdown). The block penalty is suppressed for pure UD `[0]_n` (no off-axis plies) so UD stays at `0.032`. This means dispersed layups like `[0/45/90/-45]s` are significantly more resistant to wrinkle-induced knockdown than blocked layups like `[0_4/90_4]s`.
+where `f_confined` is the weighted confinement fraction (0 = unconfined UD, 1 = every 0-deg ply bracketed by off-axis neighbours) and `n_block_max` is the longest run of consecutive 0-deg plies. The `0.050 * f_confined` term rewards dispersion; the `0.010 * (n_block_max - 1)` **block penalty** captures that the inner 0-deg faces of a thick 0-block are bracketed by another 0-deg ply that does *not* restrain kink-band lateral expansion, so blocked 0-plies kink at a lower applied shear strain than the neighbour-counting score alone predicts. The result is floored at `0.016` (half the UD value) so a long block cannot drive `gamma_Y_eff` to zero (a degenerate Budiansky-Fleck knockdown). The block penalty is suppressed for pure UD `[0]_n` (no off-axis plies) so UD stays at `0.032`. Since issue #569 it fades out towards UD on the profile-averaged path: above 40% 0-deg plies a budget below `0.032` is raised towards it linearly, reaching it at 87.5% (the peak-angle path is described next). This means dispersed layups like `[0/45/90/-45]s` are significantly more resistant to wrinkle-induced knockdown than blocked layups like `[0_4/90_4]s`.
 
 **UD-dominated exception (issues #451, #569).** On the peak-angle compression path (`uniform`, `tool_flat`, the dual wrinkles and lists) a laminate with at least 87.5% 0-deg plies does not use the confinement model: its budget is the material card's `S12 / Xc` (`_ud_kink_strain_budget`), blended in from 40% 0-deg plies, so `KD_BF = g / (g + theta_eff)` with the default `c_AF = 0`. This is Budiansky-Fleck with an intrinsic misalignment, normalised by the pristine `Xc`. The profile-averaged path (`graded`, `rod`, `dent`, `hump`) keeps `gamma_Y_eff`, and every multidirectional validation layup (at most 40% 0-deg plies) is unchanged. `AnalysisResults.gamma_Y_eff` reports the budget the path actually used.

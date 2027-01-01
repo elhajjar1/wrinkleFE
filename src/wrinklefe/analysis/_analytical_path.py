@@ -736,7 +736,7 @@ class _AnalyticalPathMixin(_AnalysisPart):
         S12 = mat.S12 if mat.S12 else 85.0
 
         # --- Mechanism 1: Matrix tension (Hashin with in-situ strengths) ---
-        # In-situ transverse: Yt_is = 1.12·√2·Yt (Pinho Eq. 47, thin ply)
+        # In-situ transverse: Yt_is = 1.12·√2·Yt (Pinho Eq. 47, thick ply)
         # In-situ shear: thin embedded ply with linear shear (Camanho
         # et al. 2006), a slit crack of the block's thickness that opens
         # in mode II, whose compliance is the in-plane shear one, 1/G12:
@@ -750,9 +750,10 @@ class _AnalyticalPathMixin(_AnalysisPart):
         #   thin/thick transition, drops below the strength measured on
         #   thick UD coupons, which an in-situ strength cannot do (the
         #   constraint of neighbouring plies only raises it; Camanho et
-        #   al. 2006 hold thick plies at a constant in-situ value). Only
-        #   very thick 0-blocks reach the bound (a [0]16 block of
-        #   T700GC/2510: 66.5 MPa against S12 = 154.4 MPa).
+        #   al. 2006 hold thick plies at a constant in-situ value). The
+        #   bound is reached at a block of 8*G12*G_ref/(pi*S12**2):
+        #   0.45 mm for T700GC/2510, 1.6 mm for IM7/8552. A [0]16 block
+        #   of T700GC/2510 gives 66.5 MPa against S12 = 154.4 MPa.
         n_adj = _max_consecutive_zero_plies(angles)
         t_eff = n_adj * cfg.ply_thickness
         Yt_is = 1.12 * np.sqrt(2.0) * Yt

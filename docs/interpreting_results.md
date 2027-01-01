@@ -68,7 +68,9 @@ It does **not** mean:
   reproduce the dependence on through-thickness penetration. For
   unidirectional laminates set `AnalysisConfig.penetration_gate` (or
   `wrinklefe analyze --gate …`) so the knockdown comes from the
-  (θ, D/T, z) penetration-gate model instead. The gate is **UD-scoped** —
+  (θ, D/T, z) penetration-gate model instead. (On a `uniform` wave in
+  compression the bending bound still applies, and the lower of the two is
+  reported.) The gate is **UD-scoped** —
   do not apply it to multidirectional or blocked laminates. It is also
   **material-scoped**: the shipped presets were fitted to one S-glass
   prepreg and do not transfer to new UD carbon. On the same 10 carbon
@@ -475,7 +477,7 @@ Reading it:
   Thor and Pilato and 1.9 to 3.2 on Li (2025). The one case below 1 is
   Shi's 10% dent, at 0.99.
 - **The tension multidirectional margin is 0.915.** Nine of the 43 cases
-  are predicted above the measurement, by at most 16%, and two stay below
+  are predicted above the measurement, by at most 16.5%, and two stay below
   the margin.
 - **The gate's six cases are in-sample:** the preset was fitted to them.
   Even with more cases its margin would measure fit quality, not
@@ -628,7 +630,7 @@ chart.
 - With a thermal load (`delta_T`), the cure stress is there before the
   load, so it is added to the ply stresses and held fixed while the load
   is scaled. The FE reports and `load_state_factor` do the same. (Up to
-  version 1.6 the reports scaled the cure stress with the load.)
+  version 1.5 the reports scaled the cure stress with the load.)
 
 It does **not** include the wrinkle: the same laminate gives the same
 report for any wrinkle. For the wrinkled laminate, read
@@ -842,8 +844,8 @@ then logs a warning and the summary adds a note, both with
 `czm_damage_history.gauge_initiation()`: the onset over the gauge
 section between the two end zones, which is the wrinkle's own. Example:
 - **Near-flat coupon.** On Mukhopadhyay's blocked quasi-isotropic coupon
-  a near-flat interface initiates at 459 MPa at a loaded end, but not
-  until 2572 MPa in the gauge section.
+  a near-flat interface initiates at 536 MPa at a loaded end, but not
+  until 2563 MPa in the gauge section.
 - **Default setup.** With the default single interface near the crest,
   none of the cases checked initiated at an end.
 
@@ -976,7 +978,9 @@ bound for bumps at one face, the distance the waviness fades over in
 tension and the estimate of the lengths of Datasets A and B were all chosen
 with these strengths known, and 73 of the 100 coupons come from one
 laboratory. Without the bending bound the count is 68 of 100. No constant
-was fitted to them. What changed in December 2026, and what every case read
+was changed for them, but three constants of the kink band had been chosen
+earlier by comparison with compression strengths of Datasets A and C
+([Model parameters](model_parameters.md)). What changed in December 2026, and what every case read
 before, is in [Validation](validation.md) ("Shapes, stiffness share and
 replaced data").
 
@@ -1069,7 +1073,7 @@ big one. The model puts the wrinkles in the measured order but understates
 how much their size matters. On the finer mesh the strengths differ by at
 most 6%.
 
-Up to version 1.6 the crack band did not follow its own law. Damage was
+Up to version 1.5 the crack band did not follow its own law. Damage was
 driven by the stress of the softened element, which stops growing, so a
 bar in compression carried its full strength for ever, and the fracture
 energy fitted then (3 N/mm) described something else.
@@ -1131,7 +1135,7 @@ starts. On the multidirectional coupons (C, D) the CZM onset predicts
 no knockdown at all: every interface onset, at the wrinkle or elsewhere,
 lies above the pristine coupon's own peak, so every knockdown caps at 1.
 A near-flat coupon first initiates at a loaded end of the model, where
-the uniform end displacement meets the free edge (459 MPa on C, 1486 MPa
+the uniform end displacement meets the free edge (536 MPa on C, 1486 MPa
 on D): a boundary-condition artefact. Away from the ends it holds out to
 2563 and 3501 MPa. Since issue #465 the analysis records where the onset
 is, warns when it sits within one laminate thickness of a loaded end,
@@ -1244,9 +1248,11 @@ Caveats on the FE column:
   dents. The two meshes give the same retention, so the FE does not
   reproduce the difference Wang measured (0.677 against 0.419 at 20% of the
   thickness), which the bending bound explains.
-- These cases are run at 48 elements along the length, or more. On four
-  laminates checked, 72 elements moved the retention by at most 1 point
-  from there.
+- The cases of Datasets E and F are run at 16 elements along the length, all
+  others at 48 or more. On four laminates checked at 48, 72 elements moved
+  the retention by at most 1 point. Sixteen is too coarse for Dataset E: at
+  48 elements its nine retentions are 4 to 15 points lower, and all nine are
+  then below the measurement, by 2% to 36%.
 - In tension the FE is a first-ply quantity. Against a measured ultimate
   (C tension, I, J tension, M) its conservatism is partly by construction;
   against a measured damage onset (Dataset M) it was unsafe on 10 of 12

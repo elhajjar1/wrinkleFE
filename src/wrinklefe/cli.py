@@ -357,8 +357,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--width", type=float, default=12.0,
         help=(
             "Wrinkle envelope decay length w in mm about the centre x0 "
-            "(Gaussian 1/e length in exp(-(x-x0)^2/w^2); also the "
-            "transverse y-extent in 3-D dual-wrinkle / graded modes). "
+            "(Gaussian 1/e length in exp(-(x-x0)^2/w^2)). "
             "Refused for rod, dent, hump and strip, whose envelope follows "
             "from --wavelength. Must be > 0 (default: 12.0)"
         ),
@@ -690,7 +689,9 @@ def _build_parser() -> argparse.ArgumentParser:
             "instead of the Budiansky-Fleck kink-band path, selecting a "
             "calibrated preset: 'li2024-moulded' (AC318/S6C10 moulded, "
             "Dataset E) or 'li2025-vacbag' (AC318/S6C10 vacuum-bag, Dataset "
-            "F). UD-scoped -- do not use for multidirectional/blocked "
+            "F). With --morphology uniform in compression the eccentric "
+            "bending bound still applies and the lower of the two is "
+            "reported. UD-scoped -- do not use for multidirectional/blocked "
             "laminates. For a custom GateParameters, use --config."
         ),
     )
@@ -730,7 +731,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "the FE path. NOTE: for --morphology tool-flat the pockets "
             "AUTO-ENABLE (they are its defining physics) — this flag is only "
             "needed for the legacy morphologies, where the pockets are "
-            "inherently small (~0.25 ply thickness)."
+            "inherently small (~0.06 ply thickness at the defaults)."
         ),
     )
     p_analyze.add_argument(
@@ -949,8 +950,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--width", type=float, default=12.0,
         help=(
             "Wrinkle envelope decay length w in mm about the centre x0 "
-            "(Gaussian 1/e length in exp(-(x-x0)^2/w^2); also the "
-            "transverse y-extent in 3-D dual-wrinkle / graded modes). "
+            "(Gaussian 1/e length in exp(-(x-x0)^2/w^2)). "
             "Must be > 0 (default: 12.0)"
         ),
     )

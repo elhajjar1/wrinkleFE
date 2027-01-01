@@ -161,10 +161,10 @@ def _confined_fraction(angles: list[float], tol: float = 5.0) -> float:
 def _effective_gamma_Y(angles: list[float]) -> float:
     """Layup strain budget with the block penalty faded out towards UD.
 
-    The budget of the ``graded`` compression path, and the one a tension
-    run reports. Issue #569: :func:`_layup_gamma_Y`, raised towards
-    ``gamma_Y_UD`` where it is below it, in proportion to
-    :func:`_ud_blend_weight`::
+    The budget of the profile-averaged compression path (``graded``,
+    ``rod``, ``dent``, ``hump``), and the one a tension run reports.
+    Issue #569: :func:`_layup_gamma_Y`, raised towards ``gamma_Y_UD``
+    where it is below it, in proportion to :func:`_ud_blend_weight`::
 
         gamma_Y_eff = gamma_Y_layup + w * max(gamma_Y_UD - gamma_Y_layup, 0)
 
@@ -266,7 +266,7 @@ def _layup_gamma_Y(angles: list[float]) -> float:
 
     This is the layup model alone, with the guard that skips the block
     penalty for pure UD only. Above 40 % 0-deg plies neither path takes
-    it as it stands (issue #569): the graded path goes through
+    it as it stands (issue #569): the profile-averaged path goes through
     :func:`_effective_gamma_Y`, which fades the block penalty out
     towards UD, and the peak-angle compression path through
     :func:`_peak_angle_gamma_Y`, which blends into ``S12 / Xc`` from
@@ -287,11 +287,11 @@ def _layup_gamma_Y(angles: list[float]) -> float:
 def _check_closed_form_angles(angles: Sequence[float]) -> None:
     """Refuse a layup the closed-form strength models have no rule for.
 
-    The models know three kinds of ply: 0 (within 5 degrees), +/-45 (40
-    to 50) and 90 (from 85). Any other angle used to be left out of the
-    axial-stiffness share ``f_0`` without a message, so ``[5/90/90/5]``
-    reported no strength loss where ``[4.9/90/90/4.9]`` lost 18 %. Such a
-    layup is now refused.
+    The models know three kinds of ply: 0 (less than 5 degrees off),
+    +/-45 (more than 40 and less than 50) and 90 (more than 85). Any
+    other angle used to be left out of the axial-stiffness share ``f_0``
+    without a message, so ``[5/90/90/5]`` reported no strength loss where
+    ``[4.9/90/90/4.9]`` lost 18 %. Such a layup is now refused.
 
     Raises
     ------
@@ -305,8 +305,9 @@ def _check_closed_form_angles(angles: Sequence[float]) -> None:
     if unsupported:
         listed = ", ".join(f"{a:g}" for a in unsupported)
         raise ValueError(
-            "The closed-form strength models support plies at 0 (within 5 "
-            "degrees), +/-45 (40 to 50) and 90 (from 85) only; this layup "
+            "The closed-form strength models support plies at 0 (less than 5 "
+            "degrees off), +/-45 (between 40 and 50) and 90 (more than 85) "
+            "only, the limits not included; this layup "
             f"also has plies at {listed} degrees. They were calibrated and "
             "validated on such layups, and have no rule for how much load "
             "another ply carries or whether it kinks."

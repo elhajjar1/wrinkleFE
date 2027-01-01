@@ -363,8 +363,8 @@ class AnalysisResults:
     progressive-damage solver (``reaction = sum((K @ u)[xmax_dofs])`` over
     the loaded-face x-DOFs).  Unlike the local σ₁₁ proxy in
     :attr:`modulus_retention`, it captures load redistribution around the
-    wrinkle, so it matches the measured modulus knockdown more closely (and
-    is correspondingly lower for a wrinkled coupon)."""
+    wrinkle. It is the one to prefer. It can be higher or lower than
+    :attr:`modulus_retention`."""
 
     # ------------------------------------------------------------------
     # Progressive-damage results — populated when

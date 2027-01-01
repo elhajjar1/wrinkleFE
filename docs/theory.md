@@ -137,8 +137,8 @@ with $E_{11}/4 + E_{22}/4 + G_{12}/2$, 8% to 12% too low for a carbon ply,
 too large.) The $(1-f_0)$ term in $\mathrm{KD}_\text{lam}$ is the
 off-axis plies riding through at $\mathrm{KD}=1$.
 
-The models know these three kinds of ply only: 0° (within 5°), ±45° (40°
-to 50°) and 90° (from 85°). A wrinkled laminate with a ply at any other
+The models know these three kinds of ply only: 0° (less than 5° off), ±45°
+(more than 40° and less than 50°) and 90° (more than 85°). A wrinkled laminate with a ply at any other
 angle is refused with a message naming it. The models were calibrated and
 validated on such layups and have no rule for how much load, say, a 30°
 ply carries or whether it kinks.
@@ -321,10 +321,12 @@ default) for `graded`, and at the wrinkled face for a rod, a dent and a
 hump, with $z_p$ the mid-height of the ply and decay scale $\sigma = \texttt{through\_thickness\_decay\_scale}$
 (auto default $\max(\lambda/2, A)$). `decay_floor` $=0$ is a fully
 embedded wrinkle that fades to flat at the surfaces; `decay_floor` $=1$
-gives the geometry of `uniform`, but **not its compression knockdown**:
+gives the geometry of `uniform`, but **not its kink-band knockdown**:
 `graded` averages the kink-band knockdown over the wrinkle's profile and
 `uniform` takes the peak angle, which is lower (0.83 against 0.61 for
-$A = 0.4$ mm, $\lambda = 16$ mm in the default laminate). Model a wave
+$A = 0.4$ mm, $\lambda = 16$ mm in the default laminate). Both outer faces
+then follow the wave, so the bending bound of §2.5 applies to both, and the
+reported knockdowns are 0.65 and 0.61. Model a wave
 through the whole thickness as `uniform`. The **tension** graded path uses a
 *linear* through-thickness taper instead of the Gaussian (section 3).
 The two are different laws for the same input: the linear taper falls
@@ -388,7 +390,7 @@ $h$ the full height and $f$ = `decay_floor`:
 | `rod` | $t_0 - (1-f)\,h$ | $(1+f)\,h/2$ | for $f=0$: $(1-h/t_0)^2/(1+2h/t_0)$ |
 | `dent` | $t_0 - h$ | $h/2$ | $(1-h/t_0)^2/(1+2h/t_0)$ |
 | `hump` | $t_0 + h$ | $h/2$ | $(1+h/t_0)^2/(1+4h/t_0)$, for $h \ge t_0/2$: $0.75$ |
-| `graded` | — | about 0 | not applied |
+| `graded` | measured | measured; about 0 with `decay_floor` = 0 and the wrinkle at mid-thickness | not applied with `decay_floor` = 0; with a floor, $(t_c/t_0)/(1 + 6e/t_c)$ when both outer faces follow the load path |
 | `strip` | — | not computed | tension only |
 
 A dent costs more than a hump of the same height, because it thins the
@@ -473,7 +475,9 @@ ply; using them on planes parallel to the plies is an assumption.
 The thin-ply formula falls as $1/\sqrt{t_\text{eff}}$; past the
 thin/thick transition it would drop below the strength measured on thick
 UD coupons, which an in-situ strength cannot do (neighbouring plies only
-raise it). Only very thick 0° blocks reach the bound: a $[0]_{16}$ block
+raise it). The bound is reached at a block thickness of
+$8\,G_{12}\,G_\text{II}^\text{ref}/(\pi S_{12}^2)$, which is 0.45 mm (three
+plies) for T700GC/2510 and 1.6 mm for IM7/8552: a $[0]_{16}$ block
 of T700GC/2510 gives 66.5 MPa against $S_{12}$ = 154.4 MPa (issue #454),
 where one 0.152 mm ply of it in a multidirectional laminate reaches 266 MPa
 and a block of two 188 MPa.
@@ -646,7 +650,9 @@ ledger):
 
 `predict_from_geometry` maps $(A,\lambda, n_\text{plies}, t_\text{ply})$
 to $(\theta_{\max}, D/T)$; `AnalysisConfig.penetration_gate` routes
-`analytical_knockdown` through the gate. It is **UD-scoped** (do not apply
+`analytical_knockdown` through the gate. On a `uniform` wave in compression
+the bending bound of §2.5 still applies, and the lower of the two is
+reported. The gate is **UD-scoped** (do not apply
 to multidirectional laminates) and costs no FE solve. The fitted
 $\gamma_Y$ absorbs the fibre *bending* stiffness / couple-stress length
 scale that a homogenised continuum cannot resolve — compressive kinking
@@ -759,10 +765,12 @@ load-stepped) system and evaluates ply failure.
   $D=\tfrac13\sum \bar{Q}_k(z_k^3-z_{k-1}^3)$, an FSDT transverse-shear
   $H$ matrix with shear-correction factor $5/6$, thermal resultants, and
   effective membrane moduli $E_x, E_y, G_{xy}, \nu_{xy}$ from $A^{-1}$.
-- **Stiffness (modulus) knockdown.** The analysis reports two estimates
+- **Stiffness (modulus) knockdown.** The analysis reports three estimates
   of the axial Young's-modulus knockdown $E_x/E_{x,0}$. The FE
   `modulus_retention` is the ratio of the wrinkled to pristine mean
-  fibre-direction stress at a fixed applied strain (any layup). The
+  fibre-direction stress at a fixed applied strain (any layup). The FE
+  `modulus_retention_global`, the one to prefer, is the same ratio for the
+  axial reaction on the loaded face divided by the area of that face. The
   analytical path additionally returns a closed-form
   `analytical_modulus_knockdown`, evaluated with no FE solve. For a UD
   single wrinkle (`analysis._profile_modulus_knockdown`) it is a
@@ -779,8 +787,8 @@ load-stepped) system and evaluates ply failure.
   (0.91 at three wavelengths, 0.98 at 300 mm for the default wrinkle in
   `[0]_16`), as a longer extensometer would read. The strength average
   of §2.4 does not follow `domain_length`. On the measured moduli of one
-  UD S-glass set (Li 2025) the mean absolute error is 7.1% for the FE and
-  7.5% for the closed form. No carbon laminate is in that comparison
+  UD S-glass set (Li 2025) the mean absolute error is 7.1% for the FE
+  `modulus_retention` and 7.5% for the closed form. No carbon laminate is in that comparison
   (`validation/validate_modulus.py`); on Thor's carbon coupons the closed
   form is 42% and 45% too high on the long wave. See the
   [validation page](validation.md). Stiffness is more wrinkle-tolerant
@@ -845,14 +853,14 @@ therefore **measures** the curve rather than assuming it.
 - **Amplitude.** $\mathrm{KD}(A)$ is monotonically decreasing at fixed
   $\lambda$ on both pathways, so the acceptance limit is unique. For a
   quasi-isotropic $[0/45/-45/90]_{3s}$ IM7/8552 laminate in compression
-  the curve also *saturates*: measured $\mathrm{KD} = 0.4242$ at
-  $A = 4.392$ mm, $0.4103$ at $A = 100$ mm and $0.4098$ at
+  the curve also *saturates*: measured $\mathrm{KD} = 0.4418$ at
+  $A = 4.392$ mm, $0.4283$ at $A = 100$ mm and $0.4279$ at
   $A = 10^{6}$ mm. That floor is a property of **this** layup — the
   0° fraction $f_0$ bounds how much axial stiffness the misaligned plies
   can lose — and is not a general law: on the same configuration
   `modulus_knockdown` keeps falling well past it (0.332 at $A = 4.392$,
   0.151 at $A = 10^{6}$), and a graded $[0]_{24}$ wrinkle at
-  $\lambda = 1$ mm, $A = 4.392$ mm reaches $\mathrm{KD} = 0.024$.
+  $\lambda = 1$ mm, $A = 4.392$ mm reaches $\mathrm{KD} = 0.025$.
   On a whole-thickness wave the bending bound (§2.5) keeps the curve
   decreasing: it falls with $A$ and is compared at every $e/t$, so it
   adds no step (issue #565).
@@ -865,7 +873,7 @@ therefore **measures** the curve rather than assuming it.
 
   | $\lambda$ (mm) | 1 | 2 | 3 | 4 | 8 | 16 | 32 | 128 |
   |---|---|---|---|---|---|---|---|---|
-  | KD | 0.443 | 0.144 | 0.123 | 0.134 | 0.228 | 0.508 | 0.796 | 0.955 |
+  | KD | 0.442 | 0.144 | 0.123 | 0.134 | 0.228 | 0.508 | 0.795 | 0.955 |
 
   A root-find that assumed monotonicity here would return whichever side
   of the minimum it happened to bracket — a safe-sounding acceptance

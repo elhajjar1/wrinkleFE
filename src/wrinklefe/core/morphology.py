@@ -470,8 +470,8 @@ class WrinkleConfiguration:
       ``surface_transition_plies`` plies, and an exactly-flat pinned
       surface on the ``tool_side`` face(s)).  The interior carries the
       full amplitude like ``"uniform"`` — so it shares uniform's
-      M_f = 1.0 and analytical knockdown — but the pinned flat surface
-      makes the trough gap ≈ the full amplitude, producing *significant*
+      M_f = 1.0 and kink-band knockdown — but the pinned flat surface
+      makes the trough gap as deep as the trough itself, producing *significant*
       surface resin pockets (issue #371). With one face pinned,
       ``free_face_fraction < 1`` lets the core decay toward the free face
       instead (issue #469).
@@ -1184,7 +1184,7 @@ class WrinkleConfiguration:
             # ``surface_transition_plies`` transition plies, and an exactly
             # flat pinned surface (decay = 0) on the chosen ``tool_side``.
             # The trough gap between the flat surface and the outermost
-            # undulating (core) ply is therefore the full amplitude, so the
+            # undulating (core) ply is therefore the full trough depth, so the
             # surface resin pockets are significant (issue #371) — unlike the
             # sub-quarter-ply gap the linear-decay modes leave.
             if n_plies <= 1:

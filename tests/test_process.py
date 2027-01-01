@@ -15,6 +15,7 @@ warnings must reach.
 
 from __future__ import annotations
 
+import csv
 import dataclasses
 import json
 import statistics
@@ -47,6 +48,11 @@ _ROOT = Path(__file__).resolve().parents[1]
 _LEDGER = json.loads(
     (_ROOT / "tests" / "test_validation" / "ledger.json").read_text())
 MP = ManufacturingProcess
+
+#: Every dataset against every model, written by
+#: validation/strength_error_summary.py.
+_HEAD_TO_HEAD = (Path(__file__).resolve().parents[1] / "validation"
+                 / "head_to_head_cases.csv")
 
 
 def _config(process="unspecified", **kw):
@@ -181,11 +187,11 @@ def test_every_ledger_dataset_carries_quality_metadata():
 
 
 def test_the_wet_layup_warning_numbers_are_the_ledger_numbers():
-    """The analytical half of the wet lay-up note: the kink-band was
-    conservative by about 32% on average on Dataset L (the FE half is
-    pinned by tests/test_fe_strength_caveat.py). It was about 56% before
-    the UD strain budget was anchored to the material card (issue #451),
-    which moved the 12 whole-thickness (WL/WR) cases."""
+    """The wet lay-up note, on the 18 coupons of Dataset L: the kink-band
+    was conservative by about 32% on average. It was about 56% before the UD
+    strain budget was anchored to the material card (issue #451), which
+    moved the 12 whole-thickness (WL/WR) cases. The FE half is read from
+    the table validation/strength_error_summary.py writes."""
     ds = next(d for d in _LEDGER["datasets"]
               if d["name"].startswith("krishnappa_2024"))
     errs = [(c["expected_analytical_kd"] - c["measured_kd"])
@@ -194,7 +200,15 @@ def test_the_wet_layup_warning_numbers_are_the_ledger_numbers():
     assert max(errs) < 0.0  # still conservative on all 18
     caveat = process_scope_caveat(MP.WET_LAYUP)
     assert "about 32% on average" in caveat
-    assert "up to about 100%" in caveat
+    with open(_HEAD_TO_HEAD, encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh)
+                if r["dataset"].startswith("L ")]
+    assert len(rows) == 18
+    fe = [(float(r["FE LaRC05"]) / float(r["measured"]) - 1.0) * 100.0
+          for r in rows]
+    assert min(fe) == pytest.approx(-48.0, abs=0.5)
+    assert max(fe) == pytest.approx(11.0, abs=0.5)
+    assert "about 48% conservative to 11% unsafe" in caveat
 
 
 # ----------------------------------------------------------------------

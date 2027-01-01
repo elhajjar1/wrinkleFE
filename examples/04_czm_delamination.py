@@ -14,7 +14,7 @@ steeper wrinkle or a weaker interface than this one.
 
 Expected runtime: ~10 s (small mesh, 20 load increments).
 Expected output:  printed CZM summary with converged=True, a maximum
-                  interface damage of about 0.4, the stress and strain
+                  interface damage of about 0.3, the stress and strain
                   at which damage started, and the crack length per
                   interface (zero: no point has fully failed).
 """
@@ -33,7 +33,7 @@ config = AnalysisConfig(
     material=mat, angles=layup, ply_thickness=0.183,
     nx=12, ny=4, nz_per_ply=1,          # coarse mesh keeps this fast
     # Damage starts at about 2.75 % strain on this coupon, so 3.5 % takes
-    # the crest interface to a damage of about 0.4 without failing it.
+    # the crest interface to a damage of about 0.3 without failing it.
     # (2.5 % used to be past initiation and no longer is: the run then
     # reported zero damage under a docstring that promised some.)
     applied_strain=0.035,
