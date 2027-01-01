@@ -7,7 +7,7 @@ predictions side by side.
 
 Expected runtime: ~1 s (analytical-only).
 Expected output:  a 5-row table; ``concave`` is the weakest dual-wrinkle
-                  morphology (M_f < 1), ``convex`` the strongest.
+                  morphology (M_f > 1), ``convex`` the strongest.
 """
 
 import numpy as np

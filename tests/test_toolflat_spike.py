@@ -10,20 +10,22 @@ spike.
 Two findings are pinned:
 
 1. **The bug (linear-decay morphologies give insignificant pockets).**
-   At app defaults (24 plies, ``t = 0.183`` mm, ``A = 0.5`` mm) every
+   For 24 plies, ``t = 0.183`` mm and ``A = 0.5`` mm (the app defaults
+   when the issue was reported; the default is now 0.366 mm) every
    tool-flat-*compatible* morphology (``stack`` and ``graded`` with
    ``decay_floor = 0``) decays the wave linearly across the whole
    thickness, so the outermost undulating ply displaces only
-   ~0.043-0.046 mm — a trough gap of ~0.24 of a *single* ply thickness,
+   ~0.043-0.046 mm — a trough gap of ~0.24 of a *single* ply thickness
+   (less on the mesh itself, whose nodes sit on the ply boundaries),
    invisible in the preview and mechanically negligible.  This is the
    user's report, encoded as a regression guard.
 
 2. **The fix and its geometric limit.**  A uniform-amplitude core with a
    short linear transition to an exactly-flat pinned surface makes the
-   trough gap ≈ the *full* amplitude ``A`` (≈2.7 ply thicknesses at
-   defaults).  But on the crest side the ``S`` transition elements each
-   *compress* by ``A / S`` over an element height ``t / nz_per_ply``, so
-   they invert (negative Jacobian) once
+   trough gap as deep as the trough itself: the amplitude ``A`` times what
+   the envelope leaves of it at the trough.  But on the crest side the
+   ``S`` transition elements each *compress* by ``A / S`` over an element
+   height ``t / nz_per_ply``, so they invert (negative Jacobian) once
 
        A / S >= t / nz_per_ply    <=>    A >= S * t / nz_per_ply.
 
@@ -43,7 +45,7 @@ from wrinklefe.core.morphology import WrinkleConfiguration
 from wrinklefe.core.wrinkle import GaussianSinusoidal
 from wrinklefe.elements._hex8_geometry import _detJ_at_centroid_batch
 
-# App defaults reproduced from the issue.
+# The app defaults when the issue was reported (A is now 0.366 mm).
 N_PLIES = 24
 PLY_T = 0.183
 A_DEFAULT = 0.5

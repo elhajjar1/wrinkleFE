@@ -352,7 +352,7 @@ def solve_flat_init(c: Case, cache: Cache) -> None:
     Gauge section, as (b). When a near-flat coupon initiates below the
     wrinkled one, (b) measures the coupon, not the wrinkle. (Counting the
     end zones too, the near-flat C, D and M coupons initiated at a loaded
-    end: 459, 1486 and 313 MPa, against 2572, 3501 and 1009 MPa in the
+    end: 536, 1486 and 313 MPa, against 2563, 3501 and 1010 MPa in the
     gauge section; issue #465.)
     """
     key = f"gflatinit|{c.dataset}"

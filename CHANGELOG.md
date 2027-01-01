@@ -14,6 +14,28 @@ version produced a given file.
 
 ## [Unreleased]
 
+### Fixed
+- The warning for a wet lay-up laminate quotes the FE error of the current
+  model: first-ply FE ranged from about 48 % conservative to 11 % unsafe on
+  those coupons. It still said that FE over-predicted by up to about 100 %,
+  which was version 1.5.
+- App: after an analytical run with Expert mode off, the page told the user to
+  untick *Analytical only*, which is not shown then. It now says to switch on
+  Expert mode. The help of four results is corrected: when a damage index
+  counts as severe, what the effective angle is, which shapes use `S12 / Xc`,
+  and that the envelope width does not limit the wrinkle across the width.
+- The message for a ply angle the closed form does not support states the
+  limits as the code applies them: 5°, 40°, 50° and 85° themselves are
+  refused.
+- Documentation, examples and help texts: about 60 statements that no longer
+  matched the code are corrected. Most are numbers from before the
+  corrections of 1.6.0. The README's gate example used `uniform` and a carbon
+  card, so it returned the bending bound and not the gate; it now uses
+  `graded` and the glass card. The list of results that can fall when coming
+  from 1.5.0 (below) now names `graded` wrinkles with a high `decay_floor`.
+
+No prediction changes.
+
 ## [1.6.0] - 2026-12-31
 
 The first release since 1.5.0. Between 22 and 31 December 2026 the `main`
@@ -32,6 +54,9 @@ fall, so the earlier value may have been unsafe:
 - whole-thickness waves with a small angle, in compression;
 - `uniform` wrinkles entered as a `wrinkles` list;
 - `graded` wrinkles in compression, from a model longer than three wavelengths;
+- `graded` wrinkles with a high `decay_floor`, in compression: from about 0.5
+  at the default sizes, and from 0.4 down to about 0.2 for a deeper wrinkle or
+  a thinner laminate;
 - laminates with 75 % to 87.5 % 0° plies, in compression;
 - anything run with the gate preset `li2024-moulded`.
 
@@ -261,8 +286,8 @@ wrong and have been replaced.
   change, a custom material and the advanced limit-search settings stay in
   use, and the page lists those that are not at their default. **A run made
   with Expert mode switched off after such a change now gives the result of
-  those settings (0.566 in the reported case), not that of the defaults
-  (0.606).** FE-only settings wait for Expert mode, and all of them are back
+  those settings (0.579 in the reported case), not that of the defaults
+  (0.618).** FE-only settings wait for Expert mode, and all of them are back
   when it is switched on. *Reset to defaults* clears them (#603).
 - App: the morphology comparison no longer depends on the sidebar's
   Morphology. The `graded` and `tool_flat` rows used the decay floor and the
@@ -500,8 +525,9 @@ wrong and have been replaced.
 - App: a `graded` wrinkle with a decay floor of 0.9 or more is reported on
   the page, in the comparison, in the acceptable-limit search and in the NCR
   summary. It is a wave through the whole thickness, and its kink-band
-  knockdown reads too high: 0.829 where `uniform` gives 0.606. The help of the
-  slider called the two equivalent (#601).
+  knockdown reads too high: version 1.5.0 gave 0.829 where `uniform` gave
+  0.606. In this release the kink band gives 0.834 against 0.618, and the
+  bending bound lowers the first to 0.667. The help of the slider called the two equivalent (#601).
 - An undefined FE strength retention is shown as "undefined" with its reason,
   on the page, in the text summary and in the NCR summary. It read 0.000. The
   app refuses an FE run at 0 % strain, which read 1.000 (#604).
@@ -718,7 +744,8 @@ wrong and have been replaced.
   "Email (optional)" box is gone from the entry screen, with the code that
   wrote an address to the usage spreadsheet, and the notice on that screen
   says so. The anonymous usage log and the acknowledgment checkbox are
-  unchanged. A spreadsheet used with version 1.7 or earlier may still hold
+  unchanged. A spreadsheet used with version 1.5.0 or earlier, or with a copy of
+  `main` from 30 December 2026 or earlier, may still hold
   addresses; the deployment guide says where they are and how to remove them.
 - The entry screen says that an anonymous usage log is kept only when a
   Google Sheet is connected for logging. With none connected the app records

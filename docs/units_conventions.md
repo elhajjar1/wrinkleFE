@@ -15,7 +15,7 @@ that definition, not this page, is authoritative.
 | Lengths (`amplitude`, `wavelength`, `width`, `domain_length`, `domain_width`, `ply_thickness`) | mm | "All lengths are millimetres" | `AnalysisConfig`, [getting started](getting_started.md) |
 | Wrinkle amplitude *A* | mm | **Half**-amplitude: peak displacement of the wrinkled mid-surface from the flat reference, so `z(x) = A·cos(2π(x−x₀)/λ)` and the peak-to-trough height is `2A`. For a measured wrinkle, `A = (z_max − z_min) / 2`. **Exception:** for a bump at one face (`rod`, `dent`, `hump`) it is the **full** height of the bump. | `AnalysisConfig.amplitude` |
 | Wavelength *λ* | mm | Spatial period of the cosine carrier — the crest-to-crest distance along *x*. Wavenumber `k = 2π/λ` (1/mm). Must be > 0. For `rod`, `dent` and `hump` it is **twice** the length of the bump; for `strip`, its length. | `AnalysisConfig.wavelength` |
-| Envelope width *w* | mm | Longitudinal envelope decay length about the wrinkle centre `x₀`: the Gaussian 1/e length in `exp(−(x−x₀)²/w²)`. Also the transverse (*y*) extent in the 3-D dual-wrinkle / graded mesh. Must be > 0. Not read for `rod`, `dent`, `hump` and `strip`. | `AnalysisConfig.width` |
+| Envelope width *w* | mm | Longitudinal envelope decay length about the wrinkle centre `x₀`: the Gaussian 1/e length in `exp(−(x−x₀)²/w²)`. It does not limit the wrinkle across the width (*y*): the wrinkle is the same at every *y* unless `transverse_mode` or an `amplitude_profile` along *y* is set. For an `amplitude_profile` it is the default decay length. Must be > 0. Not read for `rod`, `dent`, `hump` and `strip`. | `AnalysisConfig.width` |
 | Young's and shear moduli (`E1`, `E2`, `E3`, `G12`, `G13`, `G23`) | MPa | Fibre (1), in-plane transverse (2), through-thickness (3) directions. | `OrthotropicMaterial` |
 | Strength allowables (`Xt`, `Xc`, `Yt`, `Yc`, `Zt`, `Zc`, `S12`, `S13`, `S23`) | MPa | Longitudinal / transverse / through-thickness tensile and compressive strengths, and shear strengths. Stored as **positive magnitudes**. | `OrthotropicMaterial` |
 | Poisson's ratios (`nu12`, `nu13`, `nu23`) | — | Dimensionless. The reciprocal ratios (`nu21`, `nu31`, `nu32`) are derived from compliance-matrix symmetry, not supplied. | `OrthotropicMaterial` |
@@ -48,7 +48,9 @@ that definition, not this page, is authoritative.
   is rejected at construction by `validate_ply_angle` — the single
   source of truth shared by the layup parser and `AnalysisConfig`.
   Contracted notation (`[0/45/-45/90]_3s`, `[0/±45/90]s`) is accepted
-  wherever an explicit list is.
+  on the command line and in the app. In Python, `AnalysisConfig.angles`
+  takes a list, which `wrinklefe.core.layup.parse_layup` makes from such a
+  string.
 - **Fibre misalignment angles** are stored on `AnalysisResults` in
   **radians** — `max_angle_rad` (peak misalignment θ_max),
   `effective_angle_rad` (effective angle θ_eff), `mesh_max_angle_rad`

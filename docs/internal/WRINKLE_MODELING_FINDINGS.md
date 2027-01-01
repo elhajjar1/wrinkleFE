@@ -154,15 +154,14 @@ wrinkle near the surface instead of mid-plane; measured KD jumps from 0.63
 | Need | Model | Accuracy (E / F) |
 |---|---|---|
 | UD knockdown prediction (incl. position) | **D.3+D.5 (θ, D/T, z) gate** | 2.8 % / **5.0 %, 6/6** |
-| FE field, wavelength axis (mesh-locked) | D.1 crack-band FE | 10.3 % / 20.1 % |
+| FE field, wavelength axis | D.1 crack-band FE | 10.3 % / 20.1 % (before the December 2026 correction; E against the ÷830 knockdowns) |
 | Multidirectional (A–D) | existing BF / two-mechanism | (unchanged) |
 | Continuum / structural buckling | D.4 `K_geo` (correct, but not for kinking) | — |
 
 The throughline: the governing physics is **fibre-scale** (kinking with
 fibre bending), which closed-form models capture (the gate) but the
 homogenised continuum FE cannot.  The gate (D.3) is the production UD
-predictor; the FE (D.1) gives field detail, at the mesh its `Gf` was
-fitted at.
+predictor; the FE (D.1) gives field detail.
 
 **Consolidated parity chart.** `validation/plot_all_validation.py`
 scores the single-wrinkle cases (Datasets A–F during this programme; H

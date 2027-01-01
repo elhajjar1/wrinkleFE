@@ -232,9 +232,10 @@ class AnalysisConfig:
         centre ``x0``.  Exact meaning is profile-dependent: Gaussian
         1/e length scale in ``exp(-(x - x0)**2 / w**2)``, tapered
         flat-top extent (``|x - x0| < w/2``), or triangular half-base
-        (``|x - x0| < w``).  Also used as the transverse (y-direction)
-        extent of the wrinkle in the 3-D dual-wrinkle / graded mesh
-        deformation.  Default 12.0.  Must be > 0.  Not used for
+        (``|x - x0| < w``).  It does not limit the wrinkle across the
+        specimen width (y): *transverse_mode* does that, or an
+        *amplitude_profile* along y, whose decay length falls back to
+        *width*.  Default 12.0.  Must be > 0.  Not used for
         ``'rod'``, ``'dent'``, ``'hump'`` and ``'strip'``, whose envelope
         follows from *wavelength* (:attr:`envelope_width`).
     morphology : str
@@ -735,7 +736,9 @@ class AnalysisConfig:
     # path: KD = 1 - (1 - KD_angle(theta)) * min(1, (D/T / dt0)**p), which
     # reproduces both the angle and the through-thickness penetration
     # dependence the Li UD grids expose (E MAE 2.8 %, F MAE 6.0 % vs the
-    # angle-only/FE models' ~20-30 %).  Material-realization specific —
+    # angle-only/FE models' ~20-30 %).  On a 'uniform' wave in compression
+    # the eccentric bending bound still applies and the lower of the two is
+    # reported.  Material-realization specific —
     # use ``wrinklefe.core.penetration_gate.GATE_LI2024_MOULDED`` /
     # ``GATE_LI2025_VACBAG`` or calibrate your own.  UD-scoped: do NOT set
     # for multidirectional/blocked laminates.

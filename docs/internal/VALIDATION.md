@@ -407,8 +407,8 @@ Current sources:
     A/t = 0.23); wave 2 A = 0.29 mm, L = 14.5 mm (θ = 7.2°, A/t = 0.06).
     The methods text gives A₂ = 0.58 mm, but four figure legends and
     captions and the measured profile (2A = 0.58 mm) give 0.29 mm; with
-    0.58 mm the quasi-isotropic wave 2 analytical error would be −21%
-    instead of −8%.
+    0.58 mm the quasi-isotropic wave 2 analytical error would be −19%
+    instead of −6%.
   - **Measured strength KD:** quasi-isotropic **0.347** / 0.678; UD
     0.252 / 0.496. Moduli are in the ledger too (quasi-isotropic
     0.537 / 1.067, UD 0.490 / 0.846).
@@ -785,9 +785,9 @@ Current sources:
       results JSON and the critical-value search (issue #463,
       `tests/test_onset_caveat.py`).
     - The cohesive-zone onset of issue #453 is the closest comparison:
-      conservative on average (−22%) but up to +62% unsafe on the
-      deepest wrinkle (−23% and +52% on the inverted pre-#469
-      geometry). Developing it into an onset model needs an
+      conservative on average (−12%) but up to +83% unsafe on the
+      deepest wrinkle (−22% and +62% before version 1.6, −23% and +52%
+      on the inverted pre-#469 geometry). Developing it into an onset model needs an
       independent onset dataset (issue #465).
 
 ### Stiffness / modulus validation
@@ -808,7 +808,7 @@ Everything above scores **strength** knockdown. WrinkleFE also predicts a
 function, not the package's.** `validate_modulus.py` never calls
 `AnalysisResults.analytical_modulus_knockdown`; it computes its own
 estimate. The two are *not* interchangeable — on Dataset F they differ
-by up to 12 percentage points per case, and the shipped predictor scores
+by up to 13 percentage points per case, and the shipped predictor scores
 roughly twice as poorly:
 
 | Dataset F predictor | mean abs error |
@@ -920,7 +920,8 @@ This is Budiansky–Fleck with an intrinsic misalignment φ0. Kinking at
 `σc = τY / (γY + φ0 + θ)` must give the pristine `Xc` at `θ = 0`, so
 `γY + φ0 = τY / Xc ≈ S12 / Xc`, the same anchoring LaRC05 uses for its
 intrinsic misalignment. The peak-angle path is every morphology except
-`graded`, plus multi-wrinkle configs. Code: `_is_ud_dominated`,
+`graded` and, since December 2026, `rod`, `dent` and `hump`, plus
+multi-wrinkle configs. Code: `_is_ud_dominated`,
 `_ud_kink_strain_budget` and `WrinkleAnalysis._compute_analytical` in
 `src/wrinklefe/analysis/`; tests in `tests/test_ud_kink_budget.py`.
 
@@ -938,7 +939,7 @@ intrinsic misalignment. The peak-angle path is every morphology except
   where `[0]_8` kept 0.562 on the `graded` path. The budget is now
   blended linearly from 40% to 87.5% 0° plies (`_ud_blend_weight`): into
   g on the peak-angle path, and with the block penalty fading out on the
-  `graded` path. Both ends lie in the same gap, so the weight is exactly
+  profile-averaged path (`graded`, `rod`, `dent`, `hump`). Both ends lie in the same gap, so the weight is exactly
   0 or 1 on every validation layup and no result on this page moves.
   The gap is also why the two ends are not fitted, and why nothing here
   tests a laminate between them.
@@ -1311,8 +1312,8 @@ Findings:
   pristine progressive peak (348 / 672 MPa), so every knockdown caps at
   1 and the measure predicts no knockdown at all.
   - A near-flat coupon (A = 1 µm) first initiates at a loaded end of the
-    model, where the uniform end displacement meets the free edge: 459 MPa
-    (C) and 1486 MPa (D). Away from the ends it holds out to 2572 and
+    model, where the uniform end displacement meets the free edge: 536 MPa
+    (C) and 1486 MPa (D). Away from the ends it holds out to 2563 and
     3501 MPa (issue #465). This record said "a free edge or the clamped
     ends" until the initiation point was located.
   - The wrinkled coupons initiate at 410–931 (C) and 755–1452 MPa (D) in
@@ -1328,12 +1329,12 @@ Findings:
     conclusion moved: on C and D every value was and is above the
     pristine peak, and every M value was already at the wrinkle.
   - On the UD sets the flat coupon never initiates (236 GPa on E, 88 GPa
-    on L-WM). On M (one-sided `tool_flat` dip) it initiates at 1009 MPa
+    on L-WM). On M (one-sided `tool_flat` dip) it initiates at 1010 MPa
     in the gauge section (313 MPa at a loaded end), above every wrinkled
-    value (122–182, all at the wrinkle), so the wrinkle governs: (b) is
-    the first measure conservative on average against the DIC limit
-    point (−22%), but +62% on the deepest 30° dip (M-MD-1, 133 vs
-    82 MPa).
+    value (129–211 in version 1.6, all at the wrinkle), so the wrinkle
+    governs: (b) is the first measure conservative on average against the
+    DIC limit point (−12%), but +83% on the deepest 30° dip (M-MD-1, 150
+    vs 82 MPa).
 - Dataset M's (a) is not a peak load on 9 of its 12 rows (4 of its 6
   geometries; `progressive_reached_peak` in the ledger). In tension
   the wrinkled coupons were still taking load at the end of the ramp,
@@ -1381,7 +1382,8 @@ Findings:
     - It is mesh-objective (M-MD-6: 153, 154 and 151 MPa at `nx` = 48,
       96 and 192), but it changes little: on M it raises the onset by 2%
       to 21% (mean −16% against the DIC limit point, against −22% for the
-      point onset), and M-MD-1 goes from +62% to +66% unsafe.
+      point onset), and M-MD-1 goes from +62% to +66% unsafe (all before
+      version 1.6).
     - On Mukhopadhyay's tension onsets, as this record held them then
       (three points, on sizes since replaced: see Dataset C), it moved the
       load by under 1% and gave the two at 15.9° the same load (388 and
@@ -1397,10 +1399,10 @@ Findings:
 - Runtime (one core): (b) 2–25 s per case; (a) 20–40 s on the
   768-element UD coupons, 2.5–3.5 min on E (1,792 elements), 8–15 min
   on the 1,920–2,880-element multidirectional coupons. The progressive
-  result reports `converged = False` on C, D, E, M, L-WM-2-3 and the C
-  and D pristine coupons (the equilibrium loop hit its 10-iteration cap
-  on post-peak increments); E, L-WM pristine and the other L-WM cases
-  converged.
+  result reports `converged = False` on C, D, M, E except E-8, L-WM-2-2,
+  L-WM-4-2 and the C and D pristine coupons (the equilibrium loop hit its
+  10-iteration cap on post-peak increments); E-8, the E and L-WM pristine
+  coupons and the other L-WM cases converged.
 - What the study did not do: no recalibration of either measure (no
   crack band, no fitted `Gf`, the default ply-discount ramp), no
   resin pocket on the progressive runs, and no multidirectional
@@ -1928,7 +1930,7 @@ journal, year, and specimens; same material system).
     pre-fix stress field, so that agreement is not yet earned; the
     severe-wrinkle over-prediction grows, as on the linear path.
 
-  **Current figures, since version 1.6 (2026-12-22).** LaRC05 had given
+  **Current figures, since version 1.6 (released 2026-12-31).** LaRC05 had given
   every ply the in-situ strengths of a thin ply held on both sides. A
   unidirectional laminate has no such constraint: its plies fail at the
   measured Yt and S12.
@@ -1936,7 +1938,7 @@ journal, year, and specimens; same material system).
     −63.4 %, S-M-5 −66.1 %, S-A-2 −65.8 %; the four 20° cases sit near
     0.34. Conservative on all six, and still blind to amplitude.
   - Progressive damage with the crack band, since its softening follows
-    the documented law (after version 1.6; before, damage was driven by the
+    the documented law (from version 1.6 on; before, damage was driven by the
     stress of the softened element, and a bar in compression never failed).
     Knockdowns, and error against 0.629 / 0.943 / 1.000:
 

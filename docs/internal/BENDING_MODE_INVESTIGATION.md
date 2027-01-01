@@ -14,9 +14,11 @@ Regenerate everything here with `python validation/bending_mode_study.py`
 (per-case table: `validation/bending_mode_cases.csv`).
 
 The finding above and the sections below are as first recorded. The
-updates that follow are in date order, and **the last one holds the
-current numbers**: on the current FE, first-ply FE is no longer "never
-unsafe" above e/t = 0.15.
+updates that follow are not all in date order: **the one of 31 December
+2026 holds the current numbers**, and the one of 30 December, which stands
+last, was made before it. Neither half of the finding stands on the current
+data: first-ply FE is no longer "never unsafe" above e/t = 0.15, and the
+deployed model is more than 15% unsafe on 11 cases below e/t = 0.10.
 
 **Update (issue #461).** The figures below scored Shi's knockdowns
 (Dataset H) on an embedded `graded` recipe, which is not the specimens'

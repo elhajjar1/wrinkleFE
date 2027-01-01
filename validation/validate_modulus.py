@@ -12,7 +12,7 @@ laminate that report a modulus:
   has since grown a shipped analytical stiffness model,
   ``AnalysisResults.analytical_modulus_knockdown`` (#324), and this driver
   does **not** call it.  The two disagree materially: on Dataset F they
-  differ by up to 12 percentage points per case, mean abs error 3.9 % here
+  differ by up to 13 percentage points per case, mean abs error 3.9 % here
   against 7.5 % for the shipped one.  Quote the right one.  It computes a
   closed-form Classical-Lamination-Theory estimate from the same
   primitives: the local fibre angle ``theta(x, z)`` from the wrinkle slope and

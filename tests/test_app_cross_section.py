@@ -422,7 +422,7 @@ def test_tool_flat_renders_thick_flat_pockets(app_module):
         poly = _resin_polys(fig, "top")
         assert poly is not None
         # (b) thick: the deepest trough gap is at least one ply thickness
-        #     (vs the ~0.25-ply sliver the linear-decay morphologies leave).
+        #     (vs the small sliver the linear-decay morphologies leave).
         zs = np.concatenate([p.vertices[:, 1] for p in poly.get_paths()])
         max_depth = float(zs.max() - zs.min())
         assert max_depth >= t, (
